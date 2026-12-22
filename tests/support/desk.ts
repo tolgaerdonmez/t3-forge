@@ -3,14 +3,26 @@ import { type ChildProcess, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { test as base, expect, type FrameLocator, type Page } from "@playwright/test";
+import { _electron, expect as baseExpect, test as base, type FrameLocator, type Locator, type Page } from "@playwright/test";
 import { ROOT } from "../../cli/run.ts";
 import { envName } from "../../shared/brand.ts";
-import { type Front, startFront } from "./front.ts";
+import type { DesktopApp } from "./desktop/app.ts";
+import { type Front, openFolder, startFront } from "./front.ts";
 import { type T3, type ThreadName, WITH_PARENT } from "./t3.ts";
 
-export { expect };
-export interface World extends T3 { readonly state: string; readonly ours: string; readonly plain: string }
+/**
+ * An edited plugin gets a new frame. When that happens in the moment Playwright looks into the old one, it takes the
+ * frame's end for the page's and stops waiting, so these look again.
+ */
+const again = (name: "toHaveText" | "toContainText" | "toHaveValue" | "toBeVisible" | "toHaveCount") => async function (this: { isNot: boolean }, locator: Locator, ...args: unknown[]) {
+  for (const end = Date.now() + 6000; ; ) {
+    const expected = this.isNot ? baseExpect(locator).not : baseExpect(locator);
+    try { await (expected[name] as (...args: unknown[]) => Promise<void>)(...args); return { pass: !this.isNot, message: () => name }; }
+    catch (error) { if (!String(error).includes("has been closed") || locator.page().isClosed() || Date.now() > end) throw error; }
+  }
+};
+export const expect = baseExpect.extend({ toHaveText: again("toHaveText"), toContainText: again("toContainText"), toHaveValue: again("toHaveValue"), toBeVisible: again("toBeVisible"), toHaveCount: again("toHaveCount") }) as typeof baseExpect;
+export interface World extends T3 { readonly state: string; readonly ours: string; readonly plain: string; readonly desktop: (DesktopApp & { readonly token: string }) | null }
 export const world = (): World => JSON.parse(process.env.CHECK_WORLD ?? "null") as World;
 
 export const SAMPLES = path.join(ROOT, "plugins");
@@ -74,7 +86,8 @@ export class T3Page {
   readonly page: Page;
   readonly url: string;
   constructor(page: Page, url: string) { this.page = page; this.url = url; }
-  address = (thread: ThreadName) => `${this.url}/${world().environmentId}/${encodeURIComponent(world().threads[thread])}`;
+  /** The desktop app keeps its routes behind a "#". */
+  address = (thread: ThreadName) => `${this.url}${this.url.startsWith("http") ? "" : "/#"}/${world().environmentId}/${encodeURIComponent(world().threads[thread])}`;
   async open(thread: ThreadName) {
     await this.page.goto(this.address(thread));
     await this.page.locator("li[data-thread-item]").first().waitFor();
@@ -97,20 +110,50 @@ export class T3Page {
   writingBox = () => this.page.locator("[data-chat-composer-form] [contenteditable=true]").first();
 }
 
-export const test = base.extend<{ desk: Desk; front: Front; t3: T3Page; plugins: string[]; thread: ThreadName }, { page_: string }>({
+/** The page in the desktop app's window, with a user folder of its own. */
+async function openDesktop(folder: string, viewport: { width: number; height: number } | null) {
+  const { desktop, port } = world(), own = fs.mkdtempSync(path.join(os.tmpdir(), "desktop-"));
+  if (!desktop) throw new Error("The desktop app isn't ready");
+  const app = await _electron.launch({
+    executablePath: desktop.electron, cwd: own,
+    // Many Linuxes let Electron's own sandbox start only after setup as root. The page's frames are kept in by the browser either way.
+    args: [desktop.main, `--user-data-dir=${own}`, "--use-mock-keychain", ...(process.platform === "linux" ? ["--no-sandbox"] : [])],
+    env: { PATH: "/usr/bin:/bin", HOME: own, LANG: "en_US.UTF-8", ...(process.env.DISPLAY ? { DISPLAY: process.env.DISPLAY } : {}), CHECK_DESKTOP: JSON.stringify({ page: folder, preload: desktop.preload, server: `http://127.0.0.1:${port}`, token: desktop.token }) },
+  });
+  const page = await app.firstWindow();
+  if (viewport) await page.setViewportSize(viewport);
+  return { page, close: async () => { await app.close(); fs.rmSync(own, { recursive: true, force: true }); } };
+}
+
+export type Surface = "browser" | "desktop";
+export const test = base.extend<{ desk: Desk; front: Front; t3: T3Page; plugins: string[]; thread: ThreadName; surface: Surface }, { ownFolder: () => string }>({
+  /** Where T3 Code's page stands: a browser, or the window of its desktop app. */
+  surface: ["browser", { option: true }],
   /** test.use({ plugins: [...] }): what is in the user's folder before the hub starts. */
   plugins: [["inbox"], { option: true }],
   thread: ["card", { option: true }],
   storageState: async ({}, use) => use(world()?.state),
   desk: async ({}, use) => { const desk = new Desk(); await use(desk); await desk.close(); },
-  front: async ({}, use) => { const front = await startFront(world().ours, world().port); await use(front); await front.close(); },
+  // One page for all checks of a worker: these are thousands of files.
+  ownFolder: [async ({}, use) => {
+    let folder = "";
+    await use(() => { if (!folder) fs.cpSync(world().ours, (folder = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "page-")))), { recursive: true, mode: fs.constants.COPYFILE_FICLONE }); return folder; });
+    if (folder) fs.rmSync(folder, { recursive: true, force: true });
+  }, { scope: "worker" }],
+  front: async ({ surface, ownFolder }, use) => { const front = surface === "desktop" ? openFolder(ownFolder()) : await startFront(world().ours, world().port); await use(front); await front.close(); },
+  page: async ({ page, surface, front, viewport }, use) => {
+    if (surface === "browser") return use(page);
+    const desktop = await openDesktop(front.folder, viewport);
+    await use(desktop.page);
+    await desktop.close();
+  },
   t3: async ({ desk, front, page, plugins, thread }, use) => {
     if (plugins.includes("families")) {
       const { threads } = world();
       desk.data("families", "families.json", { Alpha: { lead: threads.alpha, members: [threads.alpha1, threads.alpha2, threads.alpha3] }, Beta: { lead: threads.beta, members: [threads.beta1, threads.beta2] } });
     }
     desk.add(...plugins);
-    await desk.startHub([front.url]);
+    await desk.startHub(front.origins);
     front.connect({ hub: desk.hubUrl, key: desk.key });
     const t3 = new T3Page(page, front.url);
     await t3.open(thread);

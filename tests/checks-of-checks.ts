@@ -9,6 +9,7 @@ import { inBrowser, prepareBrowser, Red } from "../cli/checks.ts";
 import { pageFor } from "../cli/pages.ts";
 import { CACHE, requireNode, run } from "../cli/run.ts";
 import { checkoutOf, fetchUpstream, pinned } from "../cli/upstream.ts";
+import { desktopApp } from "./support/desktop/app.ts";
 
 requireNode();
 const WEB = "apps/web/src", LISTS = "packages/client-runtime/src/state", ROW = `${WEB}/components/sidebar/SidebarThreadRow.tsx`, SIDEBAR = `${WEB}/components/Sidebar.tsx`;
@@ -55,7 +56,7 @@ const copies = lane(3), contracts = lane(3), builds = lane(2), browsers = lane(1
 
 const upstream = pinned(), clean = await fetchUpstream(upstream), folder = path.join(CACHE, "changed"), started = performance.now();
 await prepareBrowser();
-const plain = await pageFor(upstream.commit, { plain: true });
+const plain = await pageFor(upstream.commit, { plain: true }), desktop = JSON.stringify(await desktopApp(clean));
 fs.rmSync(folder, { recursive: true, force: true });
 
 /** T3 Code's own files, of the apps nobody here builds only package.json. What it depends on is 2 GB and stays where it is. */
@@ -76,7 +77,7 @@ async function noticed(make: (t3: Copy) => void, index: number): Promise<string 
   const says = (check: string, points: readonly string[] = []) => `${check}${points.length > 0 ? `, at ${points.join(" and ")}` : ""}`;
   try { await contracts(() => checkContract(root)); } catch (error) { if (error instanceof Drift) return says("contract", error.points); throw error; }
   try { await builds(() => build(root, page)); } catch (error) { if (error instanceof Drift) return says("build", error.points); throw error; }
-  try { await browsers(() => inBrowser(["behaviour", "looks"], { CHECK_T3: checkoutOf(upstream.commit), CHECK_OURS: page, CHECK_PLAIN: plain }, ["-x"])); }
+  try { await browsers(() => inBrowser(["behaviour", "looks"], { CHECK_DESKTOP_APP: desktop, CHECK_T3: checkoutOf(upstream.commit), CHECK_OURS: page, CHECK_PLAIN: plain }, ["-x"])); }
   catch (error) { if (error instanceof Red && error.failures[0]) return `${error.failures[0].group}, "${error.failures[0].name}"`; throw error; }
   return null;
 }

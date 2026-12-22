@@ -8,6 +8,7 @@ requireNode();
 
 const COMMANDS: Record<string, { readonly help: string; readonly load: () => Promise<{ default: (args: string[]) => Promise<void> }> }> = {
   update: { help: "build the page for the T3 Code you have, check it, then switch to it", load: () => import("./commands/update.ts") },
+  service: { help: "keep the hub running and the page up to date by themselves: install, remove, status", load: () => import("./commands/service.ts") },
   hub: { help: "run the hub, which hands your plugins to the page", load: () => import("./commands/hub.ts") },
   list: { help: "every plugin and what is wrong with it", load: () => import("./commands/list.ts") },
   new: { help: "start a plugin of your own from a template", load: () => import("./commands/new.ts") },

@@ -1,9 +1,10 @@
 import { availableParallelism } from "node:os";
 import path from "node:path";
 import { defineConfig } from "@playwright/test";
+import type { Surface } from "./tests/support/desk.ts";
 
-const cache = path.join(import.meta.dirname, ".cache"), t3 = process.env.CHECK_T3 !== undefined && process.env.CHECK_OURS !== undefined;
-export default defineConfig({
+const cache = path.join(import.meta.dirname, ".cache"), t3 = process.env.CHECK_T3 !== undefined && process.env.CHECK_OURS !== undefined, desktop = JSON.parse(process.env.CHECK_DESKTOP_APP ?? "null") !== null;
+export default defineConfig<{ surface: Surface }>({
   testDir: "tests",
   outputDir: path.join(cache, "test-results"),
   // Approved pictures are made on GitHub's Linux. Elsewhere fonts differ, so each computer keeps its own for comparing before and after.
@@ -20,7 +21,7 @@ export default defineConfig({
   projects: [
     // Plugin API without T3 Code.
     { name: "api", testMatch: "api/*.spec.ts" },
-    ...(t3 ? [{ name: "behaviour", testMatch: "behaviour/*.spec.ts" }, { name: "same", testMatch: "looks/same.spec.ts" }, { name: "looks", testMatch: "looks/ours.spec.ts" }] : []),
+    ...(t3 ? [{ name: "behaviour", testMatch: "behaviour/*.spec.ts", use: { surface: desktop ? "desktop" : "browser" } }, ...(desktop ? [{ name: "browser", testMatch: "behaviour/places.spec.ts" }] : []), { name: "same", testMatch: "looks/same.spec.ts" }, { name: "looks", testMatch: "looks/ours.spec.ts" }] : []),
   ],
   ...(t3 ? { globalSetup: "./tests/support/setup.ts" } : {}),
 });
