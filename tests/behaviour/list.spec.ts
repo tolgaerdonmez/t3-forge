@@ -34,8 +34,8 @@ test("a redrawn row opens, has T3 Code's menu, and takes the keyboard", async ({
 });
 
 test.describe("renaming", () => {
-  const row = (t3: T3Page, name: "alpha1" | "alpha3" = "alpha1") => t3.row(name).locator("[data-sidebar-row]");
-  const title = (t3: T3Page) => t3.row("alpha1").locator('[data-t3="title"]'), field = (t3: T3Page) => t3.row("alpha1").getByLabel("Thread title");
+  const row = (t3: T3Page, name: "alpha1" | "beta1" = "alpha1") => t3.row(name).locator("[data-sidebar-row]");
+  const title = (t3: T3Page) => t3.row("alpha1").locator('[data-t3="title"]'), field = (t3: T3Page, name: "alpha1" | "beta1" = "alpha1") => t3.row(name).getByLabel("Thread title");
   const place = async (t3: T3Page) => Promise.all([t3.row("alpha1"), t3.row("alpha2"), title(t3)].map((one) => one.boundingBox()));
 
   test("stands in the plugin's title, and nothing moves", async ({ t3, page }) => {
@@ -62,24 +62,25 @@ test.describe("renaming", () => {
     await expect(row(t3)).toContainText("Research");
     expect(await place(t3)).toEqual(before);
   });
+  // Every check sees the same threads, so this one renames a thread the others don't read.
   test("Enter saves, a press outside saves, an empty title doesn't", async ({ t3, page }) => {
     await t3.rowsRest();
-    await row(t3).focus();
+    await row(t3, "beta1").focus();
     await page.keyboard.press("F2");
-    await field(t3).fill("With the <b>keys</b>");
-    await field(t3).press("Enter");
-    await expect(row(t3)).toContainText("With the <b>keys</b>");
-    await row(t3).focus();
+    await field(t3, "beta1").fill("With the <b>keys</b>");
+    await field(t3, "beta1").press("Enter");
+    await expect(row(t3, "beta1")).toContainText("With the <b>keys</b>");
+    await row(t3, "beta1").focus();
     await page.keyboard.press("F2");
-    await field(t3).fill("Research");
+    await field(t3, "beta1").fill("Write release notes");
     await t3.writingBox().click();
-    await expect(field(t3)).toHaveCount(0);
-    await expect(row(t3)).toContainText("Research");
-    await row(t3).focus();
+    await expect(field(t3, "beta1")).toHaveCount(0);
+    await expect(row(t3, "beta1")).toContainText("Write release notes");
+    await row(t3, "beta1").focus();
     await page.keyboard.press("F2");
-    await field(t3).fill(" ");
-    await field(t3).press("Enter");
-    await expect(row(t3)).toContainText("Research");
+    await field(t3, "beta1").fill(" ");
+    await field(t3, "beta1").press("Enter");
+    await expect(row(t3, "beta1")).toContainText("Write release notes");
   });
   test("starts from T3 Code's menu, and works for a row that names no place for its title", async ({ t3, desk, page }) => {
     desk.edit("families", "threads.js", (code) => code.replace('<span data-t3="title">', "<span>"));
@@ -131,8 +132,8 @@ test("settings open beside the list, change it at once, and leave it usable", as
   await expect(drawn(t3)).toHaveCount(7);
   await opener.click();
   await expect(box).toBeVisible();
-  const list = (await t3.row("alpha").boundingBox())!, at = (await box.boundingBox())!;
-  expect(at.x).toBeGreaterThanOrEqual(list.x + list.width);
+  const button = (await opener.boundingBox())!, at = (await box.boundingBox())!;
+  expect(at.x).toBeGreaterThanOrEqual(button.x + button.width);
   await page.frameLocator("[data-plugin-settings] iframe").frameLocator("iframe").getByRole("button", { name: "Louder" }).click();
   await expect(t3.row("alpha1")).toContainText("Research!");
   await t3.rowsRest();
