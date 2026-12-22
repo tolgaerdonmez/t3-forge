@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="@base.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="chat.css">
+<script src="@page.js"></script>
+<body>
+<aside id="agents" aria-label="OpenBot agents"></aside>
+<main>
+  <header><button id="back" aria-label="All agents">‹</button><span id="who"></span></header>
+  <p id="problem" class="problem" role="status" hidden></p>
+  <section id="messages"></section>
+  <section id="asks" aria-label="Waits for your answer"></section>
+  <form id="write">
+    <ul id="threads" role="listbox" aria-label="Threads" hidden></ul>
+    <div id="field"></div>
+    <div class="row"><small id="linked"></small><button id="send">Send</button></div>
+    <p id="failed" role="alert" hidden></p>
+  </form>
+</main>
+<section id="start" hidden></section>
+</body>
+<script type="module" src="chat.js"></script>

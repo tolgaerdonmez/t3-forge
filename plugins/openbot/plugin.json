@@ -1,0 +1,9 @@
+{
+  "api": 1,
+  "title": "Agents for OpenBot",
+  "icon": "◉",
+  "version": "0.1.0",
+  "places": { "top": "tiles.html", "panel": "chat.html", "page": "chat.html" },
+  "server": "server.js",
+  "uses": ["threads", "open-thread"]
+}

@@ -1,0 +1,44 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="@base.css">
+<link rel="stylesheet" href="style.css">
+<style>
+body { padding: 2px 0 6px; }
+nav { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 2px; }
+button { display: grid; justify-items: center; gap: 4px; min-width: 0; padding: 8px 2px 5px; border: 0; }
+.name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 1.3; color: var(--muted-foreground); }
+.off .face { opacity: .45; }
+.set-up { display: block; width: 100%; padding: 6px 8px; text-align: start; font-size: 13px; color: var(--muted-foreground); }
+</style>
+<script src="@page.js"></script>
+<body></body>
+<script type="module">
+import { face, says } from "./face.js";
+const open = (event) => t3.open(event.metaKey || event.ctrlKey ? "page" : "panel");
+t3.on("state", ({ problem, agents }) => {
+  const focused = document.activeElement?.dataset.agent;
+  if (agents.length === 0) {
+    const button = document.createElement("button");
+    button.className = "set-up";
+    button.textContent = "Connect OpenBot…";
+    button.onclick = open;
+    return document.body.replaceChildren(button);
+  }
+  const tiles = document.createElement("nav");
+  tiles.ariaLabel = "OpenBot agents";
+  tiles.classList.toggle("off", problem !== "");
+  tiles.append(...agents.map((agent) => {
+    const tile = document.createElement("button"), name = document.createElement("span"), state = problem ? "not connected" : says(agent);
+    tile.dataset.agent = agent.id;
+    tile.ariaLabel = state ? `${agent.name}, ${state}` : agent.name;
+    tile.title = tile.ariaLabel;
+    name.className = "name";
+    name.textContent = agent.name;
+    tile.append(face(agent), name);
+    tile.onclick = async (event) => { await t3.call("show", agent.id); await open(event); };
+    return tile;
+  }));
+  document.body.replaceChildren(tiles);
+  if (focused) [...tiles.children].find((tile) => tile.dataset.agent === focused)?.focus();
+});
+</script>

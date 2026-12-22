@@ -7,11 +7,11 @@ import { ROOT } from "../../cli/run.ts";
 
 const pictures = () => test.info().outputPath("pictures");
 
-for (const sample of ["plugins/inbox", "plugins/plan", "plugins/families", "templates/plugin"])
+for (const sample of ["plugins/inbox", "plugins/plan", "plugins/families", "plugins/openbot", "templates/plugin"])
   test(`${sample} is good, in every place and size`, async () => {
     const { problems, pictures: taken } = await checkPlugin(path.join(ROOT, sample), pictures());
     expect(problems).toEqual([]);
-    expect(taken.length).toBe({ "plugins/inbox": 10, "plugins/plan": 6, "plugins/families": 0, "templates/plugin": 10 }[sample]);
+    expect(taken.length).toBe({ "plugins/inbox": 10, "plugins/plan": 6, "plugins/families": 0, "plugins/openbot": 10, "templates/plugin": 10 }[sample]);
   });
 
 const LIST = { places: { list: "list.js" } };

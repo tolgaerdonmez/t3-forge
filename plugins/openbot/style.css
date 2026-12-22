@@ -1,0 +1,7 @@
+.face { position: relative; display: inline-grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; border-radius: 10px; font-size: 12px; font-weight: 600; color: var(--foreground); background: color-mix(in srgb, var(--own) 38%, var(--background)); }
+.face b { position: absolute; top: -7px; right: -9px; min-width: 8px; height: 14px; padding: 0 3px; border-radius: 9px; border: 2px solid var(--background); box-sizing: content-box; font-size: 10px; line-height: 14px; text-align: center; font-variant-numeric: tabular-nums; }
+.face .waits { background: var(--warning); color: var(--background); }
+.face .fresh { background: var(--primary); color: var(--primary-foreground); }
+.face .works { min-width: 8px; border-radius: 50%; height: 8px; padding: 0; top: -3px; right: -3px; background: var(--success); animation: breathe 1.6s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .face .works { animation: none; } }

@@ -1,0 +1,14 @@
+{
+  "agents": [{ "id": "agent-mira", "name": "Mira" }, { "id": "agent-otto", "name": "Otto" }, { "id": "agent-lumi", "name": "Lumi" }, { "id": "agent-basil", "name": "Basil" }, { "id": "agent-wren", "name": "Wren" }],
+  "shown": "agent-mira",
+  "chats": {
+    "agent-mira": [
+      { "id": "sample-1", "text": "Which plants on the balcony need water this week?", "at": 1893488400000, "delivery": "d1", "status": "completed", "turn": "t1", "ended": 1893488460000, "seen": true, "error": "",
+        "answer": "Three of them:\n\n- **Tomatoes**: every day, in the morning\n- **Basil**: every second day\n- **Mint**: on Friday\n\nThe rest is fine. I put it into `garden/water.md`:\n\n```\nmon tomatoes basil\ntue tomatoes\nwed tomatoes basil\n```" },
+      { "id": "sample-2", "text": "Thanks. Remind me on Friday.", "at": 1893488520000, "delivery": "d2", "status": "completed", "turn": "t2", "ended": 1893488530000, "seen": true, "error": "", "answer": "I will, at 9." }
+    ],
+    "agent-basil": [
+      { "id": "sample-3", "text": "Sum up the notes of the garden club.", "at": 1893488000000, "delivery": "d3", "status": "completed", "turn": "t3", "ended": 1893488100000, "error": "", "answer": "Next meeting: the second Tuesday of March." }
+    ]
+  }
+}
