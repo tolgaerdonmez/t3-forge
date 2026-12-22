@@ -12,6 +12,7 @@ import type { MarkdownCodeBlock } from "~/components/chat/MarkdownCodeBlock";
 import type { SidebarChromeFooter } from "~/components/sidebar/SidebarChrome";
 import type { SidebarThreadHeader } from "~/components/sidebar/SidebarThreadHeader";
 import type { RelativeTimeLabel, SidebarProviderStack, SidebarThreadRow } from "~/components/sidebar/SidebarThreadRow";
+import type { useSidebarMobile } from "~/components/ui/sidebar";
 import type { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
 import type { useDelegatedUnderParent } from "~/state/entities";
 import type { SECTIONS } from "./shared/protocol.ts";
@@ -28,10 +29,12 @@ holds<Gives<ComponentProps<typeof AppRoot>, { router: { navigate: (...args: neve
 holds<Gives<ComponentProps<typeof AppSidebarLayout>, { children: ReactNode }>>();
 
 // @point entries
+holds<Gives<ReturnType<typeof useSidebarMobile>, { isMobile: boolean; setOpenMobile: (open: boolean) => void }>>();
 export type Footer = ComponentProps<typeof SidebarChromeFooter>;
 
 // @point controls
-export type Header = ComponentProps<typeof SidebarThreadHeader>;
+// With recent searches in the count, or the top of the sidebar would stand above them.
+holds<Gives<ComponentProps<typeof SidebarThreadHeader>, { isSearching: boolean; searchResultCount: number }>>();
 
 // @point card
 holds<Gives<ComponentProps<typeof MarkdownCodeBlock>, { code: string; language: string; isStreaming: boolean }>>();

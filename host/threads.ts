@@ -5,6 +5,7 @@ import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/th
 import { resolveThreadProviderStack } from "@t3tools/client-runtime/state/models";
 import { sidebarProviderEntriesAtom } from "~/components/Sidebar";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import { readProjects, readVisibleThreadShells } from "~/state/entities";
 import { environmentSummaries } from "~/state/presentation";
 import type { Section, ThreadInfo } from "../shared/protocol.ts";
@@ -21,7 +22,7 @@ const STATUS: Record<ReturnType<typeof resolveThreadListStatus>, ThreadInfo["sta
 function threadInfo(thread: EnvironmentThreadShell, section: Section, { projects, devices, harnesses }: Names): ThreadInfo {
   return {
     id: threadKey(thread), environmentId: thread.environmentId, threadId: thread.id,
-    title: thread.title, section, status: STATUS[resolveThreadListStatus(thread)],
+    title: thread.title, link: formatThreadLink({ environmentId: thread.environmentId, threadId: thread.id }, thread.title), section, status: STATUS[resolveThreadListStatus(thread)],
     project: projects.get(`${thread.environmentId}:${thread.projectId}`) ?? null, group: thread.group?.name ?? null, pinned: thread.pinnedAt != null,
     harness: harnesses.get(thread.environmentId)?.get(resolveThreadProviderStack(thread).at(-1)!)?.displayName ?? null, model: thread.modelSelection.model,
     device: devices.get(thread.environmentId) ?? null, branch: thread.branch, createdAt: thread.createdAt, askedAt: thread.latestUserMessageAt ?? null, activeAt: resolveThreadActivityTimestamp(thread),

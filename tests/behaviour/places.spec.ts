@@ -77,6 +77,14 @@ test.describe("on a phone's width", () => {
   });
 });
 
+test("a page doesn't stand beside its own panel", async ({ t3, page }) => {
+  await t3.entry("inbox").click();
+  await expect(page.locator("[data-plugin-panel=inbox]")).toBeVisible();
+  await t3.entry("inbox").click({ modifiers: ["ControlOrMeta"] });
+  await expect(page.locator("[data-plugin-page=inbox]")).toBeVisible();
+  await expect(page.locator("[data-plugin-panel=inbox]")).toHaveCount(0);
+});
+
 test("the colors plugin writers use are all there", async ({ t3 }) => {
   const names = await t3.frame("card", "inbox").locator("body").evaluate(() => new Promise<string[]>((resolve) => window.t3.onContext(({ theme }) => resolve(Object.keys(theme.variables)))));
   for (const theme of Object.values(THEMES)) expect(names).toEqual(expect.arrayContaining(Object.keys(theme.variables)));

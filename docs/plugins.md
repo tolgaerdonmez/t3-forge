@@ -33,6 +33,7 @@ All but `server`, `uses` and `languages` is needed, with at least one place. The
 | `card` | in a message, where an agent writes a `plugin` code block | the width of the chat, as high as its content |
 | `panel` | beside the chat, from the entry in the sidebar | 380 wide |
 | `page` | instead of the chat, by ⌘ or Ctrl and a click on the entry, or ⤢ in the panel; on a phone always | the rest of the window |
+| `top` | at the top of the sidebar, above the threads; it steps aside while the reader searches | 240 wide, 190 at the narrowest, as high as its content, 240 at most |
 | `list` | arranges and draws the thread list | see below |
 | `settings` | beside the thread list, from a button above it; for a plugin with a `list` | up to 440 wide, as high as its content |
 
@@ -40,7 +41,7 @@ All but `server`, `uses` and `languages` is needed, with at least one place. The
 
 `uses` names what the plugin asks T3 Code for. Anything else is refused, and the refusal says what to add.
 
-## Pages: card, panel, page
+## Pages: card, panel, page, top
 
 ```html
 <!doctype html>
@@ -122,6 +123,7 @@ export default {
 |---|---|
 | `id`, `threadId`, `environmentId`, `title`, `project`, `group`, `model`, `branch` | |
 | `harness`, `device` | what runs it and on which computer, by the names T3 Code shows |
+| `link` | a Markdown link to the thread, as T3 Code writes it: for a message to an agent |
 | `status` | `working`, `waiting-for-you`, `failed`, `idle` |
 | `section` | `pinned`, `active`, `working`, `snoozed`, `settled` |
 | `createdAt`, `askedAt`, `activeAt`, `pinned` | |
@@ -147,7 +149,7 @@ export default {
 
 A plugin with a mistake shows ⚠ in the sidebar; the message is in its tooltip, in `list` and in the log. T3 Code and the other plugins go on.
 
-Every type is in [api/types.d.ts](../api/types.d.ts). Samples to copy from: [inbox](../plugins/inbox) (card, panel, number, line), [plan](../plugins/plan) (a page an agent edits while you comment), [families](../plugins/families) (thread list).
+Every type is in [api/types.d.ts](../api/types.d.ts). Samples to copy from: [inbox](../plugins/inbox) (card, panel, number, line), [plan](../plugins/plan) (a page an agent edits while you comment), [families](../plugins/families) (thread list), [openbot](../plugins/openbot) (top of the sidebar, another program on the computer).
 
 ## Somebody else's plugin
 

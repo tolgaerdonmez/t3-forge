@@ -31,17 +31,29 @@ const pageIn = (frame: HTMLIFrameElement | null): Window | undefined => (frame?.
 
 /** What was typed into a plugin's page outlives an edit of that page. */
 const drafts = new Map<string, unknown>();
-const CARD_LIMIT = 2000;
+/** Not every place has the chat's color, and which one it has differs between desktop, phone and themes. So it is asked, not known. */
+function colorBehind(element: Element | null): string | null {
+  for (let at = element?.parentElement; at; at = at.parentElement) {
+    const { backgroundColor } = getComputedStyle(at);
+    if (!/^transparent$|[,/] ?0(\.0+)?\)$/.test(backgroundColor)) return backgroundColor;
+  }
+  return null;
+}
 
-export function Frame({ plugin, file, input = null, fit = false }: { plugin: PluginInfo; file: string; input?: unknown; fit?: boolean }) {
+/** For a place as high as its content: the height it starts with, and the borders. Never 0: a browser stops drawing a frame without a height, and it would never grow again. */
+export interface Fit { readonly first: number; readonly least: number; readonly most: number }
+
+export function Frame({ plugin, file, input = null, fit, blend = false }: { plugin: PluginInfo; file: string; input?: unknown; fit?: Fit; blend?: boolean }) {
   const { revision } = useHub(), theme = useHtmlRenderTheme(), pathname = useLocation({ select: (location) => location.pathname });
   const frame = useRef<HTMLIFrameElement>(null);
-  const [height, setHeight] = useState(120);
+  const [height, setHeight] = useState(fit?.first ?? 0);
   const [, environmentId, threadId] = /^\/([^/]+)\/([^/]+)$/.exec(pathname) ?? [];
   const isOpen = environmentId !== undefined && threadId !== undefined && !["settings", "draft"].includes(environmentId);
-  const context: Context = { theme, input, thread: isOpen ? { environmentId, threadId: decodeURIComponent(threadId) } : null, language: useLanguage() };
+  const context: { -readonly [Key in keyof Context]: Context[Key] } = { theme, input, thread: isOpen ? { environmentId, threadId: decodeURIComponent(threadId) } : null, language: useLanguage() };
   const latest = useRef({ plugin, context });
   useEffect(() => {
+    const behind = blend && colorBehind(frame.current);
+    if (behind) context.theme = { ...theme, variables: { ...theme.variables, "--background": behind } };
     latest.current = { plugin, context };
     pageIn(frame.current)?.postMessage({ t3: "context", value: context } satisfies ToPlugin, "*");
   });
@@ -53,7 +65,7 @@ export function Frame({ plugin, file, input = null, fit = false }: { plugin: Plu
       const message = event.data, answer = (reply: ToPlugin) => source.postMessage(reply, "*");
       if (message.t3 === "ready") answer({ t3: "context", value: latest.current.context, draft: drafts.get(draftKey) });
       if (message.t3 === "draft") drafts.set(draftKey, message.value);
-      if (message.t3 === "height" && fit) setHeight(Math.min(CARD_LIMIT, Math.max(40, Number(message.value) || 0)));
+      if (message.t3 === "height" && fit) setHeight(Math.min(fit.most, Math.max(fit.least, Number(message.value) || 0)));
       if (message.t3 !== "call") return;
       try {
         const call = Object.hasOwn(CALLS, message.method) ? CALLS[message.method] : undefined;

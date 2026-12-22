@@ -5,6 +5,7 @@ export const PLACES = {
   card: "a card inside a message",
   panel: "a panel beside the chat",
   page: "a page of its own",
+  top: "the top of the sidebar, above the threads",
   list: "the thread list in the sidebar",
   settings: "settings, beside the thread list",
 } as const;

@@ -2,9 +2,9 @@
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { PluginInfo } from "../../shared/protocol.ts";
-import { Frame } from "../Frame.tsx";
+import { type Fit, Frame } from "../Frame.tsx";
 
-const WIDTH = 440, GAP = 8;
+const WIDTH = 440, GAP = 8, HIGH: Fit = { first: 420, least: 40, most: 2000 };
 const button = { background: "none", border: 0, borderRadius: 6, color: "var(--muted-foreground)", cursor: "pointer", flexShrink: 0, height: 26, width: 26, display: "grid", placeItems: "center" } satisfies CSSProperties;
 
 export function SettingsButton({ plugin, file }: { plugin: PluginInfo; file: string }) {
@@ -48,7 +48,7 @@ function Box({ plugin, file, beside, onClose }: { plugin: PluginInfo; file: stri
         <span style={{ flex: 1 }}>{plugin.title}</span>
         <button type="button" style={button} aria-label={`Close settings of ${plugin.title}`} onClick={onClose}>✕</button>
       </header>
-      <div style={{ overflowY: "auto" }}><Frame plugin={plugin} file={file} fit /></div>
+      <div style={{ overflowY: "auto" }}><Frame plugin={plugin} file={file} fit={HIGH} /></div>
     </div>
   );
 }
