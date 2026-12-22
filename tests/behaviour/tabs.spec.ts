@@ -198,3 +198,57 @@ test("a new chat has the tab, too, and settings open the window instead", async 
   await t3.entry("inbox").click();
   await expect(t3.frame("modal", "inbox").getByText("Release today or on Monday?")).toBeVisible();
 });
+
+test("the panel's edge can be dragged across a plugin's page, both ways", async ({ t3, page }) => {
+  await t3.entry("inbox").click();
+  await expect(question(t3)).toBeVisible();
+  const panel = page.locator("[data-plugin-panel=inbox]"), width = async () => (await panel.boundingBox())!.width, before = await width();
+  const drag = async (by: number) => {
+    const { x, y, height } = (await panel.boundingBox())!;
+    await page.mouse.move(x, y + height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x + by, y + height / 2, { steps: 8 });
+    await page.mouse.up();
+  };
+  // Inwards the pointer runs over the plugin's page, which must not swallow it.
+  await drag(120);
+  await expect.poll(width).toBeLessThan(before - 60);
+  const small = await width();
+  await drag(-80);
+  await expect.poll(width).toBeGreaterThan(small + 40);
+});
+
+test("a plugin that stops says so on its tab and entry, and T3 Code's tabs go on", async ({ t3, desk, page }) => {
+  await t3.entry("inbox").click();
+  await expect(question(t3)).toBeVisible();
+  await add(page, "Files");
+  desk.edit("inbox", "server.js", () => "export default () => { throw new Error('no luck'); };");
+  await expect(t3.entry("inbox")).toContainText("⚠");
+  await expect(tab(page, "Questions")).toContainText("⚠");
+  await expect.poll(() => tabs(page)).toEqual(["Questions", "Files *"]);
+  await tab(page, "Questions").click();
+  await expect(page.locator("[data-plugin-panel=inbox]")).toBeVisible();
+  await tab(page, "Files").click();
+  await expect.poll(() => tabs(page)).toEqual(["Questions", "Files *"]);
+});
+
+test.describe("a narrow window", () => {
+  test.use({ viewport: { width: 860, height: 800 } });
+  test("the entry opens and closes the page", async ({ t3, page }) => {
+    await t3.entry("inbox").click();
+    await expect(t3.frame("page", "inbox").getByText("Release today or on Monday?")).toBeVisible();
+    await t3.entry("inbox").click();
+    await expect(page.locator("[data-plugin-page]")).toHaveCount(0);
+    await expect(t3.writingBox()).toBeVisible();
+  });
+});
+test("a tab in front doesn't lie over the next thread once the window is narrow", async ({ t3, page }) => {
+  await t3.entry("inbox").click();
+  await expect(question(t3)).toBeVisible();
+  await page.setViewportSize({ width: 900, height: 800 });
+  await expect(question(t3)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.goto(t3.address("notes"));
+  await expect(t3.writingBox()).toBeVisible();
+  await expect(page.locator("[data-plugin-panel]")).toHaveCount(0);
+});
