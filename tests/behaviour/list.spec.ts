@@ -18,7 +18,7 @@ test("members stand indented under their lead, everything else is T3 Code's", as
   await expect(t3.row("alpha").locator(".lead")).toHaveCSS("display", "flex");
 });
 
-test("a redrawn row opens, has T3 Code's menu, takes the keyboard and renames", async ({ t3, page }) => {
+test("a redrawn row opens, has T3 Code's menu, and takes the keyboard", async ({ t3, page }) => {
   const row = (name: "alpha1" | "alpha3") => t3.row(name).locator("[data-sidebar-row]");
   await t3.rowsRest();
   await row("alpha1").click();
@@ -31,10 +31,118 @@ test("a redrawn row opens, has T3 Code's menu, takes the keyboard and renames", 
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect.poll(() => t3.isOpen("alpha2")).toBe(true);
-  await row("alpha1").dblclick();
-  await expect(t3.row("alpha1").locator("input")).toBeVisible();
+});
+
+test.describe("renaming", () => {
+  const row = (t3: T3Page, name: "alpha1" | "alpha3" = "alpha1") => t3.row(name).locator("[data-sidebar-row]");
+  const title = (t3: T3Page) => t3.row("alpha1").locator('[data-t3="title"]'), field = (t3: T3Page) => t3.row("alpha1").getByLabel("Thread title");
+  const place = async (t3: T3Page) => Promise.all([t3.row("alpha1"), t3.row("alpha2"), title(t3)].map((one) => one.boundingBox()));
+
+  test("stands in the plugin's title, and nothing moves", async ({ t3, page }) => {
+    await t3.rowsRest();
+    const before = await place(t3);
+    await row(t3).dblclick();
+    await expect(field(t3)).toBeFocused();
+    await expect(field(t3)).toHaveValue("Research");
+    expect(await place(t3)).toEqual(before);
+    const [there, text] = [(await field(t3).boundingBox())!, before[2]!];
+    expect(there.height).toBe(text.height);
+    expect(there.x).toBe(text.x);
+    // Its letters are the title's own.
+    expect(await field(t3).evaluate((one) => getComputedStyle(one).fontSize)).toBe(await title(t3).evaluate((one) => getComputedStyle(one).fontSize));
+    // Only what stood there is gone, also T3 Code's own row.
+    await expect(t3.row("alpha1")).toHaveAttribute("data-plugin-row");
+    // Keys and presses belong to the field, not to the row.
+    await field(t3).press("ArrowRight");
+    await field(t3).pressSequentially(" of x");
+    await field(t3).click();
+    await expect(field(t3)).toHaveValue("Research of x");
+    await field(t3).press("Escape");
+    await expect(field(t3)).toHaveCount(0);
+    await expect(row(t3)).toContainText("Research");
+    expect(await place(t3)).toEqual(before);
+  });
+  test("Enter saves, a press outside saves, an empty title doesn't", async ({ t3, page }) => {
+    await t3.rowsRest();
+    await row(t3).focus();
+    await page.keyboard.press("F2");
+    await field(t3).fill("With the <b>keys</b>");
+    await field(t3).press("Enter");
+    await expect(row(t3)).toContainText("With the <b>keys</b>");
+    await row(t3).focus();
+    await page.keyboard.press("F2");
+    await field(t3).fill("Research");
+    await t3.writingBox().click();
+    await expect(field(t3)).toHaveCount(0);
+    await expect(row(t3)).toContainText("Research");
+    await row(t3).focus();
+    await page.keyboard.press("F2");
+    await field(t3).fill(" ");
+    await field(t3).press("Enter");
+    await expect(row(t3)).toContainText("Research");
+  });
+  test("starts from T3 Code's menu, and works for a row that names no place for its title", async ({ t3, desk, page }) => {
+    desk.edit("families", "threads.js", (code) => code.replace('<span data-t3="title">', "<span>"));
+    await expect(t3.row("alpha1").locator('[data-t3="title"]')).toHaveCount(0);
+    await t3.rowsRest();
+    const before = await t3.row("alpha1").boundingBox();
+    await row(t3).click({ button: "right" });
+    await page.getByRole("menuitem", { name: /rename/i }).click();
+    await expect(field(t3)).toBeFocused();
+    expect(await t3.row("alpha1").boundingBox()).toEqual(before);
+    await field(t3).press("Escape");
+    await expect(field(t3)).toHaveCount(0);
+  });
+});
+
+test("T3 Code's own icons and time stand where the plugin wants them", async ({ t3, desk }) => {
+  await expect(t3.row("alpha1").getByRole("img", { name: "Replay" }).locator("svg, img, span").first()).toBeVisible();
+  desk.edit("families", "threads.js", (code) => code.replace('<u data-t3="harness"></u>', '<u data-t3="harness"></u><u data-t3="device">${esc(thread.device)}</u><u data-t3="time">never</u><i>${esc(thread.harness)}</i>'));
+  await expect(t3.row("alpha1").locator("i").last()).toHaveText("Replay");
+  await expect(t3.row("alpha1").locator('[slot="t3-device"] svg')).toBeVisible();
+  await expect(t3.row("alpha1").locator('[slot="t3-time"]')).toHaveText(/^(now|\d+[a-z]+)$/);
+});
+
+test("a change of T3 Code's language reaches the list, a page and the entry", async ({ t3, desk, page, context }) => {
+  desk.edit("families", "threads.js", (code) => code.replace('label: "Show"', "label: t3.language").replace("  controls: [", "  get controls() { return [").replace(/\n  \],\n  list/, "\n  ]; },\n  list"));
+  desk.write("speaks", "index.html", `<!doctype html><script src="@page.js"></script><p></p><script type="module">t3.onContext(() => { document.querySelector("p").textContent = t3.language; });</script>`);
+  desk.write("speaks", "plugin.json", JSON.stringify({ api: 1, title: "Notes", icon: "1", version: "1", places: { panel: "index.html" }, languages: { de: { title: "Notizen" } } }));
+  await t3.entry("speaks").click();
+  await expect(t3.frame("panel", "speaks").locator("p")).toHaveText("en");
+  await expect(page.locator("[data-plugin-controls]").getByLabel("en", { exact: true })).toBeVisible();
+  // T3 Code hears of its settings from another window.
+  const other = await context.newPage();
+  await other.route("**/empty", (route) => route.fulfill({ contentType: "text/html", body: "" }));
+  await other.goto(`${t3.url}/empty`);
+  await other.evaluate(() => { const key = "t3code:client-settings:v1"; localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key) ?? "{}"), language: "de" })); });
+  await expect(t3.frame("panel", "speaks").locator("p")).toHaveText("de");
+  await expect(page.locator("[data-plugin-controls]").getByLabel("de", { exact: true })).toBeVisible();
+  await expect(t3.entry("speaks")).toContainText("Notizen");
+  expect(await t3.stillHere()).toBe(true);
+});
+
+test("settings open beside the list, change it at once, and leave it usable", async ({ t3, desk, page }) => {
+  desk.write("families", "settings.html", `<!doctype html><link rel="stylesheet" href="@base.css"><script src="@page.js"></script><button>Louder</button><script type="module">document.querySelector("button").onclick = () => t3.call("louder");</script>`);
+  desk.edit("families", "server.js", (code) => code.replace(/\}\s*;?\s*$/, '  return { louder() { send("loud", true); } };\n};\n'));
+  desk.edit("families", "threads.js", (code) => code.replace("${esc(thread.title)}</span><small>", "${esc(thread.title)}${loud}</span><small>").replace("let families = {};", 'let families = {}, loud = "";') + '\nt3.on("loud", () => { loud = "!"; t3.refresh(); });\n');
+  desk.edit("families", "plugin.json", (text) => text.replace('"list":', '"settings": "settings.html", "list":'));
+  const opener = page.locator("[data-plugin-settings-button]"), box = page.locator("[data-plugin-settings]");
+  await expect(opener).toBeVisible();
+  await expect(drawn(t3)).toHaveCount(7);
+  await opener.click();
+  await expect(box).toBeVisible();
+  const list = (await t3.row("alpha").boundingBox())!, at = (await box.boundingBox())!;
+  expect(at.x).toBeGreaterThanOrEqual(list.x + list.width);
+  await page.frameLocator("[data-plugin-settings] iframe").frameLocator("iframe").getByRole("button", { name: "Louder" }).click();
+  await expect(t3.row("alpha1")).toContainText("Research!");
+  await t3.rowsRest();
+  await t3.row("alpha3").locator("[data-sidebar-row]").click();
+  await expect.poll(() => t3.isOpen("alpha3")).toBe(true);
+  await expect(box).toBeVisible();
+  await opener.focus();
   await page.keyboard.press("Escape");
-  await expect(t3.row("alpha1")).toHaveAttribute("data-plugin-row");
+  await expect(box).toHaveCount(0);
+  await expect(opener).toBeFocused();
 });
 
 test("folding hides members but never one that waits for you, also after a reload", async ({ t3, page }) => {

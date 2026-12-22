@@ -11,7 +11,7 @@ import type { ComposerBannerStack, ComposerBannerStackItem } from "~/components/
 import type { MarkdownCodeBlock } from "~/components/chat/MarkdownCodeBlock";
 import type { SidebarChromeFooter } from "~/components/sidebar/SidebarChrome";
 import type { SidebarThreadHeader } from "~/components/sidebar/SidebarThreadHeader";
-import type { SidebarThreadRow } from "~/components/sidebar/SidebarThreadRow";
+import type { RelativeTimeLabel, SidebarProviderStack, SidebarThreadRow } from "~/components/sidebar/SidebarThreadRow";
 import type { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
 import type { useDelegatedUnderParent } from "~/state/entities";
 import type { SECTIONS } from "./shared/protocol.ts";
@@ -48,7 +48,12 @@ holds<Gives<Row, {
   onThreadActivate: (ref: ScopedThreadRef) => void;
   onStartRename: (ref: ScopedThreadRef, title: string) => void;
   onContextMenu: (ref: ScopedThreadRef, position: { x: number; y: number }, source: ContextMenuSource) => void;
+  renamingTitle: string; onRenameTitleChange: (title: string) => void; onCommitRename: (ref: ScopedThreadRef, title: string) => void; onCancelRename: () => void;
+  environmentLabel: string | null;
 }>>();
+// What a plugin's row borrows from T3 Code.
+holds<Gives<Row, Pick<ComponentProps<typeof SidebarProviderStack>, "thread" | "providerEntryByInstanceId">>>();
+export const time: ComponentProps<typeof RelativeTimeLabel> = { timestamp: null };
 holds<Gives<NonNullable<Row["sortable"]>, { setNodeRef: (node: HTMLElement | null) => void }>>();
 export const rowNames: ReadonlyArray<keyof Row> = ["preview", "section", "navigationParent", "revealRef"];
 

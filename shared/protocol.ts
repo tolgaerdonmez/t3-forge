@@ -61,6 +61,8 @@ export interface ThreadInfo extends ThreadRef {
   /** What runs it, by the name T3 Code shows, like "Claude". */
   readonly harness: string | null;
   readonly model: string | null;
+  /** The computer it runs on, by the name T3 Code shows. */
+  readonly device: string | null;
   readonly branch: string | null;
   readonly createdAt: string;
   readonly askedAt: string | null;
@@ -75,6 +77,9 @@ export interface Context {
   /** T3 Code's own language, like "en", "de" or "pt-BR". */
   readonly language: string;
 }
+
+/** What T3 Code draws inside a plugin's row, where the markup says data-t3="…". */
+export const PARTS = ["title", "harness", "device", "time"] as const;
 
 /** One thread in a list plugin's answer. Whatever it leaves out stays as T3 Code has it. */
 export interface ListItem {

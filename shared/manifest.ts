@@ -47,8 +47,7 @@ export const isInnerPath = (value: unknown): value is string =>
 export function parseManifest(raw: unknown): { manifest: Manifest } | { problems: string[] } {
   if (!isRecord(raw)) return { problems: ["plugin.json must hold an object"] };
   const problems: string[] = [];
-  const text = (key: string, limit: number) => {
-    const value = raw[key];
+  const text = (key: string, limit: number, value = raw[key]) => {
     if (typeof value === "string" && value.trim() !== "" && value.length <= limit && !HIDES.test(value)) return value;
     problems.push(`"${key}" must be a text of 1 to ${limit} characters, without control characters`);
     return "";

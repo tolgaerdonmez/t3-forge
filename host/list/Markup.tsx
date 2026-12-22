@@ -1,6 +1,7 @@
 /** A plugin's markup inside T3 Code's own page. No code gets in, and nothing in it can call another address. */
 import createDOMPurify from "dompurify";
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
+import { PARTS } from "../../shared/protocol.ts";
 import { useList } from "./state.ts";
 
 // An own instance: hooks on the shared one would change how T3 Code cleans its messages.
@@ -15,7 +16,7 @@ function cleanMarkup(html: string) {
   const known = markups.get(html);
   if (known !== undefined) return known;
   if (markups.size > 2000) markups.clear();
-  const safe = purify.sanitize(html, { FORBID_TAGS: ["style", "form", "iframe", "a", "audio", "video"], FORBID_ATTR: ["id", "srcset", "ping"] });
+  const safe = purify.sanitize(html, { FORBID_TAGS: ["slot", "style", "form", "iframe", "a", "audio", "video"], FORBID_ATTR: ["id", "srcset", "ping"] });
   markups.set(html, safe);
   return safe;
 }
@@ -36,6 +37,22 @@ function cleanSheet(css: string) {
 const base = new CSSStyleSheet();
 base.replaceSync(":host { display: block; }");
 
+export type Part = (typeof PARTS)[number];
+const slotOf = (part: Part) => `t3-${part}`;
+/** T3 Code's own parts come in through slots: the plugin says where, and what stands there without them. */
+function openSlots(root: DocumentFragment) {
+  for (const part of PARTS) {
+    const place = root.querySelector(`[data-t3="${part}"]`);
+    if (!place) continue;
+    const slot = document.createElement("slot");
+    slot.name = slotOf(part);
+    slot.append(...place.childNodes);
+    place.append(slot);
+  }
+}
+/** Only what the plugin asked for is drawn. */
+export const asksFor = (html: string, part: Part) => html.includes(`data-t3="${part}"`);
+
 /** Changes what is there instead of building it again: while agents work a row changes often, and a click is lost when the element under it goes away. */
 function morph(from: ParentNode & Node, to: ParentNode & Node) {
   const next = [...to.childNodes];
@@ -52,7 +69,7 @@ function morph(from: ParentNode & Node, to: ParentNode & Node) {
   }
 }
 
-export function Markup({ html }: { html: string }) {
+export function Markup({ html, parts = {} }: { html: string; parts?: Partial<Record<Part, ReactNode>> }) {
   const { css } = useList();
   const host = useRef<HTMLDivElement>(null);
   const root = () => host.current!.shadowRoot ?? host.current!.attachShadow({ mode: "open" });
@@ -60,8 +77,11 @@ export function Markup({ html }: { html: string }) {
   useEffect(() => {
     const next = document.createElement("template");
     next.innerHTML = cleanMarkup(html);
+    openSlots(next.content);
     morph(root(), next.content);
   }, [html]);
   // The fence stands around the shadow tree: against `:host` rules inside it, one of ours could lose.
-  return <div style={{ contain: "content" }}><div ref={host} data-plugin-markup="" /></div>;
+  return <div style={{ contain: "content" }}><div ref={host} data-plugin-markup="">
+    {PARTS.map((part) => (parts[part] == null ? null : <span key={part} slot={slotOf(part)} style={{ display: "contents" }}>{parts[part]}</span>))}
+  </div></div>;
 }

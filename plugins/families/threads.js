@@ -10,11 +10,11 @@ function lead(name, thread, members, color, closed) {
   const parts = [count("waiting-for-you") && `${count("waiting-for-you")} waiting for you`, count("working") && `${count("working")} working`].filter(Boolean);
   return `<div class="lead" style="--color: ${color}">
     <b>${esc(name[0].toUpperCase())}</b>
-    <span><strong>${esc(name)} ${dot(thread)}</strong><small>${parts.join(" · ") || `${members.length} threads`}</small></span>
+    <span><strong><em data-t3="title">${esc(name)}</em>${dot(thread)}</strong><small>${parts.join(" · ") || `${members.length} threads`}</small></span>
     ${members.length > 0 ? `<button data-toggle="closed:${esc(name)}" aria-label="Threads of ${esc(name)}">${closed ? "▸" : "▾"}</button>` : ""}
   </div>`;
 }
-const member = (thread) => `<div class="member">${dot(thread)}<span>${esc(thread.title)}</span><small>${WORDS[thread.status]}</small></div>`;
+const member = (thread) => `<div class="member">${dot(thread)}<span data-t3="title">${esc(thread.title)}</span><small>${WORDS[thread.status]}</small><u data-t3="harness"></u></div>`;
 
 /** @type {import("../../api/types.d.ts").ListPlugin} */
 export default {

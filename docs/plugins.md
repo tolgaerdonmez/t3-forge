@@ -135,6 +135,10 @@ export default {
 | `html` | markup instead of T3 Code's row. Click, menu, renaming and keyboard still work |
 
 - Markup is cleaned: no scripts, links or addresses. **Escape titles**, they can hold `<`. Its styles come from a `.css` file with the name of the list file, and reach only your markup.
+- `data-t3` marks where T3 Code draws its own things in your row. What you write inside stands there when it has nothing to draw:
+  - `<b data-t3="title">…</b>`: the field for renaming, in your title's place, letters and height. Let the element take the free width. Without it the field lies over the row.
+  - `data-t3="harness"`, `data-t3="device"`: the icons, with the name as tooltip.
+  - `data-t3="time"`: how long ago something happened, in the reader's language. It goes on by itself.
 - `data-toggle="closed:x"` on an element flips `view["closed:x"]` on a click. `controls` are menus above the list; the choice is `view[id]`. Both are kept.
 - `t3.on`, `t3.call` and `t3.language` work here, too. For a `settings` page, save in `server.js` and `send` the result: the list follows at once. After new data, call `t3.refresh()`.
 - One plugin arranges the list, the first by name.

@@ -1,26 +1,34 @@
 /** Runs the list plugin and draws its rows. */
 import { type ComponentProps, type ComponentType, type CSSProperties, type MouseEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import type { SidebarThreadRow } from "~/components/sidebar/SidebarThreadRow";
+import { useAtomValue } from "@effect/atom-react";
+import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
+import { resolveThreadProviderStack } from "@t3tools/client-runtime/state/models";
+import { useLanguage } from "../language.ts";
+import { EnvironmentMachineIcon } from "~/components/EnvironmentMachineIcon";
+import { sidebarProviderEntriesAtom } from "~/components/Sidebar";
+import { RelativeTimeLabel, SidebarProviderStack, type SidebarThreadRow } from "~/components/sidebar/SidebarThreadRow";
 import { contextMenuSourceOf } from "~/contextMenuSource";
 import { useProjects } from "~/state/entities";
+import { useEnvironmentIdentities } from "~/state/environments";
 import type { FromPlugin, ListItem, PluginInfo, ToPlugin } from "../../shared/protocol.ts";
 import { address, useHub } from "../hub.ts";
 import { listedThreads } from "../threads.ts";
 import { readAnswer, threadKey } from "./arrange.ts";
-import { Markup } from "./Markup.tsx";
+import { asksFor, Markup, type Part } from "./Markup.tsx";
+import { SettingsButton } from "./Settings.tsx";
 import { flipView, setList, setView, useDepth, useItem, useList, useView, watchThreads } from "./state.ts";
 
 /** One plugin arranges the list: the first by name. */
+const useListPlugin = () => useHub().plugins.find((one) => one.places.list !== undefined);
 export function ListPlugin() {
-  const { plugins, revision } = useHub();
-  const plugin = plugins.find((one) => one.places.list !== undefined);
+  const { revision } = useHub(), plugin = useListPlugin();
   // A new key per edit: a version that hung stays off until the plugin changes.
   return plugin ? <Runner key={`${plugin.id}:${revision[plugin.id] ?? 0}`} plugin={plugin} /> : null;
 }
 
 const ANSWER_LIMIT_MS = 3000;
 function Runner({ plugin }: { plugin: PluginInfo }) {
-  const view = useView(), projects = useProjects();
+  const view = useView(), projects = useProjects(), devices = useEnvironmentIdentities(), harnesses = useAtomValue(sidebarProviderEntriesAtom), language = useLanguage();
   const frame = useRef<HTMLIFrameElement>(null);
   const [failed, setFailed] = useState(false);
   const { id, base } = plugin, file = plugin.places.list!;
@@ -36,7 +44,7 @@ function Runner({ plugin }: { plugin: PluginInfo }) {
     };
     const send = () => {
       if (!ready) return;
-      const threads = listedThreads(), value = JSON.stringify({ threads, view: viewNow.current });
+      const threads = listedThreads(), value = JSON.stringify({ threads, ...now.current });
       if (value === sent) return;
       sent = value;
       known = new Set(threads.map((thread) => thread.id));
@@ -57,8 +65,8 @@ function Runner({ plugin }: { plugin: PluginInfo }) {
     window.addEventListener("message", listen);
     return () => { stopWatching(); clearTimeout(soon); clearTimeout(late); window.removeEventListener("message", listen); };
   }, [id]);
-  const viewNow = useRef(view);
-  useEffect(() => { viewNow.current = view; ask.current(); }, [view, projects]);
+  const now = useRef({ view, language });
+  useEffect(() => { now.current = { view, language }; ask.current(); }, [view, language, projects, devices, harnesses]);
   useEffect(() => () => setList(null), []);
   useEffect(() => {
     void fetch(address({ ...plugin, base }, file.replace(/\.js$/, ".css"))).then(async (response) => setList({ css: response.ok ? await response.text() : "" })).catch(() => {});
@@ -88,8 +96,7 @@ export function PluginRow({ T3, props }: { T3: ComponentType<RowProps>; props: R
   const still = useMemo(() => (arranged && sortable ? { ...sortable, listeners: undefined } : sortable), [arranged, sortable]);
   if (props.preview) return <T3 {...props} />;
   const indent = depth * INDENT, bar = isColor(item.color) ? `inset 2px 0 0 ${item.color}` : undefined;
-  // T3 Code's own row does the renaming.
-  if (item.html !== undefined && !props.isRenaming)
+  if (item.html !== undefined)
     return <OwnRow {...props} sortable={still} html={item.html} style={{ marginInlineStart: indent, ...(bar ? { boxShadow: bar } : {}) }} />;
   return (
     <>
@@ -100,6 +107,41 @@ export function PluginRow({ T3, props }: { T3: ComponentType<RowProps>; props: R
   );
 }
 
+/** T3 Code's rename field, in the plugin's title: in its letters and exactly as high, so nothing moves. */
+function TitleField({ props, style }: { props: RowProps; style?: CSSProperties }) {
+  const ref = { environmentId: props.thread.environmentId, threadId: props.thread.id };
+  // Enter and Escape take the field away, and the blur that comes with it must not save again.
+  const settled = useRef(false);
+  return (
+    <input
+      autoFocus value={props.renamingTitle} dir="auto" aria-label="Thread title" data-plugin-title=""
+      onChange={(event) => props.onRenameTitleChange(event.target.value)}
+      onFocus={(event) => event.currentTarget.select()}
+      onBlur={() => { if (!settled.current) props.onCommitRename(ref, props.renamingTitle); }}
+      onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}
+      onKeyDown={(event) => {
+        event.stopPropagation();
+        // A key that only ends a composed character, as in Japanese.
+        if (event.nativeEvent.isComposing || event.keyCode === 229 || (event.key !== "Enter" && event.key !== "Escape")) return;
+        event.preventDefault();
+        settled.current = true;
+        if (event.key === "Enter") props.onCommitRename(ref, props.renamingTitle); else props.onCancelRename();
+      }}
+      style={{ display: "block", boxSizing: "border-box", width: "100%", minWidth: 0, height: "1lh", margin: 0, padding: "0 4px", border: 0, borderRadius: 4, outline: 0, font: "inherit", letterSpacing: "inherit", color: "var(--card-foreground)", background: "var(--card)", boxShadow: "inset 0 0 0 1px var(--foreground)", ...style }}
+    />
+  );
+}
+/** What T3 Code draws in the places the plugin named. A part it has nothing for keeps what the plugin wrote there. */
+function partsOf(props: RowProps, html: string): Partial<Record<Part, ReactNode>> {
+  const { thread, environmentLabel, providerEntryByInstanceId } = props, harness = providerEntryByInstanceId.get(resolveThreadProviderStack(thread).at(-1)!), at = resolveThreadActivityTimestamp(thread);
+  return {
+    ...(props.isRenaming && asksFor(html, "title") ? { title: <TitleField props={props} /> } : {}),
+    ...(harness && asksFor(html, "harness") ? { harness: <span role="img" aria-label={harness.displayName} title={harness.displayName} className="inline-flex shrink-0 items-center"><SidebarProviderStack thread={thread} providerEntryByInstanceId={providerEntryByInstanceId} /></span> } : {}),
+    ...(environmentLabel !== null && asksFor(html, "device") ? { device: <span role="img" aria-label={environmentLabel} title={environmentLabel} className="inline-flex shrink-0 items-center"><EnvironmentMachineIcon aria-hidden kind={props.environmentMachine} className="size-3.5 shrink-0 text-icon-muted" /></span> } : {}),
+    ...(at !== null && asksFor(html, "time") ? { time: <RelativeTimeLabel timestamp={at} /> } : {}),
+  };
+}
+
 /** The plugin's drawing in T3 Code's row. Open, select, menu, rename, keyboard and scrolling into view stay T3 Code's. */
 function OwnRow({ html, style, ...props }: RowProps & { html: NonNullable<ListItem["html"]>; style: CSSProperties }) {
   const id = threadKey(props.thread), ref = { environmentId: props.thread.environmentId, threadId: props.thread.id };
@@ -108,7 +150,7 @@ function OwnRow({ html, style, ...props }: RowProps & { html: NonNullable<ListIt
       <div
         ref={(row) => (row ? props.revealRef?.(row, id) : undefined)}
         role="button" tabIndex={0} data-sidebar-row={id} data-sidebar-parent={props.navigationParent} aria-label={props.thread.title} aria-current={props.isActive ? "page" : undefined}
-        className={`cursor-pointer rounded-md outline-none focus-visible:ring-1 focus-visible:ring-ring ${props.isActive ? "bg-sidebar-row-active" : "hover:bg-sidebar-row-hover"}`}
+        className={`cursor-pointer rounded-md relative outline-none focus-visible:ring-1 focus-visible:ring-ring ${props.isActive ? "bg-sidebar-row-active" : "hover:bg-sidebar-row-hover"}`}
         onClick={(event) => { if (!toggled(event)) props.onThreadClick(event, ref); }}
         onDoubleClick={() => props.onStartRename(ref, props.thread.title)}
         onContextMenu={(event) => { event.preventDefault(); props.onContextMenu(ref, { x: event.clientX, y: event.clientY }, contextMenuSourceOf(event)); }}
@@ -118,16 +160,19 @@ function OwnRow({ html, style, ...props }: RowProps & { html: NonNullable<ListIt
           if (event.key === "Enter" || event.key === " ") { event.preventDefault(); props.onThreadActivate(ref); }
         }}
       >
-        <Markup html={html} />
+        <Markup html={html} parts={partsOf(props, html)} />
+        {/* A plugin that names no place for the title gets the field over its row, in the middle. */}
+        {props.isRenaming && !asksFor(html, "title") ? <TitleField props={props} style={{ position: "absolute", insetInline: 8, top: "50%", width: "auto", transform: "translateY(-50%)", height: 24, fontSize: 13 }} /> : null}
       </div>
     </li>
   );
 }
 
 export function ListControls(): ReactNode {
-  const { controls, error } = useList(), view = useView();
+  const { controls, error } = useList(), view = useView(), plugin = useListPlugin();
   if (error !== null) return <div role="status" data-plugin-list-error="" title={error} style={{ fontSize: 12, padding: "4px 8px", color: "var(--muted-foreground)" }}>⚠ Plugin failed, this is T3 Code's own list</div>;
-  if (controls.length === 0) return null;
+  const settings = plugin?.places.settings;
+  if (controls.length === 0 && !settings) return null;
   return (
     <div data-plugin-controls="" style={{ display: "flex", gap: 4, padding: "2px 4px 4px" }}>
       {controls.map((control) => (
@@ -138,6 +183,7 @@ export function ListControls(): ReactNode {
           {Object.entries(control.options).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       ))}
+      {plugin && settings ? <SettingsButton key={plugin.id} plugin={plugin} file={settings} /> : null}
     </div>
   );
 }

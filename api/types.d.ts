@@ -47,6 +47,7 @@ export interface ListPlugin {
   /**
    * Gets T3 Code's own list and returns what should differ. A thread that isn't in the answer stays as it is.
    * In `html`, data-toggle="name" on an element flips view[name]; it stays flipped after a restart.
+   * data-t3="title", "harness", "device" or "time" marks the place where T3 Code draws its own: see docs/plugins.md.
    */
   list(threads: ThreadInfo[], view: Record<string, unknown>): ListItem[];
 }
