@@ -12,6 +12,9 @@ import type { MarkdownCodeBlock } from "~/components/chat/MarkdownCodeBlock";
 import type { SidebarChromeFooter } from "~/components/sidebar/SidebarChrome";
 import type { SidebarThreadHeader } from "~/components/sidebar/SidebarThreadHeader";
 import type { RelativeTimeLabel, SidebarProviderStack, SidebarThreadRow } from "~/components/sidebar/SidebarThreadRow";
+import type { RightPanelSurfaceContent } from "~/components/chat/RightPanelSurfaceContent";
+import type { PanelTabCloseButton } from "~/components/ui/panel-tab-close-button";
+import type { RightPanelSurface, ThreadRightPanelState, useRightPanelStore } from "~/rightPanelStore";
 import type { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
 import type { useDelegatedUnderParent } from "~/state/entities";
 import type { SECTIONS } from "./shared/protocol.ts";
@@ -26,6 +29,15 @@ holds<Gives<ComponentProps<typeof AppRoot>, { router: { navigate: (...args: neve
 
 // @point layout
 holds<Gives<ComponentProps<typeof AppSidebarLayout>, { children: ReactNode }>>();
+
+// @point tab tabicon
+// Our tab is one of T3 Code's kind with a title, and its list is ours to change and to save without us.
+export const surface: RightPanelSurface = { id: "workflow-run:plugin:x", kind: "workflow-run", environmentId: "", runId: "", title: "" };
+holds<Gives<ComponentProps<typeof RightPanelSurfaceContent>, { surface: RightPanelSurface | null; threadRef: ScopedThreadRef }>>();
+holds<Gives<ComponentProps<typeof PanelTabCloseButton>, { children: ReactNode }>>();
+holds<Gives<ReturnType<typeof useRightPanelStore.getState>, { byThreadKey: Record<string, ThreadRightPanelState>; closeRevisionByThreadKey: Record<string, number>; markUserAction: (ref: ScopedThreadRef) => number }>>();
+// A part of a panel's state nobody here knows might have to be given back, too.
+holds<Same<keyof ThreadRightPanelState, "isOpen" | "activeSurfaceId" | "surfaces" | "dismissedDeviceSurfaceIds" | "maximized" | "proactiveDiffTurnId" | "proactiveSubagentsKey" | "proactivePullRequestsKey">>();
 
 // @point entries
 export type Footer = ComponentProps<typeof SidebarChromeFooter>;

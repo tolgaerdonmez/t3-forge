@@ -7,16 +7,32 @@ import type { MarkdownCodeBlock } from "~/components/chat/MarkdownCodeBlock";
 import type { SidebarChromeFooter } from "~/components/sidebar/SidebarChrome";
 import type { SidebarThreadHeader } from "~/components/sidebar/SidebarThreadHeader";
 import type { SidebarThreadRow } from "~/components/sidebar/SidebarThreadRow";
+import type { RightPanelSurfaceContent } from "~/components/chat/RightPanelSurfaceContent";
+import type { PanelTabCloseButton } from "~/components/ui/panel-tab-close-button";
 import { ListControls, ListPlugin, PluginRow } from "./list/List.tsx";
-import { Boundary, Card, Entries, Lines, Page, Panel, Services } from "./places.tsx";
+import { Boundary, Card, Entries, Lines, Page, Services } from "./places.tsx";
+import { pluginOf } from "./tabs.ts";
+import { Modal, SideThread, TabContent, TabFrames, TabIcon } from "./windows.tsx";
 
 const safe = (node: ReactNode) => <Boundary>{node}</Boundary>;
 
 export const root = (T3: typeof AppRoot, props: ComponentProps<typeof AppRoot>) => <><T3 {...props} />{safe(<Services router={props.router} />)}{safe(<ListPlugin />)}</>;
 
-export const layout = (T3: typeof AppSidebarLayout, props: ComponentProps<typeof AppSidebarLayout>) => <T3 {...props}><Page>{props.children}</Page>{safe(<Panel />)}</T3>;
+export const layout = (T3: typeof AppSidebarLayout, props: ComponentProps<typeof AppSidebarLayout>) => <T3 {...props}><Page>{props.children}</Page>{safe(<TabFrames />)}{safe(<Modal />)}</T3>;
 
 export const entries = (T3: typeof SidebarChromeFooter, props: ComponentProps<typeof SidebarChromeFooter>) => <>{safe(<Entries />)}<T3 {...props} /></>;
+
+export const tab = (T3: typeof RightPanelSurfaceContent, props: ComponentProps<typeof RightPanelSurfaceContent>) => {
+  const id = pluginOf(props.surface?.id);
+  if (props.surface?.kind === "thread") return <SideThread value={{ environmentId: props.threadRef.environmentId, threadId: props.surface.threadId }}><T3 {...props} /></SideThread>;
+  return id === null ? <T3 {...props} /> : safe(<TabContent key={id} id={id} />);
+};
+
+/** T3 Code hands the tab's icon in as an element that names the tab. Where it no longer does, our tabs keep T3 Code's icon. */
+export const tabicon = (T3: typeof PanelTabCloseButton, props: ComponentProps<typeof PanelTabCloseButton>) => {
+  const [icon] = [props.children].flat() as { props?: { surface?: { id?: string } } }[], id = pluginOf(icon?.props?.surface?.id);
+  return id === null ? <T3 {...props} /> : <T3 {...props}><TabIcon id={id} /></T3>;
+};
 
 export const card = (T3: typeof MarkdownCodeBlock, props: ComponentProps<typeof MarkdownCodeBlock>) => {
   const own = <T3 {...props} />;

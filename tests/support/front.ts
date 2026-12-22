@@ -9,10 +9,10 @@ import type { Connection } from "../../shared/protocol.ts";
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".woff2": "font/woff2", ".png": "image/png", ".webmanifest": "application/manifest+json" };
 const isT3 = (url: string) => /^\/(api|ws|oauth|\.well-known|mcp)([/?]|$)/.test(url);
 
-export interface Front { readonly url: string; connect(connection: Connection | null): void; close(): Promise<void> }
+export interface Front { readonly url: string; connect(connection: Connection | null): void; /** Another built page from now on. */ show(page: string): void; close(): Promise<void> }
 
-export async function startFront(page: string, t3Port: number): Promise<Front> {
-  let connection: Connection | null = null;
+export async function startFront(first: string, t3Port: number): Promise<Front> {
+  let connection: Connection | null = null, page = first;
   const server = http.createServer((request, response) => {
     const url = request.url ?? "/";
     if (isT3(url)) {
@@ -43,6 +43,7 @@ export async function startFront(page: string, t3Port: number): Promise<Front> {
   return {
     url: `http://127.0.0.1:${(server.address() as net.AddressInfo).port}`,
     connect: (next) => { connection = next; },
+    show: (next) => { page = next; },
     close: () => { server.closeAllConnections(); return new Promise((resolve) => server.close(() => resolve())); },
   };
 }

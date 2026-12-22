@@ -1,11 +1,17 @@
 /** Where plugins appear in T3 Code, besides the thread list. */
 import { useLocation } from "@tanstack/react-router";
-import { Component, type ComponentProps, type ComponentType, type CSSProperties, type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import { AppWindow } from "lucide-react";
+import { Component, type ComponentProps, type ComponentType, type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import type { ComposerBannerStack, ComposerBannerStackItem } from "~/components/chat/ComposerBannerStack";
+import { Button } from "~/components/ui/button";
 import type { AppRouter } from "~/router";
 import type { PluginInfo } from "../shared/protocol.ts";
 import { Frame, setRouter } from "./Frame.tsx";
-import { follow, getState, isNarrow, openPlugin, update, useHub } from "./hub.ts";
+import { follow, getState, update, useHub, usePlugin } from "./hub.ts";
+import { openPlugin, togglePlugin } from "./tabs.ts";
+import { useWritingThread } from "./windows.tsx";
+import { useLanguage } from "./language.ts";
+import { wordsIn } from "./words.ts";
 
 /** A mistake of ours or of a plugin never takes T3 Code with it. */
 export class Boundary extends Component<{ children: ReactNode; fallback?: ReactNode }, { failed: boolean }> {
@@ -20,17 +26,15 @@ export function Services({ router }: { router: AppRouter }) {
   return null;
 }
 
-const usePlugin = (id: string | null) => useHub().plugins.find((plugin) => plugin.id === id) ?? null;
 const useStatus = (plugin: PluginInfo) => { const { statuses } = useHub(); return plugin.status ?? statuses[plugin.id]; };
 const BAR = "var(--workspace-topbar-height, 44px)";
 const quiet = { background: "none", border: 0, color: "var(--muted-foreground)", cursor: "pointer", font: "inherit", padding: "4px 8px", borderRadius: 6 } satisfies CSSProperties;
 
-function Bar({ plugin, onClose, onGrow }: { plugin: PluginInfo; onClose: () => void; onGrow?: (() => void) | undefined }) {
+function Bar({ plugin, onClose }: { plugin: PluginInfo; onClose: () => void }) {
   return (
     <header title={[plugin.error, plugin.rights.length > 0 ? `${plugin.title} ${plugin.version}: ${plugin.rights.join("; ")}` : ""].filter(Boolean).join("\n")} style={{ height: BAR, flexShrink: 0, display: "flex", alignItems: "center", gap: 4, padding: "0 12px", fontSize: 13, fontWeight: 500, borderBottom: "1px solid var(--border)" }}>
       <span style={{ flex: 1 }}>{plugin.error ? "⚠ " : ""}{plugin.title}</span>
-      {onGrow ? <button type="button" style={quiet} aria-label={`Open ${plugin.title} as page`} onClick={onGrow}>⤢</button> : null}
-      <button type="button" style={quiet} aria-label={`Close ${plugin.title}`} onClick={onClose}>✕</button>
+      <button type="button" style={quiet} aria-label={wordsIn(useLanguage()).close(plugin.title)} onClick={onClose}>✕</button>
     </header>
   );
 }
@@ -58,36 +62,29 @@ export function Page({ children }: { children: ReactNode }) {
   );
 }
 
-const onResize = (listener: () => void) => { window.addEventListener("resize", listener); return () => window.removeEventListener("resize", listener); };
-export function Panel() {
-  const plugin = usePlugin(useHub().panel), narrow = useSyncExternalStore(onResize, isNarrow), file = plugin?.places.panel;
-  if (!plugin || !file || narrow) return null;
-  return (
-    <aside data-plugin-panel={plugin.id} style={{ width: 380, flexShrink: 0, height: "100%", display: "flex", flexDirection: "column", borderInlineStart: "1px solid var(--border)", background: "var(--background)" }}>
-      {/* T3 Code pins its layout buttons to the window's end, in this row. */}
-      <div style={{ height: BAR, flexShrink: 0 }} />
-      <Bar plugin={plugin} onClose={() => update({ panel: null })} onGrow={plugin.places.page ? () => update({ panel: null, page: plugin.id }) : undefined} />
-      <Frame plugin={plugin} file={file} />
-    </aside>
-  );
-}
-
 function Entry({ plugin }: { plugin: PluginInfo }) {
-  const { page, panel } = useHub(), status = useStatus(plugin), isOpen = page === plugin.id || panel === plugin.id;
+  const { page, front, hasPanel } = useHub(), status = useStatus(plugin), isOpen = page === plugin.id || (page === null && hasPanel && front === plugin.id), words = wordsIn(useLanguage());
+  const { panel, page: own, modal } = plugin.places, name = words.inWindow(plugin.title);
   return (
-    <button
-      type="button" data-plugin-entry={plugin.id} title={plugin.error} aria-pressed={isOpen}
-      style={{ ...quiet, display: "flex", gap: 8, fontSize: 13, textAlign: "start", color: "var(--foreground)", background: isOpen ? "var(--accent)" : "none" }}
-      onClick={(event) => openPlugin(plugin.id, event.metaKey || event.ctrlKey ? "page" : "panel")}
-    >
-      <span aria-hidden>{plugin.error ? "⚠" : plugin.icon}</span>
-      <span style={{ flex: 1 }}>{plugin.title}</span>
-      {status?.count ? <span style={{ fontVariantNumeric: "tabular-nums", color: "var(--muted-foreground)" }}>{status.count}</span> : null}
-    </button>
+    <div style={{ position: "relative" }}>
+      <button
+        type="button" data-plugin-entry={plugin.id} title={plugin.error} aria-pressed={isOpen}
+        style={{ ...quiet, width: "100%", display: "flex", gap: 8, fontSize: 13, textAlign: "start", color: "var(--foreground)", background: isOpen ? "var(--accent)" : "none" }}
+        onClick={(event) => togglePlugin(plugin.id, event.metaKey || event.ctrlKey ? "page" : "panel")}
+      >
+        <span aria-hidden>{plugin.error ? "⚠" : plugin.icon}</span>
+        <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", paddingInlineEnd: 28 }}>{plugin.title}</span>
+        <span style={{ minWidth: 14, textAlign: "end", fontVariantNumeric: "tabular-nums", color: "var(--muted-foreground)" }}>{status?.count}</span>
+      </button>
+      {panel ?? own ?? modal ? (
+        // Beside the entry, not in it: a button in a button reaches nobody without a mouse.
+        <Button size="icon-xs" variant="ghost-muted" aria-label={name} title={name} style={{ position: "absolute", insetInlineEnd: 30, top: "50%", translate: "0 -50%" }} onClick={() => openPlugin(plugin.id, "modal", null)}><AppWindow /></Button>
+      ) : null}
+    </div>
   );
 }
 export function Entries() {
-  const shown = useHub().plugins.filter((plugin) => plugin.places.panel ?? plugin.places.page ?? plugin.error);
+  const shown = useHub().plugins.filter((plugin) => plugin.places.panel ?? plugin.places.page ?? plugin.places.modal ?? plugin.error);
   if (shown.length === 0) return null;
   return <nav aria-label="Plugins" style={{ padding: "4px 8px", display: "flex", flexDirection: "column", gap: 1 }}>{shown.map((plugin) => <Entry key={plugin.id} plugin={plugin} />)}</nav>;
 }
@@ -104,13 +101,15 @@ export function Card({ code, own }: { code: string; own: ReactNode }) {
 type StripProps = ComponentProps<typeof ComposerBannerStack>;
 /** A line above the writing box per plugin that has something to say. T3 Code draws it like its own notices. */
 export function Lines({ T3, props }: { T3: ComponentType<StripProps>; props: StripProps }) {
-  const { plugins, statuses } = useHub();
+  const { plugins, statuses } = useHub(), words = wordsIn(useLanguage()), thread = useWritingThread();
   const ours = plugins.flatMap((plugin): ComposerBannerStackItem[] => {
     const status = plugin.status ?? statuses[plugin.id];
-    if (!status?.line) return [];
+    // A thread with a line of its own shows that one, also when it is empty.
+    const own = thread && status?.threads?.[thread.threadId] ? status.threads[thread.threadId] : undefined, said = own ?? status;
+    if (!said?.line) return [];
     return [{
-      id: `plugin:${plugin.id}`, variant: "info", icon: <span aria-hidden>{plugin.icon}</span>, title: <span data-plugin-line={plugin.id}>{status.line}</span>,
-      actions: <button type="button" style={{ ...quiet, color: "var(--foreground)" }} onClick={() => openPlugin(plugin.id, "panel")}>{status.action ?? "Open"}</button>,
+      id: `plugin:${plugin.id}`, variant: "info", icon: <span aria-hidden>{plugin.icon}</span>, title: <span data-plugin-line={plugin.id}>{said.line}</span>,
+      actions: <button type="button" style={{ ...quiet, color: "var(--foreground)" }} onClick={() => openPlugin(plugin.id, "panel", own ? thread : null)}>{said.action ?? words.open}</button>,
     }];
   });
   return ours.length === 0 ? <T3 {...props} /> : <T3 {...props} items={[...props.items, ...ours]} />;

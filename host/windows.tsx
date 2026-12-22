@@ -1,0 +1,117 @@
+/** What a plugin's tab in the right panel shows, and the window in the middle. */
+import { useParams } from "@tanstack/react-router";
+import { createContext, use, useLayoutEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { Dialog, DialogPopup } from "~/components/ui/dialog";
+import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
+import { useOwnerWindow } from "~/lib/ownerWindow";
+import { useThreadPopout, useThreadPopoutStore } from "~/threadPopoutStore";
+import { resolveThreadRouteTarget } from "~/threadRoutes";
+import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { PluginInfo } from "../shared/protocol.ts";
+import { focusPage, Frame } from "./Frame.tsx";
+import { update, useHub, usePlugin } from "./hub.ts";
+import { type OpenTab, placeTabs } from "./tabs.ts";
+import { useLanguage } from "./language.ts";
+import { wordsIn } from "./words.ts";
+
+function useRouteThread(): ScopedThreadRef | null {
+  const target = resolveThreadRouteTarget(useParams({ strict: false }));
+  const draft = useComposerDraftStore((store) => (target?.kind === "draft" ? store.getDraftSession(target.draftId as DraftId) : null));
+  return target?.kind === "server" ? target.threadRef : draft ? { environmentId: draft.environmentId, threadId: draft.threadId } : null;
+}
+/** The thread whose right panel this window shows. One in a window of its own takes its panel along. */
+function usePanelThread(): ScopedThreadRef | null {
+  const ref = useRouteThread();
+  return useThreadPopout(ref) ? null : ref;
+}
+/** A thread that stands in the right panel, beside the open one. */
+export const SideThread = createContext<ScopedThreadRef | null>(null);
+/** The thread a writing box belongs to. */
+export function useWritingThread(): ScopedThreadRef | null {
+  const route = useRouteThread(), side = use(SideThread), view = useOwnerWindow();
+  const apart = useThreadPopoutStore((store) => store.popouts.find((popout) => popout.window === view)?.threadRef);
+  return side ?? apart ?? route;
+}
+
+/*
+ * A tab's page stays the same page while the reader looks at another tab or thread: scrolled, typed and opened things stay.
+ * So each has a box of its own that moves into the panel and out of it. moveBefore keeps a frame running; without it the page starts over.
+ */
+const boxes = new Map<string, HTMLElement>(), slots = new Map<string, HTMLElement>();
+let parking: HTMLElement | null = null;
+function settle(id: string) {
+  const box = boxes.get(id), target = slots.get(id) ?? parking;
+  if (!box || !target || box.parentNode === target) return;
+  const move = (target as { moveBefore?: (node: Node, before: null) => void }).moveBefore;
+  if (move && box.isConnected && target.isConnected) move.call(target, box, null); else target.append(box);
+}
+
+function TabFrame({ plugin, file }: { plugin: PluginInfo; file: string }) {
+  const [box] = useState(() => Object.assign(document.createElement("div"), { style: "height: 100%" }));
+  useLayoutEffect(() => {
+    boxes.set(plugin.id, box);
+    settle(plugin.id);
+    return () => { boxes.delete(plugin.id); box.remove(); };
+  }, [plugin.id, box]);
+  return createPortal(<Frame plugin={plugin} file={file} />, box);
+}
+export function TabFrames() {
+  const { plugins, tabs, front } = useHub(), ref = usePanelThread();
+  const open = tabs.flatMap((id) => { const plugin = plugins.find((one) => one.id === id); return plugin?.places.panel ? [{ plugin, file: plugin.places.panel }] : []; });
+  const names = JSON.stringify(open.map(({ plugin: { id, title } }) => ({ id, title })));
+  // Before the thread is painted, so its panel doesn't open a moment later.
+  useLayoutEffect(() => placeTabs(ref, JSON.parse(names) as OpenTab[]), [ref?.environmentId, ref?.threadId, names, front]);
+  return <div ref={(element) => { parking = element; }} hidden>{open.map(({ plugin, file }) => <TabFrame key={plugin.id} plugin={plugin} file={file} />)}</div>;
+}
+export function TabContent({ id }: { id: string }) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (!slot) return;
+    slots.set(id, slot);
+    settle(id);
+    // This runs before T3 Code takes the panel off the page, so the box leaves in time.
+    return () => { if (slots.get(id) === slot) { slots.delete(id); settle(id); } };
+  }, [id, slot]);
+  return <div ref={setSlot} data-plugin-panel={id} style={{ flex: 1, minHeight: 0, background: "var(--background)" }} />;
+}
+export function TabIcon({ id }: { id: string }) {
+  const plugin = usePlugin(id);
+  return <span aria-hidden title={plugin?.error} style={{ fontSize: 11, lineHeight: 1 }}>{plugin?.error ? "⚠" : plugin?.icon}</span>;
+}
+
+// T3 Code's dialog holds the focus among what it can see, and doesn't see into a plugin's page. So whatever leaves goes back in.
+document.addEventListener("focusin", ({ target }) => {
+  if (!modalOpen || !(target instanceof Element)) return;
+  const modal = document.querySelector("[data-plugin-modal]");
+  if (!modal || (modal.contains(target) && !target.hasAttribute("data-base-ui-focus-guard"))) return;
+  // Backwards out of the page comes the last thing beside it, forwards the page's first.
+  const isBefore = ((modal.querySelector("iframe")?.compareDocumentPosition(target) ?? 0) & Node.DOCUMENT_POSITION_PRECEDING) !== 0;
+  if (isBefore) [...modal.querySelectorAll("button")].at(-1)?.focus(); else focusPage(modal);
+}, true);
+// T3 Code's shortcuts sleep behind the window. This stands before its own listeners, which come with its page.
+const ITS_OWN = ["Tab", "Escape", "Enter", " "];
+let modalOpen = false;
+window.addEventListener("keydown", (event) => { if (modalOpen && !ITS_OWN.includes(event.key)) event.stopImmediatePropagation(); }, true);
+
+export function Modal() {
+  const plugin = usePlugin(useHub().modal), file = plugin?.places.modal ?? plugin?.places.page ?? plugin?.places.panel, words = wordsIn(useLanguage());
+  const isOpen = plugin !== null && file !== undefined, close = () => update({ modal: null });
+  useLayoutEffect(() => { modalOpen = isOpen; return () => { modalOpen = false; }; }, [isOpen]);
+  // The window fades out with what it showed.
+  const [last, setLast] = useState(plugin?.id);
+  if (plugin && last !== plugin.id) setLast(plugin.id);
+  return (
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) close(); }}>
+      <DialogPopup aria-label={plugin?.title} data-plugin-modal={last} style={{ maxWidth: "min(1400px, 94vw)", height: "min(940px, 90dvh)", overflow: "hidden" }} closeButtonSize="icon-sm">
+        {plugin && file ? (
+          <>
+            {/* A page that isn't made for this place doesn't know of the button in the corner. */}
+            {plugin.places.modal ? null : <header title={plugin.error} style={{ height: 44, flexShrink: 0, display: "flex", alignItems: "center", padding: "0 16px", fontSize: 13, fontWeight: 500 }}>{plugin.error ? "⚠ " : ""}{plugin.title}</header>}
+            <div style={{ flex: 1, minHeight: 0 }}><Frame plugin={plugin} file={file} onEscape={close} /></div>
+          </>
+        ) : <p>{words.gone}</p>}
+      </DialogPopup>
+    </Dialog>
+  );
+}

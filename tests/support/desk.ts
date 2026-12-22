@@ -84,7 +84,7 @@ export class T3Page {
   stillHere = () => this.page.evaluate(() => (window as any).stillHere === true);
   isOpen = (thread: ThreadName) => decodeURIComponent(this.page.url()).endsWith(world().threads[thread]);
   entry = (id: string) => this.page.locator(`[data-plugin-entry="${id}"]`);
-  frame = (place: "card" | "panel" | "page", id: string): FrameLocator => this.page.frameLocator(`[data-plugin-${place}="${id}"] iframe`).frameLocator("iframe");
+  frame = (place: "card" | "panel" | "page" | "modal", id: string): FrameLocator => this.page.frameLocator(`[data-plugin-${place}="${id}"] iframe`).frameLocator("iframe");
   row = (thread: ThreadName) => this.page.locator(`li[data-thread-item$="${world().threads[thread]}"]`);
   /** The order of the threads in the sidebar, by their names here. */
   async order(): Promise<string[]> {

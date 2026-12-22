@@ -9,6 +9,10 @@ function start(base) {
   const watchers = new Set();
   /** @type {any} */
   let context = null;
+  /** @type {Set<(opened: any) => void>} */
+  const openers = new Set();
+  let timesOpened = 0;
+  const opened = () => ({ thread: context.opened.thread });
   // The page around this one belongs to the hub; T3 Code is above it.
   const host = parent.parent;
   let calls = 0;
@@ -23,14 +27,30 @@ function start(base) {
       for (const [name, value] of Object.entries(context.theme.variables)) root.style.setProperty(name, value);
       root.style.colorScheme = context.theme.appearance;
       for (const watch of watchers) watch(context);
+      if (context.opened && context.opened.count !== timesOpened) { timesOpened = context.opened.count; for (const watch of openers) watch(opened()); }
       if (data.draft) keepDraft(data.draft);
+      // The window in the middle takes the keys as soon as it is there.
+      if (data.focus) takeKeys();
     }
+    if (data.t3 === "focus") takeKeys();
     if (data.t3 === "result") {
       const call = waiting.get(data.id);
       waiting.delete(data.id);
       if (data.error) call?.reject(new Error(data.error)); else call?.resolve(data.value);
     }
   });
+  // Keys pressed in here never reach T3 Code. Escape closes the window in the middle, unless the page used it itself.
+  addEventListener("keydown", (event) => { if (event.key === "Escape" && !event.isComposing) setTimeout(() => { if (!event.defaultPrevented) post({ t3: "escape" }); }); });
+  /** The next Tab goes to the first thing on the page. */
+  function takeKeys() {
+    if (document.hasFocus()) return;
+    window.focus();
+    if (document.activeElement !== document.body) return;
+    const root = document.documentElement;
+    root.tabIndex = -1;
+    root.focus({ preventScroll: true });
+    root.removeAttribute("tabindex");
+  }
   /** @param {string} method @param {unknown} [input] @returns {Promise<any>} */
   const ask = (method, input) => new Promise((resolve, reject) => { waiting.set(++calls, { resolve, reject }); post({ t3: "call", id: calls, method, input }); });
 
@@ -72,6 +92,7 @@ function start(base) {
     get thread() { return context?.thread ?? null; },
     get language() { return context?.language ?? "en"; },
     onContext(watch) { watchers.add(watch); if (context) watch(context); return () => void watchers.delete(watch); },
+    onOpen(watch) { openers.add(watch); if (context?.opened) watch(opened()); return () => void openers.delete(watch); },
     async call(name, input) {
       const response = await fetch(`${base}@call/${name}`, { method: "POST", body: input === undefined ? "" : JSON.stringify(input) });
       if (!response.ok) throw new Error(await response.text());

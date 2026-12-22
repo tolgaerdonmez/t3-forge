@@ -15,8 +15,10 @@ const place = (key: string, file: string, name: string, gives: string): Point =>
 
 export const POINTS: readonly Point[] = [
   place("root", "AppRoot.tsx", "AppRoot", "everything: the host starts here"),
-  place("layout", "components/AppSidebarLayout.tsx", "AppSidebarLayout", "panels and pages"),
+  place("layout", "components/AppSidebarLayout.tsx", "AppSidebarLayout", "pages, the window in the middle, and whose tabs are open"),
   place("entries", "components/sidebar/SidebarChrome.tsx", "SidebarChromeFooter", "entries in the sidebar"),
+  place("tab", "components/chat/RightPanelSurfaceContent.tsx", "RightPanelSurfaceContent", "what a plugin's tab in the right panel shows"),
+  place("tabicon", "components/ui/panel-tab-close-button.tsx", "PanelTabCloseButton", "a plugin's own icon on its tab"),
   place("card", "components/chat/MarkdownCodeBlock.tsx", "MarkdownCodeBlock", "cards in messages"),
   place("line", "components/chat/ComposerBannerStack.tsx", "ComposerBannerStack", "the line above the writing box"),
   place("controls", "components/sidebar/SidebarThreadHeader.tsx", "SidebarThreadHeader", "the thread list's menus"),

@@ -4,8 +4,9 @@ import { useLanguage } from "./language.ts";
 import { useEffect, useRef, useState } from "react";
 import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
 import type { AppRouter } from "~/router";
-import { cleanStatus, type Context, type FromPlugin, type PluginInfo, type ThreadRef, type ToPlugin } from "../shared/protocol.ts";
-import { address, getState, openPlugin, update, useHub } from "./hub.ts";
+import { cleanStatus, type Context, type FromPlugin, OPEN_PLACES, type OpenPlace, type PluginInfo, type ThreadRef, type ToPlugin } from "../shared/protocol.ts";
+import { address, getState, update, useHub } from "./hub.ts";
+import { openPlugin } from "./tabs.ts";
 import { isThread, listedThreads } from "./threads.ts";
 
 let router: AppRouter | null = null;
@@ -18,31 +19,34 @@ const CALLS: Record<string, { readonly use?: string; readonly run: (plugin: Plug
     use: "open-thread",
     run: async (_plugin, { environmentId, threadId }: ThreadRef) => {
       if (!isThread(environmentId, threadId)) throw new Error("There is no such thread");
-      update({ page: null });
+      update({ page: null, modal: null });
       await router?.navigate({ to: "/$environmentId/$threadId", params: { environmentId: environmentId as never, threadId: threadId as never } });
     },
   },
-  open: { run: (plugin, place: "panel" | "page") => openPlugin(plugin.id, place === "page" ? "page" : "panel") },
+  open: { run: (plugin, place: OpenPlace) => openPlugin(plugin.id, OPEN_PLACES.includes(place) ? place : "panel") },
   status: { run: (plugin, status: unknown) => update({ statuses: { ...getState().statuses, [plugin.id]: cleanStatus(status) } }) },
 };
 
 /** The plugin's page stands inside a page of the hub, which keeps it from going anywhere else. */
 const pageIn = (frame: HTMLIFrameElement | null): Window | undefined => (frame?.contentWindow?.length ? frame.contentWindow[0] : undefined);
 
+/** Hands the keys to the plugin's page in there. */
+export const focusPage = (inside: Element | null) => pageIn(inside?.querySelector<HTMLIFrameElement>("[data-plugin-frame]") ?? null)?.postMessage({ t3: "focus" } satisfies ToPlugin, "*");
+
 /** What was typed into a plugin's page outlives an edit of that page. */
 const drafts = new Map<string, unknown>();
 const CARD_LIMIT = 2000;
 
-export function Frame({ plugin, file, input = null, fit = false }: { plugin: PluginInfo; file: string; input?: unknown; fit?: boolean }) {
-  const { revision } = useHub(), theme = useHtmlRenderTheme(), pathname = useLocation({ select: (location) => location.pathname });
+export function Frame({ plugin, file, input = null, fit = false, onEscape }: { plugin: PluginInfo; file: string; input?: unknown; fit?: boolean; onEscape?: () => void }) {
+  const { revision, opened } = useHub(), theme = useHtmlRenderTheme(), pathname = useLocation({ select: (location) => location.pathname });
   const frame = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(120);
   const [, environmentId, threadId] = /^\/([^/]+)\/([^/]+)$/.exec(pathname) ?? [];
   const isOpen = environmentId !== undefined && threadId !== undefined && !["settings", "draft"].includes(environmentId);
-  const context: Context = { theme, input, thread: isOpen ? { environmentId, threadId: decodeURIComponent(threadId) } : null, language: useLanguage() };
-  const latest = useRef({ plugin, context });
+  const context: Context = { theme, input, thread: isOpen ? { environmentId, threadId: decodeURIComponent(threadId) } : null, opened: fit ? null : (opened[plugin.id] ?? null), language: useLanguage() };
+  const latest = useRef({ plugin, context, onEscape });
   useEffect(() => {
-    latest.current = { plugin, context };
+    latest.current = { plugin, context, onEscape };
     pageIn(frame.current)?.postMessage({ t3: "context", value: context } satisfies ToPlugin, "*");
   });
   const draftKey = JSON.stringify([plugin.id, file, input]);
@@ -51,7 +55,8 @@ export function Frame({ plugin, file, input = null, fit = false }: { plugin: Plu
       const source = pageIn(frame.current);
       if (!source || event.source !== source || typeof event.data !== "object" || event.data === null) return;
       const message = event.data, answer = (reply: ToPlugin) => source.postMessage(reply, "*");
-      if (message.t3 === "ready") answer({ t3: "context", value: latest.current.context, draft: drafts.get(draftKey) });
+      if (message.t3 === "ready") answer({ t3: "context", value: latest.current.context, draft: drafts.get(draftKey), focus: latest.current.onEscape !== undefined });
+      if (message.t3 === "escape") latest.current.onEscape?.();
       if (message.t3 === "draft") drafts.set(draftKey, message.value);
       if (message.t3 === "height" && fit) setHeight(Math.min(CARD_LIMIT, Math.max(40, Number(message.value) || 0)));
       if (message.t3 !== "call") return;
