@@ -1,0 +1,4 @@
+body { display: grid; gap: 10px; }
+section { border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+section div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+[aria-pressed="true"] { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, transparent); }

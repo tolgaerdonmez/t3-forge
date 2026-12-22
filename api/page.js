@@ -1,0 +1,98 @@
+// @ts-check
+/// <reference path="./types.d.ts" />
+// What a plugin's page gets as `t3`. The page runs in a sandboxed frame: this file is its only way out.
+(() => {
+  const base = new URL(".", /** @type {HTMLScriptElement} */ (document.currentScript).src).href;
+  /** @type {Map<number, { resolve: (value: any) => void, reject: (error: Error) => void }>} */
+  const waiting = new Map();
+  /** @type {Set<(context: any) => void>} */
+  const watchers = new Set();
+  /** @type {any} */
+  let context = null;
+  let calls = 0;
+  /** @param {import("../shared/protocol.ts").FromPlugin} message */
+  const post = (message) => parent.postMessage(message, "*");
+
+  addEventListener("message", ({ data, source }) => {
+    if (source !== parent || typeof data !== "object" || data === null) return;
+    if (data.t3 === "context") {
+      context = data.value;
+      const root = document.documentElement;
+      for (const [name, value] of Object.entries(context.theme.variables)) root.style.setProperty(name, value);
+      root.style.colorScheme = context.theme.appearance;
+      for (const watch of watchers) watch(context);
+      if (data.draft) keepDraft(data.draft);
+    }
+    if (data.t3 === "result") {
+      const call = waiting.get(data.id);
+      waiting.delete(data.id);
+      if (data.error) call?.reject(new Error(data.error)); else call?.resolve(data.value);
+    }
+  });
+  /** @param {string} method @param {unknown} [input] @returns {Promise<any>} */
+  const ask = (method, input) => new Promise((resolve, reject) => { waiting.set(++calls, { resolve, reject }); post({ t3: "call", id: calls, method, input }); });
+
+  // Text typed into fields with an id or a name outlives an edit of the page.
+  const fields = () => /** @type {HTMLInputElement[]} */ ([...document.querySelectorAll("input[id],input[name],textarea[id],textarea[name]")]).filter((field) => !["password", "checkbox", "radio", "file", "hidden"].includes(field.type));
+  /** @param {HTMLInputElement} field */
+  const nameOf = (field) => field.id || field.name;
+  addEventListener("input", () => post({ t3: "draft", value: { text: Object.fromEntries(fields().filter((field) => field.value).map((field) => [nameOf(field), field.value])), focus: document.activeElement?.id ?? "" } }));
+  /** @param {{ text: Record<string, string>, focus: string }} draft */
+  function keepDraft(draft) {
+    const restore = () => {
+      for (const field of fields()) {
+        const text = draft.text[nameOf(field)];
+        if (text === undefined) continue;
+        delete draft.text[nameOf(field)];
+        field.value = text;
+        if (draft.focus && draft.focus === field.id) field.focus();
+      }
+    };
+    restore();
+    new MutationObserver(restore).observe(document.documentElement, { childList: true, subtree: true });
+  }
+
+  /** @type {EventSource | null} */
+  let events = null;
+  /** @type {Map<string, Set<(value: any) => void>>} */
+  const topics = new Map();
+  /** @type {Map<string, unknown>} */
+  const last = new Map();
+  window.t3 = {
+    api: 1,
+    get input() { return context?.input ?? null; },
+    get thread() { return context?.thread ?? null; },
+    onContext(watch) { watchers.add(watch); if (context) watch(context); return () => void watchers.delete(watch); },
+    async call(name, input) {
+      const response = await fetch(`${base}@call/${name}`, { method: "POST", body: input === undefined ? "" : JSON.stringify(input) });
+      if (!response.ok) throw new Error(await response.text());
+      return response.json();
+    },
+    on(topic, watch) {
+      const set = topics.get(topic) ?? new Set();
+      topics.set(topic, set.add(watch));
+      if (last.has(topic)) watch(last.get(topic));
+      if (!events) {
+        events = new EventSource(`${base}@events`);
+        events.addEventListener("topic", (event) => {
+          const { topic, value } = JSON.parse(event.data);
+          last.set(topic, value);
+          for (const watch of topics.get(topic) ?? []) watch(value);
+        });
+      }
+      return () => void set.delete(watch);
+    },
+    threads: { list: () => ask("threads.list"), open: (thread) => ask("threads.open", thread) },
+    open: (place) => ask("open", place),
+    status: (status) => ask("status", status),
+  };
+
+  // Whoever writes the plugin sees these in its log and beside its name.
+  const failed = (/** @type {unknown} */ message) => void fetch(`${base}@error`, { method: "POST", body: JSON.stringify({ message: String(message) }) }).catch(() => {});
+  addEventListener("error", (event) => failed(event.message ? `${event.message} (${(event.filename ?? "").replace(base, "")}:${event.lineno})` : `Could not load ${/** @type {any} */ (event.target)?.src ?? /** @type {any} */ (event.target)?.href ?? "a file"}`.replace(base, "")), true);
+  addEventListener("unhandledrejection", (event) => failed(event.reason?.message ?? event.reason));
+  addEventListener("securitypolicyviolation", (event) => failed(`Not allowed: ${event.effectiveDirective.replace("-src", "")} from ${event.blockedURI || "this page"}. Hosts belong in "uses" as network:<host>`));
+
+  new ResizeObserver(() => post({ t3: "height", value: document.body?.scrollHeight ?? 0 })).observe(document.documentElement);
+  post({ t3: "ready" });
+})();

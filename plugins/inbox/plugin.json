@@ -1,0 +1,8 @@
+{
+  "api": 1,
+  "title": "Questions",
+  "icon": "◆",
+  "version": "1.0.0",
+  "places": { "card": "card.html", "panel": "inbox.html", "page": "inbox.html" },
+  "server": "server.js"
+}

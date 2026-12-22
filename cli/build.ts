@@ -1,0 +1,91 @@
+/** Builds T3 Code's page with the host inside, and checks beforehand that both still fit. */
+import fs from "node:fs";
+import path from "node:path";
+import { NAME } from "../shared/brand.ts";
+import { POINTS } from "../seams/points.ts";
+import { Failed, ROOT, run } from "./run.ts";
+
+/** Our folder inside the checkout while something works on it. T3 Code's own files stay as they are. Each work has its own, so they can run side by side. */
+async function withHost<T>(checkout: string, name: string, work: (host: string) => Promise<T>): Promise<T> {
+  const folder = path.join(checkout, "apps/web/src", name);
+  fs.rmSync(folder, { recursive: true, force: true });
+  for (const part of ["host", "shared"]) fs.cpSync(path.join(ROOT, part), path.join(folder, part), { recursive: true });
+  try { return await work(folder); } finally { fs.rmSync(folder, { recursive: true, force: true }); }
+}
+
+/** An attach point no longer fits. Says which, so an update can show what T3 Code changed there. */
+export class Drift extends Failed {
+  readonly points: readonly string[];
+  constructor(message: string, points: readonly string[]) { super(message); this.points = points; }
+}
+
+/** Types only, no build: does T3 Code still have everything the host uses, in the same shape? */
+export async function checkContract(checkout: string): Promise<void> {
+  const name = `${NAME}-types`;
+  await withHost(checkout, name, async (folder) => {
+    fs.copyFileSync(path.join(ROOT, "tests/contract.ts"), path.join(folder, "contract.ts"));
+    const web = path.join(checkout, "apps/web"), config = path.join(web, `.${NAME}.tsconfig.json`);
+    fs.writeFileSync(config, JSON.stringify({ extends: "./tsconfig.json", include: ["src/vite-env.d.ts", `src/${name}/**/*`] }));
+    try {
+      const { output } = await run(path.join(checkout, "node_modules/.bin/effect-tsgo"), ["tsc", "-p", config, "--noEmit", "--pretty", "false"], { cwd: web, allowFail: true });
+      const lines = output.split("\n"), ours = [] as string[];
+      let inOurs = false;
+      for (const line of lines) {
+        // Lines that start with a space go on with the error above them.
+        if (!line.startsWith(" ")) inOurs = line.startsWith(`src/${name}/`);
+        if (inOurs) { if (line.startsWith(" ")) ours[ours.length - 1] += `\n${line}`; else ours.push(line); }
+      }
+      if (ours.length > 0) throw new Drift(`${ours.length} places where T3 Code no longer fits:\n${ours.join("\n").replaceAll(`src/${name}/`, "")}`, pointsIn(ours.join("\n")));
+      if (!/error TS|^\s*$/.test(output)) throw new Failed(`The type check itself failed:\n${output.slice(-2000)}`);
+    } finally { fs.rmSync(config, { force: true }); }
+  });
+}
+/** The sections of tests/contract.ts carry the names of attach points. */
+function pointsIn(errors: string): string[] {
+  const contract = fs.readFileSync(path.join(ROOT, "tests/contract.ts"), "utf8").split("\n"), found = new Set<string>();
+  for (const [, line] of errors.matchAll(/contract\.ts\((\d+),/g))
+    for (let at = Number(line) - 1; at >= 0; at--) {
+      const key = /^\/\/ @point ([\w ]+)/.exec(contract[at] ?? "")?.[1];
+      if (key) { for (const one of key.trim().split(" ")) found.add(one); break; }
+    }
+  return POINTS.map((point) => point.key).filter((key) => found.has(key));
+}
+
+/** `plain`: T3 Code's page without the host, to compare with. */
+export async function build(checkout: string, out: string, { plain = false } = {}): Promise<void> {
+  const web = path.join(checkout, "apps/web"), target = path.resolve(out), fresh = `${target}.building`;
+  fs.rmSync(fresh, { recursive: true, force: true });
+  const vite = (...args: string[]) => run(path.join(web, "node_modules/.bin/vp"), ["build", "--outDir", fresh, "--emptyOutDir", ...args], { cwd: web, allowFail: true });
+  const work = async (folder?: string) => {
+    if (!folder) return vite();
+    const config = path.join(web, `.${NAME}.config.ts`);
+    fs.writeFileSync(config, `import upstream from "./vite.config.ts";
+import { seams } from ${JSON.stringify(path.join(ROOT, "seams/vite.ts"))};
+export default async (env) => { const base = await upstream(env); return { ...base, plugins: [seams(${JSON.stringify(checkout)}, ${JSON.stringify(path.join(folder, "host"))}), ...base.plugins] }; };
+`);
+    try { return await vite("--config", path.basename(config)); } finally { fs.rmSync(config, { force: true }); }
+  };
+  const { code, output } = await (plain ? work() : withPatches(checkout, () => withHost(checkout, NAME, work)));
+  if (code !== 0) {
+    fs.rmSync(fresh, { recursive: true, force: true });
+    const drift = output.split("\n").find((line) => line.includes("Attach point"));
+    if (drift) throw new Drift(drift.replace(/^.*?(Attach point)/, "$1").trim(), POINTS.filter((point) => drift.includes(`"${point.key}"`)).map((point) => point.key));
+    throw new Failed(`The build failed:\n${output.slice(-3000)}`);
+  }
+  fs.rmSync(target, { recursive: true, force: true });
+  fs.renameSync(fresh, target);
+}
+
+const PATCHES = path.join(ROOT, "patches");
+const patchFiles = () => fs.readdirSync(PATCHES).filter((file) => file.endsWith(".patch")).sort().map((file) => path.join(PATCHES, file));
+async function withPatches<T>(checkout: string, work: () => Promise<T>): Promise<T> {
+  const done: string[] = [];
+  try {
+    for (const file of patchFiles()) {
+      const { code, output } = await run("git", ["-C", checkout, "apply", file], { allowFail: true });
+      if (code !== 0) throw new Drift(`Patch ${path.basename(file)} no longer applies:\n${output}`, []);
+      done.push(file);
+    }
+    return await work();
+  } finally { for (const file of done.reverse()) await run("git", ["-C", checkout, "apply", "--reverse", file]); }
+}

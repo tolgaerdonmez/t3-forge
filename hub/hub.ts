@@ -1,0 +1,115 @@
+/**
+ * The hub: a small server on this computer that hands plugins to T3 Code's page.
+ * Two kinds of callers: the page, which shows the key, and a plugin's own frame, which only knows the secret path of that one plugin.
+ */
+import { timingSafeEqual } from "node:crypto";
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { networkHosts } from "../shared/manifest.ts";
+import type { Home } from "./home.ts";
+import { type HubEvent, Plugins } from "./plugins.ts";
+
+const TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json",
+  ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".woff2": "font/woff2", ".wasm": "application/wasm", ".txt": "text/plain; charset=utf-8", ".md": "text/plain; charset=utf-8",
+};
+const API_FILES: Record<string, string> = { "@page.js": "page.js", "@base.css": "base.css", "@list.html": "list.html", "@list.js": "list.js" };
+const BODY_LIMIT = 5_000_000;
+const same = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
+
+export interface Hub { readonly port: number; readonly plugins: Plugins; readonly close: () => Promise<void> }
+
+export async function startHub(home: Home, options: { port?: number } = {}): Promise<Hub> {
+  const { origins, port: wanted } = home.config(), key = home.key();
+  /** Open connections: the page's, and those of single plugins. */
+  const streams = new Set<{ response: http.ServerResponse; plugin: string | null }>();
+  const tell = (event: HubEvent) => {
+    for (const { response, plugin } of streams) {
+      if (event.kind === "topic" ? plugin === event.id : plugin === null)
+        response.write(`event: ${event.kind}\ndata: ${JSON.stringify(event.kind === "topic" ? { topic: event.topic, value: event.value } : { id: event.id })}\n\n`);
+    }
+  };
+  const plugins = new Plugins(home, tell);
+
+  const open = (response: http.ServerResponse, plugin: string | null) => {
+    response.writeHead(200, { "content-type": "text/event-stream" });
+    response.write(": open\n\n");
+    const stream = { response, plugin };
+    streams.add(stream);
+    response.on("close", () => streams.delete(stream));
+  };
+
+  const server = http.createServer((request, response) => {
+    handle(request, response).catch((error) => { if (!response.headersSent) response.writeHead(500); response.end(String(error instanceof Error ? error.message : error)); });
+  });
+  const handle = async (request: http.IncomingMessage, response: http.ServerResponse) => {
+    const end = (status: number, text = "") => void response.writeHead(status, { "content-type": "text/plain; charset=utf-8" }).end(text);
+    const json = (value: unknown) => void response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(value ?? null));
+    response.setHeader("cache-control", "no-store");
+    response.setHeader("referrer-policy", "no-referrer");
+    response.setHeader("x-content-type-options", "nosniff");
+    // Another name for this address would mean that a web page's own domain points here.
+    if (!/^(127\.0\.0\.1|localhost):\d+$/.test(request.headers.host ?? "")) return end(403, "Wrong host");
+    const url = new URL(request.url ?? "/", `http://${request.headers.host}`), origin = request.headers.origin;
+
+    const own = /^\/p\/([\w-]+)\/([a-z0-9-]+)\/(.+)$/.exec(url.pathname);
+    if (own) {
+      const [, token, id, rest] = own as unknown as [string, string, string, string];
+      if (!same(token, plugins.token(id)) || !plugins.manifest(id)) return end(404, "No such plugin");
+      // A plugin's frame has no origin of its own, which browsers write as "null".
+      response.setHeader("access-control-allow-origin", "null");
+      response.setHeader("access-control-allow-headers", "content-type");
+      if (request.method === "OPTIONS") return end(204);
+      return handlePlugin(request, response, url, id, decodeURIComponent(rest), { end, json });
+    }
+
+    if (origin !== undefined && !origins.includes(origin)) return end(403, "This page may not use the hub");
+    if (origin !== undefined) { response.setHeader("access-control-allow-origin", origin); response.setHeader("vary", "origin"); }
+    response.setHeader("access-control-allow-headers", "authorization");
+    if (request.method === "OPTIONS") return end(204);
+    const shown = request.headers.authorization?.replace(/^Bearer /, "") ?? url.searchParams.get("key") ?? "";
+    if (!same(shown, key)) return end(401, "Wrong key");
+    if (url.pathname === "/plugins") return json(plugins.list());
+    if (url.pathname === "/folders") return json(Object.fromEntries(plugins.folders()));
+    if (url.pathname === "/events") return open(response, null);
+    return end(404);
+  };
+
+  const handlePlugin = async (request: http.IncomingMessage, response: http.ServerResponse, url: URL, id: string, rest: string, { end, json }: { end: (status: number, text?: string) => void; json: (value: unknown) => void }) => {
+    if (request.method === "POST") {
+      let body = "";
+      for await (const chunk of request) { body += chunk; if (body.length > BODY_LIMIT) return end(413); }
+      const input: unknown = body === "" ? undefined : JSON.parse(body);
+      if (rest === "@error") { plugins.pageFailed(id, String((input as any)?.message ?? "").slice(0, 500)); return end(204); }
+      const call = /^@call\/([\w-]+)$/.exec(rest)?.[1];
+      if (!call) return end(404);
+      const part = plugins.server(id);
+      if (!part) return end(409, "This plugin has no server part");
+      try { return json(await part.call(call, input)); } catch (error) { return end(422, error instanceof Error ? error.message : String(error)); }
+    }
+    if (request.method !== "GET") return end(405);
+    if (rest === "@events") {
+      open(response, id);
+      for (const [topic, value] of plugins.server(id)?.topics ?? []) response.write(`event: topic\ndata: ${JSON.stringify({ topic, value })}\n\n`);
+      return;
+    }
+    const api = API_FILES[rest], file = api ? path.join(import.meta.dirname, "../api", api) : plugins.file(id, rest);
+    if (!file) return end(404, "No such file");
+    // The frame may load its own files and the hosts its manifest names, nothing else.
+    const home = `${url.origin}/p/${plugins.token(id)}/${id}/`, net = networkHosts(plugins.manifest(id)!).map((host) => `https://${host}`).join(" ");
+    response.setHeader("content-security-policy", [
+      "default-src 'none'", `script-src ${home} blob: 'unsafe-inline'`, `style-src ${home} 'unsafe-inline'`, `connect-src ${home} ${net}`, `img-src ${home} data: blob: ${net}`, `font-src ${home} data:`,
+      `media-src ${home} data: blob: ${net}`, "worker-src blob:", "frame-src 'none'", "form-action 'none'", "base-uri 'none'", "sandbox allow-scripts allow-forms",
+    ].join("; "));
+    response.writeHead(200, { "content-type": TYPES[path.extname(file)] ?? "application/octet-stream" });
+    fs.createReadStream(file).on("error", () => response.destroy()).pipe(response);
+  };
+
+  await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(options.port ?? wanted, "127.0.0.1", resolve); });
+  return {
+    port: (server.address() as { port: number }).port,
+    plugins,
+    close: async () => { plugins.stop(); for (const { response } of streams) response.end(); server.closeAllConnections(); await new Promise((done) => server.close(done)); },
+  };
+}

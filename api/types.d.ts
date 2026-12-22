@@ -1,0 +1,63 @@
+/** The plugin API, version 1. What is declared here keeps working while plugin.json says "api": 1. */
+import type { Context, ListControl, ListItem, Status, ThreadInfo, ThreadRef } from "../shared/protocol.ts";
+export type { Context, ListControl, ListItem, Status, ThreadInfo, ThreadRef };
+
+/** Talks to the plugin's own server part. */
+export interface ServerLink {
+  /** Runs a function the server part returned. */
+  call(name: string, input?: unknown): Promise<any>;
+  /** Hears a topic the server part sends. The last value arrives at once. Returns a function that stops it. */
+  on(topic: string, watch: (value: any) => void): () => void;
+}
+
+/** `t3` in a card, panel or page. Load it first: <script src="@page.js"></script> */
+export interface PageApi extends ServerLink {
+  readonly api: 1;
+  /** A card's "input" from the message; null elsewhere. */
+  readonly input: any;
+  /** The thread that is open in T3 Code, or null. */
+  readonly thread: ThreadRef | null;
+  /** Theme, input or open thread, now and after every change. T3 Code's colors are set as CSS variables before. */
+  onContext(watch: (context: Context) => void): () => void;
+  threads: {
+    /** Needs "threads" in "uses". */
+    list(): Promise<ThreadInfo[]>;
+    /** Needs "open-thread" in "uses". */
+    open(thread: ThreadRef): Promise<void>;
+  };
+  open(place: "panel" | "page"): Promise<void>;
+  /** For plugins without a server part. */
+  status(status: Status): Promise<void>;
+}
+
+/** `t3` in a list file. */
+export interface ListApi extends ServerLink {
+  readonly api: 1;
+  /** Asks list() again, after the plugin's own data changed. */
+  refresh(): void;
+}
+/** What a list file exports as default. */
+export interface ListPlugin {
+  /** Menus above the list. The user's choice comes back as view[id]. */
+  controls?: ListControl[];
+  /**
+   * Gets T3 Code's own list and returns what should differ. A thread that isn't in the answer stays as it is.
+   * In `html`, data-toggle="name" on an element flips view[name]; it stays flipped after a restart.
+   */
+  list(threads: ThreadInfo[], view: Record<string, unknown>): ListItem[];
+}
+
+/** What a server part's default function gets. It returns the functions that call() reaches. */
+export interface ServerApi {
+  /** The plugin's own folder for data. It stays when the plugin is updated. */
+  dataDir: string;
+  send(topic: string, value: unknown): void;
+  status(status: Status): void;
+  /** Runs `changed` once now and again after changes in a file or folder. */
+  watch(target: string, changed: () => void): () => void;
+}
+export type ServerPart = (t3: ServerApi) => Record<string, (input: any) => unknown> | void | Promise<Record<string, (input: any) => unknown> | void>;
+
+declare global {
+  interface Window { t3: PageApi }
+}

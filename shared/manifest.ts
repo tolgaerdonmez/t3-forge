@@ -1,0 +1,83 @@
+/** plugin.json: what a plugin is, where it appears, and what it uses. Checked by the hub, the host and the CLI alike. */
+export const API = 1;
+
+export const PLACES = {
+  card: "a card inside a message",
+  panel: "a panel beside the chat",
+  page: "a page of its own",
+  list: "the thread list in the sidebar",
+} as const;
+export type Place = keyof typeof PLACES;
+
+const USES = {
+  threads: "reads your threads' names and states",
+  "open-thread": "opens threads",
+} as const;
+
+export interface Manifest {
+  readonly api: typeof API;
+  readonly title: string;
+  readonly icon: string;
+  readonly version: string;
+  readonly places: Partial<Record<Place, string>>;
+  readonly server?: string;
+  /** Keys of USES, or "network:<host>". */
+  readonly uses: readonly string[];
+}
+
+const ID = /^[a-z0-9][a-z0-9-]{0,40}$/;
+export const isPluginId = (id: string) => ID.test(id);
+const HOST = /^network:([a-z0-9-]+\.)+[a-z]{2,}$/;
+export const networkHosts = (manifest: Pick<Manifest, "uses">) =>
+  manifest.uses.flatMap((use) => (use.startsWith("network:") ? [use.slice("network:".length)] : []));
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+/** A path inside the plugin's own folder. */
+export const isInnerPath = (value: unknown): value is string =>
+  typeof value === "string" && /^[\w@][\w@./-]*$/.test(value) && !value.split("/").some((part) => part === ".." || part === "." || part === "");
+
+export function parseManifest(raw: unknown): { manifest: Manifest } | { problems: string[] } {
+  if (!isRecord(raw)) return { problems: ["plugin.json must hold an object"] };
+  const problems: string[] = [];
+  const text = (key: string, limit: number) => {
+    const value = raw[key];
+    if (typeof value === "string" && value.trim() !== "" && value.length <= limit) return value;
+    problems.push(`"${key}" must be a text of 1 to ${limit} characters`);
+    return "";
+  };
+  if (raw.api !== API) problems.push(`"api" must be ${API}, the version of the plugin API this host speaks`);
+  const title = text("title", 40), icon = text("icon", 8), version = text("version", 40);
+
+  const places: Partial<Record<Place, string>> = {};
+  if (!isRecord(raw.places) || Object.keys(raw.places).length === 0) problems.push(`"places" must name at least one of ${Object.keys(PLACES).join(", ")}`);
+  else
+    for (const [place, file] of Object.entries(raw.places)) {
+      if (!Object.hasOwn(PLACES, place)) problems.push(`"places" has no "${place}"; it knows ${Object.keys(PLACES).join(", ")}`);
+      else if (!isInnerPath(file) || !file.endsWith(place === "list" ? ".js" : ".html"))
+        problems.push(`"places.${place}" must be a ${place === "list" ? ".js" : ".html"} file inside the plugin's folder`);
+      else places[place as Place] = file;
+    }
+  if (raw.server !== undefined && !(isInnerPath(raw.server) && /\.(js|mjs|ts|mts)$/.test(raw.server)))
+    problems.push('"server" must be a .js or .ts file inside the plugin\'s folder');
+
+  const uses = raw.uses ?? [];
+  if (!Array.isArray(uses)) problems.push('"uses" must be a list');
+  else
+    for (const use of uses)
+      if (typeof use !== "string" || !(Object.hasOwn(USES, use) || HOST.test(use)))
+        problems.push(`"uses" has no ${JSON.stringify(use)}; it knows ${Object.keys(USES).join(", ")} and network:<host>`);
+  const known = Object.keys(raw).filter((key) => !["$schema", "api", "title", "icon", "version", "places", "server", "uses"].includes(key));
+  if (known.length > 0) problems.push(`unknown: ${known.join(", ")}`);
+
+  if (problems.length > 0) return { problems };
+  return { manifest: { api: API, title, icon, version, places, uses: uses as string[], ...(raw.server === undefined ? {} : { server: raw.server as string }) } };
+}
+
+/** What a user agrees to, in words. The strongest right comes first. */
+export function describeRights(manifest: Pick<Manifest, "uses" | "places" | "server">): string[] {
+  return [
+    ...(manifest.server ? ["runs a program on this computer with all your rights"] : []),
+    ...(manifest.places.list ? ["reads and rearranges the thread list"] : []),
+    ...manifest.uses.map((use) => (Object.hasOwn(USES, use) ? USES[use as keyof typeof USES] : `talks to ${use.slice("network:".length)}`)),
+  ];
+}

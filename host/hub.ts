@@ -1,0 +1,78 @@
+/** What the page knows about plugins, kept in step with the hub. Without a hub it knows none, and T3 Code is as it was. */
+import { useSyncExternalStore } from "react";
+import { CONNECTION_FILE, storageKey } from "../shared/brand.ts";
+import type { Connection, PluginInfo, Status } from "../shared/protocol.ts";
+
+interface State {
+  readonly plugins: readonly PluginInfo[];
+  /** The plugin that covers the main area, and the one in the side panel. */
+  readonly page: string | null;
+  readonly panel: string | null;
+  /** Counts a plugin's edits, so its frames start over. */
+  readonly revision: Readonly<Record<string, number>>;
+  /** States told by a page instead of a server part. */
+  readonly statuses: Readonly<Record<string, Status>>;
+}
+
+// A key of our own: T3 Code's stored state stays exactly as its own page expects it.
+const VIEW = storageKey("view");
+const stored = <T>(key: string, fallback: T): T => {
+  try { return { ...fallback, ...(JSON.parse(localStorage.getItem(key) ?? "{}") as Partial<T>) }; } catch { return fallback; }
+};
+const saved = stored<{ page: string | null; panel: string | null }>(VIEW, { page: null, panel: null });
+let state: State = { plugins: [], page: saved.page, panel: saved.panel, revision: {}, statuses: {} };
+
+const listeners = new Set<() => void>();
+const subscribe = (listener: () => void) => { listeners.add(listener); return () => void listeners.delete(listener); };
+export const getState = () => state;
+export const useHub = () => useSyncExternalStore(subscribe, getState);
+export function update(patch: Partial<State>) {
+  state = { ...state, ...patch };
+  if ("page" in patch || "panel" in patch) localStorage.setItem(VIEW, JSON.stringify({ page: state.page, panel: state.panel }));
+  for (const listener of listeners) listener();
+}
+
+/** Below this width a panel would leave no room for the chat, so it opens as a page. */
+export const isNarrow = () => window.innerWidth < 900;
+export function openPlugin(id: string, place: "panel" | "page") {
+  const places = state.plugins.find((plugin) => plugin.id === id)?.places;
+  if (!places) return;
+  const page = places.page !== undefined && (place === "page" || places.panel === undefined || isNarrow());
+  update(page ? { page: id } : { panel: places.panel === undefined ? null : id });
+}
+
+let connection: Connection | null = null;
+/**
+ * Browsers give frames of another site a process of their own. A page on 127.0.0.1 would share its site
+ * with the hub, so it asks for the hub under its other name.
+ */
+const hubAddress = (hub: string) => (location.hostname === "127.0.0.1" ? hub.replace("//127.0.0.1:", "//localhost:") : hub);
+export const address = (plugin: PluginInfo, path: string) => `${connection?.hub ?? ""}${plugin.base}/${path}`;
+
+export function follow(): () => void {
+  let events: EventSource | undefined;
+  let stopped = false;
+  const load = async (changed?: string) => {
+    if (!connection) return;
+    try {
+      const response = await fetch(`${connection.hub}/plugins`, { headers: { authorization: `Bearer ${connection.key}` } });
+      if (!response.ok) throw new Error(await response.text());
+      const plugins = (await response.json()) as PluginInfo[];
+      update({ plugins, ...(changed === undefined ? {} : { revision: { ...state.revision, [changed]: (state.revision[changed] ?? 0) + 1 } }) });
+    } catch { update({ plugins: [] }); }
+  };
+  void (async () => {
+    const response = await fetch(`/${CONNECTION_FILE}`).catch(() => null);
+    if (!response?.ok || !response.headers.get("content-type")?.includes("json")) return;
+    const given = (await response.json()) as Connection;
+    if (stopped) return;
+    connection = { hub: hubAddress(given.hub), key: given.key };
+    events = new EventSource(`${connection.hub}/events?key=${encodeURIComponent(connection.key)}`);
+    events.onopen = () => void load();
+    events.onerror = () => { if (state.plugins.length > 0) update({ plugins: [] }); };
+    const id = (event: MessageEvent<string>) => (JSON.parse(event.data) as { id: string }).id;
+    events.addEventListener("changed", (event) => void load(id(event)));
+    events.addEventListener("status", () => void load());
+  })();
+  return () => { stopped = true; events?.close(); };
+}

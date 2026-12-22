@@ -1,0 +1,26 @@
+/** The whole contact surface with T3 Code: what is wrapped while building, and nothing else. */
+export interface Point {
+  readonly key: string;
+  /** From T3 Code's root. */
+  readonly file: string;
+  /** The exported component, hook or function. */
+  readonly name: string;
+  /** The wrapper, from host/. */
+  readonly from: string;
+  readonly wrapper: string;
+  /** What is lost without it, for the report after a failed update. */
+  readonly gives: string;
+}
+const place = (key: string, file: string, name: string, gives: string): Point => ({ key, file: `apps/web/src/${file}`, name, from: "seams.tsx", wrapper: key, gives });
+
+export const POINTS: readonly Point[] = [
+  place("root", "AppRoot.tsx", "AppRoot", "everything: the host starts here"),
+  place("layout", "components/AppSidebarLayout.tsx", "AppSidebarLayout", "panels and pages"),
+  place("entries", "components/sidebar/SidebarChrome.tsx", "SidebarChromeFooter", "entries in the sidebar"),
+  place("card", "components/chat/MarkdownCodeBlock.tsx", "MarkdownCodeBlock", "cards in messages"),
+  place("line", "components/chat/ComposerBannerStack.tsx", "ComposerBannerStack", "the line above the writing box"),
+  place("controls", "components/sidebar/SidebarThreadHeader.tsx", "SidebarThreadHeader", "the thread list's menus"),
+  place("row", "components/sidebar/SidebarThreadRow.tsx", "SidebarThreadRow", "redrawn threads"),
+  { key: "list", file: "packages/client-runtime/src/state/threadList.ts", name: "partitionThreadList", from: "list/state.ts", wrapper: "list", gives: "order, groups and filters of the thread list" },
+  { key: "signal", file: "apps/web/src/state/entities.ts", name: "useDelegatedUnderParent", from: "list/state.ts", wrapper: "useSignal", gives: "changes of the thread list while it is open" },
+];

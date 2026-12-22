@@ -1,0 +1,183 @@
+/** Every plugin the hub knows: read from its folder, followed while it changes, and refused with a reason when it can't be trusted. */
+import { createHmac } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { describeRights, isInnerPath, isPluginId, type Manifest, parseManifest } from "../shared/manifest.ts";
+import type { PluginInfo, Status } from "../shared/protocol.ts";
+import type { Home } from "./home.ts";
+import { checksum, readLock } from "./lock.ts";
+import { ServerPart } from "./server-part.ts";
+
+interface Plugin {
+  readonly id: string;
+  readonly folder: string;
+  readonly installed: boolean;
+  readonly manifest: Manifest | null;
+  /** Why it may not run at all. */
+  readonly refused: string | null;
+  server: ServerPart | null;
+  serverError: string | null;
+  pageError: string | null;
+  status: Status | null;
+  watcher: fs.FSWatcher | null;
+}
+export type HubEvent = { readonly kind: "changed" | "status"; readonly id: string } | { readonly kind: "topic"; readonly id: string; readonly topic: string; readonly value: unknown };
+
+const LOG_LIMIT = 200_000;
+
+export class Plugins {
+  #plugins = new Map<string, Plugin>();
+  #watchers: fs.FSWatcher[] = [];
+  #timers = new Map<string, NodeJS.Timeout>();
+  readonly #home: Home;
+  readonly #tell: (event: HubEvent) => void;
+  readonly #key: string;
+
+  constructor(home: Home, tell: (event: HubEvent) => void) {
+    this.#home = home; this.#tell = tell; this.#key = home.key();
+    for (const root of this.#roots()) {
+      if (!fs.existsSync(root)) continue;
+      this.#watchers.push(fs.watch(root, () => this.#soon("", () => this.#scan())));
+    }
+    this.#watchers.push(fs.watch(home.root, (_event, name) => { if (name === path.basename(home.lockFile)) this.#soon("", () => this.#scan(true)); }));
+    this.#scan();
+  }
+  #roots() { return [this.#home.own, ...this.#home.config().folders, this.#home.installed]; }
+
+  #soon(what: string, run: () => void) {
+    clearTimeout(this.#timers.get(what));
+    this.#timers.set(what, setTimeout(run, 60));
+  }
+
+  /** Finds new and removed folders. The first folder with a name wins, so an installed plugin can't take the place of an own one. */
+  #scan(recheckInstalled = false) {
+    const found = new Map<string, { folder: string; installed: boolean }>();
+    for (const root of this.#roots()) {
+      if (!fs.existsSync(root)) continue;
+      for (const id of fs.readdirSync(root)) {
+        const folder = path.join(root, id);
+        if (id.startsWith(".") || found.has(id) || !fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory()) continue;
+        found.set(id, { folder, installed: root === this.#home.installed });
+      }
+    }
+    for (const [id, plugin] of this.#plugins)
+      if (found.get(id)?.folder !== plugin.folder) { this.#close(plugin); this.#plugins.delete(id); this.#tell({ kind: "changed", id }); }
+    for (const [id, { folder, installed }] of found) if (!this.#plugins.has(id) || (installed && recheckInstalled)) this.#load(id, folder, installed);
+  }
+
+  #close(plugin: Plugin) { plugin.server?.stop(); plugin.watcher?.close(); }
+
+  #load(id: string, folder: string, installed: boolean) {
+    const old = this.#plugins.get(id);
+    if (old) this.#close(old);
+    const { manifest, refused } = this.#read(id, folder, installed);
+    const plugin: Plugin = { id, folder, installed, manifest, refused, server: null, serverError: null, pageError: null, status: null, watcher: null };
+    this.#plugins.set(id, plugin);
+    try { plugin.watcher = fs.watch(fs.realpathSync(folder), { recursive: true }, (_event, name) => this.#changed(plugin, String(name ?? ""))); } catch { /* gone again; the scan of its parent follows */ }
+    this.#startServer(plugin);
+    this.#tell({ kind: "changed", id });
+  }
+
+  #read(id: string, folder: string, installed: boolean): { manifest: Manifest | null; refused: string | null } {
+    const no = (refused: string) => ({ manifest: null, refused });
+    if (!isPluginId(id)) return no("The folder's name may hold only small letters, digits and dashes");
+    if (installed) {
+      const locked = readLock(this.#home.lockFile)[id];
+      if (!locked) return no("Nobody agreed to this plugin. Install it with the command, or move it to your own plugins");
+      try { if (checksum(folder) !== locked.checksum) return no("Its files changed after it was installed. Install it again, or copy it to your own plugins to edit it"); }
+      catch (error) { return no(String(error)); }
+    }
+    let raw: unknown;
+    try { raw = JSON.parse(fs.readFileSync(path.join(folder, "plugin.json"), "utf8")); }
+    catch (error) { return no(`plugin.json: ${error instanceof Error ? error.message : error}`); }
+    const parsed = parseManifest(raw);
+    return "problems" in parsed ? no(parsed.problems.join("; ")) : { manifest: parsed.manifest, refused: null };
+  }
+
+  #startServer(plugin: Plugin) {
+    plugin.server?.stop();
+    plugin.server = null; plugin.serverError = null; plugin.status = null;
+    if (!plugin.manifest?.server) return;
+    const data = path.join(this.#home.data, plugin.id);
+    fs.mkdirSync(data, { recursive: true, mode: 0o700 });
+    const server: ServerPart = new ServerPart(path.join(fs.realpathSync(plugin.folder), plugin.manifest.server), data, {
+      topic: (topic, value) => this.#tell({ kind: "topic", id: plugin.id, topic, value }),
+      status: (status) => { plugin.status = cleanStatus(status); this.#tell({ kind: "status", id: plugin.id }); },
+      failed: (message) => { if (plugin.server !== server && message === null) return; plugin.serverError = message; if (message) this.log(plugin.id, message); this.#tell({ kind: "changed", id: plugin.id }); },
+      log: (text) => this.log(plugin.id, text),
+    });
+    plugin.server = server;
+  }
+
+  /** Several files written at once count as one change. */
+  #changedFiles = new Map<string, Set<string>>();
+  #changed(plugin: Plugin, file: string) {
+    if (file.split(path.sep).some((part) => part.startsWith("."))) return;
+    const files = this.#changedFiles.get(plugin.id) ?? new Set();
+    this.#changedFiles.set(plugin.id, files.add(file));
+    this.#soon(plugin.id, () => {
+      this.#changedFiles.delete(plugin.id);
+      if (this.#plugins.get(plugin.id) !== plugin) return;
+      if (plugin.installed || plugin.refused || files.has("plugin.json")) return void (fs.existsSync(plugin.folder) && this.#load(plugin.id, plugin.folder, plugin.installed));
+      plugin.pageError = null;
+      // Anything that isn't shown to a page may be part of the server part.
+      if (plugin.manifest?.server && [...files].some((name) => /\.(js|mjs|ts|mts|json)$/.test(name) && !Object.values(plugin.manifest!.places).includes(name))) this.#startServer(plugin);
+      this.#tell({ kind: "changed", id: plugin.id });
+    });
+  }
+
+  /** A secret per plugin: who has it can reach this plugin's files and server part, and nothing else. */
+  token(id: string) { return createHmac("sha256", this.#key).update(id).digest("base64url"); }
+
+  list(): PluginInfo[] {
+    return [...this.#plugins.values()].sort((a, b) => (a.id < b.id ? -1 : 1)).map((plugin) => {
+      const error = plugin.refused ?? plugin.serverError ?? plugin.pageError, { manifest } = plugin;
+      return {
+        id: plugin.id, base: `/p/${this.token(plugin.id)}/${plugin.id}`, title: manifest?.title ?? plugin.id, icon: manifest?.icon ?? "⚠", version: manifest?.version ?? "",
+        places: manifest?.places ?? {}, uses: manifest?.uses ?? [], rights: manifest ? describeRights(manifest) : [],
+        ...(plugin.status ? { status: plugin.status } : {}), ...(error ? { error } : {}),
+      };
+    });
+  }
+  /** For the command line: where it is, too. */
+  folders() { return new Map([...this.#plugins.values()].map((plugin) => [plugin.id, { folder: plugin.folder, installed: plugin.installed }])); }
+
+  manifest(id: string) { return this.#plugins.get(id)?.manifest ?? null; }
+  server(id: string) { return this.#plugins.get(id)?.server ?? null; }
+
+  /** The real file behind a path, or null. A link may not lead out of the plugin's folder. */
+  file(id: string, inner: string): string | null {
+    const plugin = this.#plugins.get(id);
+    if (!plugin?.manifest || !isInnerPath(inner) || inner.split("/").some((part) => part.startsWith("."))) return null;
+    try {
+      const root = fs.realpathSync(plugin.folder), file = fs.realpathSync(path.join(root, inner));
+      return file.startsWith(root + path.sep) && fs.statSync(file).isFile() ? file : null;
+    } catch { return null; }
+  }
+
+  pageFailed(id: string, message: string) {
+    const plugin = this.#plugins.get(id);
+    if (!plugin || plugin.pageError === message) return;
+    plugin.pageError = message;
+    this.log(id, message);
+    this.#tell({ kind: "status", id });
+  }
+
+  log(id: string, text: string) {
+    const file = path.join(this.#home.logs, `${id}.log`);
+    if ((fs.statSync(file, { throwIfNoEntry: false })?.size ?? 0) > LOG_LIMIT) fs.renameSync(file, `${file}.old`);
+    fs.appendFileSync(file, `${new Date().toISOString()} ${text.trimEnd()}\n`, { mode: 0o600 });
+  }
+
+  stop() {
+    for (const watcher of this.#watchers) watcher.close();
+    for (const timer of this.#timers.values()) clearTimeout(timer);
+    for (const plugin of this.#plugins.values()) this.#close(plugin);
+  }
+}
+
+function cleanStatus(raw: any): Status {
+  const text = (value: unknown, limit: number) => (typeof value === "string" && value !== "" ? value.slice(0, limit) : undefined);
+  const count = Number(raw?.count), line = text(raw?.line, 200), action = text(raw?.action, 30);
+  return { ...(Number.isFinite(count) && count > 0 ? { count: Math.floor(count) } : {}), ...(line ? { line } : {}), ...(action ? { action } : {}) };
+}

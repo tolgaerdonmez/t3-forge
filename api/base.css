@@ -1,0 +1,14 @@
+/* A plain start in T3 Code's colors: <link rel="stylesheet" href="@base.css">. It styles elements only, no class names. */
+* { box-sizing: border-box; }
+body { margin: 0; padding: 12px; font: 14px/1.5 var(--font-sans, system-ui, sans-serif); color: var(--foreground); }
+h1, h2, h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; line-height: 1.35; }
+h1 { font-size: 16px; }
+p { margin: 0 0 8px; }
+small { color: var(--muted-foreground); }
+a { color: var(--primary); }
+button, input, textarea, select { font: inherit; color: inherit; background: transparent; border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; }
+button { cursor: pointer; }
+button:hover { background: color-mix(in srgb, var(--foreground) 6%, transparent); }
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+textarea { width: 100%; resize: vertical; }
+code, pre { font-family: var(--font-mono, monospace); font-size: 13px; }

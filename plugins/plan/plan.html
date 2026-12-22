@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="@base.css">
+<script src="@page.js"></script>
+<style>
+#plan [id] { border-radius: 6px; cursor: pointer; }
+#plan [id]:hover, #plan [data-chosen] { background: color-mix(in srgb, var(--primary) 10%, transparent); }
+form { position: sticky; bottom: 0; background: var(--background); padding: 10px 0; display: grid; gap: 6px; }
+li { margin: 4px 0; }
+</style>
+<div id="plan"></div>
+<ul id="comments"></ul>
+<form><small id="target">Click a part of the plan to comment on it.</small><textarea id="text" rows="2" aria-label="Comment"></textarea><button>Send</button></form>
+<script type="module">
+const plan = document.querySelector("#plan"), text = document.querySelector("#text"), target = document.querySelector("#target");
+let at = "";
+const mark = () => {
+  for (const part of plan.querySelectorAll("[id]")) part.toggleAttribute("data-chosen", part.id === at);
+  target.textContent = at ? `About “${at}”` : "Click a part of the plan to comment on it.";
+};
+t3.on("plan", ({ html, comments }) => {
+  plan.innerHTML = html;
+  mark();
+  document.querySelector("#comments").replaceChildren(...comments.filter((comment) => !comment.done).map((comment) => {
+    const line = document.createElement("li");
+    line.textContent = `${comment.at || "Plan"}: ${comment.text}`;
+    return line;
+  }));
+});
+plan.onclick = (event) => { at = event.target.closest("[id]")?.id ?? ""; if (at === "plan") at = ""; mark(); };
+document.querySelector("form").onsubmit = async (event) => {
+  event.preventDefault();
+  if (!text.value.trim()) return;
+  await t3.call("comment", { at, text: text.value });
+  text.value = "";
+};
+</script>

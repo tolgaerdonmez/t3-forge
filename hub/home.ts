@@ -1,0 +1,48 @@
+/** The user's folder: own and installed plugins, their data, the key, the built page. */
+import { randomBytes } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { envName, NAME } from "../shared/brand.ts";
+
+export interface Config {
+  readonly port: number;
+  /** Folders with plugins of your own, besides `own/`. */
+  readonly folders: readonly string[];
+  /** Pages that may ask the hub anything. T3 Code's desktop window is the only one by default. */
+  readonly origins: readonly string[];
+}
+const DEFAULTS: Config = { port: 4490, folders: [], origins: ["t3code://app"] };
+
+export class Home {
+  readonly root: string;
+  constructor(root = process.env[envName("HOME")] ?? path.join(os.homedir(), `.${NAME}`)) {
+    this.root = path.resolve(root);
+    for (const dir of [this.root, this.own, this.installed, this.data, this.logs]) fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  }
+  get own() { return path.join(this.root, "own"); }
+  get installed() { return path.join(this.root, "installed"); }
+  get data() { return path.join(this.root, "data"); }
+  get logs() { return path.join(this.root, "log"); }
+  get lockFile() { return path.join(this.root, "installed.json"); }
+  /** The page T3 Code opens. */
+  get page() { return path.join(this.root, "page"); }
+
+  config(): Config {
+    const file = path.join(this.root, "config.json");
+    if (!fs.existsSync(file)) return DEFAULTS;
+    const given = JSON.parse(fs.readFileSync(file, "utf8")) as Partial<Config>;
+    return { ...DEFAULTS, ...given, folders: (given.folders ?? []).map((folder) => path.resolve(this.root, folder.replace(/^~(?=\/)/, os.homedir()))) };
+  }
+
+  /** Stays the same over restarts, because the built page carries it. */
+  key(): string {
+    const file = path.join(this.root, "key");
+    try { fs.writeFileSync(file, randomBytes(32).toString("base64url"), { mode: 0o600, flag: "wx" }); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error; }
+    return fs.readFileSync(file, "utf8").trim();
+  }
+}
+
+/** Written next to index.html. T3 Code serves that folder to its own window only. */
+export const connection = (home: Home) => ({ hub: `http://127.0.0.1:${home.config().port}`, key: home.key() });

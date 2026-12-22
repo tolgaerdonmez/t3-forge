@@ -1,0 +1,8 @@
+{
+  "api": 1,
+  "title": "Families",
+  "icon": "★",
+  "version": "1.0.0",
+  "places": { "list": "threads.js" },
+  "server": "server.js"
+}

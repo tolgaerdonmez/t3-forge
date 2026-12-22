@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><script>
+// Runs a plugin's list file in a worker, so a plugin that hangs never holds the page. Only data goes in and out.
+const base = new URL(".", location.href).href, file = new URLSearchParams(location.search).get("file");
+const send = (message) => parent.postMessage(message, "*");
+// The worker's own code goes in as text: a sandboxed frame can't start a worker from an address.
+fetch(`${base}@list.js`).then((response) => response.text()).then((code) => {
+  const worker = new Worker(URL.createObjectURL(new Blob([`${code}\nstart(${JSON.stringify([base, file])});`], { type: "text/javascript" })));
+  worker.onmessage = (event) => send(event.data);
+  worker.onerror = (event) => send({ t3: "list", error: event.message || "could not start" });
+  addEventListener("message", (event) => { if (event.source === parent) worker.postMessage(event.data); });
+  send({ t3: "ready" });
+});
+</script>

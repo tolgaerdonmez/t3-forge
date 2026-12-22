@@ -1,0 +1,67 @@
+// What the host needs from T3 Code beyond what its own types already say. It compiles only while T3 Code has it in the same shape.
+// "@point" lines name the attach points of seams/points.ts, so a failed update can say where to look.
+import type { ComponentProps, MouseEvent, ReactNode } from "react";
+import type { ContextMenuSource, ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import type { partitionThreadList } from "@t3tools/client-runtime/state/thread-list";
+import type { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
+import type { AppRoot } from "~/AppRoot";
+import type { AppSidebarLayout } from "~/components/AppSidebarLayout";
+import type { ComposerBannerStack, ComposerBannerStackItem } from "~/components/chat/ComposerBannerStack";
+import type { MarkdownCodeBlock } from "~/components/chat/MarkdownCodeBlock";
+import type { SidebarChromeFooter } from "~/components/sidebar/SidebarChrome";
+import type { SidebarThreadHeader } from "~/components/sidebar/SidebarThreadHeader";
+import type { SidebarThreadRow } from "~/components/sidebar/SidebarThreadRow";
+import type { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
+import type { useDelegatedUnderParent } from "~/state/entities";
+import type { SECTIONS } from "./shared/protocol.ts";
+
+/** T gives at least Shape; otherwise the error names what is missing. */
+type Gives<T, Shape> = [T] extends [Shape] ? true : { missing: { [K in keyof Shape as K extends keyof T ? (T[K] extends Shape[K] ? never : K) : K]: Shape[K] } };
+type Same<T, Known> = [T] extends [Known] ? ([Known] extends [T] ? true : { gone: Exclude<Known, T> }) : { new: Exclude<T, Known> };
+const holds = <_Holds extends true>() => {};
+
+// @point root
+holds<Gives<ComponentProps<typeof AppRoot>, { router: { navigate: (...args: never[]) => Promise<void> } }>>();
+
+// @point layout
+holds<Gives<ComponentProps<typeof AppSidebarLayout>, { children: ReactNode }>>();
+
+// @point entries
+export type Footer = ComponentProps<typeof SidebarChromeFooter>;
+
+// @point controls
+export type Header = ComponentProps<typeof SidebarThreadHeader>;
+
+// @point card
+holds<Gives<ComponentProps<typeof MarkdownCodeBlock>, { code: string; language: string; isStreaming: boolean }>>();
+
+// @point line
+holds<Gives<ComponentProps<typeof ComposerBannerStack>, { items: ReadonlyArray<ComposerBannerStackItem>; detached?: boolean }>>();
+export const added: ComposerBannerStackItem = { id: "plugin:x", variant: "info", icon: null, title: null, actions: null };
+
+// @point row
+type Row = ComponentProps<typeof SidebarThreadRow>;
+holds<Gives<Row, {
+  thread: { environmentId: string; id: string; title: string }; isActive: boolean; isRenaming: boolean;
+  onThreadClick: (event: MouseEvent, ref: ScopedThreadRef) => void;
+  onThreadActivate: (ref: ScopedThreadRef) => void;
+  onStartRename: (ref: ScopedThreadRef, title: string) => void;
+  onContextMenu: (ref: ScopedThreadRef, position: { x: number; y: number }, source: ContextMenuSource) => void;
+}>>();
+holds<Gives<NonNullable<Row["sortable"]>, { setNodeRef: (node: HTMLElement | null) => void }>>();
+export const rowNames: ReadonlyArray<keyof Row> = ["preview", "section", "navigationParent", "revealRef"];
+
+// @point list
+// A section nobody here knows would leave its threads out of every plugin's sight.
+type Lists = Extract<keyof ReturnType<typeof partitionThreadList<EnvironmentThreadShell>>, `${string}Threads`>;
+holds<Same<Lists, `${(typeof SECTIONS)[number]}Threads` | "visibleThreads" | "searchableThreads">>();
+// host/threads.ts gives each of these a word of the plugin API.
+holds<Same<ReturnType<typeof resolveThreadListStatus>, "connecting" | "reconnecting" | "offline" | "approval" | "input" | "action" | "request" | "preparing" | "working" | "waiting" | "failed" | "limited" | "ready">>();
+
+// @point signal
+holds<Gives<ReturnType<typeof useDelegatedUnderParent>, ReadonlySet<string>>>();
+
+// @point card layout
+// Plugins write these names in their styles.
+holds<Gives<ReturnType<typeof useHtmlRenderTheme>, { appearance: string; variables: Readonly<Record<string, string>> }>>();

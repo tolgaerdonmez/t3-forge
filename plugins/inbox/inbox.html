@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="@base.css">
+<link rel="stylesheet" href="style.css">
+<script src="@page.js"></script>
+<body></body>
+<script type="module">
+import { draw } from "./question.js";
+t3.on("questions", (questions) => {
+  document.body.replaceChildren(...questions.map(draw));
+  if (questions.length === 0) document.body.textContent = "No questions.";
+});
+</script>
