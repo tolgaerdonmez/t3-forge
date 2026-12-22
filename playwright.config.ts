@@ -1,7 +1,7 @@
 import path from "node:path";
 import { defineConfig } from "@playwright/test";
 
-const cache = path.join(import.meta.dirname, ".cache"), t3 = process.env.CHECK_T3 !== undefined;
+const cache = path.join(import.meta.dirname, ".cache"), t3 = process.env.CHECK_T3 !== undefined && process.env.CHECK_OURS !== undefined;
 export default defineConfig({
   testDir: "tests",
   outputDir: path.join(cache, "test-results"),

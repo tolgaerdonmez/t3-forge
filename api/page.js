@@ -89,7 +89,11 @@
 
   // Whoever writes the plugin sees these in its log and beside its name.
   const failed = (/** @type {unknown} */ message) => void fetch(`${base}@error`, { method: "POST", body: JSON.stringify({ message: String(message), since: performance.timeOrigin }) }).catch(() => {});
-  addEventListener("error", (event) => failed(event.message ? `${event.error?.message ?? event.message} (${(event.filename ?? "").replace(base, "")}:${event.lineno})` : `Could not load ${/** @type {any} */ (event.target)?.src ?? /** @type {any} */ (event.target)?.href ?? "a file"}`.replace(base, "")), true);
+  addEventListener("error", (event) => {
+    // The browser's note that a size settled one frame later. Nothing is wrong.
+    if (event.message?.startsWith("ResizeObserver loop")) return;
+    failed(event.message ? `${event.error?.message ?? event.message} (${(event.filename ?? "").replace(base, "")}:${event.lineno})` : `Could not load ${/** @type {any} */ (event.target)?.src ?? /** @type {any} */ (event.target)?.href ?? "a file"}`.replace(base, ""));
+  }, true);
   addEventListener("unhandledrejection", (event) => failed(event.reason?.message ?? event.reason));
   addEventListener("securitypolicyviolation", (event) => failed(`Not allowed: ${event.effectiveDirective.replace("-src", "")} from ${event.blockedURI || "this page"}. Hosts belong in "uses" as network:<host>`));
 

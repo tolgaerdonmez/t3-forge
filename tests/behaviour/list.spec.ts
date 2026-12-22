@@ -14,6 +14,8 @@ test("members stand indented under their lead, everything else is T3 Code's", as
   expect((await t3.row("alpha1").boundingBox())!.x).toBeGreaterThan((await t3.row("alpha").boundingBox())!.x);
   for (const name of OTHERS) await expect(t3.row(name as "card")).not.toHaveAttribute("data-plugin-row");
   await expect(t3.row("alpha")).toContainText("1 waiting for you");
+  // Its styles come from a file of their own.
+  await expect(t3.row("alpha").locator(".lead")).toHaveCSS("display", "flex");
 });
 
 test("a redrawn row opens, has T3 Code's menu, takes the keyboard and renames", async ({ t3, page }) => {

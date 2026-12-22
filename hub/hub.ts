@@ -57,8 +57,9 @@ export async function startHub(home: Home, options: { port?: number } = {}): Pro
     if (own) {
       const [, token, id, rest] = own as unknown as [string, string, string, string];
       if (!same(token, plugins.token(id)) || !plugins.manifest(id)) return end(404, "No such plugin");
-      // A plugin's frame has no origin of its own, which browsers write as "null".
-      response.setHeader("access-control-allow-origin", "null");
+      // A plugin's frame has no origin of its own, which browsers write as "null". T3 Code's page reads a list plugin's styles.
+      response.setHeader("access-control-allow-origin", origin !== undefined && origins.includes(origin) ? origin : "null");
+      response.setHeader("vary", "origin");
       response.setHeader("access-control-allow-headers", "content-type");
       if (request.method === "OPTIONS") return end(204);
       return handlePlugin(request, response, url, id, decodeURIComponent(rest), { end, json });

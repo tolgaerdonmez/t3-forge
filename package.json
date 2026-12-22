@@ -5,11 +5,15 @@
   "description": "Unofficial plugin host for T3 Code",
   "license": "MIT",
   "type": "module",
-  "bin": { "t3-plugins": "./cli/main.ts" },
-  "engines": { "node": ">=26" },
+  "bin": {
+    "t3-plugins": "./cli/main.ts"
+  },
+  "engines": {
+    "node": ">=26"
+  },
   "scripts": {
     "t3-plugins": "node cli/main.ts",
-    "check": "node tests/check.ts"
+    "check": "node cli/main.ts self-check"
   },
   "devDependencies": {
     "@playwright/test": "1.64.1"

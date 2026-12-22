@@ -1,0 +1,72 @@
+/** What a plugin's page can count on while plugin.json says "api": 1. */
+import { expect, test } from "../support/stand.ts";
+
+const plugin = (more: object = {}) => JSON.stringify({ api: 1, title: "One", icon: "1", version: "1", places: { panel: "index.html" }, server: "server.js", ...more });
+const page_ = (code: string, html = "") => `<!doctype html><link rel="stylesheet" href="@base.css"><script src="@page.js"></script>${html}<pre id="out"></pre><script type="module">const out = document.querySelector("#out");\n${code}</script>`;
+
+test("context, input and colors arrive, also when they change", async ({ desk, stand }) => {
+  desk.write("one", "index.html", page_(`t3.onContext(({ theme, input }) => { out.textContent = [theme.appearance, input.id, t3.input.id, getComputedStyle(document.documentElement).getPropertyValue("--primary"), t3.api].join(" "); });`));
+  desk.write("one", "plugin.json", plugin({ server: undefined }));
+  await expect.poll(() => desk.plugin("one")).toBeTruthy();
+  await stand.show("one", "index.html");
+  await expect(stand.frame.locator("#out")).toHaveText("dark 7 7 rgb(1, 2, 3) 1");
+  await stand.tell({ t3: "context", value: { theme: { appearance: "light", variables: {} }, input: { id: 8 }, thread: null } });
+  await expect(stand.frame.locator("#out")).toHaveText("light 8 8 rgb(1, 2, 3) 1");
+});
+
+test("call and on reach the server part, and a late page gets the last value", async ({ desk, stand }) => {
+  desk.write("one", "server.js", `export default ({ send, status }) => { let sum = 0; send("sum", sum); return { add(n) { if (n < 0) throw new Error("only up"); sum += n; send("sum", sum); status({ count: sum }); return sum; } }; };`);
+  desk.write("one", "index.html", page_(`t3.on("sum", (sum) => { out.dataset.sum = sum; }); out.textContent = [await t3.call("add", 2), await t3.call("add", -1).catch((error) => error.message), await t3.call("nothing").catch((error) => error.message)].join(", ");`));
+  desk.write("one", "plugin.json", plugin());
+  await expect.poll(() => desk.plugin("one")).toBeTruthy();
+  await stand.show("one", "index.html");
+  await expect(stand.frame.locator("#out")).toHaveText('2, only up, The server part has no "nothing"');
+  await expect(stand.frame.locator("#out")).toHaveAttribute("data-sum", "2");
+  await expect.poll(async () => (await desk.plugin("one"))?.status).toEqual({ count: 2 });
+});
+
+test("host calls carry the answer or the refusal back", async ({ desk, stand, page }) => {
+  await page.evaluate(() => { (window as any).answers = { "threads.list": { value: [1, 2] } }; });
+  desk.write("one", "index.html", page_(`out.textContent = [await t3.threads.list(), await t3.threads.open({}).catch((error) => error.message)].join(" ");`));
+  desk.write("one", "plugin.json", plugin({ server: undefined }));
+  await expect.poll(() => desk.plugin("one")).toBeTruthy();
+  await stand.show("one", "index.html");
+  await expect(stand.frame.locator("#out")).toHaveText("1,2 refused");
+});
+
+test("typed text comes back after an edit, a password doesn't", async ({ desk, stand }) => {
+  const fields = `<input id="name"><textarea name="note"></textarea><input id="pin" type="password">`;
+  desk.write("one", "index.html", page_("", fields));
+  desk.write("one", "plugin.json", plugin({ server: undefined }));
+  await expect.poll(() => desk.plugin("one")).toBeTruthy();
+  await stand.show("one", "index.html");
+  await stand.frame.locator("#pin").fill("1234");
+  await stand.frame.locator("textarea").fill("a note");
+  await stand.frame.locator("#name").fill("Ada");
+  await stand.show("one", "index.html");
+  await expect(stand.frame.locator("#name")).toHaveValue("Ada");
+  await expect(stand.frame.locator("#name")).toBeFocused();
+  await expect(stand.frame.locator("textarea")).toHaveValue("a note");
+  await expect(stand.frame.locator("#pin")).toHaveValue("");
+  expect(JSON.stringify(await stand.heard())).not.toContain("1234");
+});
+
+test("an address the manifest doesn't name is out of reach, and the error says what to do", async ({ desk, stand }) => {
+  desk.write("one", "index.html", page_(`out.textContent = await fetch("https://api.example.org/x").then(() => "through", () => "blocked");`));
+  desk.write("one", "plugin.json", plugin({ server: undefined }));
+  await expect.poll(() => desk.plugin("one")).toBeTruthy();
+  await stand.show("one", "index.html");
+  await expect(stand.frame.locator("#out")).toHaveText("blocked");
+  await expect.poll(async () => (await desk.plugin("one"))?.error).toMatch(/Not allowed: connect from https:\/\/api\.example\.org.*network:<host>/);
+});
+
+test("a mistake is told with its file and line, and forgotten after the next edit", async ({ desk, stand }) => {
+  desk.write("one", "index.html", `<!doctype html><script src="@page.js"></script><script src="code.js" crossorigin></script>`);
+  desk.write("one", "code.js", "\n\nmissing();");
+  desk.write("one", "plugin.json", plugin({ server: undefined }));
+  await expect.poll(() => desk.plugin("one")).toBeTruthy();
+  await stand.show("one", "index.html");
+  await expect.poll(async () => (await desk.plugin("one"))?.error).toBe("missing is not defined (code.js:3)");
+  desk.write("one", "code.js", "");
+  await expect.poll(async () => (await desk.plugin("one"))?.error).toBeUndefined();
+});
