@@ -70,6 +70,7 @@ function start(base) {
     api: 1,
     get input() { return context?.input ?? null; },
     get thread() { return context?.thread ?? null; },
+    get language() { return context?.language ?? "en"; },
     onContext(watch) { watchers.add(watch); if (context) watch(context); return () => void watchers.delete(watch); },
     async call(name, input) {
       const response = await fetch(`${base}@call/${name}`, { method: "POST", body: input === undefined ? "" : JSON.stringify(input) });

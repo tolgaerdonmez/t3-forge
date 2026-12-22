@@ -17,7 +17,9 @@ export interface PageApi extends ServerLink {
   readonly input: any;
   /** The thread that is open in T3 Code, or null. */
   readonly thread: ThreadRef | null;
-  /** Theme, input or open thread, now and after every change. T3 Code's colors are set as CSS variables before. */
+  /** T3 Code's own language, like "en", "de" or "pt-BR". Changes reach onContext. */
+  readonly language: string;
+  /** Theme, input, language or open thread, now and after every change. T3 Code's colors are set as CSS variables before. */
   onContext(watch: (context: Context) => void): () => void;
   threads: {
     /** Needs "threads" in "uses". */
@@ -33,12 +35,14 @@ export interface PageApi extends ServerLink {
 /** `t3` in a list file. */
 export interface ListApi extends ServerLink {
   readonly api: 1;
+  /** T3 Code's own language, like "en", "de" or "pt-BR". list() runs again when it changes. */
+  readonly language: string;
   /** Asks list() again, after the plugin's own data changed. */
   refresh(): void;
 }
 /** What a list file exports as default. */
 export interface ListPlugin {
-  /** Menus above the list. The user's choice comes back as view[id]. */
+  /** Menus above the list. The user's choice comes back as view[id]. Read again with every list(), so a getter can follow the language. */
   controls?: ListControl[];
   /**
    * Gets T3 Code's own list and returns what should differ. A thread that isn't in the answer stays as it is.

@@ -26,7 +26,7 @@ node cli/main.ts list              # what the running hub says about every plugi
 }
 ```
 
-All but `server` and `uses` is needed, with at least one place. The folder's name is the plugin's id: small letters, digits, dashes.
+All but `server`, `uses` and `languages` is needed, with at least one place. The folder's name is the plugin's id: small letters, digits, dashes.
 
 | Place | Where | Size |
 |---|---|---|
@@ -34,6 +34,9 @@ All but `server` and `uses` is needed, with at least one place. The folder's nam
 | `panel` | beside the chat, from the entry in the sidebar | 380 wide |
 | `page` | instead of the chat, by ⌘ or Ctrl and a click on the entry, or ⤢ in the panel; on a phone always | the rest of the window |
 | `list` | arranges and draws the thread list | see below |
+| `settings` | beside the thread list, from a button above it; for a plugin with a `list` | up to 440 wide, as high as its content |
+
+**Languages.** `"languages": { "de": { "title": "Fragen" } }` gives the title in other languages of T3 Code. `status` takes the same: `languages: { de: { line: "…", action: "…" } }`. Pages and list files read `t3.language`; it is always one of the languages T3 Code itself has.
 
 `uses` names what the plugin asks T3 Code for. Anything else is refused, and the refusal says what to add.
 
@@ -58,7 +61,8 @@ t3.on("questions", (questions) => { title.textContent = `${questions.length} ope
 | `t3.on(topic, watch)` | hears what `server.js` sends; the last value arrives at once |
 | `t3.input` | a card's `input` from the message |
 | `t3.thread` | `{ environmentId, threadId }` of the open thread, or null |
-| `t3.onContext(watch)` | runs now and when colors, input or the open thread change |
+| `t3.language` | T3 Code's own language, like `en`, `de` or `pt-BR` |
+| `t3.onContext(watch)` | runs now and when colors, input, language or the open thread change |
 | `t3.threads.list()` | all threads. Uses `threads` |
 | `t3.threads.open(thread)` | opens one. Uses `open-thread` |
 | `t3.open("panel")`, `t3.open("page")` | opens this plugin there |
@@ -132,7 +136,7 @@ export default {
 
 - Markup is cleaned: no scripts, links or addresses. **Escape titles**, they can hold `<`. Its styles come from a `.css` file with the name of the list file, and reach only your markup.
 - `data-toggle="closed:x"` on an element flips `view["closed:x"]` on a click. `controls` are menus above the list; the choice is `view[id]`. Both are kept.
-- `t3.on` and `t3.call` work here, too. After new data, call `t3.refresh()`.
+- `t3.on`, `t3.call` and `t3.language` work here, too. For a `settings` page, save in `server.js` and `send` the result: the list follows at once. After new data, call `t3.refresh()`.
 - One plugin arranges the list, the first by name.
 
 ## When something is wrong

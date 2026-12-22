@@ -1,7 +1,8 @@
 /** What the page knows about plugins, kept in step with the hub. Without a hub it knows none, and T3 Code is as it was. */
-import { useSyncExternalStore } from "react";
+import { useLanguage } from "./language.ts";
+import { useMemo, useSyncExternalStore } from "react";
 import { CONNECTION_FILE, storageKey } from "../shared/brand.ts";
-import type { Connection, PluginInfo, Status } from "../shared/protocol.ts";
+import { type Connection, type PluginInfo, spoken, type Status } from "../shared/protocol.ts";
 
 interface State {
   readonly plugins: readonly PluginInfo[];
@@ -25,7 +26,15 @@ let state: State = { plugins: [], page: saved.page, panel: saved.panel, revision
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => void listeners.delete(listener); };
 export const getState = () => state;
-export const useHub = () => useSyncExternalStore(subscribe, getState);
+/** With titles and lines in T3 Code's language. */
+export function useHub(): State {
+  const known = useSyncExternalStore(subscribe, getState), language = useLanguage();
+  return useMemo(() => ({
+    ...known,
+    plugins: known.plugins.map((plugin) => ({ ...spoken(plugin, language), ...(plugin.status ? { status: spoken(plugin.status, language) } : {}) })),
+    statuses: Object.fromEntries(Object.entries(known.statuses).map(([id, status]) => [id, spoken(status, language)])),
+  }), [known, language]);
+}
 export function update(patch: Partial<State>) {
   state = { ...state, ...patch };
   if ("page" in patch || "panel" in patch) localStorage.setItem(VIEW, JSON.stringify({ page: state.page, panel: state.panel }));

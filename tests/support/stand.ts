@@ -13,7 +13,7 @@ export class Stand {
   async address(id: string, file: string) { return pluginAddress(new URL(this.desk.hubUrl).port, (await this.desk.plugin(id))!.base, file); }
   async show(id: string, file: string) { await this.page.evaluate((src) => (window as any).show(src), await this.address(id, file.startsWith("@") ? file : `@frame?file=${file}`)); }
   async list(id: string, file: string, threads: ThreadInfo[], view: Record<string, unknown> = {}) {
-    await this.page.evaluate((value) => { (window as any).threads = value; }, { threads, view });
+    await this.page.evaluate((value) => { (window as any).threads = value; }, { threads, view, language: "en" });
     await this.show(id, `@list.html?file=${file}`);
   }
   tell = (message: unknown) => this.page.evaluate((value) => (window as any).tell(value), message);

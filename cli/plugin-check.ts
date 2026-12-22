@@ -59,7 +59,7 @@ export async function checkPlugin(folder: string, pictures: string, before: (rig
           // Also what the page catches: a call that never works is a mistake.
           page.on("response", (response) => { if (/\/@call\//.test(response.url()) && !response.ok()) void response.text().then((text) => { if (/^(The server part has no|This plugin has no)/.test(text)) said.add(text); }).catch(() => {}); });
           await page.goto(stand.url);
-          await page.evaluate(([context, answers]) => { Object.assign(window, { context, answers }); }, [{ theme: THEMES[theme], input: sampleInput(folder), thread: null }, answersFor(manifest)] as const);
+          await page.evaluate(([context, answers]) => { Object.assign(window, { context, answers }); }, [{ theme: THEMES[theme], input: sampleInput(folder), thread: null, language: "en" }, answersFor(manifest)] as const);
           await page.evaluate((src) => (window as any).show(src), pluginAddress(hub.port, base(hub, id), `@frame?file=${encodeURIComponent(file)}`));
           const frame = page.frameLocator("iframe").frameLocator("iframe");
           const answered = await page.waitForFunction(() => (window as any).heard.some((one: FromPlugin) => one.t3 === "height"), null, { timeout: 5000 }).then(() => true, () => false);
@@ -78,7 +78,7 @@ export async function checkPlugin(folder: string, pictures: string, before: (rig
         manifest.places.list !== undefined && (async () => {
           const page = await browser.newPage();
           await page.goto(stand.url);
-          await page.evaluate((value) => { (window as any).threads = value; }, { threads: THREADS, view: {} });
+          await page.evaluate((value) => { (window as any).threads = value; }, { threads: THREADS, view: {}, language: "en" });
           await page.evaluate((src) => (window as any).show(src), pluginAddress(hub.port, base(hub, id), `@list.html?file=${encodeURIComponent(manifest.places.list!)}`));
           const answer = await page.waitForFunction(() => (window as any).heard.findLast((one: FromPlugin) => one.t3 === "list"), null, { timeout: 3000 }).then((handle) => handle.jsonValue() as Promise<Extract<FromPlugin, { t3: "list" }>>, () => null);
           await page.close();

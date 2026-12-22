@@ -10,6 +10,7 @@ async function start([base, file]) {
   addEventListener("message", ({ data }) => { if (data?.t3 === "threads") { given = data.value; run(); } });
   globalThis.t3 = {
     api: 1,
+    get language() { return given?.language ?? "en"; },
     refresh: run,
     async call(name, input) {
       const response = await fetch(`${base}@call/${name}`, { method: "POST", body: input === undefined ? "" : JSON.stringify(input) });

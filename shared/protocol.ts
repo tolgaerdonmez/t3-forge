@@ -6,6 +6,8 @@ export interface Status {
   readonly count?: number;
   readonly line?: string;
   readonly action?: string;
+  /** The same words in other languages of T3 Code: { de: { line: "…", action: "…" } }. */
+  readonly languages?: Readonly<Record<string, { readonly line?: string; readonly action?: string }>>;
 }
 
 /** From whatever a plugin sent. It is drawn in T3 Code's own page, where a wrong shape would take our part of it down. */
@@ -13,10 +15,19 @@ export function cleanStatus(raw: unknown): Status {
   const given = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
   const text = (value: unknown, limit: number) => (typeof value === "string" && value !== "" ? value.slice(0, limit) : undefined);
   const count = typeof given.count === "number" || typeof given.count === "string" ? Number(given.count) : 0, line = text(given.line, 200), action = text(given.action, 30);
-  return { ...(Number.isFinite(count) && count > 0 ? { count: Math.floor(count) } : {}), ...(line ? { line } : {}), ...(action ? { action } : {}) };
+  const languages = Object.entries((typeof given.languages === "object" && given.languages) || {}).slice(0, 50).flatMap(([name, raw]) => {
+    const words = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>, line = text(words.line, 200), action = text(words.action, 30);
+    return line || action ? [[name, { ...(line ? { line } : {}), ...(action ? { action } : {}) }] as const] : [];
+  });
+  return { ...(Number.isFinite(count) && count > 0 ? { count: Math.floor(count) } : {}), ...(line ? { line } : {}), ...(action ? { action } : {}), ...(languages.length > 0 ? { languages: Object.fromEntries(languages) } : {}) };
+}
+/** Something with its words in the reader's language, as far as it brings them: "pt-BR", then "pt", then what it says itself. */
+export function spoken<T extends { readonly languages?: Readonly<Record<string, object>> }>(thing: T, language: string): T {
+  const words = thing.languages?.[language] ?? thing.languages?.[language.split("-")[0]!];
+  return words ? { ...thing, ...words } : thing;
 }
 
-export interface PluginInfo extends Pick<Manifest, "title" | "icon" | "version" | "places" | "uses"> {
+export interface PluginInfo extends Pick<Manifest, "title" | "icon" | "version" | "places" | "uses" | "languages"> {
   readonly id: string;
   /** Path of the plugin's files on the hub. It holds a secret of this plugin alone. */
   readonly base: string;
@@ -61,6 +72,8 @@ export interface Context {
   readonly theme: { readonly appearance: string; readonly variables: Readonly<Record<string, string>> };
   readonly input: unknown;
   readonly thread: ThreadRef | null;
+  /** T3 Code's own language, like "en", "de" or "pt-BR". */
+  readonly language: string;
 }
 
 /** One thread in a list plugin's answer. Whatever it leaves out stays as T3 Code has it. */
@@ -90,4 +103,4 @@ export type FromPlugin =
 export type ToPlugin =
   | { readonly t3: "context"; readonly value: Context; readonly draft?: unknown }
   | { readonly t3: "result"; readonly id: number; readonly value?: unknown; readonly error?: string }
-  | { readonly t3: "threads"; readonly value: { readonly threads: readonly ThreadInfo[]; readonly view: Readonly<Record<string, unknown>> } };
+  | { readonly t3: "threads"; readonly value: { readonly threads: readonly ThreadInfo[]; readonly view: Readonly<Record<string, unknown>>; readonly language: string } };

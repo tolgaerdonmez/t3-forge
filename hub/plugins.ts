@@ -171,7 +171,7 @@ export class Plugins {
       const error = plugin.refused ?? plugin.serverError ?? plugin.pageError, { manifest } = plugin;
       return {
         id: plugin.id, base: `/p/${this.token(plugin.id)}/${plugin.id}`, title: manifest?.title ?? plugin.id, icon: manifest?.icon ?? "⚠", version: manifest?.version ?? "",
-        places: manifest?.places ?? {}, uses: manifest?.uses ?? [], rights: manifest ? describeRights(manifest) : [],
+        places: manifest?.places ?? {}, uses: manifest?.uses ?? [], rights: manifest ? describeRights(manifest) : [], ...(manifest?.languages ? { languages: manifest.languages } : {}),
         ...(plugin.status ? { status: plugin.status } : {}), ...(error ? { error } : {}),
       };
     })];

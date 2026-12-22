@@ -5,13 +5,13 @@ const plugin = (more: object = {}) => JSON.stringify({ api: 1, title: "One", ico
 const page_ = (code: string, html = "") => `<!doctype html><link rel="stylesheet" href="@base.css"><script src="@page.js"></script>${html}<pre id="out"></pre><script type="module">const out = document.querySelector("#out");\n${code}</script>`;
 
 test("context, input and colors arrive, also when they change", async ({ desk, stand }) => {
-  desk.write("one", "index.html", page_(`t3.onContext(({ theme, input }) => { out.textContent = [theme.appearance, input.id, t3.input.id, getComputedStyle(document.documentElement).getPropertyValue("--primary"), t3.api].join(" "); });`));
+  desk.write("one", "index.html", page_(`t3.onContext(({ theme, input }) => { out.textContent = [theme.appearance, input.id, t3.input.id, getComputedStyle(document.documentElement).getPropertyValue("--primary"), t3.api, t3.language].join(" "); });`));
   desk.write("one", "plugin.json", plugin({ server: undefined }));
   await expect.poll(() => desk.plugin("one")).toBeTruthy();
   await stand.show("one", "index.html");
-  await expect(stand.frame.locator("#out")).toHaveText("dark 7 7 rgb(1, 2, 3) 1");
-  await stand.tell({ t3: "context", value: { theme: { appearance: "light", variables: {} }, input: { id: 8 }, thread: null } });
-  await expect(stand.frame.locator("#out")).toHaveText("light 8 8 rgb(1, 2, 3) 1");
+  await expect(stand.frame.locator("#out")).toHaveText("dark 7 7 rgb(1, 2, 3) 1 en");
+  await stand.tell({ t3: "context", value: { theme: { appearance: "light", variables: {} }, input: { id: 8 }, thread: null, language: "de" } });
+  await expect(stand.frame.locator("#out")).toHaveText("light 8 8 rgb(1, 2, 3) 1 de");
 });
 
 test("call and on reach the server part, and a late page gets the last value", async ({ desk, stand }) => {

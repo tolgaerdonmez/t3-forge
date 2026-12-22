@@ -4,6 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { NAME } from "../../shared/brand.ts";
 import { describeRights, isInnerPath, isPluginId, parseManifest } from "../../shared/manifest.ts";
+import { cleanStatus, spoken } from "../../shared/protocol.ts";
 
 const good = { api: 1, title: "Notes", icon: "✎", version: "1.0.0", places: { panel: "index.html" } };
 const problems = (raw: unknown) => { const read = parseManifest(raw); return "problems" in read ? read.problems.join("\n") : ""; };
@@ -25,6 +26,17 @@ test("no path leads out of the plugin's folder", () => {
   for (const fine of ["a.html", "a/b-c_d.html", "@page.js"]) assert.equal(isInnerPath(fine), true, fine);
   for (const bad of ["*", "https://a.b", "localhost", "a.b/c", "a.b; script-src *", "127.0.0.1"]) assert.match(problems({ ...good, uses: [`network:${bad}`] }), /"uses" has no/, bad);
   for (const bad of ["..", "A", "a b", "-a", ".a", ""]) assert.equal(isPluginId(bad), false, bad);
+});
+test("a title can come in other languages", () => {
+  const languages = { de: { title: "Notizen" }, "pt-BR": { title: "Notas" } };
+  assert.deepEqual(parseManifest({ ...good, uses: [], languages }), { manifest: { ...good, uses: [], languages } });
+  assert.match(problems({ ...good, languages: { german: { title: "x" } } }), /no language like/);
+  assert.match(problems({ ...good, languages: { de: { icon: "x" } } }), /only a "title"/);
+  assert.match(problems({ ...good, languages: { de: { title: "a\nb" } } }), /"languages\.de\.title" must/);
+  const status = cleanStatus({ count: 1, line: "New", languages: { pt: { line: "Novo", action: 5 }, fr: "x", de: {} } });
+  assert.deepEqual(status, { count: 1, line: "New", languages: { pt: { line: "Novo" } } });
+  assert.equal(spoken(status, "pt-BR").line, "Novo");
+  assert.equal(spoken(status, "ja").line, "New");
 });
 test("the strongest right comes first", () => {
   assert.match(describeRights({ ...good, uses: ["threads"], server: "s.js" })[0]!, /all your rights/);

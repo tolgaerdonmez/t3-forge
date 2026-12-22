@@ -11,7 +11,7 @@ export const THEMES = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 
 export const thread = (title: string, more: Partial<ThreadInfo> = {}): ThreadInfo => ({ id: `e:${title}`, environmentId: "e", threadId: title, title, project: "demo", section: "active", status: "idle", group: null, pinned: false, harness: "Claude", model: "m", device: "Laptop", branch: null, createdAt: "2030-01-01T00:00:00Z", askedAt: null, activeAt: null, ...more });
 
 const HTML = `<!doctype html><title>stand</title><style>body { margin: 0; } iframe { border: 0; display: block; width: 100%; height: 100vh; }</style><script>
-window.heard = []; window.refused = []; window.context = { theme: { appearance: "dark", variables: { "--primary": "rgb(1, 2, 3)" } }, input: { id: 7 }, thread: null }; window.answers = {};
+window.heard = []; window.refused = []; window.context = { theme: { appearance: "dark", variables: { "--primary": "rgb(1, 2, 3)" } }, input: { id: 7 }, thread: null, language: "en" }; window.answers = {};
 addEventListener("message", ({ data, source }) => {
   const frame = document.querySelector("iframe")?.contentWindow;
   // A list file stands alone, a page inside the hub's.

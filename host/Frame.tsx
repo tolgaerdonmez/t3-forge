@@ -1,5 +1,6 @@
 /** A plugin's page in a sandboxed frame, and everything it may ask T3 Code for. */
 import { useLocation } from "@tanstack/react-router";
+import { useLanguage } from "./language.ts";
 import { useEffect, useRef, useState } from "react";
 import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
 import type { AppRouter } from "~/router";
@@ -38,7 +39,7 @@ export function Frame({ plugin, file, input = null, fit = false }: { plugin: Plu
   const [height, setHeight] = useState(120);
   const [, environmentId, threadId] = /^\/([^/]+)\/([^/]+)$/.exec(pathname) ?? [];
   const isOpen = environmentId !== undefined && threadId !== undefined && !["settings", "draft"].includes(environmentId);
-  const context: Context = { theme, input, thread: isOpen ? { environmentId, threadId: decodeURIComponent(threadId) } : null };
+  const context: Context = { theme, input, thread: isOpen ? { environmentId, threadId: decodeURIComponent(threadId) } : null, language: useLanguage() };
   const latest = useRef({ plugin, context });
   useEffect(() => {
     latest.current = { plugin, context };

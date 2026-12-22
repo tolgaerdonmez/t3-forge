@@ -23,6 +23,8 @@ export interface Manifest {
   readonly server?: string;
   /** Keys of USES, or "network:<host>". */
   readonly uses: readonly string[];
+  /** The title in other languages of T3 Code: { "de": { "title": "…" } }. */
+  readonly languages?: Readonly<Record<string, { readonly title: string }>>;
 }
 
 /** Characters that show nothing but change what is shown around them, in a terminal or in a line of text. */
@@ -71,11 +73,19 @@ export function parseManifest(raw: unknown): { manifest: Manifest } | { problems
     for (const use of uses)
       if (typeof use !== "string" || !(Object.hasOwn(USES, use) || HOST.test(use)))
         problems.push(`"uses" has no ${JSON.stringify(use)}; it knows ${Object.keys(USES).join(", ")} and network:<host>`);
-  const known = Object.keys(raw).filter((key) => !["$schema", "api", "title", "icon", "version", "places", "server", "uses"].includes(key));
+  const languages: Record<string, { title: string }> = {};
+  if (raw.languages !== undefined && !isRecord(raw.languages)) problems.push('"languages" must be an object, like { "de": { "title": "…" } }');
+  else
+    for (const [name, words] of Object.entries(raw.languages ?? {})) {
+      if (!/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(name)) problems.push(`"languages" has ${JSON.stringify(name)}, which is no language like "de" or "pt-BR"`);
+      else if (!isRecord(words) || Object.keys(words).some((key) => key !== "title")) problems.push(`"languages.${name}" may hold only a "title"`);
+      else languages[name] = { title: text(`languages.${name}.title`, 40, words.title) };
+    }
+  const known = Object.keys(raw).filter((key) => !["$schema", "api", "title", "icon", "version", "places", "server", "uses", "languages"].includes(key));
   if (known.length > 0) problems.push(`unknown: ${known.map((key) => JSON.stringify(key)).join(", ")}`);
 
   if (problems.length > 0) return { problems };
-  return { manifest: { api: API, title, icon, version, places, uses: uses as string[], ...(raw.server === undefined ? {} : { server: raw.server as string }) } };
+  return { manifest: { api: API, title, icon, version, places, uses: uses as string[], ...(raw.server === undefined ? {} : { server: raw.server as string }), ...(raw.languages === undefined ? {} : { languages }) } };
 }
 
 /** What a user agrees to, in words. The strongest right comes first. */
