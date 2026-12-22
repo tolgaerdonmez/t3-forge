@@ -13,7 +13,7 @@ import { pluginAddress, startStand, THEMES, thread } from "./stand/stand.ts";
 
 /** Sizes a place has in T3 Code: on a desktop, and the narrowest one. */
 const SIZES: Record<Exclude<Place, "list">, readonly (readonly [string, number, number])[]> = {
-  card: [["wide", 640, 400], ["narrow", 320, 400]], panel: [["wide", 380, 760]], page: [["wide", 1000, 760], ["narrow", 390, 760]],
+  card: [["wide", 640, 400], ["narrow", 320, 400]], panel: [["wide", 380, 760]], page: [["wide", 1000, 760], ["narrow", 390, 760]], settings: [["wide", 440, 600], ["narrow", 320, 600]],
 };
 const THREADS: ThreadInfo[] = [
   thread("Plan the release", { status: "working", pinned: true, section: "pinned", branch: "release" }), thread("Research"), thread("Tidy the docs", { status: "waiting-for-you" }),

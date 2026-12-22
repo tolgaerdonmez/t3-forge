@@ -6,6 +6,7 @@ export const PLACES = {
   panel: "a panel beside the chat",
   page: "a page of its own",
   list: "the thread list in the sidebar",
+  settings: "settings, beside the thread list",
 } as const;
 export type Place = keyof typeof PLACES;
 
