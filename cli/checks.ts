@@ -7,8 +7,9 @@ import { pageFor } from "./pages.ts";
 import { CACHE, Failed, pnpm, ROOT, step } from "./run.ts";
 import { checkoutOf, fetchUpstream, type Upstream } from "./upstream.ts";
 
-export const GROUPS = ["unit", "contract", "api", "behaviour", "looks"] as const;
+export const GROUPS = ["unit", "contract", "api", "behaviour", "same", "looks"] as const;
 export type Group = (typeof GROUPS)[number];
+const IN_T3 = ["behaviour", "same", "looks"] as const satisfies readonly Group[];
 
 /** Shows a failed program's output, and nothing of a good one's. */
 function program(command: string, args: string[], env: Record<string, string> = {}): Promise<void> {
@@ -22,7 +23,6 @@ function program(command: string, args: string[], env: Record<string, string> = 
   });
 }
 const PLAYWRIGHT = path.join(ROOT, "node_modules/@playwright/test/cli.js"), BROWSERS = process.env.PLAYWRIGHT_BROWSERS_PATH ?? path.join(CACHE, "browsers");
-const playwright = (args: string[], env?: Record<string, string>) => program(process.execPath, [PLAYWRIGHT, "test", ...args], { PLAYWRIGHT_BROWSERS_PATH: BROWSERS, ...env });
 /** Playwright and its headless browser, kept in this folder. Nothing to do from the second time on. */
 export async function prepareBrowser(): Promise<string> {
   if (!fs.existsSync(PLAYWRIGHT)) await step("Playwright", () => pnpm(["install", "--frozen-lockfile", "--ignore-scripts"], { cwd: ROOT }));
@@ -34,22 +34,50 @@ export async function prepareBrowser(): Promise<string> {
   return BROWSERS;
 }
 
+/** Checks in a browser that said no. */
+export class Red extends Failed {
+  readonly failures: readonly { readonly group: string; readonly name: string }[];
+  constructor(message: string, failures: Red["failures"]) { super(message); this.failures = failures; }
+}
+interface Suite { readonly title: string; readonly suites?: Suite[]; readonly specs?: { readonly title: string; readonly ok: boolean; readonly tests: { readonly projectName: string }[] }[] }
+const failuresIn = (suite: Suite): Red["failures"] => [
+  ...(suite.specs ?? []).filter((spec) => !spec.ok).map((spec) => ({ group: spec.tests[0]?.projectName ?? "", name: spec.title })),
+  ...(suite.suites ?? []).flatMap(failuresIn),
+];
+export async function inBrowser(groups: readonly Group[], env: Record<string, string> = {}, args: readonly string[] = []): Promise<void> {
+  const result = path.join(CACHE, `result-${process.pid}-${groups.join("-")}.json`);
+  try { await program(process.execPath, [PLAYWRIGHT, "test", ...groups.map((group) => `--project=${group}`), ...args], { PLAYWRIGHT_BROWSERS_PATH: BROWSERS, CHECK_RESULT: result, ...env }); }
+  catch (error) {
+    if (!fs.existsSync(result) || !(error instanceof Error)) throw error;
+    throw new Red(error.message, (JSON.parse(fs.readFileSync(result, "utf8")) as { suites: Suite[] }).suites.flatMap(failuresIn));
+  } finally { fs.rmSync(result, { force: true }); }
+}
+
+/** Waits for all of them even when one fails, so nothing goes on in the background. */
+async function sideBySide(...works: (Promise<unknown> | false)[]) {
+  const failed = (await Promise.allSettled(works)).find((one) => one.status === "rejected");
+  if (failed) throw failed.reason;
+}
+
+const LOOKS = path.join(CACHE, "looks");
 export async function runChecks(upstream: Upstream, groups: readonly Group[] = GROUPS): Promise<void> {
-  const has = (group: Group) => groups.includes(group), needsT3 = has("behaviour") || has("looks");
-  await Promise.all([
+  const has = (group: Group) => groups.includes(group), late = IN_T3.filter(has), needsT3 = late.length > 0;
+  await sideBySide(
     (has("contract") || needsT3) && step(`T3 Code ${upstream.tag} (${upstream.commit.slice(0, 10)})`, () => fetchUpstream(upstream)),
     (has("api") || needsT3) && prepareBrowser(),
-  ]);
-  await Promise.all([
+  );
+  await sideBySide(
     has("unit") && step("unit", () => program(process.execPath, ["--test", "tests/unit/*.test.ts"])),
     has("contract") && step("contract", () => checkContract(checkoutOf(upstream.commit))),
-    has("api") && step("plugin API, without T3 Code", () => playwright(["--project=api"])),
-  ]);
+    has("api") && step("plugin API, without T3 Code", () => inBrowser(["api"])),
+  );
   if (!needsT3) return;
-  const [ours, plain] = await Promise.all([step("page with the host", () => pageFor(upstream.commit)), step("T3 Code's own page", () => pageFor(upstream.commit, { plain: true }))]);
+  let ours = "", plain = "";
+  await sideBySide(step("page with the host", async () => { ours = await pageFor(upstream.commit); }), step("T3 Code's own page", async () => { plain = await pageFor(upstream.commit, { plain: true }); }));
   // Pictures from another computer never match here: outside GitHub's Linux the first run makes its own.
-  const first = has("looks") && process.platform !== "linux" && !fs.existsSync(path.join(CACHE, "looks"));
+  const first = has("looks") && process.platform !== "linux" && !fs.existsSync(LOOKS);
   if (first) console.log("      first run on this computer: its pictures are kept to compare with from now on");
-  await step([has("behaviour") && "behaviour", has("looks") && "looks"].filter(Boolean).join(" and "), () =>
-    playwright([...(has("behaviour") ? ["--project=behaviour"] : []), ...(has("looks") ? ["--project=looks"] : []), ...(first ? ["--update-snapshots=missing"] : [])], { CHECK_T3: checkoutOf(upstream.commit), CHECK_OURS: ours, CHECK_PLAIN: plain }));
+  await step(late.join(", "), () => inBrowser(late, { CHECK_T3: checkoutOf(upstream.commit), CHECK_OURS: ours, CHECK_PLAIN: plain }, first ? ["--update-snapshots=missing"] : []));
 }
+/** The next run makes new ones. */
+export const forgetLooks = () => { if (process.platform !== "linux") fs.rmSync(LOOKS, { recursive: true, force: true }); };

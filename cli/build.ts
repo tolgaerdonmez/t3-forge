@@ -55,7 +55,7 @@ function pointsIn(errors: string): string[] {
 export async function build(checkout: string, out: string, { plain = false } = {}): Promise<void> {
   const web = path.join(checkout, "apps/web"), target = path.resolve(out), fresh = `${target}.building`;
   fs.rmSync(fresh, { recursive: true, force: true });
-  const vite = (...args: string[]) => run(path.join(web, "node_modules/.bin/vp"), ["build", "--outDir", fresh, "--emptyOutDir", ...args], { cwd: web, allowFail: true });
+  const vite = (...args: string[]) => run(path.join(web, "node_modules/.bin/vp"), ["build", "--outDir", fresh, "--emptyOutDir", ...args], { cwd: web, allowFail: true, env: { T3CODE_WEB_SOURCEMAP: "0" } });
   const work = async (folder?: string) => {
     if (!folder) return vite();
     const config = path.join(web, `.${NAME}.config.ts`);

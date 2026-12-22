@@ -11,8 +11,10 @@ export interface Config {
   readonly folders: readonly string[];
   /** Pages that may ask the hub anything. T3 Code's desktop window is the only one by default. */
   readonly origins: readonly string[];
+  /** Where the installed T3 Code answers. Only asked for its version. */
+  readonly t3: string;
 }
-const DEFAULTS: Config = { port: 4490, folders: [], origins: ["t3code://app"] };
+const DEFAULTS: Config = { port: 4490, folders: [], origins: ["t3code://app"], t3: "http://127.0.0.1:3773" };
 
 export class Home {
   readonly root: string;
@@ -27,6 +29,10 @@ export class Home {
   get lockFile() { return path.join(this.root, "installed.json"); }
   /** The page T3 Code opens. */
   get page() { return path.join(this.root, "page"); }
+  /** What that page was built from. */
+  get pageInfo() { return path.join(this.root, "page.json"); }
+  /** There while the last update has failed. */
+  get updateFailed() { return path.join(this.root, "update-failed.md"); }
 
   config(): Config {
     const file = path.join(this.root, "config.json");

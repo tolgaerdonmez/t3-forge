@@ -6,9 +6,11 @@ import { Failed, requireNode } from "./run.ts";
 requireNode();
 
 const COMMANDS: Record<string, { readonly help: string; readonly load: () => Promise<{ default: (args: string[]) => Promise<void> }> }> = {
-  hub: { help: "run the hub, which hands plugins to the page", load: () => import("./commands/hub.ts") },
-  build: { help: "fetch the pinned T3 Code, check that the host fits, build the page", load: () => import("./commands/build.ts") },
-  "self-check": { help: "every check of this repository; or only some: unit contract api behaviour looks", load: () => import("./commands/check.ts") },
+  update: { help: "build the page for the T3 Code you have, check it, then switch to it", load: () => import("./commands/update.ts") },
+  hub: { help: "run the hub, which hands your plugins to the page", load: () => import("./commands/hub.ts") },
+  build: { help: "for working on the host: only the page, into a folder", load: () => import("./commands/build.ts") },
+  "self-check": { help: "for working on the host: its checks, all or some of unit contract api behaviour same looks", load: () => import("./commands/self-check.ts") },
+  changes: { help: "for working on the host: what T3 Code changed at an attach point", load: () => import("./commands/changes.ts") },
 };
 
 const [name = "help", ...args] = process.argv.slice(2);

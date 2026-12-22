@@ -1,7 +1,7 @@
 /** T3 Code's own source at one version, clean, with only what the web page and the test server need. */
 import fs from "node:fs";
 import path from "node:path";
-import { CACHE, pnpm, ROOT, run } from "./run.ts";
+import { CACHE, Failed, pnpm, ROOT, run } from "./run.ts";
 
 export interface Upstream { readonly repository: string; readonly tag: string; readonly commit: string }
 const FILE = path.join(ROOT, "upstream.json");
@@ -12,30 +12,42 @@ const STORE = path.join(CACHE, "t3.git");
 export const checkoutOf = (commit: string) => path.join(CACHE, "t3", commit.slice(0, 12));
 const git = (...args: string[]) => run("git", ["-C", STORE, ...args], { env: { GIT_TERMINAL_PROMPT: "0" } });
 
-/** The commit behind a tag or branch, asked from T3 Code's repository. */
-export async function resolve(ref: string, repository = pinned().repository): Promise<Upstream> {
-  if (!/^[\w./-]+$/.test(ref) || ref.startsWith("-")) throw new Error(`"${ref}" is not a version`);
+/** The newest release that isn't a nightly. */
+async function newest(repository: string): Promise<string> {
+  const { output } = await run("git", ["ls-remote", "--tags", "--refs", repository, "v*"]);
+  const tags = [...output.matchAll(/refs\/tags\/(v\d+\.\d+\.\d+)$/gm)].map(([, tag]) => tag!).sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+  if (tags.length === 0) throw new Failed("T3 Code has no releases?");
+  return tags.at(-1)!;
+}
+
+/** The commit behind a tag, a branch or "newest", asked from T3 Code's repository. */
+export async function resolve(wanted: string, repository = pinned().repository): Promise<Upstream> {
+  const ref = wanted === "newest" ? await newest(repository) : wanted;
+  if (!/^[\w./-]+$/.test(ref) || ref.startsWith("-")) throw new Failed(`"${ref}" is not a version`);
   const { output } = await run("git", ["ls-remote", repository, `refs/tags/${ref}`, `refs/tags/${ref}^{}`, `refs/heads/${ref}`]);
   // The line ending in ^{} is the commit behind an annotated tag.
   const lines = output.split("\n").map((line) => line.split("\t")).filter((line): line is [string, string] => line.length === 2 && /^[0-9a-f]{40}$/.test(line[0]!));
   const found = lines.find(([, name]) => name.endsWith("^{}")) ?? lines[0];
-  if (!found) throw new Error(`T3 Code has no version "${ref}"`);
+  if (!found) throw new Failed(`T3 Code has no version "${ref}". A preview or a build of your own has none; name one with --t3`);
   return { repository, tag: ref, commit: found[0] };
+}
+
+async function openStore(repository: string) {
+  if (fs.existsSync(STORE)) return;
+  fs.mkdirSync(CACHE, { recursive: true });
+  await run("git", ["init", "--quiet", "--bare", STORE]);
+  await git("remote", "add", "origin", repository);
+  await git("config", "remote.origin.promisor", "true");
+  await git("config", "remote.origin.partialclonefilter", "blob:none");
+  // This copy is for reading. Nothing here may ever go to T3 Code.
+  await git("config", "remote.origin.pushurl", "disabled://no-push");
 }
 
 /** Fetches one commit without history. Vendored references in .repos/ are left out: 290 MB nobody here reads. */
 export async function fetchUpstream({ repository, commit }: Upstream): Promise<string> {
   const checkout = checkoutOf(commit);
   if (fs.existsSync(`${checkout}.ready`)) return checkout;
-  if (!fs.existsSync(STORE)) {
-    fs.mkdirSync(CACHE, { recursive: true });
-    await run("git", ["init", "--quiet", "--bare", STORE]);
-    await git("remote", "add", "origin", repository);
-    await git("config", "remote.origin.promisor", "true");
-    await git("config", "remote.origin.partialclonefilter", "blob:none");
-    // This copy is for reading. Nothing here may ever go to T3 Code.
-    await git("config", "remote.origin.pushurl", "disabled://no-push");
-  }
+  await openStore(repository);
   await git("fetch", "--quiet", "--depth", "1", "--filter=blob:none", "origin", commit);
   await git("worktree", "prune");
   if (fs.existsSync(checkout)) await git("worktree", "remove", "--force", checkout);
@@ -53,13 +65,19 @@ async function install(checkout: string) {
   await pnpm(["install", "--frozen-lockfile", "--ignore-scripts", "--config.engine-strict=false", ...["@t3tools/web...", "t3...", "@t3tools/monorepo", "@t3tools/scripts..."].flatMap((name) => ["--filter", name])], { cwd: checkout, version });
 }
 
-/** What T3 Code changed in one file between two commits. */
-export async function changesIn(file: string, from: string, to: string): Promise<string> {
+/** What T3 Code changed in some files between two commits. */
+export async function changesIn(files: readonly string[], from: string, to: string): Promise<string> {
+  await openStore(pinned().repository);
   await git("fetch", "--quiet", "--depth", "1", "--filter=blob:none", "origin", from, to);
-  return (await git("diff", from, to, "--", file)).output;
+  return (await git("diff", from, to, "--", ...files)).output;
 }
-export async function removeCheckout(commit: string) {
-  const checkout = checkoutOf(commit);
-  fs.rmSync(`${checkout}.ready`, { force: true });
-  if (fs.existsSync(checkout)) await git("worktree", "remove", "--force", checkout);
+
+/** A checkout is about 2 GB, so only the ones still in use stay. */
+export async function keepOnly(commits: readonly string[]) {
+  const folder = path.join(CACHE, "t3"), kept = commits.map((commit) => path.basename(checkoutOf(commit)));
+  for (const name of fs.readdirSync(folder)) {
+    if (name.endsWith(".ready") || kept.includes(name)) continue;
+    fs.rmSync(path.join(folder, `${name}.ready`), { force: true });
+    await git("worktree", "remove", "--force", path.join(folder, name));
+  }
 }

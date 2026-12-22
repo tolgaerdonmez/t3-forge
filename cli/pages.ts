@@ -8,7 +8,8 @@ import { checkoutOf } from "./upstream.ts";
 
 const PAGES = path.join(CACHE, "pages"), KEEP = 6;
 
-function fingerprint(commit: string): string {
+/** Names what a page is made of: T3 Code's commit and our own code. */
+export function fingerprint(commit: string): string {
   const hash = createHash("sha256").update(commit);
   for (const part of ["host", "shared", "seams", "patches", "cli/build.ts"]) {
     const start = path.join(ROOT, part);

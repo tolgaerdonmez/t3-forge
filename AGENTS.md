@@ -27,7 +27,7 @@ Writing a plugin? You need only [docs/plugins.md](docs/plugins.md). This page is
 
 ## Checks
 
-`node cli/main.ts self-check` runs all of them, cheap ones first, and stops at the first failure. Name some to run only those: `unit`, `contract`, `api`, `behaviour`, `looks`.
+`node cli/main.ts self-check` runs all of them, cheap ones first, and stops at the first failure. Name some to run only those: `unit`, `contract`, `api`, `behaviour`, `same`, `looks`.
 
 | Check | Asks |
 |---|---|
@@ -35,7 +35,8 @@ Writing a plugin? You need only [docs/plugins.md](docs/plugins.md). This page is
 | contract | does T3 Code still have what the host uses, in the same shape? |
 | api | does the plugin API keep its promises, without T3 Code? |
 | behaviour | every place, live edits, a broken or hanging plugin, in a browser with T3 Code's own server and sample threads |
-| looks | our parts against approved pictures, and the page without plugins against T3 Code's |
+| same | is the page without plugins T3 Code's own, pixel by pixel? |
+| looks | our parts against approved pictures |
 
 - The test server has a folder, a home and a port of its own. Never point a check at an installed T3 Code or its `~/.t3`.
 - Wait for conditions, never for time. Every check brings its own hub and plugins, so they can run side by side.
