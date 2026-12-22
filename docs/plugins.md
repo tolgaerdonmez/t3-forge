@@ -33,11 +33,12 @@ All but `server` and `uses` is needed, with at least one place. The folder's nam
 | `card` | in a message, where an agent writes a `plugin` code block | the width of the chat, as high as its content |
 | `panel` | beside the chat, from the entry in the sidebar | 380 wide |
 | `page` | instead of the chat, by ⌘ or Ctrl and a click on the entry, or ⤢ in the panel; on a phone always | the rest of the window |
+| `top` | at the top of the sidebar, above the threads; it steps aside while the reader searches | 240 wide, 190 at the narrowest, as high as its content, 240 at most |
 | `list` | arranges and draws the thread list | see below |
 
 `uses` names what the plugin asks T3 Code for. Anything else is refused, and the refusal says what to add.
 
-## Pages: card, panel, page
+## Pages: card, panel, page, top
 
 ```html
 <!doctype html>

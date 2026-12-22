@@ -31,7 +31,8 @@ holds<Gives<ComponentProps<typeof AppSidebarLayout>, { children: ReactNode }>>()
 export type Footer = ComponentProps<typeof SidebarChromeFooter>;
 
 // @point controls
-export type Header = ComponentProps<typeof SidebarThreadHeader>;
+// With recent searches in the count, or the top of the sidebar would stand above them.
+holds<Gives<ComponentProps<typeof SidebarThreadHeader>, { isSearching: boolean; searchResultCount: number }>>();
 
 // @point card
 holds<Gives<ComponentProps<typeof MarkdownCodeBlock>, { code: string; language: string; isStreaming: boolean }>>();

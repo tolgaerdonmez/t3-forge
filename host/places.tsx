@@ -4,7 +4,7 @@ import { Component, type ComponentProps, type ComponentType, type CSSProperties,
 import type { ComposerBannerStack, ComposerBannerStackItem } from "~/components/chat/ComposerBannerStack";
 import type { AppRouter } from "~/router";
 import type { PluginInfo } from "../shared/protocol.ts";
-import { Frame, setRouter } from "./Frame.tsx";
+import { type Fit, Frame, setRouter } from "./Frame.tsx";
 import { follow, getState, isNarrow, openPlugin, update, useHub } from "./hub.ts";
 
 /** A mistake of ours or of a plugin never takes T3 Code with it. */
@@ -92,13 +92,27 @@ export function Entries() {
   return <nav aria-label="Plugins" style={{ padding: "4px 8px", display: "flex", flexDirection: "column", gap: 1 }}>{shown.map((plugin) => <Entry key={plugin.id} plugin={plugin} />)}</nav>;
 }
 
+const TOP: Fit = { first: 40, least: 1, most: 240 };
+/** Above the threads, one plugin under the other. It steps aside while T3 Code shows what a search found, or the searches before. */
+export function Top({ header }: { header: { readonly isSearching: boolean; readonly searchResultCount: number } }) {
+  const shown = useHub().plugins.filter((plugin) => plugin.places.top !== undefined);
+  if (shown.length === 0) return null;
+  // Hidden, not gone: it would start over after every search.
+  return (
+    <div data-plugin-tops="" style={{ display: header.isSearching || header.searchResultCount > 0 ? "none" : "block", paddingTop: 4 }}>
+      {shown.map((plugin) => <div key={plugin.id} data-plugin-top={plugin.id}><Frame plugin={plugin} file={plugin.places.top!} fit={TOP} surface="--sidebar" /></div>)}
+    </div>
+  );
+}
+
+const CARD: Fit = { first: 120, least: 40, most: 2000 };
 /** ```plugin with {"plugin":"<id>","input":…} in a message. Without that plugin it stays T3 Code's own code block. */
 export function Card({ code, own }: { code: string; own: ReactNode }) {
   const { plugins } = useHub();
   const named = (() => { try { return JSON.parse(code) as { plugin?: unknown; input?: unknown } | null; } catch { return null; } })();
   const plugin = plugins.find((one) => one.id === named?.plugin);
   if (!plugin?.places.card) return own;
-  return <div data-plugin-card={plugin.id} style={{ margin: "8px 0" }}><Frame plugin={plugin} file={plugin.places.card} input={named?.input ?? null} fit /></div>;
+  return <div data-plugin-card={plugin.id} style={{ margin: "8px 0" }}><Frame plugin={plugin} file={plugin.places.card} input={named?.input ?? null} fit={CARD} /></div>;
 }
 
 type StripProps = ComponentProps<typeof ComposerBannerStack>;

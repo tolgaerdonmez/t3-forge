@@ -8,7 +8,7 @@ import type { SidebarChromeFooter } from "~/components/sidebar/SidebarChrome";
 import type { SidebarThreadHeader } from "~/components/sidebar/SidebarThreadHeader";
 import type { SidebarThreadRow } from "~/components/sidebar/SidebarThreadRow";
 import { ListControls, ListPlugin, PluginRow } from "./list/List.tsx";
-import { Boundary, Card, Entries, Lines, Page, Panel, Services } from "./places.tsx";
+import { Boundary, Card, Entries, Lines, Page, Panel, Services, Top } from "./places.tsx";
 
 const safe = (node: ReactNode) => <Boundary>{node}</Boundary>;
 
@@ -27,6 +27,6 @@ export const card = (T3: typeof MarkdownCodeBlock, props: ComponentProps<typeof 
 export const line = (T3: typeof ComposerBannerStack, props: ComponentProps<typeof ComposerBannerStack>) =>
   props.detached ? <T3 {...props} /> : <Boundary fallback={<T3 {...props} />}><Lines T3={T3} props={props} /></Boundary>;
 
-export const controls = (T3: typeof SidebarThreadHeader, props: ComponentProps<typeof SidebarThreadHeader>) => <><T3 {...props} />{safe(<ListControls />)}</>;
+export const controls = (T3: typeof SidebarThreadHeader, props: ComponentProps<typeof SidebarThreadHeader>) => <><T3 {...props} />{safe(<Top header={props} />)}{safe(<ListControls />)}</>;
 
 export const row = (T3: typeof SidebarThreadRow, props: ComponentProps<typeof SidebarThreadRow>) => <Boundary fallback={<T3 {...props} />}><PluginRow T3={T3} props={props} /></Boundary>;
