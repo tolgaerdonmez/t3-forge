@@ -9,16 +9,19 @@ export interface Config {
   readonly port: number;
   /** Folders with plugins of your own, besides `own/`. */
   readonly folders: readonly string[];
-  /** Pages that may ask the hub anything. T3 Code's desktop window is the only one by default. */
+  /** Pages that may ask the hub anything. T3 Code's desktop window always may. */
   readonly origins: readonly string[];
   /** Where the installed T3 Code answers. Only asked for its version. */
   readonly t3: string;
 }
-const DEFAULTS: Config = { port: 4490, folders: [], origins: ["t3code://app"], t3: "http://127.0.0.1:3773" };
+/** The desktop window's address. */
+export const DESKTOP = "t3code://app";
+const DEFAULTS: Config = { port: 4490, folders: [], origins: [DESKTOP], t3: "http://127.0.0.1:3773" };
 
 export class Home {
   readonly root: string;
-  constructor(root = process.env[envName("HOME")] ?? path.join(os.homedir(), `.${NAME}`)) {
+  static usual = () => path.join(os.homedir(), `.${NAME}`);
+  constructor(root = process.env[envName("HOME")] ?? Home.usual()) {
     this.root = path.resolve(root);
     for (const dir of [this.root, this.own, this.installed, this.data, this.logs]) fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   }
@@ -40,7 +43,7 @@ export class Home {
     const file = path.join(this.root, "config.json");
     if (!fs.existsSync(file)) return DEFAULTS;
     const given = JSON.parse(fs.readFileSync(file, "utf8")) as Partial<Config>;
-    return { ...DEFAULTS, ...given, folders: (given.folders ?? []).map((folder) => path.resolve(this.root, folder.replace(/^~(?=\/)/, os.homedir()))) };
+    return { ...DEFAULTS, ...given, origins: [DESKTOP, ...(given.origins ?? [])], folders: (given.folders ?? []).map((folder) => path.resolve(this.root, folder.replace(/^~(?=\/)/, os.homedir()))) };
   }
 
   /** Stays the same over restarts, because the built page carries it. */

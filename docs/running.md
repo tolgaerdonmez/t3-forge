@@ -73,6 +73,6 @@ WantedBy=default.target
 | `folders` | more folders with plugins of your own, for example one in a git repository |
 | `port` | the hub's, 4490. Run `update --again` after changing it |
 | `t3` | where T3 Code answers, `http://127.0.0.1:3773` |
-| `origins` | pages that may use the hub, `["t3code://app"]`: T3 Code's desktop window |
+| `origins` | pages that may use the hub besides T3 Code's desktop window, none |
 
 `T3_PLUGINS_HOME` names another folder than `~/.t3-plugins`.
