@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { describeRights, isInnerPath, isPluginId, type Manifest, parseManifest } from "../shared/manifest.ts";
-import type { PluginInfo, Status } from "../shared/protocol.ts";
+import { cleanStatus, type PluginInfo, type Status } from "../shared/protocol.ts";
 import type { Home } from "./home.ts";
 import { checksum, readLock } from "./lock.ts";
 import { ServerPart } from "./server-part.ts";
@@ -185,10 +185,4 @@ export class Plugins {
     for (const timer of this.#timers.values()) clearTimeout(timer);
     for (const plugin of this.#plugins.values()) this.#close(plugin);
   }
-}
-
-function cleanStatus(raw: any): Status {
-  const text = (value: unknown, limit: number) => (typeof value === "string" && value !== "" ? value.slice(0, limit) : undefined);
-  const count = Number(raw?.count), line = text(raw?.line, 200), action = text(raw?.action, 30);
-  return { ...(Number.isFinite(count) && count > 0 ? { count: Math.floor(count) } : {}), ...(line ? { line } : {}), ...(action ? { action } : {}) };
 }

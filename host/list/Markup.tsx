@@ -34,7 +34,7 @@ function cleanSheet(css: string) {
   return sheet;
 }
 const base = new CSSStyleSheet();
-base.replaceSync(":host { display: block; contain: content; }");
+base.replaceSync(":host { display: block; }");
 
 /** Changes what is there instead of building it again: while agents work a row changes often, and a click is lost when the element under it goes away. */
 function morph(from: ParentNode & Node, to: ParentNode & Node) {
@@ -62,5 +62,6 @@ export function Markup({ html }: { html: string }) {
     next.innerHTML = cleanMarkup(html);
     morph(root(), next.content);
   }, [html]);
-  return <div ref={host} data-plugin-markup="" />;
+  // The fence stands around the shadow tree: against `:host` rules inside it, one of ours could lose.
+  return <div style={{ contain: "content" }}><div ref={host} data-plugin-markup="" /></div>;
 }

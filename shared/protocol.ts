@@ -8,6 +8,14 @@ export interface Status {
   readonly action?: string;
 }
 
+/** From whatever a plugin sent. It is drawn in T3 Code's own page, where a wrong shape would take our part of it down. */
+export function cleanStatus(raw: unknown): Status {
+  const given = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
+  const text = (value: unknown, limit: number) => (typeof value === "string" && value !== "" ? value.slice(0, limit) : undefined);
+  const count = typeof given.count === "number" || typeof given.count === "string" ? Number(given.count) : 0, line = text(given.line, 200), action = text(given.action, 30);
+  return { ...(Number.isFinite(count) && count > 0 ? { count: Math.floor(count) } : {}), ...(line ? { line } : {}), ...(action ? { action } : {}) };
+}
+
 export interface PluginInfo extends Pick<Manifest, "title" | "icon" | "version" | "places" | "uses"> {
   readonly id: string;
   /** Path of the plugin's files on the hub. It holds a secret of this plugin alone. */

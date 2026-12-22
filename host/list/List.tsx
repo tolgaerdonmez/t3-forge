@@ -45,7 +45,7 @@ function Runner({ plugin }: { plugin: PluginInfo }) {
     };
     ask.current = send;
     // Threads change many times a second while agents work.
-    const stopWatching = watchThreads(() => { soon ??= setTimeout(() => { soon = undefined; send(); }, 60); });
+    const stopWatching = watchThreads(() => { soon ??= setTimeout(() => { soon = undefined; send(); }, 200); });
     const listen = (event: MessageEvent<FromPlugin>) => {
       if (!frame.current || event.source !== frame.current.contentWindow || typeof event.data !== "object") return;
       if (event.data.t3 === "ready") { ready = true; send(); }

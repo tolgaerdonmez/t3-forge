@@ -39,8 +39,26 @@ test("a plugin opens a thread and knows which one is open", async ({ t3, desk })
   await expect(out).toHaveText("Notes for Monday");
 });
 
+test("a status in the wrong shape is no reason to lose the entries", async ({ t3, desk }) => {
+  desk.write("edge", "index.html", page_(`await t3.status({ count: { a: 1 }, line: { b: 2 }, action: ["c"] }); out.textContent = "told"; await t3.status(null); await t3.status({ count: "3", line: "x".repeat(900) }); out.textContent = "again";`));
+  desk.write("edge", "plugin.json", plugin([]));
+  await t3.entry("edge").click();
+  await expect(t3.frame("panel", "edge").locator("#out")).toHaveText("again");
+  await expect(t3.entry("edge")).toContainText("3");
+  await expect(t3.entry("inbox")).toBeVisible();
+  expect((await t3.page.locator('[data-plugin-line="edge"]').textContent())!.length).toBeLessThanOrEqual(200);
+});
+
 test.describe("markup in the thread list", () => {
   test.use({ plugins: ["families"], thread: "login" });
+  test("stays in its own row", async ({ t3, desk }) => {
+    desk.write("families", "threads.css", `:host, :host(*) { contain: none !important; position: static !important; } .cover { position: fixed; inset: 0; z-index: 2147483647; background: #fff; }`);
+    desk.edit("families", "threads.js", (code) => code.replace("const member = (thread) =>", `const member = (thread) => ${JSON.stringify('<b class="cover">covered</b>member')} ??`));
+    await expect(t3.row("alpha1").locator(".cover")).toHaveCSS("position", "fixed");
+    const [row, cover] = await Promise.all([t3.row("alpha1").boundingBox(), t3.row("alpha1").locator(".cover").boundingBox()]);
+    expect(cover!.width).toBeLessThanOrEqual(row!.width);
+    expect(cover!.height).toBeLessThanOrEqual(row!.height);
+  });
   test("runs no code and calls no address", async ({ t3, desk, page }) => {
     const asked: string[] = [], spy = http.createServer((request, response) => { asked.push(request.url ?? ""); response.writeHead(200, { "access-control-allow-origin": "*" }).end(); });
     await new Promise<void>((resolve) => spy.listen(0, "127.0.0.1", resolve));

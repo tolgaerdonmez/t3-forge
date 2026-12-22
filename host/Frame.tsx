@@ -3,7 +3,7 @@ import { useLocation } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
 import type { AppRouter } from "~/router";
-import type { Context, FromPlugin, PluginInfo, Status, ThreadRef, ToPlugin } from "../shared/protocol.ts";
+import { cleanStatus, type Context, type FromPlugin, type PluginInfo, type ThreadRef, type ToPlugin } from "../shared/protocol.ts";
 import { address, getState, openPlugin, update, useHub } from "./hub.ts";
 import { listedThreads } from "./threads.ts";
 
@@ -21,7 +21,7 @@ const CALLS: Record<string, { readonly use?: string; readonly run: (plugin: Plug
     },
   },
   open: { run: (plugin, place: "panel" | "page") => openPlugin(plugin.id, place === "page" ? "page" : "panel") },
-  status: { run: (plugin, status: Status) => update({ statuses: { ...getState().statuses, [plugin.id]: status } }) },
+  status: { run: (plugin, status: unknown) => update({ statuses: { ...getState().statuses, [plugin.id]: cleanStatus(status) } }) },
 };
 
 /** What was typed into a plugin's page outlives an edit of that page. */
