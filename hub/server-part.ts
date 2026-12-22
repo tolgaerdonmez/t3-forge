@@ -18,12 +18,15 @@ export class ServerPart {
   #ready: PromiseWithResolvers<void> = Promise.withResolvers();
   #calls = new Map<number, PromiseWithResolvers<unknown>>();
   #next = 0;
+  #stoppedAt = 0;
   #tries = 0;
   #timer: NodeJS.Timeout | null = null;
   /** Why it won't start again. */
   #over: string | null = null;
   /** The last value of every topic, for pages that open later. */
   readonly topics = new Map<string, unknown>();
+  /** The files it runs: its own code and what that imports. */
+  readonly files = new Set<string>();
   readonly #file: string;
   readonly #data: string;
   readonly #on: ServerPartEvents;
@@ -46,6 +49,7 @@ export class ServerPart {
     child.on("message", (message: any) => {
       if (this.#child !== child) return;
       if (message.ready) { this.#ready.resolve(); this.#on.failed(null); setTimeout(() => { if (this.#child === child) this.#tries = 0; }, 5000).unref(); }
+      else if (message.uses) this.files.add(message.uses);
       else if ("topic" in message) { this.topics.set(message.topic, message.value); this.#on.topic(message.topic, message.value); }
       else if (message.status) this.#on.status(message.status);
       else if ("call" in message) {
@@ -58,6 +62,7 @@ export class ServerPart {
       if (this.#child !== child) return;
       const reason = last.split("\n").findLast((line) => /^\w*Error\b/.test(line.trim())) ?? `code ${code ?? signal}`;
       this.#child = null;
+      this.#stoppedAt = Date.now();
       // The first place in the plugin's own files, as far as Node names one.
       const folder = path.dirname(this.#file), at = last.split("\n").find((line) => line.includes(`${folder}${path.sep}`)), place = at && /([^/\\]+:\d+)(?::\d+)?\)?\s*$/.exec(at)?.[1];
       const message = `The server part stopped: ${reason.trim()}${place ? ` (${place})` : ""}`;
@@ -74,6 +79,8 @@ export class ServerPart {
     this.#ready.promise.catch(() => {});
   }
 
+  /** When it stopped by itself, or null while it runs. */
+  get stoppedAt() { return this.#child === null ? this.#stoppedAt : null; }
   started(): Promise<void> { return this.#ready.promise; }
 
   async call(name: string, input: unknown): Promise<unknown> {

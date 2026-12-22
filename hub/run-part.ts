@@ -1,11 +1,14 @@
 /** Runs inside the process of one plugin's server part. See docs/plugins.md for what the part gets. */
 import fs from "node:fs";
-import { pathToFileURL } from "node:url";
+import { registerHooks } from "node:module";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const [file, dataDir] = process.argv.slice(2) as [string, string];
 const tell = (message: unknown) => process.send?.(message);
 process.on("disconnect", () => process.exit(0));
 
+// The hub starts the part again when one of these changes, and for no other file.
+registerHooks({ load(url, context, next) { if (url.startsWith("file:")) tell({ uses: fileURLToPath(url) }); return next(url, context); } });
 const module = await import(pathToFileURL(file).href);
 if (typeof module.default !== "function") throw new TypeError("The server part must export a default function");
 const calls = (await module.default({

@@ -92,3 +92,47 @@ test("the key and the folder are the user's alone", { skip: process.platform ===
   assert.equal(fs.statSync(path.join(home.root, "key")).mode & 0o077, 0);
   assert.equal(fs.statSync(home.root).mode & 0o077, 0);
 });
+test("a server part that writes into its own folder isn't started again, only for its own code", async () => {
+  const folder = path.join(home.own, "busy"), starts = () => fs.readFileSync(path.join(home.data, "busy/starts"), "utf8").length;
+  const heard: string[] = [], events = http.get({ host: "127.0.0.1", port: hub.port, path: "/events", headers: mine() }, (response) => response.on("data", (chunk) => heard.push(...String(chunk).split("\n\n").filter((one) => one.includes("changed") && one.includes('"busy"')))));
+  put(folder, {
+    "helper.js": "export const word = 'one';", "index.html": "<p>busy",
+    "server.js": `import fs from "node:fs"; import path from "node:path"; import { word } from "./helper.js";
+      export default ({ dataDir }) => {
+        fs.appendFileSync(path.join(dataDir, "starts"), "x"); let n = 0;
+        setInterval(() => { for (const file of ["state.txt", "state.json", "made.js"]) fs.writeFileSync(path.join(import.meta.dirname, file), String(n++)); }, 100);
+        return { word: () => word };
+      };`,
+  });
+  put(folder, { "plugin.json": manifest({ title: "Busy", server: "server.js" }) });
+  const word = async () => (await ask(`${(await plugin("busy"))?.base}/@call/word`, {}, "POST", "")).text;
+  await until(async () => (await word()) === '"one"');
+  assert.match((await ask(`${(await plugin("busy")).base}/index.html`)).text, /busy/);
+  await new Promise((resolve) => setTimeout(resolve, 700)); // past the hub's second look at the files
+  const [before, told] = [starts(), heard.length];
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  assert.equal(starts(), before);
+  assert.equal(heard.length, told, "pages aren't told to load again");
+
+  put(folder, { "helper.js": "export const word = 'two';" });
+  await until(async () => (await word()) === '"two"');
+  assert.equal(starts(), before + 1);
+  const page = heard.length;
+  put(folder, { "index.html": "<p>new" });
+  await until(async () => heard.length > page);
+  assert.equal(starts(), before + 1);
+  events.destroy();
+});
+test("one that writes and then stops gets its three tries, no more, until somebody changes something", async () => {
+  const folder = path.join(home.own, "crash"), starts = () => fs.readFileSync(path.join(home.data, "crash/starts"), "utf8").length;
+  put(folder, { "index.html": "<p>crash", "server.js": `import fs from "node:fs"; import path from "node:path";
+    export default ({ dataDir }) => { fs.appendFileSync(path.join(dataDir, "starts"), "x"); fs.writeFileSync(path.join(import.meta.dirname, "state.json"), String(Date.now())); setTimeout(() => { throw new Error("on purpose"); }, 30); };` });
+  put(folder, { "plugin.json": manifest({ title: "Crash", server: "server.js" }) });
+  await until(async () => /on purpose/.test((await plugin("crash"))?.error ?? ""));
+  const before = starts();
+  await new Promise((resolve) => setTimeout(resolve, 2500));
+  assert.ok(starts() - before <= 2, `${starts() - before} more starts in 2.5 s`);
+  put(folder, { "server.js": "export default () => ({ fine: () => 1 });" });
+  await until(async () => (await ask(`${(await plugin("crash")).base}/@call/fine`, {}, "POST", "")).text === "1");
+  assert.equal((await plugin("crash")).error, undefined);
+});

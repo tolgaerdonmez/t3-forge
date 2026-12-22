@@ -97,6 +97,7 @@ export default ({ dataDir, send, status, watch }) => {
 - `status`: `count` is the number in the sidebar, `line` a line above the writing box with a button named `action` that opens the panel. Leave a part out to clear it.
 - Throw an `Error` in a function and the page gets its message. A call has 30 seconds.
 - Check what comes in: a card's input was written by an agent.
+- It starts again when its file, or one it imports, changes. Data belongs into `dataDir`; `watch` tells you about that.
 - Bring what you need as plain files. `check` and `install` refuse links, and npm puts some into `node_modules/.bin`.
 - If it stops, it starts again up to three times, and ⚠ says why, with file and line. What it prints goes to `~/.t3-plugins/log/<id>.log`.
 

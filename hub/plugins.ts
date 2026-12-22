@@ -15,8 +15,10 @@ interface Plugin {
   readonly manifest: Manifest | null;
   /** Why it may not run at all. */
   readonly refused: string | null;
-  /** Its files as they were when it was last looked at. */
-  stamp: string;
+  /** Its files as they were when it was last looked at: name to size and time. */
+  stamp: Map<string, string>;
+  /** What pages asked for, found or not. Only these can change what a page shows. */
+  readonly asked: Set<string>;
   server: ServerPart | null;
   serverError: string | null;
   pageError: string | null;
@@ -26,7 +28,7 @@ interface Plugin {
 }
 export type HubEvent = { readonly kind: "changed" | "status"; readonly id: string } | { readonly kind: "topic"; readonly id: string; readonly topic: string; readonly value: unknown };
 
-const LOG_LIMIT = 200_000;
+const LOG_LIMIT = 200_000, ASKED_LIMIT = 5000;
 /** Not a name a plugin can have. */
 const UPDATE = "@update";
 
@@ -81,7 +83,7 @@ export class Plugins {
     if (old) this.#close(old);
     // Before reading: what changes from here on is found by the recheck.
     const stamp = stampOf(folder), { manifest, refused } = this.#read(id, folder, installed);
-    const plugin: Plugin = { id, stamp, folder, installed, manifest, refused, server: null, serverError: null, pageError: null, status: null, watcher: null, changedAt: Date.now() };
+    const plugin: Plugin = { id, stamp, asked: new Set(), folder, installed, manifest, refused, server: null, serverError: null, pageError: null, status: null, watcher: null, changedAt: Date.now() };
     this.#plugins.set(id, plugin);
     try { plugin.watcher = fs.watch(fs.realpathSync(folder), { recursive: true }, (_event, name) => this.#changed(plugin, String(name ?? ""))); } catch { /* gone again; the scan of its parent follows */ }
     this.#startServer(plugin);
@@ -95,7 +97,10 @@ export class Plugins {
    */
   #recheck() {
     this.#scan();
-    for (const plugin of [...this.#plugins.values()]) if (this.#plugins.get(plugin.id) === plugin && stampOf(plugin.folder) !== plugin.stamp) this.#load(plugin.id, plugin.folder, plugin.installed);
+    for (const plugin of [...this.#plugins.values()]) {
+      const now = stampOf(plugin.folder), changed = [...new Set([...now.keys(), ...plugin.stamp.keys()])].filter((file) => now.get(file) !== plugin.stamp.get(file));
+      if (this.#plugins.get(plugin.id) === plugin && changed.length > 0) this.#apply(plugin, changed);
+    }
   }
 
   #read(id: string, folder: string, installed: boolean): { manifest: Manifest | null; refused: string | null } {
@@ -137,15 +142,23 @@ export class Plugins {
     this.#changedFiles.set(plugin.id, files.add(file));
     this.#soon(plugin.id, () => {
       this.#changedFiles.delete(plugin.id);
-      if (this.#plugins.get(plugin.id) !== plugin) return;
-      if (plugin.installed || plugin.refused || files.has("plugin.json")) return void (fs.existsSync(plugin.folder) && this.#load(plugin.id, plugin.folder, plugin.installed));
-      plugin.stamp = stampOf(plugin.folder);
-      plugin.pageError = null;
-      plugin.changedAt = Date.now();
-      // Anything that isn't shown to a page may be part of the server part.
-      if (plugin.manifest?.server && [...files].some((name) => /\.(js|mjs|ts|mts|json)$/.test(name) && !Object.values(plugin.manifest!.places).includes(name))) this.#startServer(plugin);
-      this.#tell({ kind: "changed", id: plugin.id });
+      if (this.#plugins.get(plugin.id) === plugin) this.#apply(plugin, [...files]);
     });
+  }
+
+  /** A plugin may write into its own folder as often as it likes: only a file somebody uses starts anything again. */
+  #apply(plugin: Plugin, files: readonly string[]) {
+    if (plugin.installed || plugin.refused || files.includes("plugin.json")) return void (fs.existsSync(plugin.folder) && this.#load(plugin.id, plugin.folder, plugin.installed));
+    plugin.stamp = stampOf(plugin.folder);
+    const root = fs.realpathSync(plugin.folder), { server } = plugin, stopped = server?.stoppedAt ?? null;
+    // One that stopped may have missed any file; what it wrote itself before that doesn't count.
+    const isNew = (file: string) => stopped !== null && (fs.statSync(path.join(root, file), { throwIfNoEntry: false })?.mtimeMs ?? 0) > stopped;
+    const forServer = server !== null && files.some((file) => server.files.has(path.join(root, file)) || isNew(file));
+    if (!forServer && !files.some((file) => plugin.asked.has(file.split(path.sep).join("/")))) return;
+    plugin.pageError = null;
+    plugin.changedAt = Date.now();
+    if (forServer) this.#startServer(plugin);
+    this.#tell({ kind: "changed", id: plugin.id });
   }
 
   /** A secret per plugin: who has it can reach this plugin's files and server part, and nothing else. */
@@ -173,6 +186,7 @@ export class Plugins {
   file(id: string, inner: string): string | null {
     const plugin = this.#plugins.get(id);
     if (!plugin?.manifest || !isInnerPath(inner) || inner.split("/").some((part) => part.startsWith("."))) return null;
+    if (plugin.asked.size < ASKED_LIMIT) plugin.asked.add(inner);
     try {
       const root = fs.realpathSync(plugin.folder), file = fs.realpathSync(path.join(root, inner));
       return file.startsWith(root + path.sep) && fs.statSync(file).isFile() ? file : null;
@@ -201,17 +215,17 @@ export class Plugins {
   }
 }
 
-/** Names, sizes and times of a plugin's files. Hidden ones and packages don't count, as for the watcher. */
-function stampOf(folder: string): string {
-  const seen: string[] = [];
+/** Sizes and times of a plugin's files. Hidden ones and packages don't count, as for the watcher. */
+function stampOf(folder: string): Map<string, string> {
+  const seen = new Map<string, string>();
   const add = (dir: string) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
       const file = path.join(dir, entry.name);
       if (entry.isDirectory()) add(file);
-      else { const at = fs.statSync(file, { throwIfNoEntry: false }); seen.push(`${file}:${at?.size}:${at?.mtimeMs}`); }
+      else { const at = fs.statSync(file, { throwIfNoEntry: false }); seen.set(path.relative(folder, file), `${at?.size}:${at?.mtimeMs}`); }
     }
   };
   try { add(folder); } catch { /* gone, or going; the scan notices */ }
-  return seen.sort().join("\n");
+  return seen;
 }
