@@ -31,7 +31,7 @@ test("install waits for a yes to exactly these files, and says what is new in an
   write("plugin.json", manifest({})); write("index.html", "<p>one");
   const code = () => /--agree (\w+)/.exec(command(home, "install", source).said)![1]!;
 
-  assert.match(command(home, "install", source).said, /asks for nothing[^]*Nothing is installed yet/);
+  assert.match(command(home, "install", source).said, /^Word count, version 1\nfrom .*word-count\n {2}asks for nothing\n[^]*Nothing is installed yet/);
   assert.equal(fs.existsSync(installed), false);
   const agreed = code();
   assert.equal(agreed.length, 64);

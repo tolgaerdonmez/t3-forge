@@ -18,7 +18,7 @@
 
 - **A server part is an ordinary program with all your rights.** It could read the key, too. Nothing holds it back but your reading it first. Your own plugins may be changed by any agent that can write to your files.
 - **The host is part of T3 Code's page** and can do what T3 Code can. So can whoever can write to `~/.t3-plugins/page/`, or to this repository before you build.
-- **What a plugin sees, it can send away**, also without a host in `uses`. Browsers offer no rule against WebRTC, which reaches any address, and there may be other small ways. The fence keeps honest plugins honest and makes a hostile one work for it; it is no promise. So a plugin that lists your threads, or arranges them, needs the same trust as one that names a host. The names and states of threads are the most it gets, never their messages.
+- **What a plugin sees, it can send away**, also without a host in `uses`. Browsers offer no rule against WebRTC, which reaches any address, and there may be other small ways. The fence keeps honest plugins honest and makes a hostile one work for it; it is no promise. So a plugin that lists your threads, or arranges them, needs the same trust as one that names a host. That is what it gets: names, states, projects, groups, models and branches. It never gets the messages themselves, but a card gets the `input` an agent wrote into one.
 - `check` runs a plugin, its server part included. Read somebody else's first.
 - A program on your computer that runs as you can read the key.
 

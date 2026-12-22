@@ -18,9 +18,11 @@ export default async function install(args: string[]) {
   const lock = readLock(home.lockFile), before = lock[id], target = path.join(home.installed, id);
 
   if (values.agree !== code) {
-    say(`${manifest.title} ${manifest.version}, from ${from}\n${rights.map((right) => `  ${before && !before.rights.includes(right) ? "NEW: " : ""}${right}`).join("\n") || "  asks for nothing"}`);
+    // Apart, so a version can't pass for the origin.
+    say(`${manifest.title}, version ${manifest.version}\nfrom ${from}\n${rights.map((right) => `  ${before && !before.rights.includes(right) ? "NEW: " : ""}${right}`).join("\n") || "  asks for nothing"}`);
     if (manifest.server) say(`\nIts program starts with ${manifest.server} and can do everything you can. Read all of it first, also before "check", which starts it.`);
     else if (manifest.uses.includes("threads") || manifest.places.list) say("\nIt sees your threads' names. A page can get such things out to others, by WebRTC for one, whatever it asks for here. Read its files first.");
+    else say("\nIt sees which thread is open, what an agent hands a card, and what you type into it. A page can get that out to others, by WebRTC for one.");
     if (before && fs.existsSync(target)) say(`\n${(await run("git", ["diff", "--no-index", "--no-ext-diff", "--no-textconv", "--no-color", "--", target, folder], { allowFail: true })).output.trim() || "No file differs from the installed one."}`);
     say(`\nThe files: ${folder}\nNothing is installed yet. After reading them:\n  install ${source} ${values.as ? `--as ${id} ` : ""}--agree ${code}`);
     if (values.agree !== undefined) throw new Failed("\nThe files are other ones than those you agreed to.");
