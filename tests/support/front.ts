@@ -9,7 +9,24 @@ import type { Connection } from "../../shared/protocol.ts";
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".woff2": "font/woff2", ".png": "image/png", ".webmanifest": "application/manifest+json" };
 const isT3 = (url: string) => /^\/(api|ws|oauth|\.well-known|mcp)([/?]|$)/.test(url);
 
-export interface Front { readonly url: string; connect(connection: Connection | null): void; close(): Promise<void> }
+export interface Front {
+  readonly url: string;
+  readonly folder: string;
+  /** What the hub has to be told of. The desktop app's address it knows by itself. */
+  readonly origins: string[];
+  connect(connection: Connection | null): void;
+  close(): Promise<void>;
+}
+
+/** The desktop app reads the folder itself, with the connection in it as after an update. */
+export function openFolder(folder: string): Front {
+  const file = path.join(folder, CONNECTION_FILE);
+  return {
+    url: "t3code://app", folder, origins: [],
+    connect: (next) => (next ? fs.writeFileSync(file, JSON.stringify(next)) : fs.rmSync(file, { force: true })),
+    close: async () => fs.rmSync(file, { force: true }),
+  };
+}
 
 export async function startFront(page: string, t3Port: number): Promise<Front> {
   let connection: Connection | null = null;
@@ -40,8 +57,9 @@ export async function startFront(page: string, t3Port: number): Promise<Front> {
     socket.on("error", () => up.destroy());
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const url = `http://127.0.0.1:${(server.address() as net.AddressInfo).port}`;
   return {
-    url: `http://127.0.0.1:${(server.address() as net.AddressInfo).port}`,
+    url, folder: page, origins: [url],
     connect: (next) => { connection = next; },
     close: () => { server.closeAllConnections(); return new Promise((resolve) => server.close(() => resolve())); },
   };

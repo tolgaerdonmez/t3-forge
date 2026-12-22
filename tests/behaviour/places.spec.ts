@@ -62,7 +62,7 @@ test.describe("on a phone's width", () => {
     // The sidebar is folded away here, so the page is ready when the card is.
     const { T3Page } = await import("../support/desk.ts");
     desk.add(...plugins);
-    await desk.startHub([front.url]);
+    await desk.startHub(front.origins);
     front.connect({ hub: desk.hubUrl, key: desk.key });
     const t3 = new T3Page(page, front.url);
     await page.goto(t3.address("card"));

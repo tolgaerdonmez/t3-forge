@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: ./.github/setup
-      - run: node cli/main.ts self-check ${{ matrix.groups }}
+      - run: xvfb-run -a node cli/main.ts self-check ${{ matrix.groups }}
       # New or changed pictures wait here. Look at them, then put the good ones into tests/looks/approved/.
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

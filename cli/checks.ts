@@ -2,6 +2,7 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { type DesktopApp, desktopApp } from "../tests/support/desktop/app.ts";
 import { checkContract } from "./build.ts";
 import { pageFor } from "./pages.ts";
 import { CACHE, Failed, pnpm, ROOT, step } from "./run.ts";
@@ -45,8 +46,8 @@ const failuresIn = (suite: Suite): Red["failures"] => [
   ...(suite.suites ?? []).flatMap(failuresIn),
 ];
 export async function inBrowser(groups: readonly Group[], env: Record<string, string> = {}, args: readonly string[] = []): Promise<void> {
-  const result = path.join(CACHE, `result-${process.pid}-${groups.join("-")}.json`);
-  try { await program(process.execPath, [PLAYWRIGHT, "test", ...groups.map((group) => `--project=${group}`), ...args], { PLAYWRIGHT_BROWSERS_PATH: BROWSERS, CHECK_RESULT: result, ...env }); }
+  const result = path.join(CACHE, `result-${process.pid}-${groups.join("-")}.json`), projects = groups.flatMap((group) => (group === "behaviour" && (env.CHECK_DESKTOP_APP ?? "null") !== "null" ? [group, "browser"] : [group]));
+  try { await program(process.execPath, [PLAYWRIGHT, "test", ...projects.map((name) => `--project=${name}`), ...args], { PLAYWRIGHT_BROWSERS_PATH: BROWSERS, CHECK_RESULT: result, ...env }); }
   catch (error) {
     if (!fs.existsSync(result) || !(error instanceof Error)) throw error;
     throw new Red(error.message, (JSON.parse(fs.readFileSync(result, "utf8")) as { suites: Suite[] }).suites.flatMap(failuresIn));
@@ -72,12 +73,13 @@ export async function runChecks(upstream: Upstream, groups: readonly Group[] = G
     has("api") && step("plugin API, without T3 Code", () => inBrowser(["api"])),
   );
   if (!needsT3) return;
-  let ours = "", plain = "";
-  await sideBySide(step("page with the host", async () => { ours = await pageFor(upstream.commit); }), step("T3 Code's own page", async () => { plain = await pageFor(upstream.commit, { plain: true }); }));
+  let ours = "", plain = "", desktop: DesktopApp | null = null;
+  await sideBySide(has("behaviour") && step("T3 Code's desktop window", async () => { desktop = await desktopApp(checkoutOf(upstream.commit)); }), step("page with the host", async () => { ours = await pageFor(upstream.commit); }), step("T3 Code's own page", async () => { plain = await pageFor(upstream.commit, { plain: true }); }));
   // Pictures from another computer never match here: outside GitHub's Linux the first run makes its own.
   const first = has("looks") && process.platform !== "linux" && !fs.existsSync(LOOKS);
   if (first) console.log("      first run on this computer: its pictures are kept to compare with from now on");
-  await step(late.join(", "), () => inBrowser(late, { CHECK_T3: checkoutOf(upstream.commit), CHECK_OURS: ours, CHECK_PLAIN: plain }, first ? ["--update-snapshots=missing"] : []));
+  if (has("behaviour") && !desktop) console.log("      no screen here, so the behaviour checks run in a browser instead of the desktop window");
+  await step(late.join(", "), () => inBrowser(late, { CHECK_DESKTOP_APP: JSON.stringify(desktop), CHECK_T3: checkoutOf(upstream.commit), CHECK_OURS: ours, CHECK_PLAIN: plain }, first ? ["--update-snapshots=missing"] : []));
 }
 /** The next run makes new ones. */
 export const forgetLooks = () => { if (process.platform !== "linux") fs.rmSync(LOOKS, { recursive: true, force: true }); };
