@@ -34,9 +34,9 @@ test("it steps aside while T3 Code searches, also for the searches before, and d
   const place = page.locator("[data-plugin-top=tiles]"), search = page.getByRole("combobox", { name: "Search threads" }), tile = t3.frame("top", "tiles").getByRole("button");
   await expect(tile).toBeVisible();
   await tile.evaluate((button) => { button.textContent = "The same tile"; });
-  await search.fill("notes");
+  await search.fill("Notes for Monday");
   await expect(place).toBeHidden();
-  await search.press("ArrowDown");
+  await expect(page.getByRole("listbox", { name: "Thread search results" }).getByRole("option")).toHaveCount(1);
   await search.press("Enter");
   await expect.poll(() => t3.isOpen("notes")).toBe(true);
   // The empty field has the focus now, and T3 Code offers what was searched before.
@@ -49,14 +49,25 @@ test("it steps aside while T3 Code searches, also for the searches before, and d
 });
 
 test("it has the sidebar's color, also after a change of the theme", async ({ t3, page }) => {
-  const color = (name: string) => page.evaluate((name) => { const probe = document.body.appendChild(document.createElement("i")); probe.style.background = `var(${name})`; const { backgroundColor } = getComputedStyle(probe); probe.remove(); return backgroundColor; }, name);
-  const own = () => t3.frame("top", "tiles").locator("html").evaluate((html) => getComputedStyle(html).backgroundColor);
+  // What is painted counts: the corner of the place, and the sidebar right beside it. The sidebar has a fine grain.
+  const own = () => paint(0.5), sidebar = () => paint(-4);
+  const paint = async (dx: number) => {
+    const { x, y } = (await page.locator("[data-plugin-top=tiles]").boundingBox())!, picture = await page.screenshot({ clip: { x: x + Math.floor(dx), y: y + 2, width: 3, height: 20 } });
+    return page.evaluate(async (bytes) => {
+      const image = await createImageBitmap(new Blob([Uint8Array.from(atob(bytes), (char) => char.charCodeAt(0))])), canvas = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+      canvas.drawImage(image, 0, 0);
+      const { data } = canvas.getImageData(0, 0, image.width, image.height);
+      return Math.round(data.filter((_, index) => index % 4 === 1).reduce((sum, value) => sum + value, 0) / (data.length / 4));
+    }, picture.toString("base64"));
+  };
+  const alike = async () => Math.abs((await own()) - (await sidebar())) <= 4;
   await page.emulateMedia({ colorScheme: "light" });
-  await expect.poll(async () => (await own()) === (await color("--sidebar"))).toBe(true);
+  await expect.poll(alike).toBe(true);
   const light = await own();
+  expect(light).toBeGreaterThan(200);
   await page.emulateMedia({ colorScheme: "dark" });
-  await expect.poll(own).not.toBe(light);
-  await expect.poll(async () => (await own()) === (await color("--sidebar"))).toBe(true);
+  await expect.poll(own).toBeLessThan(60);
+  await expect.poll(alike).toBe(true);
 });
 
 test("several stand one under the other, and one alone has no entry below", async ({ t3, desk, page }) => {

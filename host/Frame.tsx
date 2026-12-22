@@ -30,10 +30,19 @@ const pageIn = (frame: HTMLIFrameElement | null): Window | undefined => (frame?.
 
 /** What was typed into a plugin's page outlives an edit of that page. */
 const drafts = new Map<string, unknown>();
+/** Not every place has the chat's color, and which one it has differs between desktop, phone and themes. So it is asked, not known. */
+function colorBehind(element: Element | null): string | null {
+  for (let at = element?.parentElement; at; at = at.parentElement) {
+    const { backgroundColor } = getComputedStyle(at);
+    if (!/^transparent$|[,/] ?0(\.0+)?\)$/.test(backgroundColor)) return backgroundColor;
+  }
+  return null;
+}
+
 /** For a place as high as its content: the height it starts with, and the borders. Never 0: a browser stops drawing a frame without a height, and it would never grow again. */
 export interface Fit { readonly first: number; readonly least: number; readonly most: number }
 
-export function Frame({ plugin, file, input = null, fit, surface }: { plugin: PluginInfo; file: string; input?: unknown; fit?: Fit; surface?: string }) {
+export function Frame({ plugin, file, input = null, fit, blend = false }: { plugin: PluginInfo; file: string; input?: unknown; fit?: Fit; blend?: boolean }) {
   const { revision } = useHub(), theme = useHtmlRenderTheme(), pathname = useLocation({ select: (location) => location.pathname });
   const frame = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(fit?.first ?? 0);
@@ -42,8 +51,7 @@ export function Frame({ plugin, file, input = null, fit, surface }: { plugin: Pl
   const context: { -readonly [Key in keyof Context]: Context[Key] } = { theme, input, thread: isOpen ? { environmentId, threadId: decodeURIComponent(threadId) } : null };
   const latest = useRef({ plugin, context });
   useEffect(() => {
-    // Not every place has the color of the chat behind it.
-    const behind = surface && getComputedStyle(document.documentElement).getPropertyValue(surface).trim();
+    const behind = blend && colorBehind(frame.current);
     if (behind) context.theme = { ...theme, variables: { ...theme.variables, "--background": behind } };
     latest.current = { plugin, context };
     pageIn(frame.current)?.postMessage({ t3: "context", value: context } satisfies ToPlugin, "*");

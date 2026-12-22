@@ -1,8 +1,10 @@
 /** Where plugins appear in T3 Code, besides the thread list. */
 import { useLocation } from "@tanstack/react-router";
-import { Component, type ComponentProps, type ComponentType, type CSSProperties, type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import { Component, type ComponentProps, type ComponentType, type CSSProperties, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ComposerBannerStack, ComposerBannerStackItem } from "~/components/chat/ComposerBannerStack";
+import { useSidebarMobile } from "~/components/ui/sidebar";
 import type { AppRouter } from "~/router";
+import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import type { PluginInfo } from "../shared/protocol.ts";
 import { type Fit, Frame, setRouter } from "./Frame.tsx";
 import { follow, getState, isNarrow, openPlugin, update, useHub } from "./hub.ts";
@@ -25,9 +27,10 @@ const useStatus = (plugin: PluginInfo) => { const { statuses } = useHub(); retur
 const BAR = "var(--workspace-topbar-height, 44px)";
 const quiet = { background: "none", border: 0, color: "var(--muted-foreground)", cursor: "pointer", font: "inherit", padding: "4px 8px", borderRadius: 6 } satisfies CSSProperties;
 
-function Bar({ plugin, onClose, onGrow }: { plugin: PluginInfo; onClose: () => void; onGrow?: (() => void) | undefined }) {
+/** `atStart`: at the window's left edge while the sidebar is folded away, where T3 Code puts the button that unfolds it. */
+function Bar({ plugin, atStart = false, onClose, onGrow }: { plugin: PluginInfo; atStart?: boolean; onClose: () => void; onGrow?: (() => void) | undefined }) {
   return (
-    <header title={[plugin.error, plugin.rights.length > 0 ? `${plugin.title} ${plugin.version}: ${plugin.rights.join("; ")}` : ""].filter(Boolean).join("\n")} style={{ height: BAR, flexShrink: 0, display: "flex", alignItems: "center", gap: 4, padding: "0 12px", fontSize: 13, fontWeight: 500, borderBottom: "1px solid var(--border)" }}>
+    <header className={`px-3 ${atStart ? COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS : ""}`} title={[plugin.error, plugin.rights.length > 0 ? `${plugin.title} ${plugin.version}: ${plugin.rights.join("; ")}` : ""].filter(Boolean).join("\n")} style={{ height: BAR, flexShrink: 0, display: "flex", alignItems: "center", gap: 4, fontSize: 13, fontWeight: 500, borderBottom: "1px solid var(--border)" }}>
       <span style={{ flex: 1 }}>{plugin.error ? "⚠ " : ""}{plugin.title}</span>
       {onGrow ? <button type="button" style={quiet} aria-label={`Open ${plugin.title} as page`} onClick={onGrow}>⤢</button> : null}
       <button type="button" style={quiet} aria-label={`Close ${plugin.title}`} onClick={onClose}>✕</button>
@@ -50,7 +53,7 @@ export function Page({ children }: { children: ReactNode }) {
       <div style={{ display: file ? "none" : "contents" }}>{children}</div>
       {plugin && file ? (
         <main data-plugin-page={plugin.id} style={{ flex: 1, minWidth: 0, height: "100%", display: "flex", flexDirection: "column" }}>
-          <Bar plugin={plugin} onClose={() => update({ page: null })} />
+          <Bar plugin={plugin} atStart onClose={() => update({ page: null })} />
           <Frame plugin={plugin} file={file} />
         </main>
       ) : null}
@@ -86,7 +89,16 @@ function Entry({ plugin }: { plugin: PluginInfo }) {
     </button>
   );
 }
+/** On a phone the sidebar covers everything. It goes away when a plugin's page opens, as it does when a thread opens. */
+function useMakeRoom() {
+  const { opened } = useHub(), { isMobile, setOpenMobile } = useSidebarMobile(), before = useRef(opened);
+  useEffect(() => {
+    if (isMobile && opened !== before.current) setOpenMobile(false);
+    before.current = opened;
+  }, [opened, isMobile, setOpenMobile]);
+}
 export function Entries() {
+  useMakeRoom();
   const shown = useHub().plugins.filter((plugin) => plugin.places.panel ?? plugin.places.page ?? plugin.error);
   if (shown.length === 0) return null;
   return <nav aria-label="Plugins" style={{ padding: "4px 8px", display: "flex", flexDirection: "column", gap: 1 }}>{shown.map((plugin) => <Entry key={plugin.id} plugin={plugin} />)}</nav>;
@@ -100,7 +112,7 @@ export function Top({ header }: { header: { readonly isSearching: boolean; reado
   // Hidden, not gone: it would start over after every search.
   return (
     <div data-plugin-tops="" style={{ display: header.isSearching || header.searchResultCount > 0 ? "none" : "block", paddingTop: 4 }}>
-      {shown.map((plugin) => <div key={plugin.id} data-plugin-top={plugin.id}><Frame plugin={plugin} file={plugin.places.top!} fit={TOP} surface="--sidebar" /></div>)}
+      {shown.map((plugin) => <div key={plugin.id} data-plugin-top={plugin.id}><Frame plugin={plugin} file={plugin.places.top!} fit={TOP} blend /></div>)}
     </div>
   );
 }

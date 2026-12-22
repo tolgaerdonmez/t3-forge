@@ -8,6 +8,8 @@ interface State {
   /** The plugin that covers the main area, and the one in the side panel. */
   readonly page: string | null;
   readonly panel: string | null;
+  /** Counts how often a page was opened, also one that was open already. */
+  readonly opened: number;
   /** Counts a plugin's edits, so its frames start over. */
   readonly revision: Readonly<Record<string, number>>;
   /** States told by a page instead of a server part. */
@@ -20,7 +22,7 @@ const stored = <T>(key: string, fallback: T): T => {
   try { return { ...fallback, ...(JSON.parse(localStorage.getItem(key) ?? "{}") as Partial<T>) }; } catch { return fallback; }
 };
 const saved = stored<{ page: string | null; panel: string | null }>(VIEW, { page: null, panel: null });
-let state: State = { plugins: [], page: saved.page, panel: saved.panel, revision: {}, statuses: {} };
+let state: State = { plugins: [], page: saved.page, panel: saved.panel, opened: 0, revision: {}, statuses: {} };
 
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => void listeners.delete(listener); };
@@ -38,7 +40,8 @@ export function openPlugin(id: string, place: "panel" | "page") {
   const places = state.plugins.find((plugin) => plugin.id === id)?.places;
   if (!places) return;
   const page = isNarrow() ? places.panel !== undefined || places.page !== undefined : places.page !== undefined && (place === "page" || places.panel === undefined);
-  update(page ? { page: id } : { panel: places.panel === undefined ? null : id });
+  // Not beside itself.
+  update(page ? { page: id, opened: state.opened + 1, ...(state.panel === id ? { panel: null } : {}) } : { panel: places.panel === undefined ? null : id });
 }
 
 let connection: Connection | null = null;
