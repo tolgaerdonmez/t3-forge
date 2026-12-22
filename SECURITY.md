@@ -8,17 +8,18 @@
 - Web pages are refused by their origin, and by the host name they called, so a domain that points at your computer gets nothing.
 - A plugin's frame doesn't get the key. It gets a secret address that opens its own files and its own server part.
 
-**A plugin's page** runs in a sandboxed frame without T3 Code's origin. It can't read T3 Code's window, storage or key, and loads only its own files and the hosts it names in `uses`. What it asks T3 Code for has to be in `uses`, too. The browser may give such frames a process of their own; where it doesn't, a page in an endless loop can freeze the window.
+**A plugin's page** runs in a sandboxed frame without T3 Code's origin. It can't read T3 Code's window, storage or key. It loads only its own files and the hosts it names in `uses`, and it can't leave for another address: a second page around it holds it in place. Threads it can list or open only with a word in `uses`. Without any, every page still learns which thread is open, may open itself, and may set its number and line. The browser may give such frames a process of their own; where it doesn't, a page in an endless loop can freeze the window.
 
 **A list plugin** runs in a worker and answers with data. Its markup is cleaned before it enters T3 Code's page, and gets 3 seconds.
 
-**An installed plugin** is bound to a checksum over all its files. `install` shows its rights and files first, and the yes counts for exactly those files.
+**An installed plugin** is bound to a checksum over all its files. `install` shows its rights and files first, and the yes counts for exactly those files. `install` and `check` refuse a plugin with links in it.
 
 ## What doesn't
 
 - **A server part is an ordinary program with all your rights.** It could read the key, too. Nothing holds it back but your reading it first. Your own plugins may be changed by any agent that can write to your files.
 - **The host is part of T3 Code's page** and can do what T3 Code can. So can whoever can write to `~/.t3-plugins/page/`, or to this repository before you build.
-- A list plugin sees the names and states of all your threads. With a host in `uses`, a plugin can send there what it sees.
+- **What a plugin sees, it can send away**, also without a host in `uses`. Browsers offer no rule against WebRTC, which reaches any address, and there may be other small ways. The fence keeps honest plugins honest and makes a hostile one work for it; it is no promise. So a plugin that lists your threads, or arranges them, needs the same trust as one that names a host. The names and states of threads are the most it gets, never their messages.
+- `check` runs a plugin, its server part included. Read somebody else's first.
 - A program on your computer that runs as you can read the key.
 
 ## Reporting

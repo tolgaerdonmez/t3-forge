@@ -2,13 +2,15 @@
 
 A plugin is a folder with a `plugin.json` and a few web files. No build, no dependencies. Save a file and it is on screen; what the reader was typing stays.
 
+You need Node 26. Plugins and their data live in `~/.t3-plugins`, or in the folder that `T3_PLUGINS_HOME` names; then every command and the hub need to see it.
+
 ```sh
 node cli/main.ts new my-plugin     # a working one, in ~/.t3-plugins/own/my-plugin
 node cli/main.ts check my-plugin   # opens it in every place and size, names mistakes, takes pictures: look at them
 node cli/main.ts list              # what the running hub says about every plugin
 ```
 
-`check` never touches the reader's data. It fills the plugin with `sample/data/` from its folder, and a card with `sample/input.json`. Make some, so the pictures show something.
+`check` runs the plugin, also its `server.js`, so read somebody else's before. It never touches the reader's data. It fills the plugin with `sample/data/` from its folder, and a card with `sample/input.json`. Make some, so the pictures show something.
 
 ## plugin.json
 
@@ -62,9 +64,10 @@ t3.on("questions", (questions) => { title.textContent = `${questions.length} ope
 | `t3.open("panel")`, `t3.open("page")` | opens this plugin there |
 | `t3.status({ count, line, action })` | see below, for a plugin without `server.js` |
 
+- `t3.input` and `t3.thread` are null until T3 Code has answered. Read them inside `onContext`, which runs as soon as they are there.
 - Colors are CSS variables: `--background`, `--foreground`, `--muted-foreground`, `--card`, `--border`, `--primary`, `--primary-foreground`, `--accent-surface`, `--destructive`, `--warning`, `--success`, `--radius`, `--font-sans`, `--font-mono`. [All of them](../cli/stand/themes.json). Use them, and light and dark both work.
 - Give fields an `id` or `name`. Then typed text outlives your edits, and the reader goes on typing.
-- The page is shut in: no storage, no links out, no access to T3 Code's window. It loads its own files and the hosts in `uses`. Keep state in `server.js`.
+- The page is shut in: no storage, no links or forms to other addresses, no access to T3 Code's window. It loads its own files and the hosts in `uses`. Keep state in `server.js`.
 
 **A card** appears where an agent writes this into a message:
 
@@ -94,7 +97,7 @@ export default ({ dataDir, send, status, watch }) => {
 - `status`: `count` is the number in the sidebar, `line` a line above the writing box with a button named `action` that opens the panel. Leave a part out to clear it.
 - Throw an `Error` in a function and the page gets its message. A call has 30 seconds.
 - Check what comes in: a card's input was written by an agent.
-- If it stops, it starts again up to three times. What it prints goes to `~/.t3-plugins/log/<id>.log`.
+- If it stops, it starts again up to three times, and ⚠ says why, with file and line. What it prints goes to `~/.t3-plugins/log/<id>.log`.
 
 ## The thread list
 
@@ -137,4 +140,4 @@ Every type is in [api/types.d.ts](../api/types.d.ts). Samples to copy from: [inb
 
 ## Somebody else's plugin
 
-`install <folder or git address>` shows what it asks for and where its files are, and installs nothing. After reading them, repeat it with the code it printed: that is a yes to exactly these files. If one of them changes later, the plugin doesn't load. To change such a plugin, copy its folder to `own/`.
+`install <folder or git address>` shows what it asks for and where its files are, and installs nothing. After reading them, repeat it with the checksum it printed: that is a yes to exactly these files. Don't use `check` before you have read them, it runs the plugin. If one of them changes later, the plugin doesn't load. To change such a plugin, copy its folder to `own/`.

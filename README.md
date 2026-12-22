@@ -19,7 +19,7 @@ Agents write and change plugins while T3 Code is open: a save is on screen in a 
 You need Node 26, git, and the T3 Code desktop app.
 
 ```sh
-git clone <this repository> && cd t3-plugins
+git clone https://github.com/tolgaerdonmez/t3-plugins.git && cd t3-plugins
 node cli/main.ts update   # builds the page for the T3 Code you have, and checks it
 node cli/main.ts hub      # hands your plugins to the page; keep it running
 ```
@@ -30,7 +30,7 @@ Plugins live in `~/.t3-plugins/own/`. Start one with `node cli/main.ts new my-pl
 
 ## Before you trust a plugin
 
-- A plugin's pages are shut in: they reach their own files, the hosts they name, and the parts of T3 Code they ask for.
+- A plugin's pages are shut in: they get their own files, the hosts they name, and the parts of T3 Code they ask for. That stops mistakes and simple tricks, not everything a hostile page could try.
 - **A plugin's server part is a program with all your rights.** `install` says so and waits for your yes. Read the code first, or have it read.
 - An installed plugin is locked: if one of its files changes, it no longer loads.
 - The page itself is code with T3 Code's rights. You build it here, from T3 Code's source and this repository.
@@ -46,4 +46,4 @@ More in [SECURITY.md](SECURITY.md).
 
 ## License
 
-[MIT](LICENSE). T3 Code is MIT licensed by T3 Tools; its name belongs to them and is used here only to say what this works with.
+[MIT](LICENSE). T3 Code is MIT licensed by T3 Tools, see [NOTICE.md](NOTICE.md); its name belongs to them and is used here only to say what this works with.

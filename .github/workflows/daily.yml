@@ -33,7 +33,7 @@ jobs:
     if: always() && needs.fit.result == 'failure'
     runs-on: ubuntu-latest
     # The only job that may write, and it runs nothing of T3 Code.
-    permissions: { issues: write }
+    permissions: { issues: write, actions: read }
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}

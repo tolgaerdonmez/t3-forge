@@ -21,6 +21,7 @@ Writing a plugin? You need only [docs/plugins.md](docs/plugins.md). This page is
 - **A new place for plugins** needs an entry in `seams/points.ts`, a wrapper in `host/seams.tsx`, a `@point` section in the contract, a behaviour check, and a picture. Prefer small, stable components of T3 Code over big ones. Add one only when a plugin needs it.
 - **Without plugins the page is T3 Code's own, pixel by pixel.** `tests/looks/same.spec.ts` holds that.
 - **A plugin's mistake never takes T3 Code with it.** Wrap what you add in `Boundary`, check what a plugin sends, and give it a time limit.
+- **What a plugin sends is a stranger's.** Clean it before it is drawn (`cleanStatus`, `readAnswer`, `Markup`), and print it with `say`, never `console.log`.
 - **API changes** within version 1 only add. Anything else is version 2, and 1 keeps working.
 - The project's name stands in `shared/brand.ts` alone. No logos of T3 Code.
 - Nothing personal in files, samples or pictures.
