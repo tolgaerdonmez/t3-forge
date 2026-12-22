@@ -46,6 +46,7 @@ async function serve(checkout: string, home: string): Promise<{ port: number; en
   }, child);
   return { port, environmentId, child };
 }
+const isAlive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 const stop = (child: ChildProcess) => new Promise<void>((resolve) => { if (child.exitCode !== null) return resolve(); child.once("exit", () => resolve()); child.kill("SIGTERM"); setTimeout(() => child.kill("SIGKILL"), 5000).unref(); });
 
 /** What T3 Code's database points at, so it keeps its place: the demo project and the replay agent. */
@@ -93,6 +94,8 @@ async function seeded(checkout: string): Promise<string> {
 
 export async function startT3(checkout: string): Promise<T3 & { home: string; close: () => Promise<void> }> {
   stage(checkout);
+  // What a killed run left behind.
+  for (const name of fs.readdirSync(path.join(CACHE, "test"))) if (name.startsWith("run-") && !isAlive(Number(name.slice(4)))) fs.rmSync(path.join(CACHE, "test", name), { recursive: true, force: true });
   const seed = await seeded(checkout), home = path.join(CACHE, "test", `run-${process.pid}`);
   fs.rmSync(home, { recursive: true, force: true });
   fs.cpSync(seed, home, { recursive: true, mode: fs.constants.COPYFILE_FICLONE });

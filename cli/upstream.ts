@@ -1,7 +1,7 @@
 /** T3 Code's own source at one version, clean, with only what the web page and the test server need. */
 import fs from "node:fs";
 import path from "node:path";
-import { CACHE, ROOT, run } from "./run.ts";
+import { CACHE, pnpm, ROOT, run } from "./run.ts";
 
 export interface Upstream { readonly repository: string; readonly tag: string; readonly commit: string }
 const FILE = path.join(ROOT, "upstream.json");
@@ -49,10 +49,8 @@ export async function fetchUpstream({ repository, commit }: Upstream): Promise<s
 
 /** No install scripts: nothing T3 Code depends on runs here before the build asks for it. */
 async function install(checkout: string) {
-  const wanted = /pnpm@([\d.]+)/.exec(fs.readFileSync(path.join(checkout, "package.json"), "utf8"))?.[1] ?? "latest";
-  const own = await run("pnpm", ["--version"], { allowFail: true }).catch(() => ({ code: 1, output: "" }));
-  const [command, first] = own.code === 0 ? ["pnpm", []] : ["npx", ["--yes", `pnpm@${wanted}`]];
-  await run(command!, [...first!, "install", "--frozen-lockfile", "--ignore-scripts", "--config.engine-strict=false", ...["@t3tools/web...", "t3...", "@t3tools/monorepo", "@t3tools/scripts..."].flatMap((name) => ["--filter", name])], { cwd: checkout, env: { CI: "1" } });
+  const version = /pnpm@([\d.]+)/.exec(fs.readFileSync(path.join(checkout, "package.json"), "utf8"))?.[1] ?? "latest";
+  await pnpm(["install", "--frozen-lockfile", "--ignore-scripts", "--config.engine-strict=false", ...["@t3tools/web...", "t3...", "@t3tools/monorepo", "@t3tools/scripts..."].flatMap((name) => ["--filter", name])], { cwd: checkout, version });
 }
 
 /** What T3 Code changed in one file between two commits. */

@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { checkContract } from "./build.ts";
 import { pageFor } from "./pages.ts";
-import { CACHE, Failed, ROOT, step } from "./run.ts";
+import { CACHE, Failed, pnpm, ROOT, step } from "./run.ts";
 import { checkoutOf, fetchUpstream, type Upstream } from "./upstream.ts";
 
 export const GROUPS = ["unit", "contract", "api", "behaviour", "looks"] as const;
@@ -21,11 +21,25 @@ function program(command: string, args: string[], env: Record<string, string> = 
     child.on("close", (code) => (code === 0 ? resolve() : reject(new Failed(output))));
   });
 }
-const playwright = (args: string[], env?: Record<string, string>) => program(process.execPath, [path.join(ROOT, "node_modules/@playwright/test/cli.js"), "test", ...args], env);
+const PLAYWRIGHT = path.join(ROOT, "node_modules/@playwright/test/cli.js"), BROWSERS = process.env.PLAYWRIGHT_BROWSERS_PATH ?? path.join(CACHE, "browsers");
+const playwright = (args: string[], env?: Record<string, string>) => program(process.execPath, [PLAYWRIGHT, "test", ...args], { PLAYWRIGHT_BROWSERS_PATH: BROWSERS, ...env });
+/** Playwright and its headless browser, kept in this folder. Nothing to do from the second time on. */
+export async function prepareBrowser(): Promise<string> {
+  if (!fs.existsSync(PLAYWRIGHT)) await step("Playwright", () => pnpm(["install", "--frozen-lockfile", "--ignore-scripts"], { cwd: ROOT }));
+  const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, "node_modules/@playwright/test/package.json"), "utf8")) as { version: string }, done = path.join(BROWSERS, `.ready-${version}`);
+  if (!fs.existsSync(done)) {
+    await step("a headless browser", () => program(process.execPath, [PLAYWRIGHT, "install", "--only-shell", "chromium"], { PLAYWRIGHT_BROWSERS_PATH: BROWSERS }));
+    fs.writeFileSync(done, "");
+  }
+  return BROWSERS;
+}
 
 export async function runChecks(upstream: Upstream, groups: readonly Group[] = GROUPS): Promise<void> {
   const has = (group: Group) => groups.includes(group), needsT3 = has("behaviour") || has("looks");
-  if (has("contract") || needsT3) await step(`T3 Code ${upstream.tag} (${upstream.commit.slice(0, 10)})`, () => fetchUpstream(upstream));
+  await Promise.all([
+    (has("contract") || needsT3) && step(`T3 Code ${upstream.tag} (${upstream.commit.slice(0, 10)})`, () => fetchUpstream(upstream)),
+    (has("api") || needsT3) && prepareBrowser(),
+  ]);
   await Promise.all([
     has("unit") && step("unit", () => program(process.execPath, ["--test", "tests/unit/*.test.ts"])),
     has("contract") && step("contract", () => checkContract(checkoutOf(upstream.commit))),

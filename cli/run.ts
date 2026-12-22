@@ -28,6 +28,13 @@ export function run(command: string, args: readonly string[], options: { cwd?: s
   });
 }
 
+/** The installed pnpm, or `version` through npx, so nothing has to be installed for good. */
+export async function pnpm(args: readonly string[], options: { cwd?: string; version?: string } = {}) {
+  const own = await run("pnpm", ["--version"], { allowFail: true }).catch(() => null);
+  const [command, first] = own?.code === 0 ? ["pnpm", []] : ["npx", ["--yes", `pnpm@${options.version ?? "latest"}`]];
+  return run(command as string, [...(first as string[]), ...args], { ...(options.cwd ? { cwd: options.cwd } : {}), env: { CI: "1" } });
+}
+
 /** Says what happens, with how long it took. */
 export async function step<T>(name: string, work: () => Promise<T>): Promise<T> {
   const start = performance.now(), took = () => `${((performance.now() - start) / 1000).toFixed(1)} s`;
