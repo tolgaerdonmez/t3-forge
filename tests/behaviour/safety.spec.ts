@@ -55,9 +55,11 @@ test.describe("markup in the thread list", () => {
     desk.write("families", "threads.css", `:host, :host(*) { contain: none !important; position: static !important; } .cover { position: fixed; inset: 0; z-index: 2147483647; background: #fff; }`);
     desk.edit("families", "threads.js", (code) => code.replace("const member = (thread) =>", `const member = (thread) => ${JSON.stringify('<b class="cover">covered</b>member')} ??`));
     await expect(t3.row("alpha1").locator(".cover")).toHaveCSS("position", "fixed");
-    const [row, cover] = await Promise.all([t3.row("alpha1").boundingBox(), t3.row("alpha1").locator(".cover").boundingBox()]);
-    expect(cover!.width).toBeLessThanOrEqual(row!.width);
-    expect(cover!.height).toBeLessThanOrEqual(row!.height);
+    // T3 Code moves rows to their places with an animation, which holds the cover in for a moment by itself.
+    await expect.poll(() => t3.row("alpha1").evaluate((row) => row.getAnimations().length)).toBe(0);
+    const { row, cover } = await t3.row("alpha1").locator(".cover").evaluate((cover) => ({ row: (cover.getRootNode() as ShadowRoot).host.closest("li")!.getBoundingClientRect().toJSON(), cover: cover.getBoundingClientRect().toJSON() }));
+    expect(cover.width).toBeLessThanOrEqual(row.width);
+    expect(cover.height).toBeLessThanOrEqual(row.height);
   });
   test("runs no code and calls no address", async ({ t3, desk, page }) => {
     const asked: string[] = [], spy = http.createServer((request, response) => { asked.push(request.url ?? ""); response.writeHead(200, { "access-control-allow-origin": "*" }).end(); });

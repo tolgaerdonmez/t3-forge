@@ -36,20 +36,26 @@ function start(base) {
   const fields = () => /** @type {HTMLInputElement[]} */ ([...document.querySelectorAll("input[id],input[name],textarea[id],textarea[name]")]).filter((field) => !["password", "checkbox", "radio", "file", "hidden"].includes(field.type));
   /** @param {HTMLInputElement} field */
   const nameOf = (field) => field.id || field.name;
-  addEventListener("input", () => post({ t3: "draft", value: { text: Object.fromEntries(fields().filter((field) => field.value).map((field) => [nameOf(field), field.value])), focus: document.activeElement?.id ?? "" } }));
+  /** Text whose field isn't on the page yet. @type {Record<string, string>} */
+  let unplaced = {};
+  addEventListener("input", () => post({ t3: "draft", value: { text: { ...unplaced, ...Object.fromEntries(fields().filter((field) => field.value).map((field) => [nameOf(field), field.value])) }, focus: document.activeElement?.id ?? "" } }));
   /** @param {{ text: Record<string, string>, focus: string }} draft */
   function keepDraft(draft) {
+    unplaced = draft.text;
     const restore = () => {
       for (const field of fields()) {
-        const text = draft.text[nameOf(field)];
+        const text = unplaced[nameOf(field)];
         if (text === undefined) continue;
-        delete draft.text[nameOf(field)];
+        delete unplaced[nameOf(field)];
         field.value = text;
+        // The page's own code may do something with what is typed.
+        field.dispatchEvent(new Event("input", { bubbles: true }));
         if (draft.focus && draft.focus === field.id) field.focus();
       }
     };
-    restore();
-    new MutationObserver(restore).observe(document.documentElement, { childList: true, subtree: true });
+    const begin = () => { restore(); new MutationObserver(restore).observe(document.documentElement, { childList: true, subtree: true }); };
+    // The page's own code listens from here on.
+    if (document.readyState === "loading") addEventListener("DOMContentLoaded", begin, { once: true }); else begin();
   }
 
   /** @type {EventSource | null} */

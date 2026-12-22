@@ -36,7 +36,7 @@ test("host calls carry the answer or the refusal back", async ({ desk, stand, pa
 
 test("typed text comes back after an edit, a password doesn't", async ({ desk, stand }) => {
   const fields = `<input id="name"><textarea name="note"></textarea><input id="pin" type="password">`;
-  desk.write("one", "index.html", page_("", fields));
+  desk.write("one", "index.html", page_(`const name = document.querySelector("#name"); name.oninput = () => { out.textContent = name.value.length; };`, fields));
   desk.write("one", "plugin.json", plugin({ server: undefined }));
   await expect.poll(() => desk.plugin("one")).toBeTruthy();
   await stand.show("one", "index.html");
@@ -45,6 +45,7 @@ test("typed text comes back after an edit, a password doesn't", async ({ desk, s
   await stand.frame.locator("#name").fill("Ada");
   await stand.show("one", "index.html");
   await expect(stand.frame.locator("#name")).toHaveValue("Ada");
+  await expect(stand.frame.locator("#out")).toHaveText("3");
   await expect(stand.frame.locator("#name")).toBeFocused();
   await expect(stand.frame.locator("textarea")).toHaveValue("a note");
   await expect(stand.frame.locator("#pin")).toHaveValue("");
