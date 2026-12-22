@@ -62,16 +62,17 @@ function stage(checkout: string): string {
   return folder;
 }
 
-/** Making the threads takes a while, so a filled home is kept and copied for every run. */
-async function seeded(checkout: string): Promise<string> {
-  const hash = createHash("sha256").update(checkout).update(fs.readFileSync(import.meta.filename)).update(fs.readFileSync(TRANSCRIPT)).digest("hex").slice(0, 12);
+type SignIn = (t3: T3, home: string) => Promise<void>;
+/** Making the threads and signing in takes a while, so a filled home is kept and copied for every run. */
+async function seeded(checkout: string, signIn: SignIn): Promise<string> {
+  const hash = createHash("sha256").update(checkout).update(fs.readFileSync(import.meta.filename)).update(fs.readFileSync(path.join(import.meta.dirname, "setup.ts"))).update(fs.readFileSync(TRANSCRIPT)).digest("hex").slice(0, 12);
   const seed = path.join(CACHE, "test", `seed-${hash}`), home = `${seed}.new`;
   if (fs.existsSync(seed)) return seed;
   fs.rmSync(home, { recursive: true, force: true });
   for (const dir of ["home", "t3/userdata"]) fs.mkdirSync(path.join(home, dir), { recursive: true });
   const agent = path.join(stage(checkout), "agent/scripts/dev-replay-agent.ts");
   fs.writeFileSync(path.join(home, "t3/userdata/settings.json"), JSON.stringify({ providerInstances: { replay: { driver: "acpRegistry", displayName: "Replay", enabled: true, config: { source: "local", commandPath: process.execPath, commandArgs: [agent] } } } }));
-  const { child } = await serve(checkout, home);
+  const { child, port, environmentId } = await serve(checkout, home);
   try {
     await t3Command(checkout, home, ["project", "add", PROJECT]);
     const threads: Record<string, string> = {};
@@ -86,17 +87,19 @@ async function seeded(checkout: string): Promise<string> {
       const listed = JSON.parse(await t3Command(checkout, home, ["thread", "list", "--json"])) as { status: string; waitingForInput: boolean }[];
       return listed.every((thread) => thread.status === "completed" || thread.waitingForInput);
     }, child);
+    await signIn({ port, environmentId, threads: threads as T3["threads"] }, home);
     fs.writeFileSync(path.join(home, "threads.json"), JSON.stringify(threads));
   } finally { await stop(child); }
   fs.renameSync(home, seed);
   return seed;
 }
 
-export async function startT3(checkout: string): Promise<T3 & { home: string; close: () => Promise<void> }> {
+export async function startT3(checkout: string, signIn: SignIn): Promise<T3 & { home: string; close: () => Promise<void> }> {
   stage(checkout);
-  // What a killed run left behind.
-  for (const name of fs.readdirSync(path.join(CACHE, "test"))) if (name.startsWith("run-") && !isAlive(Number(name.slice(4)))) fs.rmSync(path.join(CACHE, "test", name), { recursive: true, force: true });
-  const seed = await seeded(checkout), home = path.join(CACHE, "test", `run-${process.pid}`);
+  const seed = await seeded(checkout, signIn), home = path.join(CACHE, "test", `run-${process.pid}`);
+  // What a killed run and older checks left behind.
+  for (const name of fs.readdirSync(path.dirname(seed)))
+    if (name.startsWith("run-") ? !isAlive(Number(name.slice(4))) : name.startsWith("seed-") && Date.now() - fs.statSync(path.join(path.dirname(seed), name)).mtimeMs > 86_400_000 * 14) fs.rmSync(path.join(path.dirname(seed), name), { recursive: true, force: true });
   fs.rmSync(home, { recursive: true, force: true });
   fs.cpSync(seed, home, { recursive: true, mode: fs.constants.COPYFILE_FICLONE });
   const { port, environmentId, child } = await serve(checkout, home);

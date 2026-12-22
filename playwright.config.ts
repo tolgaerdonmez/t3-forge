@@ -1,3 +1,4 @@
+import { availableParallelism } from "node:os";
 import path from "node:path";
 import { defineConfig } from "@playwright/test";
 
@@ -8,8 +9,11 @@ export default defineConfig({
   // Approved pictures are made on GitHub's Linux. Elsewhere fonts differ, so each computer keeps its own for comparing before and after.
   snapshotPathTemplate: process.platform === "linux" ? "tests/looks/approved/{arg}{ext}" : path.join(cache, "looks/{arg}{ext}"),
   fullyParallel: true,
-  workers: Number(process.env.CHECK_WORKERS ?? 5),
+  // Half the computer: someone may be working on it.
+  workers: Math.max(2, Math.floor(availableParallelism() / 2)),
   timeout: 20_000,
+  // More say nothing new: something all of them need is broken.
+  maxFailures: 8,
   expect: { timeout: 6_000 },
   use: { viewport: { width: 1280, height: 860 }, actionTimeout: 6_000, trace: "retain-on-failure" },
   reporter: [["list"], ...(process.env.CHECK_RESULT ? [["json", { outputFile: process.env.CHECK_RESULT }] as const] : [])],

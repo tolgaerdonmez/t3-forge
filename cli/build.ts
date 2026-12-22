@@ -40,14 +40,16 @@ export async function checkContract(checkout: string): Promise<void> {
     } finally { fs.rmSync(config, { force: true }); }
   });
 }
-/** The sections of tests/contract.ts carry the names of attach points. */
+/** The sections of tests/contract.ts and the wrappers in host/seams.tsx carry the names of attach points. */
 function pointsIn(errors: string): string[] {
-  const contract = fs.readFileSync(path.join(ROOT, "tests/contract.ts"), "utf8").split("\n"), found = new Set<string>();
-  for (const [, line] of errors.matchAll(/contract\.ts\((\d+),/g))
-    for (let at = Number(line) - 1; at >= 0; at--) {
-      const key = /^\/\/ @point ([\w ]+)/.exec(contract[at] ?? "")?.[1];
-      if (key) { for (const one of key.trim().split(" ")) found.add(one); break; }
+  const found = new Set<string>();
+  for (const [file, inner, name] of [["tests/contract.ts", "contract.ts", /^\/\/ @point (.+)/], ["host/seams.tsx", "host/seams.tsx", /^export const (\w+)/]] as const) {
+    const lines = fs.readFileSync(path.join(ROOT, file), "utf8").split("\n");
+    for (const [, line] of errors.matchAll(new RegExp(`^(?:.*/)?${inner}\\((\\d+),`, "gm"))) {
+      const names = lines.slice(0, Number(line)).findLast((text) => name.test(text));
+      for (const one of name.exec(names ?? "")?.[1]?.trim().split(" ") ?? []) found.add(one);
     }
+  }
   return POINTS.map((point) => point.key).filter((key) => found.has(key));
 }
 
