@@ -104,22 +104,26 @@ test("T3 Code's own icons and time stand where the plugin wants them", async ({ 
   await expect(t3.row("alpha1").locator('[slot="t3-time"]')).toHaveText(/^(now|\d+[a-z]+)$/);
 });
 
-test("a change of T3 Code's language reaches the list, a page and the entry", async ({ t3, desk, page, context }) => {
-  desk.edit("families", "threads.js", (code) => code.replace('label: "Show"', "label: t3.language").replace("  controls: [", "  get controls() { return [").replace(/\n  \],\n  list/, "\n  ]; },\n  list"));
-  desk.write("speaks", "index.html", `<!doctype html><script src="@page.js"></script><p></p><script type="module">t3.onContext(() => { document.querySelector("p").textContent = t3.language; });</script>`);
-  desk.write("speaks", "plugin.json", JSON.stringify({ api: 1, title: "Notes", icon: "1", version: "1", places: { panel: "index.html" }, languages: { de: { title: "Notizen" } } }));
-  await t3.entry("speaks").click();
-  await expect(t3.frame("panel", "speaks").locator("p")).toHaveText("en");
-  await expect(page.locator("[data-plugin-controls]").getByLabel("en", { exact: true })).toBeVisible();
-  // T3 Code hears of its settings from another window.
-  const other = await context.newPage();
-  await other.route("**/empty", (route) => route.fulfill({ contentType: "text/html", body: "" }));
-  await other.goto(`${t3.url}/empty`);
-  await other.evaluate(() => { const key = "t3code:client-settings:v1"; localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key) ?? "{}"), language: "de" })); });
-  await expect(t3.frame("panel", "speaks").locator("p")).toHaveText("de");
-  await expect(page.locator("[data-plugin-controls]").getByLabel("de", { exact: true })).toBeVisible();
-  await expect(t3.entry("speaks")).toContainText("Notizen");
-  expect(await t3.stillHere()).toBe(true);
+test.describe("in two windows", () => {
+  // The desktop window here keeps no settings, and there is only one.
+  test.use({ surface: "browser" });
+  test("a change of T3 Code's language reaches the list, a page and the entry", async ({ t3, desk, page, context }) => {
+    desk.edit("families", "threads.js", (code) => code.replace('label: "Show"', "label: t3.language").replace("  controls: [", "  get controls() { return [").replace(/\n  \],\n  list/, "\n  ]; },\n  list"));
+    desk.write("speaks", "index.html", `<!doctype html><script src="@page.js"></script><p></p><script type="module">t3.onContext(() => { document.querySelector("p").textContent = t3.language; });</script>`);
+    desk.write("speaks", "plugin.json", JSON.stringify({ api: 1, title: "Notes", icon: "1", version: "1", places: { panel: "index.html" }, languages: { de: { title: "Notizen" } } }));
+    await t3.entry("speaks").click();
+    await expect(t3.frame("panel", "speaks").locator("p")).toHaveText("en");
+    await expect(page.locator("[data-plugin-controls]").getByLabel("en", { exact: true })).toBeVisible();
+    // T3 Code hears of its settings from another window.
+    const other = await context.newPage();
+    await other.route("**/empty", (route) => route.fulfill({ contentType: "text/html", body: "" }));
+    await other.goto(`${t3.url}/empty`);
+    await other.evaluate(() => { const key = "t3code:client-settings:v1"; localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key) ?? "{}"), language: "de" })); });
+    await expect(t3.frame("panel", "speaks").locator("p")).toHaveText("de");
+    await expect(page.locator("[data-plugin-controls]").getByLabel("de", { exact: true })).toBeVisible();
+    await expect(t3.entry("speaks")).toContainText("Notizen");
+    expect(await t3.stillHere()).toBe(true);
+  });
 });
 
 test("settings open beside the list, change it at once, and leave it usable", async ({ t3, desk, page }) => {

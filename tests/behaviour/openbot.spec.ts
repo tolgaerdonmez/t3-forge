@@ -186,10 +186,10 @@ test("files that name another computer get no token", async ({ desk, folder, t3,
 });
 
 test.describe("on a phone's width", () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test.use({ surface: "browser", viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   test("a tap on an agent opens the page and folds the sidebar away, also for the next agent", async ({ openbot, desk, front, plugins, page }) => {
     desk.add(...plugins);
-    await desk.startHub([front.url]);
+    await desk.startHub(front.origins);
     front.connect({ hub: desk.hubUrl, key: desk.key });
     const t3 = new T3Page(page, front.url), tiles = t3.frame("top", "openbot"), chat = t3.frame("page", "openbot"), sidebar = page.locator("[data-sidebar=sidebar][data-mobile=true]");
     await page.goto(t3.address("notes"));
