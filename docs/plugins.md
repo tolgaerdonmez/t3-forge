@@ -116,6 +116,7 @@ export default {
 | A thread has | |
 |---|---|
 | `id`, `threadId`, `environmentId`, `title`, `project`, `group`, `model`, `branch` | |
+| `link` | a Markdown link to the thread, as T3 Code writes it: for a message to an agent |
 | `status` | `working`, `waiting-for-you`, `failed`, `idle` |
 | `section` | `pinned`, `active`, `working`, `snoozed`, `settled` |
 | `createdAt`, `askedAt`, `pinned` | |

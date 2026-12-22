@@ -1,6 +1,7 @@
 /** T3 Code's threads in the words of the plugin API. T3 Code may rename its own; this is where the two meet. */
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
+import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import { readProjects, readVisibleThreadShells } from "~/state/entities";
 import type { Section, ThreadInfo } from "../shared/protocol.ts";
 import { threadKey } from "./list/arrange.ts";
@@ -16,7 +17,7 @@ const STATUS: Record<ReturnType<typeof resolveThreadListStatus>, ThreadInfo["sta
 export function threadInfo(thread: EnvironmentThreadShell, section: Section, projects = projectNames()): ThreadInfo {
   return {
     id: threadKey(thread), environmentId: thread.environmentId, threadId: thread.id,
-    title: thread.title, section, status: STATUS[resolveThreadListStatus(thread)],
+    title: thread.title, link: formatThreadLink({ environmentId: thread.environmentId, threadId: thread.id }, thread.title), section, status: STATUS[resolveThreadListStatus(thread)],
     project: projects.get(`${thread.environmentId}:${thread.projectId}`) ?? null, group: thread.group?.name ?? null, pinned: thread.pinnedAt != null,
     model: thread.modelSelection.model, branch: thread.branch, createdAt: thread.createdAt, askedAt: thread.latestUserMessageAt ?? null,
   };

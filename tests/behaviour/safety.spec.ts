@@ -1,7 +1,7 @@
 /** What a plugin can't do in T3 Code's page. */
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import { expect, test } from "../support/desk.ts";
+import { expect, test, world } from "../support/desk.ts";
 
 const page_ = (code: string) => `<!doctype html><script src="@page.js"></script><pre id="out"></pre><script type="module">const out = document.querySelector("#out"); const attempt = async (work) => { try { return String(await work()); } catch (error) { return "refused: " + error.message; } };\n${code}</script>`;
 const plugin = (uses: string[]) => JSON.stringify({ api: 1, title: "Edge", icon: "x", version: "0", places: { panel: "index.html" }, uses });
@@ -37,6 +37,13 @@ test("a plugin opens a thread and knows which one is open", async ({ t3, desk })
   await out.click();
   await expect.poll(() => t3.isOpen("notes")).toBe(true);
   await expect(out).toHaveText("Notes for Monday");
+});
+
+test("a thread's link is the one T3 Code writes, with the machine in it", async ({ t3, desk }) => {
+  desk.write("edge", "index.html", page_(`out.textContent = (await t3.threads.list()).find((thread) => thread.title === "Notes for Monday").link;`));
+  desk.write("edge", "plugin.json", plugin(["threads"]));
+  await t3.entry("edge").click();
+  await expect(t3.frame("panel", "edge").locator("#out")).toHaveText(`[Notes for Monday](t3-thread://v2/${world().environmentId}/${world().threads.notes})`);
 });
 
 test("a page can't take what it sees to another address by going there", async ({ t3, desk }) => {
