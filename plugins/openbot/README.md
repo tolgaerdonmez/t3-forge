@@ -20,7 +20,7 @@ There is no key to copy. OpenBot writes an address and a token into its own fold
 - **OpenBot's agents may run commands and change files on this computer**, as far as you allowed it in OpenBot. A message from here starts such work.
 - **Local scripts opens an agent to every program that runs as you**, not only to this plugin: they can write to it, answer for you and allow what it asks. An agent that runs commands is such a program, too.
 - The plugin sends, answers and allows only when you press a button.
-- What you write here and the answers are kept in `~/.t3-plugins/data/openbot/chats.json`, the last 200 messages per agent, readable by you alone.
+- What you write here and the answers are kept in `<data folder>/openbot/chats.json`, the last 200 messages per agent, readable by you alone.
 - What an agent wrote is shown as text. Pictures and web addresses in it are not loaded.
 
 ## What it can't do
