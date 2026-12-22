@@ -6,7 +6,7 @@ import { build } from "./build.ts";
 import { CACHE, ROOT } from "./run.ts";
 import { checkoutOf } from "./upstream.ts";
 
-const PAGES = path.join(CACHE, "pages"), KEEP = 6;
+const PAGES = path.join(CACHE, "pages"), KEEP = 3;
 
 /** Names what a page is made of: T3 Code's commit and our own code. */
 export function fingerprint(commit: string): string {

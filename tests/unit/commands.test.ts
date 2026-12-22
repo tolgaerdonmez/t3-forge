@@ -6,7 +6,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { installedVersion } from "../../cli/commands/update.ts";
 import { installPage, pageInfo } from "../../cli/install-page.ts";
 import { ROOT } from "../../cli/run.ts";
@@ -14,7 +14,9 @@ import { Home } from "../../hub/home.ts";
 import { readLock } from "../../hub/lock.ts";
 import { CONNECTION_FILE, envName } from "../../shared/brand.ts";
 
-const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), "commands-"));
+const made: string[] = [];
+const temp = () => { const folder = fs.mkdtempSync(path.join(os.tmpdir(), "commands-")); made.push(folder); return folder; };
+after(() => { for (const folder of made) fs.rmSync(folder, { recursive: true, force: true }); });
 const command = (home: string, ...args: string[]) => { const { status, stdout, stderr } = spawnSync(process.execPath, [path.join(ROOT, "cli/main.ts"), ...args], { env: { ...process.env, [envName("HOME")]: home }, encoding: "utf8" }); return { status, said: stdout + stderr }; };
 
 test("install waits for a yes to exactly these files, and says what is new in an update", () => {

@@ -5,15 +5,17 @@ import { checkPlugin } from "../plugin-check.ts";
 import { CACHE, Failed } from "../run.ts";
 
 /** A folder, or the name of a plugin of the user's own. */
-export function pluginFolder(home: Home, name: string): string {
-  const found = [path.resolve(name), ...[home.own, ...home.config().folders, home.installed].map((root) => path.join(root, name))].find((folder) => fs.existsSync(path.join(folder, "plugin.json")));
+function pluginFolder(name: string): string {
+  const isPlugin = (folder: string) => fs.existsSync(path.join(folder, "plugin.json"));
+  if (isPlugin(name)) return path.resolve(name);
+  const home = new Home(), found = [home.own, ...home.config().folders, home.installed].map((root) => path.join(root, name)).find(isPlugin);
   if (!found) throw new Failed(`There is no plugin.json in ${path.resolve(name)}, and no plugin "${name}" in ${home.own}`);
   return found;
 }
 
 export default async function check([name]: string[]) {
   if (name === undefined) throw new Failed("check <plugin>: its name or folder");
-  const folder = pluginFolder(new Home(), name), pictures = path.join(CACHE, "check", path.basename(folder));
+  const folder = pluginFolder(name), pictures = path.join(CACHE, "check", path.basename(folder));
   fs.rmSync(pictures, { recursive: true, force: true });
   const checked = await checkPlugin(folder, pictures);
   for (const note of checked.notes) console.log(`note  ${note}`);

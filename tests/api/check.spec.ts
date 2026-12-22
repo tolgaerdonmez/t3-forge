@@ -1,12 +1,10 @@
 /** The command plugin writers rely on: it passes what is good and names each mistake. */
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { checkPlugin } from "../../cli/plugin-check.ts";
 import { ROOT } from "../../cli/run.ts";
 
-const folder = (name: string) => path.join(fs.mkdtempSync(path.join(os.tmpdir(), "plugin-")), name);
 const pictures = () => test.info().outputPath("pictures");
 
 for (const sample of ["plugins/inbox", "plugins/plan", "plugins/families", "templates/plugin"])
@@ -31,7 +29,7 @@ for (const [what, more, files, problem] of [
   ["a list that hangs", LIST, { "list.js": "export default { list() { for (;;); } }" }, /no answer in 3 seconds/],
 ] as const)
   test(`it names ${what}`, async () => {
-    const plugin = folder("plugin");
+    const plugin = test.info().outputPath("plugin");
     fs.mkdirSync(plugin);
     for (const [file, text] of Object.entries({ "plugin.json": JSON.stringify({ api: 1, title: "One", icon: "1", version: "1", places: { panel: "index.html" }, ...more }), ...files })) fs.writeFileSync(path.join(plugin, file), text);
     expect((await checkPlugin(plugin, pictures())).problems.join("\n")).toMatch(problem);
