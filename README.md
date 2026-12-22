@@ -16,17 +16,24 @@ Agents write and change plugins while T3 Code is open: a save is on screen in a 
 
 ## Try it
 
-You need Node 26, git, and the T3 Code desktop app.
+You need Node 26, git, and T3 Code's desktop app, open, on macOS or Linux.
 
 ```sh
 git clone https://github.com/tolgaerdonmez/t3-plugins.git && cd t3-plugins
-node cli/main.ts update   # builds the page for the T3 Code you have, and checks it
-node cli/main.ts hub      # hands your plugins to the page; keep it running
+node cli/main.ts new hello         # your first plugin, in ~/.t3-plugins/own/hello
+node cli/main.ts service install   # shows what it sets up, asks, builds the page, starts the hub
 ```
 
-Then open **View → Use Custom Frontend…** in T3 Code and choose the folder `update` printed. The window reloads once; send unsent text first. **View → Restore Bundled Frontend** brings T3 Code's own page back at any time.
+The first time, the page and its checks take some minutes and 3 GB in this folder. Then, in T3 Code:
 
-Plugins live in `~/.t3-plugins/own/`. Start one with `node cli/main.ts new my-plugin`, or tell your agent to read [the guide](docs/plugins.md). Samples are in [plugins/](plugins). To keep the hub running and follow T3 Code's updates by itself, see [docs/running.md](docs/running.md).
+1. Send any half-written message: the window reloads once.
+2. **View → Use Custom Frontend…**, paste the folder that `service install` printed last, **Trust and Use**.
+
+"Hello" now stands in the sidebar; click it. Change a file in `~/.t3-plugins/own/hello` and save: it is on screen. Your agent can do that, too, tell it to read [the guide](docs/plugins.md). More to look at is in [plugins/](plugins).
+
+**Back:** **View → Restore Bundled Frontend** at any time, and `node cli/main.ts service remove` stops what runs in the background. Your plugins stay in `~/.t3-plugins`.
+
+`service install` keeps two things going: the hub, which hands your plugins to the page, and an hourly look whether T3 Code got a new version that needs a new page. [docs/running.md](docs/running.md) tells how to do both by hand or with Nix, and what can be set.
 
 ## Before you trust a plugin
 

@@ -1,39 +1,29 @@
 # Keep it running
 
-Two things have to happen by themselves: the hub runs while T3 Code does, and `update` runs after T3 Code got a new version. `update` is quick when there is nothing to do, so a timer can call it every hour. It never tries the same failure twice.
+Two things have to happen by themselves: the hub runs while T3 Code does, and `update` runs after T3 Code got a new version.
+
+```sh
+node cli/main.ts service install   # shows the files it will write, asks, then starts both
+node cli/main.ts service status    # does everything run? If not, why
+node cli/main.ts service remove    # stops both and deletes those files, nothing else
+```
+
+It uses launchd on macOS and systemd on Linux, for your user only and while you are logged in. Without a page it builds one first. Run `service install` again after you pulled a newer version of this project, moved its folder, or removed that Node. Both write into `~/.t3-plugins/log/`.
+
+The hourly look is quick when there is nothing to do, says nothing while T3 Code is closed, and never tries the same failure twice. A new page is checked before it takes the old one's place, which keeps the computer busy for about a minute. It then reloads T3 Code's window once: agents go on, but a text you are typing at that moment may be lost.
 
 When an update fails, the last good page stays and T3 Code's sidebar says "⚠ Plugins need an update". Give your agent `~/.t3-plugins/update-failed.md`.
 
-A new page reloads T3 Code's window once. Agents go on; a text you are typing at that moment may be lost.
+## By hand
 
-Use the full path of Node 26 and of this folder below.
-
-## macOS
-
-`~/Library/LaunchAgents/t3-plugins.hub.plist`, then `launchctl bootstrap gui/$(id -u) <that file>`:
-
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-  <key>Label</key><string>t3-plugins.hub</string>
-  <key>ProgramArguments</key><array><string>/path/to/node</string><string>/path/to/t3-plugins/cli/main.ts</string><string>hub</string></array>
-  <key>RunAtLoad</key><true/>
-  <key>KeepAlive</key><true/>
-</dict></plist>
+```sh
+node cli/main.ts update   # builds and checks the page for the T3 Code you have; again after each of its updates
+node cli/main.ts hub      # in a terminal that stays open
 ```
 
-For the update, a second file with the label `t3-plugins.update`, `update` instead of `hub`, and instead of the last two keys:
+This is also the way on Windows, where nobody has tried it yet.
 
-```xml
-  <key>StartInterval</key><integer>3600</integer>
-  <key>ProcessType</key><string>Background</string>
-  <key>EnvironmentVariables</key><dict><key>PATH</key><string>/path/to/node/bin:/usr/bin:/bin</string></dict>
-```
-
-`update` needs git, and pnpm or npx, on that PATH.
-
-## macOS with Nix and home-manager
+## With Nix and home-manager, on macOS
 
 ```nix
 { pkgs, config, ... }:
@@ -45,24 +35,12 @@ in {
   launchd.agents.t3-plugins-hub = { enable = true; config = { ProgramArguments = run "hub"; RunAtLoad = true; KeepAlive = true; }; };
   launchd.agents.t3-plugins-update = {
     enable = true;
-    config = { ProgramArguments = run "update"; StartInterval = 3600; ProcessType = "Background"; EnvironmentVariables.PATH = path; };
+    config = { ProgramArguments = run "update" ++ [ "--by-timer" ]; StartInterval = 3600; ProcessType = "Background"; EnvironmentVariables.PATH = path; };
   };
 }
 ```
 
 A server part finds only the programs on the hub's PATH; give the hub one, too, if your plugins need more.
-
-## Linux
-
-`~/.config/systemd/user/t3-plugins-hub.service`, then `systemctl --user enable --now t3-plugins-hub`:
-
-```ini
-[Service]
-ExecStart=/path/to/node /path/to/t3-plugins/cli/main.ts hub
-Restart=always
-[Install]
-WantedBy=default.target
-```
 
 ## Settings
 
