@@ -50,7 +50,7 @@ function pointsIn(errors: string): string[] {
       for (const one of name.exec(names ?? "")?.[1]?.trim().split(" ") ?? []) found.add(one);
     }
   }
-  return POINTS.map((point) => point.key).filter((key) => found.has(key));
+  return POINTS.filter((point) => found.has(point.key) || new RegExp(`\\b${point.name}\\b`).test(errors)).map((point) => point.key);
 }
 
 /** `plain`: T3 Code's page without the host, to compare with. */

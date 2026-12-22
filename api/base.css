@@ -1,5 +1,6 @@
 /* A plain start in T3 Code's colors: <link rel="stylesheet" href="@base.css">. It styles elements only, no class names. */
 * { box-sizing: border-box; }
+html { background: var(--background); }
 body { margin: 0; padding: 12px; font: 14px/1.5 var(--font-sans, system-ui, sans-serif); color: var(--foreground); }
 h1, h2, h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; line-height: 1.35; }
 h1 { font-size: 16px; }

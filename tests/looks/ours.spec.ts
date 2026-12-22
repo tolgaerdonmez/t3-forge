@@ -23,6 +23,7 @@ for (const scheme of ["light", "dark"] as const)
       await expect(t3.frame("panel", "inbox").getByText("Release today or on Monday?")).toBeVisible();
       await page.mouse.move(640, 4);
       await t3.rowsRest();
-      for (const [name, part] of Object.entries(PARTS)) await expect.soft(part(t3)).toHaveScreenshot(`${name}, ${scheme}.png`, { maxDiffPixels: 20 });
+      // The usual tolerance for colors is wider than the step from a row to the open row.
+      for (const [name, part] of Object.entries(PARTS)) await expect.soft(part(t3)).toHaveScreenshot(`${name}, ${scheme}.png`, { maxDiffPixels: 20, threshold: 0.01 });
     });
   });
