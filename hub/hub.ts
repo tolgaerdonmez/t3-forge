@@ -16,6 +16,11 @@ const TYPES: Record<string, string> = {
 };
 const API_FILES: Record<string, string> = { "@page.js": "page.js", "@base.css": "base.css", "@list.html": "list.html", "@list.js": "list.js" };
 const BODY_LIMIT = 5_000_000;
+/**
+ * T3 Code's desktop app takes the origin off what its window sends, but its browser still wants to read it in the answer.
+ * Only the key lets a caller in, and web pages can't leave their origin out.
+ */
+const DESKTOP = "t3code://app";
 const same = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
 
 export interface Hub { readonly port: number; readonly plugins: Plugins; readonly close: () => Promise<void> }
@@ -51,7 +56,7 @@ export async function startHub(home: Home, options: { port?: number } = {}): Pro
     response.setHeader("x-content-type-options", "nosniff");
     // Another name for this address would mean that a web page's own domain points here.
     if (!/^(127\.0\.0\.1|localhost):\d+$/.test(request.headers.host ?? "")) return end(403, "Wrong host");
-    const url = new URL(request.url ?? "/", `http://${request.headers.host}`), origin = request.headers.origin;
+    const url = new URL(request.url ?? "/", `http://${request.headers.host}`), origin = request.headers.origin ?? (origins.includes(DESKTOP) ? DESKTOP : undefined);
 
     const own = /^\/p\/([\w-]+)\/([a-z0-9-]+)\/(.+)$/.exec(url.pathname);
     if (own) {
