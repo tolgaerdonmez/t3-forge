@@ -1,0 +1,94 @@
+/** Who gets what from the hub. Asked over real connections, as a page or a stranger would. */
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { after, before, test } from "node:test";
+import { Home } from "../../hub/home.ts";
+import { type Hub, startHub } from "../../hub/hub.ts";
+import { checksum, writeLock } from "../../hub/lock.ts";
+import type { PluginInfo } from "../../shared/protocol.ts";
+
+let home: Home, hub: Hub, key: string;
+const PAGE = "t3code://app";
+const manifest = (more: object = {}) => JSON.stringify({ api: 1, title: "One", icon: "1", version: "1", places: { panel: "index.html" }, ...more });
+const put = (folder: string, files: Record<string, string>) => { for (const [name, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(folder, name)), { recursive: true }); fs.writeFileSync(path.join(folder, name), text); } };
+interface Answer { status: number; headers: http.IncomingHttpHeaders; text: string }
+const ask = (route: string, headers: Record<string, string> = {}, method = "GET", body?: string) => new Promise<Answer>((resolve, reject) => {
+  const request = http.request({ host: "127.0.0.1", port: hub.port, path: route, method, headers }, (response) => { let text = ""; response.on("data", (chunk) => (text += chunk)); response.on("end", () => resolve({ status: response.statusCode!, headers: response.headers, text })); });
+  request.on("error", reject);
+  request.end(body);
+});
+const mine = () => ({ origin: PAGE, authorization: `Bearer ${key}` });
+const plugin = async (id: string) => (JSON.parse((await ask("/plugins", mine())).text) as PluginInfo[]).find((one) => one.id === id)!;
+const until = async (test: () => Promise<boolean>) => { for (let tries = 0; tries < 100; tries++) { if (await test()) return; await new Promise((resolve) => setTimeout(resolve, 30)); } assert.fail("it never happened"); };
+
+before(async () => {
+  home = new Home(fs.mkdtempSync(path.join(os.tmpdir(), "hub-")));
+  key = home.key();
+  put(path.join(home.own, "one"), { "plugin.json": manifest({ server: "server.js", uses: ["network:api.example.org"] }), "index.html": "<p>one", ".hidden": "hidden", "server.js": "export default ({ send }) => { send('word', 'hello'); return { echo: (input) => input, names: () => Object.keys(process.env) }; };" });
+  put(path.join(home.own, "two"), { "plugin.json": manifest({ title: "Two" }), "index.html": "<p>two" });
+  put(home.root, { "outside.txt": "outside" });
+  fs.symlinkSync(path.join(home.root, "outside.txt"), path.join(home.own, "one", "link.txt"));
+  put(path.join(home.installed, "good"), { "plugin.json": manifest({ title: "Good" }), "index.html": "<p>good" });
+  put(path.join(home.installed, "unknown"), { "plugin.json": manifest(), "index.html": "<p>unknown" });
+  writeLock(home.lockFile, { good: { source: "a test", version: "1", rights: [], checksum: checksum(path.join(home.installed, "good")) } });
+  hub = await startHub(home, { port: 0 });
+});
+after(async () => { await hub.close(); fs.rmSync(home.root, { recursive: true, force: true }); });
+
+test("only T3 Code's page with the key gets the list", async () => {
+  assert.equal((await ask("/plugins", mine())).status, 200);
+  assert.equal((await ask("/plugins", { origin: PAGE })).status, 401);
+  assert.equal((await ask("/plugins", { origin: PAGE, authorization: `Bearer ${key.slice(0, -1)}x` })).status, 401);
+  assert.equal((await ask("/events", { origin: PAGE })).status, 401);
+  for (const origin of ["https://evil.example", "null", "http://localhost:3000"]) {
+    const answer = await ask("/plugins", { ...mine(), origin });
+    assert.equal(answer.status, 403, origin);
+    assert.equal(answer.headers["access-control-allow-origin"], undefined);
+  }
+});
+test("a web page's own domain that points at this computer is turned away", async () => {
+  assert.equal((await ask("/plugins", { ...mine(), host: `evil.example:${hub.port}` })).status, 403);
+});
+test("one plugin's address opens nothing of another", async () => {
+  const one = await plugin("one"), two = await plugin("two");
+  assert.match((await ask(`${one.base}/index.html`)).text, /one/);
+  assert.equal((await ask(`${one.base.replace("/one", "/two")}/index.html`)).status, 404);
+  assert.equal((await ask(`${two.base}/@call/echo`, {}, "POST", "1")).status, 409);
+  assert.equal((await ask("/p/x/one/index.html")).status, 404);
+});
+test("a plugin's address can't leave its folder", async () => {
+  const { base } = await plugin("one");
+  for (const bad of ["../two/index.html", "..%2f..%2fkey", "%2e%2e/%2e%2e/key", "link.txt", ".hidden", "%00", "index.html/.."]) assert.notEqual((await ask(`${base}/${bad}`)).status, 200, bad);
+});
+test("a page may load only its own files and the hosts it named", async () => {
+  const { base } = await plugin("one"), policy = String((await ask(`${base}/index.html`)).headers["content-security-policy"]);
+  assert.match(policy, /default-src 'none'/);
+  assert.match(policy, /sandbox allow-scripts allow-forms/);
+  assert.ok(policy.includes(`connect-src http://127.0.0.1:${hub.port}${base}/ https://api.example.org`), policy);
+});
+test("the server part answers calls, and sees no variables of the shell", async () => {
+  const { base } = await plugin("one");
+  assert.deepEqual(JSON.parse((await ask(`${base}/@call/echo`, {}, "POST", '{"a":1}')).text), { a: 1 });
+  assert.equal((await ask(`${base}/@call/constructor`, {}, "POST", "")).status, 422);
+  const names = JSON.parse((await ask(`${base}/@call/names`, {}, "POST", "")).text) as string[];
+  assert.ok(names.every((name) => ["PATH", "HOME", "USER", "LANG", "TMPDIR", "TZ"].includes(name) || /^(NODE_CHANNEL|__CF)/.test(name)), names.join(" "));
+});
+test("an installed plugin runs only as the user agreed to it", async () => {
+  assert.equal((await plugin("good")).error, undefined);
+  assert.match((await plugin("unknown")).error!, /Nobody agreed/);
+  assert.equal((await ask(`${(await plugin("unknown")).base}/index.html`)).status, 404);
+  fs.appendFileSync(path.join(home.installed, "good/index.html"), "<script>changed</script>");
+  await until(async () => /changed after it was installed/.test((await plugin("good")).error ?? ""));
+  assert.equal((await ask(`${(await plugin("good")).base}/index.html`)).status, 404);
+});
+test("an own plugin wins over an installed one with its name", async () => {
+  put(path.join(home.own, "good"), { "plugin.json": manifest({ title: "Mine" }), "index.html": "<p>mine" });
+  await until(async () => (await plugin("good")).title === "Mine");
+});
+test("the key and the folder are the user's alone", { skip: process.platform === "win32" }, () => {
+  assert.equal(fs.statSync(path.join(home.root, "key")).mode & 0o077, 0);
+  assert.equal(fs.statSync(home.root).mode & 0o077, 0);
+});

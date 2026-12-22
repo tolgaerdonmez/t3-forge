@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+import { NAME } from "../../shared/brand.ts";
+import { describeRights, isInnerPath, isPluginId, parseManifest } from "../../shared/manifest.ts";
+
+const good = { api: 1, title: "Notes", icon: "✎", version: "1.0.0", places: { panel: "index.html" } };
+const problems = (raw: unknown) => { const read = parseManifest(raw); return "problems" in read ? read.problems.join("\n") : ""; };
+
+test("a good manifest reads the same", () => {
+  assert.deepEqual(parseManifest({ ...good, uses: ["threads", "network:api.example.org"], server: "server.js" }), { manifest: { ...good, uses: ["threads", "network:api.example.org"], server: "server.js" } });
+});
+test("each mistake is named", () => {
+  assert.match(problems([]), /object/);
+  assert.match(problems({ ...good, api: 2 }), /"api" must be 1/);
+  assert.match(problems({ ...good, title: "" }), /"title"/);
+  assert.match(problems({ ...good, places: { window: "a.html" } }), /no "window"; it knows card, panel, page, list/);
+  assert.match(problems({ ...good, places: { list: "a.html" } }), /\.js file/);
+  assert.match(problems({ ...good, uses: ["everything"] }), /no "everything"/);
+  assert.match(problems({ ...good, permissions: [] }), /unknown: permissions/);
+});
+test("no path leads out of the plugin's folder", () => {
+  for (const bad of ["../a.html", "/a.html", "a/../../b.html", "a//b.html", "./a.html", "a\\b.html", "", "C:/a.html", "a.html\0"]) assert.equal(isInnerPath(bad), false, JSON.stringify(bad));
+  for (const fine of ["a.html", "a/b-c_d.html", "@page.js"]) assert.equal(isInnerPath(fine), true, fine);
+  for (const bad of ["*", "https://a.b", "localhost", "a.b/c", "a.b; script-src *", "127.0.0.1"]) assert.match(problems({ ...good, uses: [`network:${bad}`] }), /"uses" has no/, bad);
+  for (const bad of ["..", "A", "a b", "-a", ".a", ""]) assert.equal(isPluginId(bad), false, bad);
+});
+test("the strongest right comes first", () => {
+  assert.match(describeRights({ ...good, uses: ["threads"], server: "s.js" })[0]!, /all your rights/);
+});
+test("the project's name is written in one place", () => {
+  const root = path.join(import.meta.dirname, "../..");
+  for (const folder of ["api", "cli", "host", "hub", "seams", "shared", "plugins", "template"])
+    for (const file of fs.existsSync(path.join(root, folder)) ? fs.readdirSync(path.join(root, folder), { recursive: true, encoding: "utf8" }) : [])
+      if (fs.statSync(path.join(root, folder, file)).isFile() && file !== "brand.ts") assert.doesNotMatch(fs.readFileSync(path.join(root, folder, file), "utf8"), new RegExp(NAME), `${folder}/${file}`);
+});

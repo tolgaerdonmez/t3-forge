@@ -94,6 +94,8 @@ export class T3Page {
     const ids = await this.page.locator("li[data-thread-item]").evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.threadItem ?? ""));
     return ids.map((id) => names.get(id.slice(id.indexOf(":") + 1)) ?? id);
   }
+  /** T3 Code ignores a press on a row that moved less than half a second ago (Sidebar.shiftGuard.ts), so nobody opens the wrong one. */
+  rowsRest = () => this.page.waitForTimeout(550);
   writingBox = () => this.page.locator("[data-chat-composer-form] [contenteditable=true]").first();
 }
 

@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /** The command line. Each command is a small function; the work is in the other files. */
 import { NAME } from "../shared/brand.ts";
-import { Failed } from "./run.ts";
+import { Failed, requireNode } from "./run.ts";
+
+requireNode();
 
 const COMMANDS: Record<string, { readonly help: string; readonly load: () => Promise<{ default: (args: string[]) => Promise<void> }> }> = {
   hub: { help: "run the hub, which hands plugins to the page", load: () => import("./commands/hub.ts") },

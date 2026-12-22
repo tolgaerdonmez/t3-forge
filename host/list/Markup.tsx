@@ -36,13 +36,31 @@ function cleanSheet(css: string) {
 const base = new CSSStyleSheet();
 base.replaceSync(":host { display: block; contain: content; }");
 
+/** Changes what is there instead of building it again: while agents work a row changes often, and a click is lost when the element under it goes away. */
+function morph(from: ParentNode & Node, to: ParentNode & Node) {
+  const next = [...to.childNodes];
+  while (from.childNodes.length > next.length) from.lastChild!.remove();
+  for (const [index, node] of next.entries()) {
+    const old = from.childNodes[index];
+    if (!old) from.append(node);
+    else if (old instanceof Element && node instanceof Element && old.nodeName === node.nodeName) {
+      for (const { name } of [...old.attributes]) if (!node.hasAttribute(name)) old.removeAttribute(name);
+      for (const { name, value } of node.attributes) if (old.getAttribute(name) !== value) old.setAttribute(name, value);
+      morph(old, node);
+    } else if (old instanceof Text && node instanceof Text) { if (old.data !== node.data) old.data = node.data; }
+    else old.replaceWith(node);
+  }
+}
+
 export function Markup({ html }: { html: string }) {
   const { css } = useList();
   const host = useRef<HTMLDivElement>(null);
+  const root = () => host.current!.shadowRoot ?? host.current!.attachShadow({ mode: "open" });
+  useEffect(() => { root().adoptedStyleSheets = [base, cleanSheet(css)]; }, [css]);
   useEffect(() => {
-    const root = host.current!.shadowRoot ?? host.current!.attachShadow({ mode: "open" });
-    root.adoptedStyleSheets = [base, cleanSheet(css)];
-    root.innerHTML = cleanMarkup(html);
-  }, [html, css]);
+    const next = document.createElement("template");
+    next.innerHTML = cleanMarkup(html);
+    morph(root(), next.content);
+  }, [html]);
   return <div ref={host} data-plugin-markup="" />;
 }

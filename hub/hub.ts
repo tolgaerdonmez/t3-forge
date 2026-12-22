@@ -81,7 +81,7 @@ export async function startHub(home: Home, options: { port?: number } = {}): Pro
       let body = "";
       for await (const chunk of request) { body += chunk; if (body.length > BODY_LIMIT) return end(413); }
       const input: unknown = body === "" ? undefined : JSON.parse(body);
-      if (rest === "@error") { plugins.pageFailed(id, String((input as any)?.message ?? "").slice(0, 500)); return end(204); }
+      if (rest === "@error") { const { message, since } = input as { message?: unknown; since?: unknown }; plugins.pageFailed(id, String(message).slice(0, 500), Number(since)); return end(204); }
       const call = /^@call\/([\w-]+)$/.exec(rest)?.[1];
       if (!call) return end(404);
       const part = plugins.server(id);

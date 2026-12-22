@@ -20,6 +20,7 @@ interface Plugin {
   pageError: string | null;
   status: Status | null;
   watcher: fs.FSWatcher | null;
+  changedAt: number;
 }
 export type HubEvent = { readonly kind: "changed" | "status"; readonly id: string } | { readonly kind: "topic"; readonly id: string; readonly topic: string; readonly value: unknown };
 
@@ -71,7 +72,7 @@ export class Plugins {
     const old = this.#plugins.get(id);
     if (old) this.#close(old);
     const { manifest, refused } = this.#read(id, folder, installed);
-    const plugin: Plugin = { id, folder, installed, manifest, refused, server: null, serverError: null, pageError: null, status: null, watcher: null };
+    const plugin: Plugin = { id, folder, installed, manifest, refused, server: null, serverError: null, pageError: null, status: null, watcher: null, changedAt: Date.now() };
     this.#plugins.set(id, plugin);
     try { plugin.watcher = fs.watch(fs.realpathSync(folder), { recursive: true }, (_event, name) => this.#changed(plugin, String(name ?? ""))); } catch { /* gone again; the scan of its parent follows */ }
     this.#startServer(plugin);
@@ -120,6 +121,7 @@ export class Plugins {
       if (this.#plugins.get(plugin.id) !== plugin) return;
       if (plugin.installed || plugin.refused || files.has("plugin.json")) return void (fs.existsSync(plugin.folder) && this.#load(plugin.id, plugin.folder, plugin.installed));
       plugin.pageError = null;
+      plugin.changedAt = Date.now();
       // Anything that isn't shown to a page may be part of the server part.
       if (plugin.manifest?.server && [...files].some((name) => /\.(js|mjs|ts|mts|json)$/.test(name) && !Object.values(plugin.manifest!.places).includes(name))) this.#startServer(plugin);
       this.#tell({ kind: "changed", id: plugin.id });
@@ -155,9 +157,10 @@ export class Plugins {
     } catch { return null; }
   }
 
-  pageFailed(id: string, message: string) {
+  /** `since`: when that page was loaded. One from before the last edit speaks of what is already changed. */
+  pageFailed(id: string, message: string, since: number) {
     const plugin = this.#plugins.get(id);
-    if (!plugin || plugin.pageError === message) return;
+    if (!plugin || plugin.pageError === message || !(since >= plugin.changedAt)) return;
     plugin.pageError = message;
     this.log(id, message);
     this.#tell({ kind: "status", id });

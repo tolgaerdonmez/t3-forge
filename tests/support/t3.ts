@@ -30,10 +30,10 @@ export const t3Command = async (checkout: string, home: string, args: string[]) 
   (await promisify(execFile)(process.execPath, [bin(checkout), ...args], { cwd: PROJECT, env: clean(home), maxBuffer: 10_000_000 })).stdout.trim();
 
 const freePort = () => new Promise<number>((resolve) => { const probe = net.createServer().listen(0, "127.0.0.1", () => { const { port } = probe.address() as net.AddressInfo; probe.close(() => resolve(port)); }); });
-const until = async (what: string, test: () => Promise<unknown>, ms = 30_000) => {
+const until = async (what: string, test: () => Promise<unknown>, child: ChildProcess, ms = 30_000) => {
   const end = Date.now() + ms;
-  while (Date.now() < end) { if (await test().catch(() => false)) return; await new Promise((resolve) => setTimeout(resolve, 100)); }
-  throw new Error(`${what} took longer than ${ms / 1000} s`);
+  while (Date.now() < end && child.exitCode === null) { if (await test().catch(() => false)) return; await new Promise((resolve) => setTimeout(resolve, 100)); }
+  throw new Error(child.exitCode === null ? `${what} took longer than ${ms / 1000} s` : `${what}: the server stopped, see server.log in .cache/test`);
 };
 
 async function serve(checkout: string, home: string): Promise<{ port: number; environmentId: string; child: ChildProcess }> {
@@ -41,10 +41,9 @@ async function serve(checkout: string, home: string): Promise<{ port: number; en
   const child = spawn(process.execPath, [bin(checkout), "serve", "--base-dir", path.join(home, "t3"), "--host", "127.0.0.1", "--port", String(port), "--no-browser", PROJECT], { cwd: PROJECT, env: clean(home), stdio: ["ignore", log, log] });
   let environmentId = "";
   await until("T3 Code's test server", async () => {
-    if (child.exitCode !== null) throw new Error("it stopped");
     environmentId = ((await (await fetch(`http://127.0.0.1:${port}/.well-known/t3/environment`)).json()) as { environmentId: string }).environmentId;
     return environmentId;
-  });
+  }, child);
   return { port, environmentId, child };
 }
 const stop = (child: ChildProcess) => new Promise<void>((resolve) => { if (child.exitCode !== null) return resolve(); child.once("exit", () => resolve()); child.kill("SIGTERM"); setTimeout(() => child.kill("SIGKILL"), 5000).unref(); });
@@ -80,12 +79,12 @@ async function seeded(checkout: string): Promise<string> {
       await until(`the thread "${title}"`, async () => {
         const started = JSON.parse(await t3Command(checkout, home, ["thread", "start", ".", "Go", "--title", title, "--provider", "replay", "--model", model, "--json"])) as { threadId: string };
         return (threads[name] = started.threadId);
-      });
+      }, child);
     }
     await until("the sample threads", async () => {
       const listed = JSON.parse(await t3Command(checkout, home, ["thread", "list", "--json"])) as { status: string; waitingForInput: boolean }[];
       return listed.every((thread) => thread.status === "completed" || thread.waitingForInput);
-    });
+    }, child);
     fs.writeFileSync(path.join(home, "threads.json"), JSON.stringify(threads));
   } finally { await stop(child); }
   fs.renameSync(home, seed);

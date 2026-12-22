@@ -1,0 +1,69 @@
+import { expect, test } from "../support/desk.ts";
+
+test("a card stands inside the message, other code blocks stay T3 Code's", async ({ t3, page }) => {
+  await expect(t3.frame("card", "inbox").getByRole("button", { name: "First" })).toBeVisible();
+  await expect(page.getByText("echo hello")).toBeVisible();
+});
+
+test("without its plugin, a card is T3 Code's own code block", async ({ t3, desk, page }) => {
+  await expect(page.locator("[data-plugin-card]")).toHaveCount(1);
+  (await import("node:fs")).rmSync(`${desk.own}/inbox`, { recursive: true });
+  await expect(page.locator("[data-plugin-card]")).toHaveCount(0);
+  await expect(page.getByText('"plugin":"inbox"')).toBeVisible();
+});
+
+test("the sidebar entry shows a number and opens the panel, and an answer reaches every place and the file", async ({ t3, desk }) => {
+  await expect(t3.entry("inbox")).toContainText("2");
+  await t3.entry("inbox").click();
+  const panel = t3.frame("panel", "inbox"), card = t3.frame("card", "inbox");
+  await expect(panel.getByText("Release today or on Monday?")).toBeVisible();
+  await card.getByRole("button", { name: "Second" }).click();
+  await expect(panel.locator("[data-question=name] [aria-pressed=true]")).toHaveText("Second");
+  await expect(t3.entry("inbox")).toContainText("1");
+  expect(desk.readData("inbox", "name.json").answer).toBe("Second");
+});
+
+test("a line above the writing box says what waits, before anything is open", async ({ t3, page }) => {
+  const line = page.locator("[data-plugin-line=inbox]");
+  await expect(line).toHaveText("2 questions wait for you");
+  const [lineBox, writingBox] = [await line.boundingBox(), await t3.writingBox().boundingBox()];
+  expect(lineBox!.y).toBeLessThan(writingBox!.y);
+  await page.locator("[data-composer-banner-stack]").getByRole("button", { name: "Show" }).click();
+  await t3.frame("panel", "inbox").locator("[data-question=release]").getByRole("button", { name: "Monday" }).click();
+  await expect(line).toHaveText("1 question waits for you");
+});
+
+test("a page covers the chat and gives it back, with what was typed there", async ({ t3, page }) => {
+  await t3.writingBox().click();
+  await page.keyboard.type("half a message");
+  await t3.entry("inbox").click({ modifiers: ["ControlOrMeta"] });
+  await expect(t3.frame("page", "inbox").getByText("Release today or on Monday?")).toBeVisible();
+  await expect(t3.writingBox()).toBeHidden();
+  await page.getByRole("button", { name: "Close Questions" }).click();
+  await expect(t3.writingBox()).toContainText("half a message");
+  expect(await t3.stillHere()).toBe(true);
+});
+
+test("the open panel is there again after a reload", async ({ t3, page }) => {
+  await t3.entry("inbox").click();
+  await expect(page.locator("[data-plugin-panel=inbox]")).toBeVisible();
+  await page.reload();
+  await expect(t3.frame("panel", "inbox").getByText("Release today or on Monday?")).toBeVisible();
+});
+
+test.describe("on a phone's width", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  test("card and line fit, and a panel opens as a page", async ({ desk, front, plugins, page }) => {
+    // The sidebar is folded away here, so the page is ready when the card is.
+    const { T3Page } = await import("../support/desk.ts");
+    desk.add(...plugins);
+    await desk.startHub([front.url]);
+    front.connect({ hub: desk.hubUrl, key: desk.key });
+    const t3 = new T3Page(page, front.url);
+    await page.goto(t3.address("card"));
+    await expect(t3.frame("card", "inbox").getByRole("button", { name: "First" })).toBeVisible();
+    await page.locator("[data-composer-banner-stack]").getByRole("button", { name: "Show" }).click();
+    await expect(t3.frame("page", "inbox").getByText("Release today or on Monday?")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  });
+});

@@ -6,6 +6,13 @@ export const CACHE = path.join(ROOT, ".cache");
 
 export class Failed extends Error {}
 
+/** T3 Code's build and server need it, and fail with riddles on an older one. */
+export function requireNode() {
+  if (Number(process.versions.node.split(".")[0]) >= 26) return;
+  console.error(`Node 26 or newer is needed, this is ${process.versions.node}.`);
+  process.exit(1);
+}
+
 /** Runs a program and gives back what it printed. A failure carries the end of it. */
 export function run(command: string, args: readonly string[], options: { cwd?: string; env?: NodeJS.ProcessEnv; allowFail?: boolean } = {}): Promise<{ code: number; output: string }> {
   return new Promise((resolve, reject) => {
