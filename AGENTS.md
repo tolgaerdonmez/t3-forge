@@ -2,7 +2,7 @@
 
 Writing a plugin? You need only [docs/plugins.md](docs/plugins.md). This page is about the host.
 
-**The idea.** T3 Code's code is never edited and not kept here. `upstream.json` names one commit; a build fetches it into `.cache/`, wraps nine exports while Vite reads them, and leaves its files as they were. So there is nothing to merge, and following T3 Code stays cheap.
+**The idea.** T3 Code's code is never edited and not kept here. `upstream.json` names one commit; a build fetches it into `.cache/`, wraps eleven exports while Vite reads them, and leaves its files as they were. So there is nothing to merge, and following T3 Code stays cheap.
 
 | Folder | What it is | May use |
 |---|---|---|
@@ -23,6 +23,7 @@ Writing a plugin? You need only [docs/plugins.md](docs/plugins.md). This page is
 - **A plugin's mistake never takes T3 Code with it.** Wrap what you add in `Boundary`, check what a plugin sends, and give it a time limit.
 - **What a plugin sends is a stranger's.** Clean it before it is drawn (`cleanStatus`, `readAnswer`, `Markup`), and print it with `say`, never `console.log`.
 - **API changes** within version 1 only add. Anything else is version 2, and 1 keeps working.
+- **What T3 Code saves never holds anything of ours.** Its own page, without us, must find its storage as it left it. `host/tabs.ts` takes our tabs out before T3 Code writes.
 - The project's name stands in `shared/brand.ts` alone. No logos of T3 Code.
 - Nothing personal in files, samples or pictures.
 

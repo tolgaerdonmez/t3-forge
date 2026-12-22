@@ -37,6 +37,9 @@ const CHANGES: readonly { readonly what: string; readonly harmless?: true; reado
   { what: "code blocks name their language differently", make: (t3) => t3.swap(`${WEB}/components/ChatMarkdown.tsx`, /(<MarkdownCodeBlock\s+code=\{[\w.]+\}\s+language=)\{language\}/g, "$1{`lang-${language}`}") },
   { what: "the sidebar drops our signal", make: (t3) => t3.swap(SIDEBAR, /const delegatedUnderParent = useDelegatedUnderParent\(\);/, "const delegatedUnderParent = EMPTY_REORDERABLE_KEYS;") },
   { what: "a color of the open row gets another name", make: (t3) => t3.everywhere("sidebar-row-active", "sidebar-row-current") },
+  { what: "the right panel remembers something new about a thread", make: (t3) => t3.swap(`${WEB}/rightPanelStore.ts`, /(  maximized\?: true;\n)/, "$1  pinnedSurfaceId?: string;\n") },
+  { what: "a tab hands its icon over in another way", make: (t3) => t3.swap(`${WEB}/components/RightPanelTabs.tsx`, /(<PanelTabCloseButton label=\{gt`Close \$\{\{ title \}\}`\} onClick=\{\(\) => onClose\(surface\)\}>)([\s\S]*?)(<\/PanelTabCloseButton>)/, "$1<span>$2</span>$3") },
+  { what: "T3 Code saves its tabs without asking what to leave out", make: (t3) => t3.swap(`${WEB}/rightPanelStore.ts`, /useRightPanelStore\.subscribe\(\(next, previous\) => \{/, 'useRightPanelStore.subscribe((next) => localStorage.setItem("panels-again", JSON.stringify(next.byThreadKey)));\n$&') },
   { what: "a text in the settings changes", harmless: true, make: (t3) => t3.swap(`${WEB}/components/settings/SidebarRowLayoutRow.tsx`, /$/, "\n// Another line.\n") },
 ];
 

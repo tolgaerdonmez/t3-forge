@@ -31,8 +31,9 @@ All but `server`, `uses` and `languages` is needed, with at least one place. The
 | Place | Where | Size |
 |---|---|---|
 | `card` | in a message, where an agent writes a `plugin` code block | the width of the chat, as high as its content |
-| `panel` | beside the chat, from the entry in the sidebar | 380 wide |
-| `page` | instead of the chat, by ⌘ or Ctrl and a click on the entry, or ⤢ in the panel; on a phone always | the rest of the window |
+| `panel` | a tab in T3 Code's right panel, beside browser, terminal and files. A click on the entry in the sidebar opens it, another closes it | as wide as the reader makes the panel, from about 320 |
+| `modal` | a large window in the middle, from the small button in the entry | up to 1400 × 940; on a phone the whole width |
+| `page` | instead of the chat, by ⌘ or Ctrl and a click on the entry; in a narrow window always | the rest of the window |
 | `list` | arranges and draws the thread list | see below |
 | `settings` | beside the thread list, from a button above it; for a plugin with a `list` | up to 440 wide, as high as its content |
 
@@ -40,7 +41,11 @@ All but `server`, `uses` and `languages` is needed, with at least one place. The
 
 `uses` names what the plugin asks T3 Code for. Anything else is refused, and the refusal says what to add.
 
-## Pages: card, panel, page
+- **The tab** belongs to no thread. In front it stays in front when the reader opens another thread, behind other tabs it waits there. It is the same page all the time: nothing in it starts over, `t3.thread` changes.
+- **The window** closes with Escape, ✕ and a click beside it. Its page has the keys from the start. Call `preventDefault()` on an Escape you use yourself, and leave the 44 pixels in the top right corner free for ✕. Text in fields with an `id` or `name` is there again next time.
+- A place you have no file for shows the nearest one: without `modal` the window shows `page` or `panel`. Where T3 Code has no right panel, as in its settings, the entry opens the window.
+
+## Pages: card, panel, modal, page
 
 ```html
 <!doctype html>
@@ -65,7 +70,8 @@ t3.on("questions", (questions) => { title.textContent = `${questions.length} ope
 | `t3.onContext(watch)` | runs now and when colors, input, language or the open thread change |
 | `t3.threads.list()` | all threads. Uses `threads` |
 | `t3.threads.open(thread)` | opens one. Uses `open-thread` |
-| `t3.open("panel")`, `t3.open("page")` | opens this plugin there |
+| `t3.open("panel")`, `"modal"`, `"page"` | opens this plugin there |
+| `t3.onOpen(({ thread }) => …)` | runs when the reader opens the plugin, also when it is open already. `thread` is the one whose line was pressed, or null from the sidebar |
 | `t3.status({ count, line, action })` | see below, for a plugin without `server.js` |
 
 - `t3.input` and `t3.thread` are null until T3 Code has answered. Read them inside `onContext`, which runs as soon as they are there.
@@ -99,6 +105,7 @@ export default ({ dataDir, send, status, watch }) => {
 
 - `dataDir` is the plugin's own folder, `~/.t3-plugins/data/<id>/`. It outlives updates. Files there are the simplest way for agents to talk to a plugin: the agent writes one, `watch` brings it on screen.
 - `status`: `count` is the number in the sidebar, `line` a line above the writing box with a button named `action` that opens the panel. Leave a part out to clear it.
+- **A line for one thread:** `status({ count: 3, threads: { [threadId]: { line: "2 wait here", action: "Show" } } })`. Above that thread's writing box it stands instead of `line`; `{}` shows nothing there. Its button opens the panel, and `t3.onOpen` says for which thread, so you can show that part. Leave the reader a way to all of it.
 - Throw an `Error` in a function and the page gets its message. A call has 30 seconds.
 - Check what comes in: a card's input was written by an agent.
 - It starts again when its file, or one it imports, changes. Data belongs into `dataDir`; `watch` tells you about that.

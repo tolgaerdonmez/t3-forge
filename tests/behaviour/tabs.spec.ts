@@ -1,5 +1,6 @@
 /** A plugin's panel as a tab of T3 Code's own right panel. */
 import type { Page } from "@playwright/test";
+import { storageKey } from "../../shared/brand.ts";
 import { expect, type T3Page, test, world } from "../support/desk.ts";
 
 const strip = (page: Page) => page.locator("[data-right-panel-tab-list]");
@@ -18,6 +19,7 @@ test("the entry opens the tab, closes it, and brings it back from behind another
   await t3.entry("inbox").click();
   await expect(question(t3)).toBeVisible();
   await expect(t3.entry("inbox")).toHaveAttribute("aria-pressed", "true");
+  await expect(tab(page, "Questions")).toContainText("◆");
   expect(await tabs(page)).toEqual(["Questions *"]);
   await t3.entry("inbox").click();
   await expect(page.locator("[data-plugin-panel]")).toHaveCount(0);
@@ -113,7 +115,7 @@ test("T3 Code never saves a tab of ours, and its own page finds its tabs untouch
   await t3.entry("inbox").click();
   await expect.poll(() => tabs(page)).toEqual(["Files", "Questions *", "Diff"]);
   expect(await saved(page)).toContain('"files"');
-  expect(await saved(page)).not.toContain("plugin");
+  expect(await page.evaluate((ours) => Object.entries(localStorage).filter(([key]) => key !== ours).join(), storageKey("view"))).not.toContain("plugin:");
   // The reader's page after "Restore Bundled Frontend": the same storage, without the host.
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
