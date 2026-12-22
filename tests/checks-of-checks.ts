@@ -36,6 +36,7 @@ const CHANGES: readonly { readonly what: string; readonly harmless?: true; reado
   { what: "notices above the writing box are drawn elsewhere", make: (t3) => t3.swap(`${WEB}/components/chat/ChatComposer.tsx`, /<ComposerBannerStack items=\{shelfItems\} \/>/, "{shelfItems.map((item) => <div key={item.id}>{item.title}</div>)}") },
   { what: "code blocks name their language differently", make: (t3) => t3.swap(`${WEB}/components/ChatMarkdown.tsx`, /(<MarkdownCodeBlock\s+code=\{[\w.]+\}\s+language=)\{language\}/g, "$1{`lang-${language}`}") },
   { what: "the sidebar drops our signal", make: (t3) => t3.swap(SIDEBAR, /const delegatedUnderParent = useDelegatedUnderParent\(\);/, "const delegatedUnderParent = EMPTY_REORDERABLE_KEYS;") },
+  { what: "the search field no longer counts the searches before", make: (t3) => t3.swap(SIDEBAR, /searchResultCount=\{searchResultKeys\.length\}/, "searchResultCount={showRecentSearches ? 0 : searchResultKeys.length}") },
   { what: "a color of the open row gets another name", make: (t3) => t3.everywhere("sidebar-row-active", "sidebar-row-current") },
   { what: "a text in the settings changes", harmless: true, make: (t3) => t3.swap(`${WEB}/components/settings/SidebarRowLayoutRow.tsx`, /$/, "\n// Another line.\n") },
 ];
