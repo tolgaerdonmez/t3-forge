@@ -47,10 +47,14 @@ export interface ThreadInfo extends ThreadRef {
   readonly status: "working" | "waiting-for-you" | "failed" | "idle";
   readonly group: string | null;
   readonly pinned: boolean;
+  /** What runs it, by the name T3 Code shows, like "Claude". */
+  readonly harness: string | null;
   readonly model: string | null;
   readonly branch: string | null;
   readonly createdAt: string;
   readonly askedAt: string | null;
+  /** The last time something happened in it. */
+  readonly activeAt: string | null;
 }
 
 export interface Context {

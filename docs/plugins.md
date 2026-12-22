@@ -117,9 +117,10 @@ export default {
 | A thread has | |
 |---|---|
 | `id`, `threadId`, `environmentId`, `title`, `project`, `group`, `model`, `branch` | |
+| `harness`, `device` | what runs it and on which computer, by the names T3 Code shows |
 | `status` | `working`, `waiting-for-you`, `failed`, `idle` |
 | `section` | `pinned`, `active`, `working`, `snoozed`, `settled` |
-| `createdAt`, `askedAt`, `pinned` | |
+| `createdAt`, `askedAt`, `activeAt`, `pinned` | |
 
 | An answer may have | |
 |---|---|

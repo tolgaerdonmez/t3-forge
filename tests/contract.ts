@@ -59,6 +59,9 @@ holds<Same<Lists, `${(typeof SECTIONS)[number]}Threads` | "visibleThreads" | "se
 // host/threads.ts gives each of these a word of the plugin API.
 holds<Same<ReturnType<typeof resolveThreadListStatus>, "connecting" | "reconnecting" | "offline" | "approval" | "input" | "action" | "request" | "preparing" | "working" | "waiting" | "failed" | "limited" | "ready">>();
 
+// Its name is what plugins hear as "harness".
+holds<Gives<NonNullable<ReturnType<Row["providerEntryByInstanceId"]["get"]>>, { displayName: string }>>();
+
 // @point signal
 holds<Gives<ReturnType<typeof useDelegatedUnderParent>, ReadonlySet<string>>>();
 
