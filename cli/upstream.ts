@@ -46,7 +46,7 @@ async function openStore(repository: string) {
 /** Fetches one commit without history. Vendored references in .repos/ are left out: 290 MB nobody here reads. */
 export async function fetchUpstream({ repository, commit }: Upstream): Promise<string> {
   const checkout = checkoutOf(commit);
-  if (fs.existsSync(`${checkout}.ready`)) return checkout;
+  if (fs.existsSync(`${checkout}.ready`)) { fs.writeFileSync(`${checkout}.ready`, ""); return checkout; }
   await openStore(repository);
   await git("fetch", "--quiet", "--depth", "1", "--filter=blob:none", "origin", commit);
   await git("worktree", "prune");
@@ -72,12 +72,14 @@ export async function changesIn(files: readonly string[], from: string, to: stri
   return (await git("diff", from, to, "--", ...files)).output;
 }
 
-/** A checkout is about 2 GB, so only the ones still in use stay. */
-export async function keepOnly(commits: readonly string[]) {
-  const folder = path.join(CACHE, "t3"), kept = commits.map((commit) => path.basename(checkoutOf(commit)));
-  for (const name of fs.readdirSync(folder)) {
-    if (name.endsWith(".ready") || kept.includes(name)) continue;
-    fs.rmSync(path.join(folder, `${name}.ready`), { force: true });
+const DAY = 86_400_000;
+/** A checkout is about 2 GB, so the ones nobody used for a day go. */
+export async function cleanUp(keep: readonly Upstream[]) {
+  const folder = path.join(CACHE, "t3"), kept = keep.map(({ commit }) => path.basename(checkoutOf(commit)));
+  for (const name of fs.existsSync(folder) ? fs.readdirSync(folder) : []) {
+    const ready = path.join(folder, `${name}.ready`), used = fs.statSync(ready, { throwIfNoEntry: false })?.mtimeMs;
+    if (name.endsWith(".ready") || kept.includes(name) || used === undefined || Date.now() - used < DAY) continue;
+    fs.rmSync(ready);
     await git("worktree", "remove", "--force", path.join(folder, name));
   }
 }

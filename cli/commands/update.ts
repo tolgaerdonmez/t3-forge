@@ -9,7 +9,7 @@ import { forgetLooks, type Group, Red, runChecks } from "../checks.ts";
 import { installPage, pageInfo } from "../install-page.ts";
 import { fingerprint, pageFor } from "../pages.ts";
 import { CACHE, Failed } from "../run.ts";
-import { changesIn, keepOnly, pinned, resolve, type Upstream } from "../upstream.ts";
+import { changesIn, cleanUp, pinned, resolve, type Upstream } from "../upstream.ts";
 
 /** Asks the running T3 Code, which needs no sign-in for it. */
 export async function installedVersion(t3: string): Promise<string> {
@@ -22,6 +22,7 @@ export async function installedVersion(t3: string): Promise<string> {
 export default async function update(args: string[]) {
   const { values } = parseArgs({ args, options: { t3: { type: "string" }, again: { type: "boolean" }, quick: { type: "boolean" } } });
   const home = new Home(), upstream = await resolve(values.t3 ?? (await installedVersion(home.config().t3))), wanted = fingerprint(upstream.commit), now = pageInfo(home);
+  await cleanUp([upstream, pinned()]);
   if (now?.fingerprint === wanted && !values.again) {
     fs.rmSync(home.updateFailed, { force: true });
     return console.log(`up to date: the page fits T3 Code ${upstream.tag}\n${home.page}`);
@@ -37,7 +38,6 @@ export default async function update(args: string[]) {
     }
     installPage(home, await pageFor(upstream.commit), upstream, wanted);
     fs.rmSync(home.updateFailed, { force: true });
-    await keepOnly([upstream.commit, pinned().commit]);
   });
   console.log(`the page fits T3 Code ${upstream.tag}\n${home.page}`);
 }

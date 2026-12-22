@@ -1,18 +1,22 @@
 /** Without plugins, the page has to be T3 Code's own, pixel by pixel. */
-import { startFront } from "../support/front.ts";
+import type { Page } from "@playwright/test";
 import { expect, test, world } from "../support/desk.ts";
+import { startFront } from "../support/front.ts";
 
 const thread = () => `/${world().environmentId}/${encodeURIComponent(world().threads.card)}`;
+// T3 Code colors code a moment after the rest is there, so a thread is ready when the last block's text is.
 const SCREENS: Record<string, { at: () => string; ready: string; dark?: boolean; phone?: boolean }> = {
-  thread: { at: thread, ready: "[data-chat-composer-form]" },
-  "thread, dark": { at: thread, ready: "[data-chat-composer-form]", dark: true },
-  "thread, phone": { at: thread, ready: "[data-chat-composer-form]", phone: true },
+  thread: { at: thread, ready: "text=echo" },
+  "thread, dark": { at: thread, ready: "text=echo", dark: true },
+  "thread, phone": { at: thread, ready: "text=echo", phone: true },
   start: { at: () => "/", ready: "[data-chat-composer-form]" },
   settings: { at: () => "/settings/general", ready: "[data-settings-page-scroll]" },
 };
+const picture = (page: Page) => page.screenshot({ animations: "disabled", caret: "hide" });
+
 for (const [name, { at, ready, dark, phone }] of Object.entries(SCREENS))
   test(`${name} is the same with and without the host`, async ({ browser }) => {
-    const shots = await Promise.all([world().plain, world().ours].map(async (folder) => {
+    const open = async (folder: string) => {
       const front = await startFront(folder, world().port);
       const context = await browser.newContext({ storageState: world().state, colorScheme: dark ? "dark" : "light", reducedMotion: "reduce", viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 860 } });
       const page = await context.newPage();
@@ -21,13 +25,21 @@ for (const [name, { at, ready, dark, phone }] of Object.entries(SCREENS))
       await page.locator(ready).first().waitFor();
       await page.waitForLoadState("networkidle").catch(() => {});
       await page.evaluate(() => document.fonts.ready);
-      // The same picture twice in a row: nothing moves or loads any more.
-      let shot = await page.screenshot({ animations: "disabled", caret: "hide" });
-      for (let tries = 0; tries < 20; tries++) { await page.waitForTimeout(150); const next = await page.screenshot({ animations: "disabled", caret: "hide" }); if (next.equals(shot)) break; shot = next; }
-      await context.close();
-      await front.close();
-      return shot;
-    }));
-    if (!shots[0]!.equals(shots[1]!)) await Promise.all([test.info().attach("T3 Code", { body: shots[0]!, contentType: "image/png" }), test.info().attach("with the host", { body: shots[1]!, contentType: "image/png" })]);
-    expect(shots[0]!.equals(shots[1]!), "both pictures are the same").toBe(true);
+      return { page, close: async () => { await context.close(); await front.close(); } };
+    };
+    const [theirs, ours] = await Promise.all([open(world().plain), open(world().ours)]);
+    let shots: [Buffer, Buffer] | undefined, last: Buffer | undefined;
+    // Equal and at rest: the same picture on both sides, twice in a row. A real difference never gets there.
+    const settled = async () => {
+      shots = await Promise.all([picture(theirs.page), picture(ours.page)]);
+      const equal = shots[0].equals(shots[1]), rests = equal && last?.equals(shots[0]);
+      last = equal ? shots[0] : undefined;
+      return rests === true;
+    };
+    try { await expect.poll(settled, { message: "both pictures are the same", intervals: [200], timeout: 10_000 }).toBe(true); }
+    catch (error) {
+      for (const [index, side] of ["T3 Code", "with the host"].entries()) await test.info().attach(side, { body: shots![index]!, contentType: "image/png" });
+      throw error;
+    }
+    await Promise.all([theirs.close(), ours.close()]);
   });
