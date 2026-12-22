@@ -5,6 +5,7 @@ import path from "node:path";
 import { readAnswer } from "../host/list/arrange.ts";
 import { Home } from "../hub/home.ts";
 import { type Hub, startHub } from "../hub/hub.ts";
+import { checksum } from "../hub/lock.ts";
 import { describeRights, isPluginId, type Manifest, parseManifest, type Place } from "../shared/manifest.ts";
 import type { FromPlugin, ThreadInfo } from "../shared/protocol.ts";
 import { prepareBrowser } from "./checks.ts";
@@ -20,7 +21,8 @@ const THREADS: ThreadInfo[] = [
 ];
 
 export interface Checked { readonly problems: string[]; readonly notes: string[]; readonly pictures: string[] }
-export async function checkPlugin(folder: string, pictures: string): Promise<Checked> {
+/** `before`: hears what the plugin may do before any of it runs. */
+export async function checkPlugin(folder: string, pictures: string, before: (right: string) => void = () => {}): Promise<Checked> {
   const id = path.basename(path.resolve(folder)), problems: string[] = [], notes: string[] = [], taken: string[] = [], done = { problems, notes, pictures: taken };
   if (!isPluginId(id)) problems.push(`the folder's name "${id}" may hold only small letters, digits and dashes`);
   let raw: unknown;
@@ -30,15 +32,17 @@ export async function checkPlugin(folder: string, pictures: string): Promise<Che
   if ("problems" in parsed) { problems.push(...parsed.problems.map((problem) => `plugin.json: ${problem}`)); return done; }
   const { manifest } = parsed;
   for (const file of [...Object.values(manifest.places), ...(manifest.server ? [manifest.server] : [])]) if (!fs.existsSync(path.join(folder, file))) problems.push(`plugin.json names ${file}, which isn't there`);
+  // A link could lead to any file of the user's, and the page would show it to whoever wrote the plugin.
+  try { checksum(folder); } catch (error) { problems.push(error instanceof Error ? error.message : String(error)); }
   if (problems.length > 0) return done;
-  notes.push(...describeRights(manifest).map((right) => `it ${right}`));
+  for (const right of describeRights(manifest)) before(right);
 
   process.env.PLAYWRIGHT_BROWSERS_PATH = await prepareBrowser();
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "check-")), home = new Home(root), stand = await startStand();
   fs.writeFileSync(path.join(root, "config.json"), JSON.stringify({ origins: [stand.url] }));
   // Never the user's own data.
   if (fs.existsSync(path.join(folder, "sample/data"))) fs.cpSync(path.join(folder, "sample/data"), path.join(home.data, id), { recursive: true });
-  fs.cpSync(folder, path.join(home.own, id), { recursive: true, dereference: true });
+  fs.cpSync(folder, path.join(home.own, id), { recursive: true, verbatimSymlinks: true });
   const hub = await startHub(home, { port: 0 });
   try {
     if (manifest.server) { const failed = await serverStarts(hub, id); if (failed) { problems.push(failed); return done; } }
@@ -52,14 +56,17 @@ export async function checkPlugin(folder: string, pictures: string): Promise<Che
         ...pages.flatMap(([place, file]) => SIZES[place].flatMap(([size, width, height]) => (["light", "dark"] as const).map(async (theme) => {
           const page = await browser.newPage({ viewport: { width, height }, colorScheme: theme }), name = `${place}, ${size}, ${theme}`;
           page.on("request", (request) => { if (request.url().endsWith("/@error")) said.add((request.postDataJSON() as { message: string }).message); });
+          // Also what the page catches: a call that never works is a mistake.
+          page.on("response", (response) => { if (/\/@call\//.test(response.url()) && !response.ok()) void response.text().then((text) => { if (/^(The server part has no|This plugin has no)/.test(text)) said.add(text); }).catch(() => {}); });
           await page.goto(stand.url);
           await page.evaluate(([context, answers]) => { Object.assign(window, { context, answers }); }, [{ theme: THEMES[theme], input: sampleInput(folder), thread: null }, answersFor(manifest)] as const);
-          await page.evaluate((src) => (window as any).show(src), pluginAddress(hub.port, base(hub, id), file));
-          const frame = page.frameLocator("iframe");
+          await page.evaluate((src) => (window as any).show(src), pluginAddress(hub.port, base(hub, id), `@frame?file=${encodeURIComponent(file)}`));
+          const frame = page.frameLocator("iframe").frameLocator("iframe");
           const answered = await page.waitForFunction(() => (window as any).heard.some((one: FromPlugin) => one.t3 === "height"), null, { timeout: 5000 }).then(() => true, () => false);
           if (!answered) { problems.push(`${name}: the page never answered. Does it load <script src="@page.js"></script> first?`); return page.close(); }
           await frame.locator("html").evaluate(atRest);
           const { over, empty } = await frame.locator("html").evaluate((html) => ({ over: html.scrollWidth - html.clientWidth, empty: document.body.innerText.trim() === "" && !document.body.querySelector("img,svg,canvas,input,textarea,button") }));
+          for (const refused of await page.evaluate(() => (window as any).refused as string[])) said.add(refused);
           if (over > 1) problems.push(`${name}: ${over} pixels wider than its place`);
           if (empty) problems.push(`${name}: it shows nothing`);
           const file_ = path.join(pictures, `${name.replaceAll(", ", "-")}.png`);

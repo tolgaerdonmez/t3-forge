@@ -61,8 +61,8 @@ export async function fetchUpstream({ repository, commit }: Upstream): Promise<s
 
 /** No install scripts: nothing T3 Code depends on runs here before the build asks for it. */
 async function install(checkout: string) {
-  const version = /pnpm@([\d.]+)/.exec(fs.readFileSync(path.join(checkout, "package.json"), "utf8"))?.[1] ?? "latest";
-  await pnpm(["install", "--frozen-lockfile", "--ignore-scripts", "--config.engine-strict=false", ...["@t3tools/web...", "t3...", "@t3tools/monorepo", "@t3tools/scripts..."].flatMap((name) => ["--filter", name])], { cwd: checkout, version });
+  const version = /pnpm@([\d.]+)/.exec(fs.readFileSync(path.join(checkout, "package.json"), "utf8"))?.[1];
+  await pnpm(["install", "--frozen-lockfile", "--ignore-scripts", "--config.engine-strict=false", ...["@t3tools/web...", "t3...", "@t3tools/monorepo", "@t3tools/scripts..."].flatMap((name) => ["--filter", name])], { cwd: checkout, ...(version ? { version } : {}) });
 }
 
 /** What T3 Code changed in some files between two commits. */

@@ -27,7 +27,7 @@ export function checksum(folder: string): string {
       else if (entry.isFile()) {
         const bytes = fs.readFileSync(file);
         hash.update(`${name}\0${bytes.length}\0`).update(bytes);
-      } else throw new Error(`${name} is not an ordinary file`);
+      } else throw new Error(`${name} is not an ordinary file. A plugin may hold no links`);
     }
   };
   add(folder);

@@ -25,6 +25,11 @@ export interface Manifest {
   readonly uses: readonly string[];
 }
 
+/** Characters that show nothing but change what is shown around them, in a terminal or in a line of text. */
+const HIDES = /[\p{Cc}\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/u;
+/** Text from a stranger for a terminal: such characters become their codes. */
+export const visible = (text: string) => text.replace(new RegExp(HIDES, "gu"), (char) => (char === "\n" || char === "\t" ? char : `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`));
+
 const ID = /^[a-z0-9][a-z0-9-]{0,40}$/;
 export const isPluginId = (id: string) => ID.test(id);
 const HOST = /^network:([a-z0-9-]+\.)+[a-z]{2,}$/;
@@ -41,8 +46,8 @@ export function parseManifest(raw: unknown): { manifest: Manifest } | { problems
   const problems: string[] = [];
   const text = (key: string, limit: number) => {
     const value = raw[key];
-    if (typeof value === "string" && value.trim() !== "" && value.length <= limit) return value;
-    problems.push(`"${key}" must be a text of 1 to ${limit} characters`);
+    if (typeof value === "string" && value.trim() !== "" && value.length <= limit && !HIDES.test(value)) return value;
+    problems.push(`"${key}" must be a text of 1 to ${limit} characters, without control characters`);
     return "";
   };
   if (raw.api !== API) problems.push(`"api" must be ${API}, the version of the plugin API this host speaks`);
@@ -52,7 +57,7 @@ export function parseManifest(raw: unknown): { manifest: Manifest } | { problems
   if (!isRecord(raw.places) || Object.keys(raw.places).length === 0) problems.push(`"places" must name at least one of ${Object.keys(PLACES).join(", ")}`);
   else
     for (const [place, file] of Object.entries(raw.places)) {
-      if (!Object.hasOwn(PLACES, place)) problems.push(`"places" has no "${place}"; it knows ${Object.keys(PLACES).join(", ")}`);
+      if (!Object.hasOwn(PLACES, place)) problems.push(`"places" has no ${JSON.stringify(place)}; it knows ${Object.keys(PLACES).join(", ")}`);
       else if (!isInnerPath(file) || !file.endsWith(place === "list" ? ".js" : ".html"))
         problems.push(`"places.${place}" must be a ${place === "list" ? ".js" : ".html"} file inside the plugin's folder`);
       else places[place as Place] = file;
@@ -67,7 +72,7 @@ export function parseManifest(raw: unknown): { manifest: Manifest } | { problems
       if (typeof use !== "string" || !(Object.hasOwn(USES, use) || HOST.test(use)))
         problems.push(`"uses" has no ${JSON.stringify(use)}; it knows ${Object.keys(USES).join(", ")} and network:<host>`);
   const known = Object.keys(raw).filter((key) => !["$schema", "api", "title", "icon", "version", "places", "server", "uses"].includes(key));
-  if (known.length > 0) problems.push(`unknown: ${known.join(", ")}`);
+  if (known.length > 0) problems.push(`unknown: ${known.map((key) => JSON.stringify(key)).join(", ")}`);
 
   if (problems.length > 0) return { problems };
   return { manifest: { api: API, title, icon, version, places, uses: uses as string[], ...(raw.server === undefined ? {} : { server: raw.server as string }) } };

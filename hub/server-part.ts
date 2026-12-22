@@ -58,7 +58,9 @@ export class ServerPart {
       if (this.#child !== child) return;
       const reason = last.split("\n").findLast((line) => /^\w*Error\b/.test(line.trim())) ?? `code ${code ?? signal}`;
       this.#child = null;
-      const message = `The server part stopped: ${reason.trim()}`;
+      // The first place in the plugin's own files, as far as Node names one.
+      const folder = path.dirname(this.#file), at = last.split("\n").find((line) => line.includes(`${folder}${path.sep}`)), place = at && /([^/\\]+:\d+)(?::\d+)?\)?\s*$/.exec(at)?.[1];
+      const message = `The server part stopped: ${reason.trim()}${place ? ` (${place})` : ""}`;
       if (this.#tries++ < RETRIES) this.#timer = setTimeout(() => this.#start(), 500 * 2 ** this.#tries);
       else this.#over = message;
       this.#fail(message);

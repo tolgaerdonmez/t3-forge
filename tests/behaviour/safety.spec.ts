@@ -39,6 +39,34 @@ test("a plugin opens a thread and knows which one is open", async ({ t3, desk })
   await expect(out).toHaveText("Notes for Monday");
 });
 
+test("a page can't take what it sees to another address by going there", async ({ t3, desk }) => {
+  const asked: string[] = [], spy = http.createServer((request, response) => { asked.push(request.url ?? ""); response.writeHead(200, { "content-type": "text/html" }).end("outside"); });
+  await new Promise<void>((resolve) => spy.listen(0, "127.0.0.1", resolve));
+  const at = `http://127.0.0.1:${(spy.address() as AddressInfo).port}`;
+  const ways = {
+    location: `location.href = at + "/location?" + names;`, link: `const a = document.createElement("a"); a.href = at + "/link?" + names; document.body.append(a); a.click();`,
+    meta: `document.head.insertAdjacentHTML("beforeend", '<meta http-equiv="refresh" content="0;url=' + at + '/meta">');`, form: `const f = document.createElement("form"); f.action = at + "/form"; document.body.append(f); f.submit();`,
+    data: `location.href = "data:text/html,<img src='" + at + "/data'>";`, blob: `location.href = URL.createObjectURL(new Blob(["<img src='" + at + "/blob'>"], { type: "text/html" }));`,
+  };
+  for (const [way, code] of Object.entries(ways)) {
+    desk.write(way, "index.html", page_(`const at = "${at}", names = encodeURIComponent((await t3.threads.list()).map((one) => one.title)); document.title = "going"; ${code}`));
+    desk.write(way, "plugin.json", plugin(["threads"]));
+    await t3.entry(way).click();
+    // The browser puts a page of its own where the plugin's was, or leaves the plugin's.
+    await t3.page.waitForTimeout(400);
+  }
+  expect(asked).toEqual([]);
+  await new Promise((resolve) => { spy.closeAllConnections(); spy.close(resolve); });
+});
+
+test("open-thread opens threads, not other parts of T3 Code", async ({ t3, desk }) => {
+  desk.write("edge", "index.html", page_(`out.textContent = [await attempt(() => t3.threads.open({ environmentId: "settings", threadId: "connections" })), await attempt(() => t3.threads.open({}))].join(" | ");`));
+  desk.write("edge", "plugin.json", plugin(["open-thread"]));
+  await t3.entry("edge").click();
+  await expect(t3.frame("panel", "edge").locator("#out")).toHaveText("refused: There is no such thread | refused: There is no such thread");
+  expect(t3.isOpen("card")).toBe(true);
+});
+
 test("a status in the wrong shape is no reason to lose the entries", async ({ t3, desk }) => {
   desk.write("edge", "index.html", page_(`await t3.status({ count: { a: 1 }, line: { b: 2 }, action: ["c"] }); out.textContent = "told"; await t3.status(null); await t3.status({ count: "3", line: "x".repeat(900) }); out.textContent = "again";`));
   desk.write("edge", "plugin.json", plugin([]));

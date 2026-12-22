@@ -1,10 +1,13 @@
 import { spawn } from "node:child_process";
 import path from "node:path";
+import { visible } from "../shared/manifest.ts";
 
 export const ROOT = path.join(import.meta.dirname, "..");
 export const CACHE = path.join(ROOT, ".cache");
 
 export class Failed extends Error {}
+/** For anything a plugin had a hand in. */
+export const say = (text: string) => console.log(visible(text));
 
 /** T3 Code's build and server need it, and fail with riddles on an older one. */
 export function requireNode() {
@@ -28,10 +31,11 @@ export function run(command: string, args: readonly string[], options: { cwd?: s
   });
 }
 
+const PNPM = "12.9.0";
 /** The installed pnpm, or `version` through npx, so nothing has to be installed for good. */
 export async function pnpm(args: readonly string[], options: { cwd?: string; version?: string } = {}) {
   const own = await run("pnpm", ["--version"], { allowFail: true }).catch(() => null);
-  const [command, first] = own?.code === 0 ? ["pnpm", []] : ["npx", ["--yes", `pnpm@${options.version ?? "latest"}`]];
+  const [command, first] = own?.code === 0 ? ["pnpm", []] : ["npx", ["--yes", `pnpm@${options.version ?? PNPM}`]];
   return run(command as string, [...(first as string[]), ...args], { ...(options.cwd ? { cwd: options.cwd } : {}), env: { CI: "1" } });
 }
 

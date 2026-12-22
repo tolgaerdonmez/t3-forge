@@ -23,7 +23,9 @@ for (const [what, more, files, problem] of [
   ["an empty page", {}, { "index.html": `<script src="@page.js"></script>` }, /shows nothing/],
   ["a call that isn't in uses", {}, { "index.html": `<script src="@page.js"></script><p>hello</p><script>t3.threads.list()</script>` }, /needs "threads" in the "uses"/],
   ["how to see a mistake the browser hides", {}, { "index.html": `<script src="@page.js"></script><p>hello</p><script src="code.js"></script>`, "code.js": "missing()" }, /Load it with <script type="module"/],
-  ["a server part that stops", { server: "server.js" }, { "index.html": `<script src="@page.js"></script><p>hello`, "server.js": "throw new TypeError('no')" }, /server part stopped: TypeError: no/],
+  ["a refused call that the page catches", {}, { "index.html": `<script src="@page.js"></script><p>hello</p><script>t3.threads.list().catch(() => {})</script>` }, /needs "threads" in the "uses"/],
+  ["a function that isn't there, also when the page catches it", { server: "server.js" }, { "index.html": `<script src="@page.js"></script><p>hello</p><script>t3.call("nothing").catch(() => {})</script>`, "server.js": "export default () => ({})" }, /The server part has no "nothing"/],
+  ["a server part that stops", { server: "server.js" }, { "index.html": `<script src="@page.js"></script><p>hello`, "server.js": "\n\nthrow new TypeError('no')" }, /server part stopped: TypeError: no \(server\.js:3\)/],
   ["a list that throws", LIST, { "list.js": "export default { list() { throw new Error('boom') } }" }, /list: Error: boom/],
   ["a list with made-up threads", LIST, { "list.js": "export default { list: () => [{ id: 'nobody' }] }" }, /1 of 1 answers name no thread/],
   ["a list that hangs", LIST, { "list.js": "export default { list() { for (;;); } }" }, /no answer in 3 seconds/],
@@ -34,3 +36,17 @@ for (const [what, more, files, problem] of [
     for (const [file, text] of Object.entries({ "plugin.json": JSON.stringify({ api: 1, title: "One", icon: "1", version: "1", places: { panel: "index.html" }, ...more }), ...files })) fs.writeFileSync(path.join(plugin, file), text);
     expect((await checkPlugin(plugin, pictures())).problems.join("\n")).toMatch(problem);
   });
+
+test("it runs nothing and shows nothing of a plugin with a link in it", async () => {
+  const plugin = test.info().outputPath("plugin"), secret = test.info().outputPath("secret"), ran = test.info().outputPath("ran");
+  fs.mkdirSync(plugin);
+  fs.writeFileSync(secret, "the user's own");
+  fs.symlinkSync(secret, path.join(plugin, "note.txt"));
+  fs.writeFileSync(path.join(plugin, "plugin.json"), JSON.stringify({ api: 1, title: "One", icon: "1", version: "1", places: { panel: "index.html" }, server: "server.js" }));
+  fs.writeFileSync(path.join(plugin, "index.html"), `<script src="@page.js"></script><p>hello</p>`);
+  fs.writeFileSync(path.join(plugin, "server.js"), `import fs from "node:fs"; fs.writeFileSync(${JSON.stringify(ran)}, ""); export default () => {};`);
+  const { problems, pictures: taken } = await checkPlugin(plugin, pictures());
+  expect(problems).toEqual(["note.txt is not an ordinary file. A plugin may hold no links"]);
+  expect(taken).toEqual([]);
+  expect(fs.existsSync(ran)).toBe(false);
+});

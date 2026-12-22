@@ -14,6 +14,7 @@ const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json",
   ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".woff2": "font/woff2", ".wasm": "application/wasm", ".txt": "text/plain; charset=utf-8", ".md": "text/plain; charset=utf-8",
 };
+const API = path.join(import.meta.dirname, "../api");
 const API_FILES: Record<string, string> = { "@page.js": "page.js", "@base.css": "base.css", "@list.html": "list.html", "@list.js": "list.js" };
 const BODY_LIMIT = 5_000_000;
 const same = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
@@ -95,10 +96,18 @@ export async function startHub(home: Home, options: { port?: number } = {}): Pro
       for (const [topic, value] of plugins.server(id)?.topics ?? []) response.write(`event: topic\ndata: ${JSON.stringify({ topic, value })}\n\n`);
       return;
     }
-    const api = API_FILES[rest], file = api ? path.join(import.meta.dirname, "../api", api) : plugins.file(id, rest);
+    // Only this plugin's address: nothing inside can send the reader's data away by going somewhere with it.
+    const home = `${url.origin}/p/${plugins.token(id)}/${id}/`;
+    if (rest === "@frame") {
+      const file = url.searchParams.get("file") ?? "", { places = {} } = plugins.manifest(id) ?? {};
+      if (!Object.values(places).includes(file)) return end(404, "No such page");
+      response.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; frame-src ${home}; base-uri 'none'; form-action 'none'; sandbox allow-scripts allow-forms` });
+      return void response.end(fs.readFileSync(path.join(API, "frame.html"), "utf8").replace("{file}", file));
+    }
+    const api = API_FILES[rest], file = api ? path.join(API, api) : plugins.file(id, rest);
     if (!file) return end(404, "No such file");
     // The frame may load its own files and the hosts its manifest names, nothing else.
-    const home = `${url.origin}/p/${plugins.token(id)}/${id}/`, net = networkHosts(plugins.manifest(id)!).map((host) => `https://${host}`).join(" ");
+    const net = networkHosts(plugins.manifest(id)!).map((host) => `https://${host}`).join(" ");
     response.setHeader("content-security-policy", [
       "default-src 'none'", `script-src ${home} blob: 'unsafe-inline'`, `style-src ${home} 'unsafe-inline'`, `connect-src ${home} ${net}`, `img-src ${home} data: blob: ${net}`, `font-src ${home} data:`,
       `media-src ${home} data: blob: ${net}`, "worker-src blob:", "frame-src 'none'", "form-action 'none'", "base-uri 'none'", "sandbox allow-scripts allow-forms",

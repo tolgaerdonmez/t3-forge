@@ -18,7 +18,7 @@ test("each mistake is named", () => {
   assert.match(problems({ ...good, places: { window: "a.html" } }), /no "window"; it knows card, panel, page, list/);
   assert.match(problems({ ...good, places: { list: "a.html" } }), /\.js file/);
   assert.match(problems({ ...good, uses: ["everything"] }), /no "everything"/);
-  assert.match(problems({ ...good, permissions: [] }), /unknown: permissions/);
+  assert.match(problems({ ...good, permissions: [] }), /unknown: "permissions"/);
 });
 test("no path leads out of the plugin's folder", () => {
   for (const bad of ["../a.html", "/a.html", "a/../../b.html", "a//b.html", "./a.html", "a\\b.html", "", "C:/a.html", "a.html\0"]) assert.equal(isInnerPath(bad), false, JSON.stringify(bad));

@@ -9,12 +9,14 @@ function start(base) {
   const watchers = new Set();
   /** @type {any} */
   let context = null;
+  // The page around this one belongs to the hub; T3 Code is above it.
+  const host = parent.parent;
   let calls = 0;
   /** @param {import("../shared/protocol.ts").FromPlugin} message */
-  const post = (message) => parent.postMessage(message, "*");
+  const post = (message) => host.postMessage(message, "*");
 
   addEventListener("message", ({ data, source }) => {
-    if (source !== parent || typeof data !== "object" || data === null) return;
+    if (source !== host || typeof data !== "object" || data === null) return;
     if (data.t3 === "context") {
       context = data.value;
       const root = document.documentElement;

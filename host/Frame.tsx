@@ -5,7 +5,7 @@ import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
 import type { AppRouter } from "~/router";
 import { cleanStatus, type Context, type FromPlugin, type PluginInfo, type ThreadRef, type ToPlugin } from "../shared/protocol.ts";
 import { address, getState, openPlugin, update, useHub } from "./hub.ts";
-import { listedThreads } from "./threads.ts";
+import { isThread, listedThreads } from "./threads.ts";
 
 let router: AppRouter | null = null;
 export const setRouter = (next: AppRouter) => { router = next; };
@@ -16,6 +16,7 @@ const CALLS: Record<string, { readonly use?: string; readonly run: (plugin: Plug
   "threads.open": {
     use: "open-thread",
     run: async (_plugin, { environmentId, threadId }: ThreadRef) => {
+      if (!isThread(environmentId, threadId)) throw new Error("There is no such thread");
       update({ page: null });
       await router?.navigate({ to: "/$environmentId/$threadId", params: { environmentId: environmentId as never, threadId: threadId as never } });
     },
@@ -23,6 +24,9 @@ const CALLS: Record<string, { readonly use?: string; readonly run: (plugin: Plug
   open: { run: (plugin, place: "panel" | "page") => openPlugin(plugin.id, place === "page" ? "page" : "panel") },
   status: { run: (plugin, status: unknown) => update({ statuses: { ...getState().statuses, [plugin.id]: cleanStatus(status) } }) },
 };
+
+/** The plugin's page stands inside a page of the hub, which keeps it from going anywhere else. */
+const pageIn = (frame: HTMLIFrameElement | null): Window | undefined => (frame?.contentWindow?.length ? frame.contentWindow[0] : undefined);
 
 /** What was typed into a plugin's page outlives an edit of that page. */
 const drafts = new Map<string, unknown>();
@@ -33,17 +37,17 @@ export function Frame({ plugin, file, input = null, fit = false }: { plugin: Plu
   const frame = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(120);
   const [, environmentId, threadId] = /^\/([^/]+)\/([^/]+)$/.exec(pathname) ?? [];
-  const isThread = environmentId !== undefined && threadId !== undefined && !["settings", "draft"].includes(environmentId);
-  const context: Context = { theme, input, thread: isThread ? { environmentId, threadId: decodeURIComponent(threadId) } : null };
+  const isOpen = environmentId !== undefined && threadId !== undefined && !["settings", "draft"].includes(environmentId);
+  const context: Context = { theme, input, thread: isOpen ? { environmentId, threadId: decodeURIComponent(threadId) } : null };
   const latest = useRef({ plugin, context });
   useEffect(() => {
     latest.current = { plugin, context };
-    frame.current?.contentWindow?.postMessage({ t3: "context", value: context } satisfies ToPlugin, "*");
+    pageIn(frame.current)?.postMessage({ t3: "context", value: context } satisfies ToPlugin, "*");
   });
   const draftKey = JSON.stringify([plugin.id, file, input]);
   useEffect(() => {
     const listen = async (event: MessageEvent<FromPlugin>) => {
-      const source = frame.current?.contentWindow;
+      const source = pageIn(frame.current);
       if (!source || event.source !== source || typeof event.data !== "object" || event.data === null) return;
       const message = event.data, answer = (reply: ToPlugin) => source.postMessage(reply, "*");
       if (message.t3 === "ready") answer({ t3: "context", value: latest.current.context, draft: drafts.get(draftKey) });
@@ -69,7 +73,7 @@ export function Frame({ plugin, file, input = null, fit = false }: { plugin: Plu
       data-plugin-frame={plugin.id}
       title={plugin.title}
       sandbox="allow-scripts allow-forms"
-      src={address(plugin, file)}
+      src={address(plugin, `@frame?file=${encodeURIComponent(file)}`)}
       style={{ border: 0, width: "100%", height: fit ? height : "100%", display: "block", colorScheme: "normal" }}
     />
   );

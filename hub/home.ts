@@ -24,6 +24,8 @@ export class Home {
   }
   get own() { return path.join(this.root, "own"); }
   get installed() { return path.join(this.root, "installed"); }
+  /** Fetched, but nobody agreed to it yet. The hub never looks here. */
+  get incoming() { return path.join(this.root, "incoming"); }
   get data() { return path.join(this.root, "data"); }
   get logs() { return path.join(this.root, "log"); }
   get lockFile() { return path.join(this.root, "installed.json"); }

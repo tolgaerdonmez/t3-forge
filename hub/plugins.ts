@@ -15,6 +15,8 @@ interface Plugin {
   readonly manifest: Manifest | null;
   /** Why it may not run at all. */
   readonly refused: string | null;
+  /** Its files as they were when it was last looked at. */
+  stamp: string;
   server: ServerPart | null;
   serverError: string | null;
   pageError: string | null;
@@ -51,9 +53,9 @@ export class Plugins {
   }
   #roots() { return [this.#home.own, ...this.#home.config().folders, this.#home.installed]; }
 
-  #soon(what: string, run: () => void) {
+  #soon(what: string, run: () => void, ms = 60) {
     clearTimeout(this.#timers.get(what));
-    this.#timers.set(what, setTimeout(run, 60));
+    this.#timers.set(what, setTimeout(run, ms));
   }
 
   /** Finds new and removed folders. The first folder with a name wins, so an installed plugin can't take the place of an own one. */
@@ -68,7 +70,7 @@ export class Plugins {
       }
     }
     for (const [id, plugin] of this.#plugins)
-      if (found.get(id)?.folder !== plugin.folder) { this.#close(plugin); this.#plugins.delete(id); this.#tell({ kind: "changed", id }); }
+      if (found.get(id)?.folder !== plugin.folder) { this.#close(plugin); this.#plugins.delete(id); this.#tell({ kind: "changed", id }); this.#soon("@recheck", () => this.#recheck(), 400); }
     for (const [id, { folder, installed }] of found) if (!this.#plugins.has(id) || (installed && recheckInstalled)) this.#load(id, folder, installed);
   }
 
@@ -77,12 +79,23 @@ export class Plugins {
   #load(id: string, folder: string, installed: boolean) {
     const old = this.#plugins.get(id);
     if (old) this.#close(old);
-    const { manifest, refused } = this.#read(id, folder, installed);
-    const plugin: Plugin = { id, folder, installed, manifest, refused, server: null, serverError: null, pageError: null, status: null, watcher: null, changedAt: Date.now() };
+    // Before reading: what changes from here on is found by the recheck.
+    const stamp = stampOf(folder), { manifest, refused } = this.#read(id, folder, installed);
+    const plugin: Plugin = { id, stamp, folder, installed, manifest, refused, server: null, serverError: null, pageError: null, status: null, watcher: null, changedAt: Date.now() };
     this.#plugins.set(id, plugin);
     try { plugin.watcher = fs.watch(fs.realpathSync(folder), { recursive: true }, (_event, name) => this.#changed(plugin, String(name ?? ""))); } catch { /* gone again; the scan of its parent follows */ }
     this.#startServer(plugin);
     this.#tell({ kind: "changed", id });
+    this.#soon("@recheck", () => this.#recheck(), 400);
+  }
+
+  /**
+   * On macOS every new watcher makes Node lose what happens anywhere else in that moment, and a file written before
+   * its watcher listens is told by nobody. So a while after a watcher came or went, the files themselves are asked.
+   */
+  #recheck() {
+    this.#scan();
+    for (const plugin of [...this.#plugins.values()]) if (this.#plugins.get(plugin.id) === plugin && stampOf(plugin.folder) !== plugin.stamp) this.#load(plugin.id, plugin.folder, plugin.installed);
   }
 
   #read(id: string, folder: string, installed: boolean): { manifest: Manifest | null; refused: string | null } {
@@ -126,6 +139,7 @@ export class Plugins {
       this.#changedFiles.delete(plugin.id);
       if (this.#plugins.get(plugin.id) !== plugin) return;
       if (plugin.installed || plugin.refused || files.has("plugin.json")) return void (fs.existsSync(plugin.folder) && this.#load(plugin.id, plugin.folder, plugin.installed));
+      plugin.stamp = stampOf(plugin.folder);
       plugin.pageError = null;
       plugin.changedAt = Date.now();
       // Anything that isn't shown to a page may be part of the server part.
@@ -185,4 +199,19 @@ export class Plugins {
     for (const timer of this.#timers.values()) clearTimeout(timer);
     for (const plugin of this.#plugins.values()) this.#close(plugin);
   }
+}
+
+/** Names, sizes and times of a plugin's files. Hidden ones and packages don't count, as for the watcher. */
+function stampOf(folder: string): string {
+  const seen: string[] = [];
+  const add = (dir: string) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) add(file);
+      else { const at = fs.statSync(file, { throwIfNoEntry: false }); seen.push(`${file}:${at?.size}:${at?.mtimeMs}`); }
+    }
+  };
+  try { add(folder); } catch { /* gone, or going; the scan notices */ }
+  return seen.sort().join("\n");
 }

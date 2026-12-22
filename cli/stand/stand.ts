@@ -11,16 +11,21 @@ export const THEMES = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 
 export const thread = (title: string, more: Partial<ThreadInfo> = {}): ThreadInfo => ({ id: `e:${title}`, environmentId: "e", threadId: title, title, project: "demo", section: "active", status: "idle", group: null, pinned: false, model: "m", branch: null, createdAt: "2030-01-01T00:00:00Z", askedAt: null, ...more });
 
 const HTML = `<!doctype html><title>stand</title><style>body { margin: 0; } iframe { border: 0; display: block; width: 100%; height: 100vh; }</style><script>
-window.heard = []; window.context = { theme: { appearance: "dark", variables: { "--primary": "rgb(1, 2, 3)" } }, input: { id: 7 }, thread: null }; window.answers = {};
+window.heard = []; window.refused = []; window.context = { theme: { appearance: "dark", variables: { "--primary": "rgb(1, 2, 3)" } }, input: { id: 7 }, thread: null }; window.answers = {};
 addEventListener("message", ({ data, source }) => {
-  const frame = document.querySelector("iframe");
-  if (source !== frame?.contentWindow) return;
+  const frame = document.querySelector("iframe")?.contentWindow;
+  // A list file stands alone, a page inside the hub's.
+  if (!frame || (source !== frame && !(frame.length > 0 && source === frame[0]))) return;
   heard.push(data);
   if (data.t3 === "ready") source.postMessage(window.threads ? { t3: "threads", value: threads } : { t3: "context", value: context, draft: heard.findLast((one) => one.t3 === "draft")?.value }, "*");
-  if (data.t3 === "call") source.postMessage({ t3: "result", id: data.id, ...(answers[data.method] ?? { error: "refused" }) }, "*");
+  if (data.t3 === "call") {
+    const answer = answers[data.method] ?? { error: "refused" };
+    if (answer.error) refused.push(answer.error);
+    source.postMessage({ t3: "result", id: data.id, ...answer }, "*");
+  }
 });
 window.show = (src) => { const frame = document.createElement("iframe"); frame.sandbox = "allow-scripts allow-forms"; frame.src = src; document.body.replaceChildren(frame); };
-window.tell = (message) => document.querySelector("iframe").contentWindow.postMessage(message, "*");
+window.tell = (message) => { const frame = document.querySelector("iframe").contentWindow; (frame.length > 0 ? frame[0] : frame).postMessage(message, "*"); };
 </script>`;
 
 export async function startStand(): Promise<{ url: string; close: () => Promise<void> }> {

@@ -31,3 +31,5 @@ export function listedThreads(): ThreadInfo[] {
   if (!seen) return readVisibleThreadShells().map((thread) => threadInfo(thread, thread.settledOverride === "settled" ? "settled" : thread.pinnedAt != null ? "pinned" : "active", projects));
   return seen.flatMap(([section, threads]) => threads.slice(0, PER_SECTION).map((thread) => threadInfo(thread, section, projects)));
 }
+export const isThread = (environmentId: unknown, threadId: unknown) =>
+  [...readVisibleThreadShells(), ...(seenThreads() ?? []).flatMap(([, threads]) => threads)].some((thread) => thread.environmentId === environmentId && thread.id === threadId);

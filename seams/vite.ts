@@ -1,4 +1,5 @@
 /** Wraps T3 Code's exports at the attach points while Vite reads them. Its files on disk never change. */
+import fs from "node:fs";
 import path from "node:path";
 import { POINTS } from "./points.ts";
 
@@ -6,7 +7,8 @@ interface Context { error(message: string): never }
 
 /** `t3`: T3 Code's root. `host`: where our host folder lies while building. */
 export function seams(t3: string, host: string) {
-  const byFile = new Map(POINTS.map((point) => [path.join(t3, point.file), point]));
+  // Vite names files by their real place, also when a folder above is a link.
+  const byFile = new Map(POINTS.map((point) => [path.join(fs.realpathSync(t3), point.file), point]));
   const reached = new Set<string>();
   return {
     name: "plugin-seams",

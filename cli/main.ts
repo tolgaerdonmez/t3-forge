@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /** The command line. Each command is a small function; the work is in the other files. */
 import { NAME } from "../shared/brand.ts";
+import { visible } from "../shared/manifest.ts";
 import { Failed, requireNode } from "./run.ts";
 
 requireNode();
@@ -10,7 +11,7 @@ const COMMANDS: Record<string, { readonly help: string; readonly load: () => Pro
   hub: { help: "run the hub, which hands your plugins to the page", load: () => import("./commands/hub.ts") },
   list: { help: "every plugin and what is wrong with it", load: () => import("./commands/list.ts") },
   new: { help: "start a plugin of your own from a template", load: () => import("./commands/new.ts") },
-  check: { help: "open a plugin in every place and size, find its mistakes, take pictures", load: () => import("./commands/plugin-check.ts") },
+  check: { help: "run a plugin in every place and size, find its mistakes, take pictures. Read somebody else's first", load: () => import("./commands/plugin-check.ts") },
   install: { help: "get somebody else's plugin, after you agreed to its files", load: () => import("./commands/install.ts") },
   remove: { help: "remove an installed plugin", load: () => import("./commands/remove.ts") },
   // For working on this repository:
@@ -27,7 +28,7 @@ if (!command) {
 } else {
   try { await (await command.load()).default(args); }
   catch (error) {
-    console.error(error instanceof Failed ? error.message : error);
+    console.error(error instanceof Failed ? visible(error.message) : error);
     process.exitCode = 1;
   }
 }
