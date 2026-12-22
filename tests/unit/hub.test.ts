@@ -49,6 +49,13 @@ test("only T3 Code's page with the key gets the list", async () => {
     assert.equal(answer.headers["access-control-allow-origin"], undefined);
   }
 });
+test("the desktop app may read the answers although it sends no origin", async () => {
+  const { base } = await plugin("one"), shown = { authorization: `Bearer ${key}` };
+  for (const [route, headers, method] of [["/plugins", shown, "GET"], ["/plugins", {}, "OPTIONS"], [`${base}/index.html`, {}, "GET"]] as const)
+    assert.equal((await ask(route, headers, method)).headers["access-control-allow-origin"], PAGE, `${method} ${route}`);
+  assert.equal((await ask("/plugins")).status, 401);
+  assert.equal((await ask(`${base}/index.html`, { origin: "null" })).headers["access-control-allow-origin"], "null");
+});
 test("a web page's own domain that points at this computer is turned away", async () => {
   assert.equal((await ask("/plugins", { ...mine(), host: `evil.example:${hub.port}` })).status, 403);
 });
