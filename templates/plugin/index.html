@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="@base.css">
+<script src="@page.js"></script>
+<h1>{title}</h1>
+<p id="notes">No notes yet.</p>
+<form><input id="text" aria-label="Note" placeholder="A note"> <button>Add</button></form>
+<script type="module">
+// The last value arrives at once, and again whenever server.js sends one.
+t3.on("notes", (notes) => { if (notes.length > 0) document.querySelector("#notes").textContent = notes.join(" · "); });
+
+const text = document.querySelector("#text");
+document.querySelector("form").onsubmit = async (event) => {
+  event.preventDefault();
+  if (!text.value.trim()) return;
+  await t3.call("add", text.value);
+  text.value = "";
+};
+</script>

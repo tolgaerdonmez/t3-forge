@@ -25,6 +25,8 @@ interface Plugin {
 export type HubEvent = { readonly kind: "changed" | "status"; readonly id: string } | { readonly kind: "topic"; readonly id: string; readonly topic: string; readonly value: unknown };
 
 const LOG_LIMIT = 200_000;
+/** Not a name a plugin can have. */
+const UPDATE = "@update";
 
 export class Plugins {
   #plugins = new Map<string, Plugin>();
@@ -40,7 +42,11 @@ export class Plugins {
       if (!fs.existsSync(root)) continue;
       this.#watchers.push(fs.watch(root, () => this.#soon("", () => this.#scan())));
     }
-    this.#watchers.push(fs.watch(home.root, (_event, name) => { if (name === path.basename(home.lockFile)) this.#soon("", () => this.#scan(true)); }));
+    this.#watchers.push(fs.watch(home.root, (_event, name) => { 
+      // Its own timer: a plain scan that comes right after must not take its place.
+      if (name === path.basename(home.lockFile)) this.#soon("@installed", () => this.#scan(true));
+      if (name === path.basename(home.updateFailed)) this.#soon(UPDATE, () => this.#tell({ kind: "changed", id: UPDATE }));
+    }));
     this.#scan();
   }
   #roots() { return [this.#home.own, ...this.#home.config().folders, this.#home.installed]; }
@@ -132,14 +138,16 @@ export class Plugins {
   token(id: string) { return createHmac("sha256", this.#key).update(id).digest("base64url"); }
 
   list(): PluginInfo[] {
-    return [...this.#plugins.values()].sort((a, b) => (a.id < b.id ? -1 : 1)).map((plugin) => {
+    const failed = fs.existsSync(this.#home.updateFailed) ? fs.readFileSync(this.#home.updateFailed, "utf8").split("\n", 1)[0]!.replace(/^# /, "") : null;
+    const note: PluginInfo[] = failed === null ? [] : [{ id: UPDATE, base: "", title: "Plugins need an update", icon: "⚠", version: "", places: {}, uses: [], rights: [], error: `${failed}. Your agent finds the details in ${this.#home.updateFailed}` }];
+    return [...note, ...[...this.#plugins.values()].sort((a, b) => (a.id < b.id ? -1 : 1)).map((plugin) => {
       const error = plugin.refused ?? plugin.serverError ?? plugin.pageError, { manifest } = plugin;
       return {
         id: plugin.id, base: `/p/${this.token(plugin.id)}/${plugin.id}`, title: manifest?.title ?? plugin.id, icon: manifest?.icon ?? "⚠", version: manifest?.version ?? "",
         places: manifest?.places ?? {}, uses: manifest?.uses ?? [], rights: manifest ? describeRights(manifest) : [],
         ...(plugin.status ? { status: plugin.status } : {}), ...(error ? { error } : {}),
       };
-    });
+    })];
   }
   /** For the command line: where it is, too. */
   folders() { return new Map([...this.#plugins.values()].map((plugin) => [plugin.id, { folder: plugin.folder, installed: plugin.installed }])); }

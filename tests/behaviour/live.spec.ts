@@ -81,7 +81,7 @@ test.describe("the plan sample", () => {
     await expect(panel.getByLabel("Comment")).toHaveValue("Too loud?");
     await panel.getByRole("button", { name: "Send" }).click();
     await expect(panel.getByText("hotel: Too loud?")).toBeVisible();
-    expect(desk.readData("plan", "comments.json")).toMatchObject([{ at: "hotel", text: "Too loud?" }]);
-    await expect(t3.entry("plan")).toContainText("1");
+    expect(desk.readData("plan", "comments.json")).toMatchObject([{ at: "costs" }, { at: "hotel", text: "Too loud?" }]);
+    await expect(t3.entry("plan")).toContainText("2");
   });
 });

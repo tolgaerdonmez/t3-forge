@@ -1,8 +1,8 @@
 // @ts-check
 /// <reference path="./types.d.ts" />
 // What a plugin's page gets as `t3`. The page runs in a sandboxed frame: this file is its only way out.
-(() => {
-  const base = new URL(".", /** @type {HTMLScriptElement} */ (document.currentScript).src).href;
+/** @param {string} base */
+function start(base) {
   /** @type {Map<number, { resolve: (value: any) => void, reject: (error: Error) => void }>} */
   const waiting = new Map();
   /** @type {Set<(context: any) => void>} */
@@ -92,6 +92,7 @@
   addEventListener("error", (event) => {
     // The browser's note that a size settled one frame later. Nothing is wrong.
     if (event.message?.startsWith("ResizeObserver loop")) return;
+    if (event.message === "Script error.") return failed('A mistake in a file the browser says nothing about. Load it with <script type="module" src="…"> to see it');
     failed(event.message ? `${event.error?.message ?? event.message} (${(event.filename ?? "").replace(base, "")}:${event.lineno})` : `Could not load ${/** @type {any} */ (event.target)?.src ?? /** @type {any} */ (event.target)?.href ?? "a file"}`.replace(base, ""));
   }, true);
   addEventListener("unhandledrejection", (event) => failed(event.reason?.message ?? event.reason));
@@ -99,4 +100,12 @@
 
   new ResizeObserver(() => post({ t3: "height", value: document.body?.scrollHeight ?? 0 })).observe(document.documentElement);
   post({ t3: "ready" });
-})();
+}
+// Run as the page's own code. From a script of another address, which this is to a sandboxed frame, browsers hide mistakes:
+// a plugin that forgets a right would hear nothing.
+{
+  const { src } = /** @type {HTMLScriptElement} */ (document.currentScript), inline = document.createElement("script");
+  inline.textContent = `(${start})(${JSON.stringify(new URL(".", src).href)});`;
+  document.head.append(inline);
+  inline.remove();
+}

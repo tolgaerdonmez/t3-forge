@@ -1,3 +1,7 @@
+/** Where plugins appear in T3 Code. */
+import fs from "node:fs";
+import path from "node:path";
+import { THEMES } from "../../cli/stand/stand.ts";
 import { expect, test } from "../support/desk.ts";
 
 test("a card stands inside the message, other code blocks stay T3 Code's", async ({ t3, page }) => {
@@ -65,6 +69,26 @@ test.describe("on a phone's width", () => {
     await expect(t3.frame("card", "inbox").getByRole("button", { name: "First" })).toBeVisible();
     await page.locator("[data-composer-banner-stack]").getByRole("button", { name: "Show" }).click();
     await expect(t3.frame("page", "inbox").getByText("Release today or on Monday?")).toBeVisible();
+    // Also without a page of its own.
+    desk.edit("inbox", "plugin.json", (text) => text.replace(/, "page": "[^"]+"/, ""));
+    await expect.poll(async () => (await desk.plugin("inbox"))?.places.page).toBeUndefined();
+    await expect(t3.frame("page", "inbox").getByText("Release today or on Monday?")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
+});
+
+test("the colors plugin writers use are all there", async ({ t3 }) => {
+  const names = await t3.frame("card", "inbox").locator("body").evaluate(() => new Promise<string[]>((resolve) => window.t3.onContext(({ theme }) => resolve(Object.keys(theme.variables)))));
+  for (const theme of Object.values(THEMES)) expect(names).toEqual(expect.arrayContaining(Object.keys(theme.variables)));
+});
+
+test("a failed update is told in the sidebar", async ({ desk, t3 }) => {
+  const entry = t3.entry("@update");
+  await expect(t3.entry("inbox")).toBeVisible();
+  await expect(entry).toHaveCount(0);
+  fs.writeFileSync(path.join(desk.home, "update-failed.md"), "# The host doesn't fit T3 Code v9.9.9\n");
+  await expect(entry).toContainText("Plugins need an update");
+  await expect(entry).toHaveAttribute("title", /v9\.9\.9.*update-failed\.md/);
+  fs.rmSync(path.join(desk.home, "update-failed.md"));
+  await expect(entry).toHaveCount(0);
 });

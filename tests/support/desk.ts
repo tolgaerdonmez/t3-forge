@@ -7,18 +7,13 @@ import { test as base, expect, type FrameLocator, type Page } from "@playwright/
 import { ROOT } from "../../cli/run.ts";
 import { envName } from "../../shared/brand.ts";
 import { type Front, startFront } from "./front.ts";
-import type { T3, ThreadName } from "./t3.ts";
+import { type T3, type ThreadName, WITH_PARENT } from "./t3.ts";
 
 export { expect };
 export interface World extends T3 { readonly state: string; readonly ours: string; readonly plain: string }
 export const world = (): World => JSON.parse(process.env.CHECK_WORLD ?? "null") as World;
 
-export const SAMPLES = path.join(ROOT, "plugins"), FIXTURES = path.join(ROOT, "tests/fixtures/plugins");
-const QUESTIONS = {
-  name: { question: "Which name should the demo use?", note: "Sample data. Both are free.", options: ["First", "Second"] },
-  release: { question: "Release today or on Monday?", note: "Sample data. All checks are green.", options: ["Today", "Monday"] },
-};
-
+export const SAMPLES = path.join(ROOT, "plugins");
 export class Desk {
   readonly home = fs.mkdtempSync(path.join(os.tmpdir(), "desk-"));
   readonly own = path.join(this.home, "own");
@@ -26,10 +21,13 @@ export class Desk {
   key = "";
   #hub: ChildProcess | null = null;
 
-  /** Puts sample or fixture plugins into the user's folder. */
+  /** Puts samples into the user's folder, with their sample data unless there is other. */
   add(...ids: string[]) {
-    for (const id of ids) fs.cpSync(fs.existsSync(path.join(FIXTURES, id)) ? path.join(FIXTURES, id) : path.join(SAMPLES, id), path.join(this.own, id), { recursive: true });
-    if (ids.includes("inbox")) for (const [id, question] of Object.entries(QUESTIONS)) this.data("inbox", `${id}.json`, question);
+    for (const id of ids) {
+      const folder = path.join(SAMPLES, id), sample = path.join(folder, "sample/data"), data = path.join(this.home, "data", id);
+      if (fs.existsSync(sample) && !fs.existsSync(data)) fs.cpSync(sample, data, { recursive: true });
+      fs.cpSync(folder, path.join(this.own, id), { recursive: true });
+    }
     return this;
   }
   data(plugin: string, file: string, value: unknown) {
@@ -51,7 +49,7 @@ export class Desk {
   async startHub(origins: string[] = []) {
     fs.mkdirSync(this.own, { recursive: true });
     fs.writeFileSync(path.join(this.home, "config.json"), JSON.stringify({ port: 0, origins }));
-    const hub = spawn(process.execPath, [path.join(ROOT, "cli/main.ts"), "hub"], { env: { ...process.env, [envName("HOME")]: this.home, NODE_OPTIONS: "" }, stdio: ["ignore", "pipe", "pipe"] });
+    const hub = spawn(process.execPath, ["--import", WITH_PARENT, path.join(ROOT, "cli/main.ts"), "hub"], { env: { ...process.env, [envName("HOME")]: this.home, NODE_OPTIONS: "" }, stdio: ["pipe", "pipe", "pipe"] });
     this.#hub = hub;
     let printed = "";
     const port = await new Promise<string>((resolve, reject) => {

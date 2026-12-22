@@ -72,6 +72,8 @@ export class ServerPart {
     this.#ready.promise.catch(() => {});
   }
 
+  started(): Promise<void> { return this.#ready.promise; }
+
   async call(name: string, input: unknown): Promise<unknown> {
     if (this.#over) throw new Error(this.#over);
     const id = ++this.#next, call = Promise.withResolvers<unknown>();

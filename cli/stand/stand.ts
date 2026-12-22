@@ -1,0 +1,32 @@
+/** Stands in for T3 Code's page: shows a plugin's frame and answers it by the words of shared/protocol.ts. For checking plugins and the plugin API without T3 Code. */
+import fs from "node:fs";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import path from "node:path";
+import type { Context, ThreadInfo } from "../../shared/protocol.ts";
+
+/** T3 Code's own colors, as its page hands them to plugins. */
+export const THEMES = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "themes.json"), "utf8")) as Record<"light" | "dark", Context["theme"]>;
+
+export const thread = (title: string, more: Partial<ThreadInfo> = {}): ThreadInfo => ({ id: `e:${title}`, environmentId: "e", threadId: title, title, project: "demo", section: "active", status: "idle", group: null, pinned: false, model: "m", branch: null, createdAt: "2030-01-01T00:00:00Z", askedAt: null, ...more });
+
+const HTML = `<!doctype html><title>stand</title><style>body { margin: 0; } iframe { border: 0; display: block; width: 100%; height: 100vh; }</style><script>
+window.heard = []; window.context = { theme: { appearance: "dark", variables: { "--primary": "rgb(1, 2, 3)" } }, input: { id: 7 }, thread: null }; window.answers = {};
+addEventListener("message", ({ data, source }) => {
+  const frame = document.querySelector("iframe");
+  if (source !== frame?.contentWindow) return;
+  heard.push(data);
+  if (data.t3 === "ready") source.postMessage(window.threads ? { t3: "threads", value: threads } : { t3: "context", value: context, draft: heard.findLast((one) => one.t3 === "draft")?.value }, "*");
+  if (data.t3 === "call") source.postMessage({ t3: "result", id: data.id, ...(answers[data.method] ?? { error: "refused" }) }, "*");
+});
+window.show = (src) => { const frame = document.createElement("iframe"); frame.sandbox = "allow-scripts allow-forms"; frame.src = src; document.body.replaceChildren(frame); };
+window.tell = (message) => document.querySelector("iframe").contentWindow.postMessage(message, "*");
+</script>`;
+
+export async function startStand(): Promise<{ url: string; close: () => Promise<void> }> {
+  const server = http.createServer((_request, response) => response.writeHead(200, { "content-type": "text/html" }).end(HTML));
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, close: () => { server.closeAllConnections(); return new Promise((resolve) => server.close(() => resolve())); } };
+}
+/** Another site than the stand's own, as in T3 Code. */
+export const pluginAddress = (hubPort: number | string, base: string, file: string) => `http://localhost:${hubPort}${base}/${file}`;

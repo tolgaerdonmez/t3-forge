@@ -1,0 +1,115 @@
+/** Opens a plugin the way T3 Code would, in a hub of its own, and tells everything that is wrong with it. */
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { readAnswer } from "../host/list/arrange.ts";
+import { Home } from "../hub/home.ts";
+import { type Hub, startHub } from "../hub/hub.ts";
+import { describeRights, isPluginId, type Manifest, parseManifest, type Place } from "../shared/manifest.ts";
+import type { FromPlugin, ThreadInfo } from "../shared/protocol.ts";
+import { prepareBrowser } from "./checks.ts";
+import { pluginAddress, startStand, THEMES, thread } from "./stand/stand.ts";
+
+/** Sizes a place has in T3 Code: on a desktop, and the narrowest one. */
+const SIZES: Record<Exclude<Place, "list">, readonly (readonly [string, number, number])[]> = {
+  card: [["wide", 640, 400], ["narrow", 320, 400]], panel: [["wide", 380, 760]], page: [["wide", 1000, 760], ["narrow", 390, 760]],
+};
+const THREADS: ThreadInfo[] = [
+  thread("Plan the release", { status: "working", pinned: true, section: "pinned", branch: "release" }), thread("Research"), thread("Tidy the docs", { status: "waiting-for-you" }),
+  thread("Fix the <login> page", { status: "failed", project: "other", askedAt: "2030-01-02T00:00:00Z" }), thread("An old one", { section: "settled" }),
+];
+
+export interface Checked { readonly problems: string[]; readonly notes: string[]; readonly pictures: string[] }
+export async function checkPlugin(folder: string, pictures: string): Promise<Checked> {
+  const id = path.basename(path.resolve(folder)), problems: string[] = [], notes: string[] = [], taken: string[] = [], done = { problems, notes, pictures: taken };
+  if (!isPluginId(id)) problems.push(`the folder's name "${id}" may hold only small letters, digits and dashes`);
+  let raw: unknown;
+  try { raw = JSON.parse(fs.readFileSync(path.join(folder, "plugin.json"), "utf8")); }
+  catch (error) { problems.push(`plugin.json: ${error instanceof Error ? error.message : error}`); return done; }
+  const parsed = parseManifest(raw);
+  if ("problems" in parsed) { problems.push(...parsed.problems.map((problem) => `plugin.json: ${problem}`)); return done; }
+  const { manifest } = parsed;
+  for (const file of [...Object.values(manifest.places), ...(manifest.server ? [manifest.server] : [])]) if (!fs.existsSync(path.join(folder, file))) problems.push(`plugin.json names ${file}, which isn't there`);
+  if (problems.length > 0) return done;
+  notes.push(...describeRights(manifest).map((right) => `it ${right}`));
+
+  process.env.PLAYWRIGHT_BROWSERS_PATH = await prepareBrowser();
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "check-")), home = new Home(root), stand = await startStand();
+  fs.writeFileSync(path.join(root, "config.json"), JSON.stringify({ origins: [stand.url] }));
+  // Never the user's own data.
+  if (fs.existsSync(path.join(folder, "sample/data"))) fs.cpSync(path.join(folder, "sample/data"), path.join(home.data, id), { recursive: true });
+  fs.cpSync(folder, path.join(home.own, id), { recursive: true, dereference: true });
+  const hub = await startHub(home, { port: 0 });
+  try {
+    if (manifest.server) { const failed = await serverStarts(hub, id); if (failed) { problems.push(failed); return done; } }
+    const { chromium } = await import("@playwright/test"), browser = await chromium.launch();
+    /** What pages told the hub, once each. */
+    const said = new Set<string>();
+    try {
+      fs.mkdirSync(pictures, { recursive: true });
+      const pages = Object.entries(manifest.places).filter(([place]) => place !== "list") as [Exclude<Place, "list">, string][];
+      await Promise.all([
+        ...pages.flatMap(([place, file]) => SIZES[place].flatMap(([size, width, height]) => (["light", "dark"] as const).map(async (theme) => {
+          const page = await browser.newPage({ viewport: { width, height }, colorScheme: theme }), name = `${place}, ${size}, ${theme}`;
+          page.on("request", (request) => { if (request.url().endsWith("/@error")) said.add((request.postDataJSON() as { message: string }).message); });
+          await page.goto(stand.url);
+          await page.evaluate(([context, answers]) => { Object.assign(window, { context, answers }); }, [{ theme: THEMES[theme], input: sampleInput(folder), thread: null }, answersFor(manifest)] as const);
+          await page.evaluate((src) => (window as any).show(src), pluginAddress(hub.port, base(hub, id), file));
+          const frame = page.frameLocator("iframe");
+          const answered = await page.waitForFunction(() => (window as any).heard.some((one: FromPlugin) => one.t3 === "height"), null, { timeout: 5000 }).then(() => true, () => false);
+          if (!answered) { problems.push(`${name}: the page never answered. Does it load <script src="@page.js"></script> first?`); return page.close(); }
+          await frame.locator("html").evaluate(atRest);
+          const { over, empty } = await frame.locator("html").evaluate((html) => ({ over: html.scrollWidth - html.clientWidth, empty: document.body.innerText.trim() === "" && !document.body.querySelector("img,svg,canvas,input,textarea,button") }));
+          if (over > 1) problems.push(`${name}: ${over} pixels wider than its place`);
+          if (empty) problems.push(`${name}: it shows nothing`);
+          const file_ = path.join(pictures, `${name.replaceAll(", ", "-")}.png`);
+          const height_ = place === "card" ? await page.evaluate(() => (window as any).heard.findLast((one: any) => one.t3 === "height").value as number) : height;
+          await page.screenshot({ path: file_, clip: { x: 0, y: 0, width, height: Math.max(40, Math.min(height, height_)) } });
+          taken.push(file_);
+          await page.close();
+        }))),
+        manifest.places.list !== undefined && (async () => {
+          const page = await browser.newPage();
+          await page.goto(stand.url);
+          await page.evaluate((value) => { (window as any).threads = value; }, { threads: THREADS, view: {} });
+          await page.evaluate((src) => (window as any).show(src), pluginAddress(hub.port, base(hub, id), `@list.html?file=${encodeURIComponent(manifest.places.list!)}`));
+          const answer = await page.waitForFunction(() => (window as any).heard.findLast((one: FromPlugin) => one.t3 === "list"), null, { timeout: 3000 }).then((handle) => handle.jsonValue() as Promise<Extract<FromPlugin, { t3: "list" }>>, () => null);
+          await page.close();
+          if (!answer) problems.push("list: no answer in 3 seconds, so T3 Code would take its own list back");
+          else if (answer.error !== undefined) problems.push(`list: ${answer.error}`);
+          else {
+            const items = (answer.value as { items?: unknown }).items, read = readAnswer(answer.value, new Set(THREADS.map((one) => one.id)));
+            if (!Array.isArray(items)) problems.push("list: list() must return a list");
+            else if (items.length > read.items.size) problems.push(`list: ${items.length - read.items.size} of ${items.length} answers name no thread it was given, or one twice`);
+            notes.push(`list: with ${THREADS.length} sample threads it answers for ${read.items.size}, draws ${[...read.items.values()].filter((item) => item.html !== undefined).length}, hides ${[...read.items.values()].filter((item) => item.hidden).length}`);
+          }
+        })(),
+      ]);
+    } finally { await browser.close(); }
+    problems.push(...said);
+  } finally { await hub.close(); await stand.close(); fs.rmSync(root, { recursive: true, force: true }); }
+  taken.sort();
+  return done;
+}
+/** Runs in the plugin's page: until nothing in it has changed for a moment, at most 3 seconds. */
+const atRest = () => new Promise<void>((resolve) => {
+  let timer = setTimeout(resolve, 400);
+  new MutationObserver(() => { clearTimeout(timer); timer = setTimeout(resolve, 400); }).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true });
+  setTimeout(resolve, 3000);
+});
+const base = (hub: Hub, id: string) => hub.plugins.list().find((one) => one.id === id)!.base;
+const sampleInput = (folder: string): unknown => { try { return JSON.parse(fs.readFileSync(path.join(folder, "sample/input.json"), "utf8")); } catch { return null; } };
+/** The same refusals as in T3 Code. */
+const answersFor = ({ uses }: Manifest) => ({
+  "threads.list": uses.includes("threads") ? { value: THREADS } : { error: '"threads.list" needs "threads" in the "uses" of plugin.json' },
+  "threads.open": uses.includes("open-thread") ? { value: null } : { error: '"threads.open" needs "open-thread" in the "uses" of plugin.json' },
+  open: { value: null }, status: { value: null },
+});
+/** The hub may start it a second time: macOS reports the copied files a little late. */
+async function serverStarts(hub: Hub, id: string): Promise<string | null> {
+  const late = new Promise<string>((resolve) => setTimeout(() => resolve("The server part didn't start in 5 seconds"), 5000).unref());
+  for (;;) {
+    const part = hub.plugins.server(id)!, failed = await Promise.race([part.started().then(() => null, (error: Error) => error.message), late]);
+    if (part === hub.plugins.server(id)) return failed;
+  }
+}

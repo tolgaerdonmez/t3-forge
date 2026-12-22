@@ -67,7 +67,7 @@ export async function runChecks(upstream: Upstream, groups: readonly Group[] = G
     (has("api") || needsT3) && prepareBrowser(),
   );
   await sideBySide(
-    has("unit") && step("unit", () => program(process.execPath, ["--test", "tests/unit/*.test.ts"])),
+    has("unit") && step("unit", () => program(process.execPath, ["--test", "--test-timeout=20000", "--test-force-exit", "tests/unit/*.test.ts"])),
     has("contract") && step("contract", () => checkContract(checkoutOf(upstream.commit))),
     has("api") && step("plugin API, without T3 Code", () => inBrowser(["api"])),
   );

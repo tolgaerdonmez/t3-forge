@@ -25,6 +25,8 @@ const clean = (home: string): NodeJS.ProcessEnv => ({
   // Only node and the system's own tools: a real agent on this computer can't be found.
   PATH: `${path.dirname(process.execPath)}:/usr/bin:/bin:/usr/sbin:/sbin`,
 });
+/** For `node --import`. */
+export const WITH_PARENT = path.join(import.meta.dirname, "with-parent.ts");
 const bin = (checkout: string) => path.join(checkout, "apps/server/src/bin.ts");
 export const t3Command = async (checkout: string, home: string, args: string[]) =>
   (await promisify(execFile)(process.execPath, [bin(checkout), ...args], { cwd: PROJECT, env: clean(home), maxBuffer: 10_000_000 })).stdout.trim();
@@ -38,7 +40,7 @@ const until = async (what: string, test: () => Promise<unknown>, child: ChildPro
 
 async function serve(checkout: string, home: string): Promise<{ port: number; environmentId: string; child: ChildProcess }> {
   const port = await freePort(), log = fs.openSync(path.join(home, "server.log"), "a");
-  const child = spawn(process.execPath, [bin(checkout), "serve", "--base-dir", path.join(home, "t3"), "--host", "127.0.0.1", "--port", String(port), "--no-browser", PROJECT], { cwd: PROJECT, env: clean(home), stdio: ["ignore", log, log] });
+  const child = spawn(process.execPath, ["--import", WITH_PARENT, bin(checkout), "serve", "--base-dir", path.join(home, "t3"), "--host", "127.0.0.1", "--port", String(port), "--no-browser", PROJECT], { cwd: PROJECT, env: clean(home), stdio: ["pipe", log, log] });
   let environmentId = "";
   await until("T3 Code's test server", async () => {
     environmentId = ((await (await fetch(`http://127.0.0.1:${port}/.well-known/t3/environment`)).json()) as { environmentId: string }).environmentId;

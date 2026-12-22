@@ -1,0 +1,8 @@
+{
+  "question": "Release today or on Monday?",
+  "note": "Sample data. All checks are green.",
+  "options": [
+    "Today",
+    "Monday"
+  ]
+}

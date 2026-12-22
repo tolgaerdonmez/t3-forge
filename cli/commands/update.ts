@@ -13,7 +13,7 @@ import { changesIn, cleanUp, pinned, resolve, type Upstream } from "../upstream.
 
 /** Asks the running T3 Code, which needs no sign-in for it. */
 export async function installedVersion(t3: string): Promise<string> {
-  const answer = (await fetch(`${t3}/.well-known/t3/environment`, { signal: AbortSignal.timeout(5000) }).then((response) => response.json(), () => null)) as { serverVersion?: unknown } | null;
+  const answer = (await fetch(`${t3}/.well-known/t3/environment`, { signal: AbortSignal.timeout(5000) }).then((response) => response.json()).catch(() => null)) as { serverVersion?: unknown } | null;
   const version = answer?.serverVersion;
   if (typeof version !== "string" || !/^\d+\.\d+\.\d+[\w.-]*$/.test(version)) throw new Failed(`T3 Code doesn't answer at ${t3}. Open it, set "t3" in config.json, or name the version: update --t3 v0.1.17`);
   return `v${version}`;

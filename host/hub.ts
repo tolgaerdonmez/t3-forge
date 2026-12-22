@@ -37,7 +37,7 @@ export const isNarrow = () => window.innerWidth < 900;
 export function openPlugin(id: string, place: "panel" | "page") {
   const places = state.plugins.find((plugin) => plugin.id === id)?.places;
   if (!places) return;
-  const page = places.page !== undefined && (place === "page" || places.panel === undefined || isNarrow());
+  const page = isNarrow() ? places.panel !== undefined || places.page !== undefined : places.page !== undefined && (place === "page" || places.panel === undefined);
   update(page ? { page: id } : { panel: places.panel === undefined ? null : id });
 }
 

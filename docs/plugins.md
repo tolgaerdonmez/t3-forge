@@ -1,0 +1,140 @@
+# Write a plugin
+
+A plugin is a folder with a `plugin.json` and a few web files. No build, no dependencies. Save a file and it is on screen; what the reader was typing stays.
+
+```sh
+node cli/main.ts new my-plugin     # a working one, in ~/.t3-plugins/own/my-plugin
+node cli/main.ts check my-plugin   # opens it in every place and size, names mistakes, takes pictures: look at them
+node cli/main.ts list              # what the running hub says about every plugin
+```
+
+`check` never touches the reader's data. It fills the plugin with `sample/data/` from its folder, and a card with `sample/input.json`. Make some, so the pictures show something.
+
+## plugin.json
+
+```json
+{
+  "api": 1,
+  "title": "Questions",
+  "icon": "◆",
+  "version": "1.0.0",
+  "places": { "card": "card.html", "panel": "inbox.html", "page": "inbox.html", "list": "threads.js" },
+  "server": "server.js",
+  "uses": ["threads", "open-thread", "network:api.example.org"]
+}
+```
+
+All but `server` and `uses` is needed, with at least one place. The folder's name is the plugin's id: small letters, digits, dashes.
+
+| Place | Where | Size |
+|---|---|---|
+| `card` | in a message, where an agent writes a `plugin` code block | the width of the chat, as high as its content |
+| `panel` | beside the chat, from the entry in the sidebar | 380 wide |
+| `page` | instead of the chat, by ⌘ or Ctrl and a click on the entry, or ⤢ in the panel; on a phone always | the rest of the window |
+| `list` | arranges and draws the thread list | see below |
+
+`uses` names what the plugin asks T3 Code for. Anything else is refused, and the refusal says what to add.
+
+## Pages: card, panel, page
+
+```html
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="@base.css">
+<script src="@page.js"></script>
+<h1 id="title"></h1>
+<script type="module">
+t3.on("questions", (questions) => { title.textContent = `${questions.length} open`; });
+</script>
+```
+
+`@page.js` gives you `t3`. Load it before your own code, and your own code as `type="module"`, or the browser hides its mistakes. `@base.css` is a plain start in T3 Code's colors.
+
+| | |
+|---|---|
+| `t3.call(name, input)` | runs a function of `server.js`, gives back its result |
+| `t3.on(topic, watch)` | hears what `server.js` sends; the last value arrives at once |
+| `t3.input` | a card's `input` from the message |
+| `t3.thread` | `{ environmentId, threadId }` of the open thread, or null |
+| `t3.onContext(watch)` | runs now and when colors, input or the open thread change |
+| `t3.threads.list()` | all threads. Uses `threads` |
+| `t3.threads.open(thread)` | opens one. Uses `open-thread` |
+| `t3.open("panel")`, `t3.open("page")` | opens this plugin there |
+| `t3.status({ count, line, action })` | see below, for a plugin without `server.js` |
+
+- Colors are CSS variables: `--background`, `--foreground`, `--muted-foreground`, `--card`, `--border`, `--primary`, `--primary-foreground`, `--accent-surface`, `--destructive`, `--warning`, `--success`, `--radius`, `--font-sans`, `--font-mono`. [All of them](../cli/stand/themes.json). Use them, and light and dark both work.
+- Give fields an `id` or `name`. Then typed text outlives your edits, and the reader goes on typing.
+- The page is shut in: no storage, no links out, no access to T3 Code's window. It loads its own files and the hosts in `uses`. Keep state in `server.js`.
+
+**A card** appears where an agent writes this into a message:
+
+````
+```plugin
+{"plugin": "inbox", "input": {"id": "name"}}
+```
+````
+
+Without the plugin, readers see the code block. Say in your plugin's README what an agent has to write.
+
+## server.js
+
+Runs on the reader's computer, in a process of its own, with all of the reader's rights. Leave it out if you need none. It can import Node's modules, and TypeScript works, too.
+
+```js
+export default ({ dataDir, send, status, watch }) => {
+  watch(dataDir, () => {                       // now, and after every change in the folder
+    send("questions", readAll(dataDir));       // to every open page
+    status({ count: 2, line: "2 questions wait for you", action: "Show" });
+  });
+  return { answer({ id, option }) { /* t3.call("answer", { id, option }) ends here */ } };
+};
+```
+
+- `dataDir` is the plugin's own folder, `~/.t3-plugins/data/<id>/`. It outlives updates. Files there are the simplest way for agents to talk to a plugin: the agent writes one, `watch` brings it on screen.
+- `status`: `count` is the number in the sidebar, `line` a line above the writing box with a button named `action` that opens the panel. Leave a part out to clear it.
+- Throw an `Error` in a function and the page gets its message. A call has 30 seconds.
+- Check what comes in: a card's input was written by an agent.
+- If it stops, it starts again up to three times. What it prints goes to `~/.t3-plugins/log/<id>.log`.
+
+## The thread list
+
+```js
+export default {
+  controls: [{ id: "show", label: "Show", options: { all: "All threads", mine: "Waiting for me" } }],
+  list(threads, view) {
+    return threads.map((thread) => ({ id: thread.id, hidden: view.show === "mine" && thread.status !== "waiting-for-you" }));
+  },
+};
+```
+
+`list` gets T3 Code's own list and returns what should differ, in the order it should have. A thread you leave out stays as T3 Code has it. T3 Code's list comes back when `list` throws, or needs more than 3 seconds.
+
+| A thread has | |
+|---|---|
+| `id`, `threadId`, `environmentId`, `title`, `project`, `group`, `model`, `branch` | |
+| `status` | `working`, `waiting-for-you`, `failed`, `idle` |
+| `section` | `pinned`, `active`, `working`, `snoozed`, `settled` |
+| `createdAt`, `askedAt`, `pinned` | |
+
+| An answer may have | |
+|---|---|
+| `under` | the id of the thread it stands under |
+| `hidden`, `section` | |
+| `color` | a line at the row's edge |
+| `after` | markup below T3 Code's own row |
+| `html` | markup instead of T3 Code's row. Click, menu, renaming and keyboard still work |
+
+- Markup is cleaned: no scripts, links or addresses. **Escape titles**, they can hold `<`. Its styles come from a `.css` file with the name of the list file, and reach only your markup.
+- `data-toggle="closed:x"` on an element flips `view["closed:x"]` on a click. `controls` are menus above the list; the choice is `view[id]`. Both are kept.
+- `t3.on` and `t3.call` work here, too. After new data, call `t3.refresh()`.
+- One plugin arranges the list, the first by name.
+
+## When something is wrong
+
+A plugin with a mistake shows ⚠ in the sidebar; the message is in its tooltip, in `list` and in the log. T3 Code and the other plugins go on.
+
+Every type is in [api/types.d.ts](../api/types.d.ts). Samples to copy from: [inbox](../plugins/inbox) (card, panel, number, line), [plan](../plugins/plan) (a page an agent edits while you comment), [families](../plugins/families) (thread list).
+
+## Somebody else's plugin
+
+`install <folder or git address>` shows what it asks for and where its files are, and installs nothing. After reading them, repeat it with the code it printed: that is a yes to exactly these files. If one of them changes later, the plugin doesn't load. To change such a plugin, copy its folder to `own/`.

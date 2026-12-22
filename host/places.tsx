@@ -43,7 +43,8 @@ export function Page({ children }: { children: ReactNode }) {
     setShownAt(pathname);
     if (getState().page !== null) queueMicrotask(() => update({ page: null }));
   }
-  const file = plugin?.places.page;
+  // A plugin without a page of its own shows its panel on a small screen.
+  const file = plugin?.places.page ?? plugin?.places.panel;
   return (
     <>
       <div style={{ display: file ? "none" : "contents" }}>{children}</div>

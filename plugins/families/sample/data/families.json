@@ -1,0 +1,9 @@
+{
+  "Release": {
+    "lead": "Plan the release",
+    "members": [
+      "Research",
+      "Tidy the docs"
+    ]
+  }
+}
