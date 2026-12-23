@@ -1,4 +1,4 @@
-/** The sample plugins in T3 Code, used and not only opened: whatever can be pressed shows what T3 Code's own parts show. Branches has this in its own checks. */
+/** The sample plugins in T3 Code, used and not only opened: whatever can be pressed shows what T3 Code's own parts show. */
 import { expect, test } from "../support/desk.ts";
 import { strange } from "../support/states.ts";
 
