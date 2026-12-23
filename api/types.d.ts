@@ -1,6 +1,6 @@
 /** The plugin API, version 1. What is declared here keeps working while plugin.json says "api": 1. */
-import type { Context, ListControl, ListItem, Status, ThreadInfo, ThreadRef } from "../shared/protocol.ts";
-export type { Context, ListControl, ListItem, Status, ThreadInfo, ThreadRef };
+import type { Context, Line, ListControl, ListItem, Opened, Picture, Status, ThreadInfo, ThreadRef } from "../shared/protocol.ts";
+export type { Context, Line, ListControl, ListItem, Opened, Picture, Status, ThreadInfo, ThreadRef };
 
 /** Talks to the plugin's own server part. */
 export interface ServerLink {
@@ -21,6 +21,8 @@ export interface PageApi extends ServerLink {
   readonly language: string;
   /** Theme, input, language or open thread, now and after every change. T3 Code's colors are set as CSS variables before. */
   onContext(watch: (context: Context) => void): () => void;
+  /** Runs when the reader opens the plugin, also when it was open already. If that was before this page loaded, right away. Never in a card. */
+  onOpen(watch: (opened: Opened) => void): () => void;
   threads: {
     /** Needs "threads" in "uses". */
     list(): Promise<ThreadInfo[]>;
@@ -29,7 +31,12 @@ export interface PageApi extends ServerLink {
   };
   /** Opens a web address in T3 Code's browser, or in the system's where it has none. Only right after the reader pressed something. Needs "open-link" in "uses". */
   openLink(url: string): Promise<void>;
-  open(place: "panel" | "page"): Promise<void>;
+  /** Without a file for that place, the nearest one opens. */
+  open(place: "panel" | "page" | "modal"): Promise<void>;
+  /** Closes the window, tab or page this is shown in. Does nothing in a card. */
+  close(): Promise<void>;
+  /** Shows pictures large, over the whole window, with zoom and the way to the next. Each src is a data:image/… address. */
+  pictures(pictures: readonly Picture[], index?: number): Promise<void>;
   /** For plugins without a server part. */
   status(status: Status): Promise<void>;
 }

@@ -2,6 +2,7 @@
  * The desktop app as far as a page can tell: T3 Code's own address, content rules, header rules and bridge around our
  * page, in the Electron it ships. The rest of that app stays out: it would register itself as this computer's T3 Code.
  */
+import fs from "node:fs";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -19,7 +20,11 @@ const answers: Partial<Record<string, unknown>> = {
   [Channels.IS_CUSTOM_FRONTEND_CHANNEL]: true,
 };
 for (const channel of Object.values(Channels)) {
-  ipcMain.handle(channel, () => answers[channel] ?? null);
+  ipcMain.handle(channel, (_event, asked) => {
+    // An address for the system's browser goes nowhere, and the check hears of it.
+    if (channel === Channels.OPEN_EXTERNAL_CHANNEL && process.env.CHECK_OPENED) fs.appendFileSync(process.env.CHECK_OPENED, `${String(asked)}\n`);
+    return answers[channel] ?? null;
+  });
   ipcMain.on(channel, (event) => { event.returnValue = answers[channel] ?? null; });
 }
 

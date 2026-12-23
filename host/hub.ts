@@ -2,13 +2,24 @@
 import { useLanguage } from "./language.ts";
 import { useMemo, useSyncExternalStore } from "react";
 import { CONNECTION_FILE, storageKey } from "../shared/brand.ts";
-import { type Connection, type PluginInfo, spoken, type Status } from "../shared/protocol.ts";
+import { type Connection, type Context, type Picture, type PluginInfo, spoken, type Status } from "../shared/protocol.ts";
 
 interface State {
   readonly plugins: readonly PluginInfo[];
-  /** The plugin that covers the main area, and the one in the side panel. */
+  /** The plugin that covers the main area, and the one in the window in the middle. */
   readonly page: string | null;
-  readonly panel: string | null;
+  readonly modal: string | null;
+  /** Plugins with a tab in T3 Code's right panel, and the one of them that is seen. tabs.ts brings them there. */
+  readonly tabs: readonly string[];
+  readonly front: string | null;
+  /** The window shows a thread, so there is a right panel for them. */
+  readonly hasPanel: boolean;
+  /** The plugin whose line is unfolded, and above which thread's writing box. */
+  readonly unfolded: { readonly id: string; readonly threadId: string } | null;
+  /** Pictures a plugin shows large. `back` gives its page the keys again. */
+  readonly pictures: { readonly images: readonly Picture[]; readonly index: number; readonly back: () => void } | null;
+  /** From where each plugin was opened last. */
+  readonly openedFrom: Readonly<Record<string, NonNullable<Context["opened"]>>>;
   /** Counts how often a page was opened, also one that was open already. */
   readonly opened: number;
   /** Counts a plugin's edits, so its frames start over. */
@@ -22,35 +33,27 @@ const VIEW = storageKey("view");
 const stored = <T>(key: string, fallback: T): T => {
   try { return { ...fallback, ...(JSON.parse(localStorage.getItem(key) ?? "{}") as Partial<T>) }; } catch { return fallback; }
 };
-const saved = stored<{ page: string | null; panel: string | null }>(VIEW, { page: null, panel: null });
-let state: State = { plugins: [], page: saved.page, panel: saved.panel, opened: 0, revision: {}, statuses: {} };
+const saved = stored<Pick<State, "page" | "tabs" | "front">>(VIEW, { page: null, tabs: [], front: null });
+let state: State = { plugins: [], page: saved.page, modal: null, tabs: saved.tabs, front: saved.front, hasPanel: false, unfolded: null, pictures: null, openedFrom: {}, opened: 0, revision: {}, statuses: {} };
 
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => void listeners.delete(listener); };
 export const getState = () => state;
+const inLanguage = (status: Status, language: string): Status => ({ ...spoken(status, language), ...(status.threads ? { threads: Object.fromEntries(Object.entries(status.threads).map(([id, line]) => [id, spoken(line, language)])) } : {}) });
 /** With titles and lines in T3 Code's language. */
 export function useHub(): State {
   const known = useSyncExternalStore(subscribe, getState), language = useLanguage();
   return useMemo(() => ({
     ...known,
-    plugins: known.plugins.map((plugin) => ({ ...spoken(plugin, language), ...(plugin.status ? { status: spoken(plugin.status, language) } : {}) })),
-    statuses: Object.fromEntries(Object.entries(known.statuses).map(([id, status]) => [id, spoken(status, language)])),
+    plugins: known.plugins.map((plugin) => ({ ...spoken(plugin, language), ...(plugin.status ? { status: inLanguage(plugin.status, language) } : {}) })),
+    statuses: Object.fromEntries(Object.entries(known.statuses).map(([id, status]) => [id, inLanguage(status, language)])),
   }), [known, language]);
 }
+export const usePlugin = (id: string | null) => useHub().plugins.find((plugin) => plugin.id === id) ?? null;
 export function update(patch: Partial<State>) {
   state = { ...state, ...patch };
-  if ("page" in patch || "panel" in patch) localStorage.setItem(VIEW, JSON.stringify({ page: state.page, panel: state.panel }));
+  if ("page" in patch || "tabs" in patch || "front" in patch) localStorage.setItem(VIEW, JSON.stringify({ page: state.page, tabs: state.tabs, front: state.front }));
   for (const listener of listeners) listener();
-}
-
-/** Below this width a panel would leave no room for the chat, so it opens as a page. */
-export const isNarrow = () => window.innerWidth < 900;
-export function openPlugin(id: string, place: "panel" | "page") {
-  const places = state.plugins.find((plugin) => plugin.id === id)?.places;
-  if (!places) return;
-  const page = isNarrow() ? places.panel !== undefined || places.page !== undefined : places.page !== undefined && (place === "page" || places.panel === undefined);
-  // Not beside itself.
-  update(page ? { page: id, opened: state.opened + 1, ...(state.panel === id ? { panel: null } : {}) } : { panel: places.panel === undefined ? null : id });
 }
 
 let connection: Connection | null = null;

@@ -82,7 +82,8 @@ test("a page doesn't stand beside its own panel", async ({ t3, page }) => {
   await expect(page.locator("[data-plugin-panel=inbox]")).toBeVisible();
   await t3.entry("inbox").click({ modifiers: ["ControlOrMeta"] });
   await expect(page.locator("[data-plugin-page=inbox]")).toBeVisible();
-  await expect(page.locator("[data-plugin-panel=inbox]")).toHaveCount(0);
+  // Its tab waits behind the page.
+  await expect(page.locator("[data-plugin-panel=inbox]")).toBeHidden();
 });
 
 test("the colors plugin writers use are all there", async ({ t3 }) => {

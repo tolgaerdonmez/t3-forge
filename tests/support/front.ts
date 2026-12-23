@@ -15,6 +15,8 @@ export interface Front {
   /** What the hub has to be told of. The desktop app's address it knows by itself. */
   readonly origins: string[];
   connect(connection: Connection | null): void;
+  /** Another built page from now on. */
+  show(page: string): void;
   close(): Promise<void>;
 }
 
@@ -24,12 +26,13 @@ export function openFolder(folder: string): Front {
   return {
     url: "t3code://app", folder, origins: [],
     connect: (next) => (next ? fs.writeFileSync(file, JSON.stringify(next)) : fs.rmSync(file, { force: true })),
+    show: () => { throw new Error("The desktop app reads one folder"); },
     close: async () => fs.rmSync(file, { force: true }),
   };
 }
 
-export async function startFront(page: string, t3Port: number): Promise<Front> {
-  let connection: Connection | null = null;
+export async function startFront(first: string, t3Port: number): Promise<Front> {
+  let connection: Connection | null = null, page = first;
   const server = http.createServer((request, response) => {
     const url = request.url ?? "/";
     if (isT3(url)) {
@@ -56,11 +59,15 @@ export async function startFront(page: string, t3Port: number): Promise<Front> {
     up.on("error", () => socket.destroy());
     socket.on("error", () => up.destroy());
   });
+  // Also the ones handed over to the test server: closeAllConnections() doesn't count those, and close() would wait for them.
+  const open = new Set<net.Socket>();
+  server.on("connection", (socket) => { open.add(socket); socket.once("close", () => open.delete(socket)); });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const url = `http://127.0.0.1:${(server.address() as net.AddressInfo).port}`;
   return {
     url, folder: page, origins: [url],
     connect: (next) => { connection = next; },
-    close: () => { server.closeAllConnections(); return new Promise((resolve) => server.close(() => resolve())); },
+    show: (next) => { page = next; },
+    close: () => new Promise((resolve) => { server.close(() => resolve()); for (const socket of open) socket.destroy(); }),
   };
 }
