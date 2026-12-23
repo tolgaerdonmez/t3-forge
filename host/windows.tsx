@@ -64,12 +64,15 @@ function TabFrame({ plugin, file }: { plugin: PluginInfo; file: string }) {
   return createPortal(<Frame plugin={plugin} file={file} />, box);
 }
 export function TabFrames() {
-  const { plugins, tabs, front } = useHub(), ref = usePanelThread();
-  const open = tabs.flatMap((id) => { const plugin = plugins.find((one) => one.id === id); return plugin?.places.panel ? [{ plugin, file: plugin.places.panel }] : []; });
-  const names = JSON.stringify(open.map(({ plugin: { id, title } }) => ({ id, title })));
+  const { plugins, tabs, front, byThread, threadKey } = useHub(), ref = usePanelThread(), [seen] = useState(() => new Set<string>());
+  for (const id of tabs) seen.add(id);
+  // One that was open here stays the same page while the reader looks at a thread without it.
+  const kept = [...seen].filter((id) => tabs.includes(id) || Object.values(byThread).some((there) => there.tabs.includes(id)));
+  const pages = kept.flatMap((id) => { const plugin = plugins.find((one) => one.id === id); return plugin?.places.panel ? [{ plugin, file: plugin.places.panel }] : []; });
+  const names = JSON.stringify(tabs.flatMap((id) => pages.filter((one) => one.plugin.id === id)).map(({ plugin: { id, title } }) => ({ id, title })));
   // Before the thread is painted, so its panel doesn't open a moment later.
-  useLayoutEffect(() => placeTabs(ref, JSON.parse(names) as OpenTab[]), [ref?.environmentId, ref?.threadId, names, front]);
-  return <div ref={(element) => { parking = element; }} hidden>{open.map(({ plugin, file }) => <TabFrame key={plugin.id} plugin={plugin} file={file} />)}</div>;
+  useLayoutEffect(() => placeTabs(ref, JSON.parse(names) as OpenTab[]), [ref?.environmentId, ref?.threadId, threadKey, names, front]);
+  return <div ref={(element) => { parking = element; }} hidden>{pages.map(({ plugin, file }) => <TabFrame key={plugin.id} plugin={plugin} file={file} />)}</div>;
 }
 export function TabContent({ id }: { id: string }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);

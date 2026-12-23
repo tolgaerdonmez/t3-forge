@@ -46,9 +46,9 @@ All but `server`, `uses`, `conflicts` and `languages` is needed, with at least o
 
 `uses` names what the plugin asks T3 Code for. Anything else is refused, and the refusal says what to add.
 
-- **The tab** belongs to no thread. In front it stays in front when the reader opens another thread, behind other tabs it waits there. It is the same page all the time: nothing in it starts over, `t3.thread` changes.
+- **The tab** stays in the thread where the reader opened it, like T3 Code's own tabs. Open in several threads it is the same page in all of them: nothing in it starts over, `t3.thread` changes.
 - **The window** closes with Escape, ✕ and a click beside it. Its page has the keys from the start. Call `preventDefault()` on an Escape you use yourself, and leave the 44 pixels in the top right corner free for ✕. Text in fields with an `id` or `name` is there again next time.
-- A place you have no file for shows the nearest one: without `modal` the window shows `page` or `panel`. Where T3 Code has no right panel, as in its settings, the button opens the window.
+- A place you have no file for shows the nearest one: without `modal` the window shows `page` or `panel`. Where T3 Code has no right panel, as beside its list of pull requests, the button opens the page.
 
 ## Pages: card, panel, modal, line, page, top
 
