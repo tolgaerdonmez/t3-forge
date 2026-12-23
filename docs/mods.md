@@ -139,6 +139,7 @@ t3.onOpen(({ thread, action }) => (action ? showFirst(thread) : showList(thread)
 **Something new can show itself.** With `"show-itself"` in `uses`, add `show` to a line of `status`: `threads: { [threadId]: { line: "1 waits", show: { id: "colour", seconds: 15 } } }`. If the reader has that thread open when a new `id` comes, the line unfolds, and `t3.onOpen` hears `show: "colour"`: show that one.
 
 - It folds again after `seconds`, 3 to 300. A thin bar tells how long. The time stands still while T3 Code isn't in front, and ends for good once the reader turns to it: with the pointer, the wheel, the keys or a press.
+- For half a second after it is there, or has grown, a press goes to the chat below: the reader meant that.
 - It gets no keys, and with `writing-box` not the box either, until the reader presses something in it. What they were typing stays their message, and Enter sends it to their agent.
 - What was there when they opened the thread doesn't show itself, nor does an `id` a second time. While something is unfolded, or the window or a page is open, a new one only changes the line. So always name the newest.
 - Let the reader switch it off.
@@ -161,7 +162,7 @@ const ask = (question) => t3.writingBox.take({ key: question.id, options: questi
 - **Call `take` again whenever something changes**, with `null` when nothing is asked. `ready` says that it can be sent without a word. `step` and `steps` stand on the line as "2/5".
 - **The box says what it is for**, in T3 Code's own words, and its button reads "Submit answer". A message the reader had begun waits and is back afterwards. What they wrote for a question and didn't send waits for that `key`, until the window is loaded again.
 - **You never see the box**, only what the reader sends from it. `t3.writingBox.focus()` puts the keys there, `t3.writingBox.send()` is for Enter in your page: it sends if the box is empty and the question `ready`, and otherwise puts the keys there. Both only right after a press in your page.
-- **Unfolded by the pointer alone you don't have it yet**, and `change` comes with the press. T3 Code's own questions, approvals and a message that is being edited go first.
+- **Unfolded by the pointer alone you don't have it yet**, and `change` comes with the press. The same after the reader wrote to their agent while your line was open: `change(false)`, until they press your line or something in your page. T3 Code's own questions, approvals and a message that is being edited go first.
 - Pictures, files and `/side` don't go into an answer; T3 Code says so.
 
 ### Follow the threads

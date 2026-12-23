@@ -59,14 +59,16 @@ test("a click and Tab lead into a page as ever, and what is written there is the
   await t3.writingBox().click();
   await page.keyboard.type("mine ");
   const { x, y } = (await place.boundingBox())!;
-  await page.mouse.click(x + 30, y + 15);
+  // A hand crosses T3 Code's page on its way; a pointer that jumps right after a letter is what a page would have to pretend.
+  const click = async (at: number) => { await page.mouse.move(x + at, y + 15, { steps: 6 }); await page.mouse.click(x + at, y + 15); };
+  await click(30);
   await page.keyboard.type("yours", { delay: 80 });
   await expect.poll(() => has(t3)).toBe("yours");
   // Back and in again, many times: nobody is taken for a thief.
   for (const more of ["1", "2", "3"]) {
     await t3.writingBox().click();
     await page.keyboard.type(more, { delay: 80 });
-    await page.mouse.click(x + 110, y + 15);
+    await click(110);
     await page.keyboard.press("End");
     await page.keyboard.type(more, { delay: 80 });
   }

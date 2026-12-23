@@ -108,6 +108,9 @@ test("whatever a mod has under this address stays shut in, also in a tab of its 
   const others = await Promise.all([ask(`${at}${base}/nothing.html`, me), ask(`${at}/p/x/notes/index.html`, me), ask(`/.hub/${"x".repeat(43)}${base}/index.html`, me), ask(`${at}${base}/index.html`, { ...me, method: "PUT" }), ask(`${at}${base}/@icons.css`, me), ask(`${at}${base}/@call/read?at=${Date.now()}`, { method: "POST", origin: "null" }), ask(`${at}/mods`, me)]);
   assert.deepEqual(others.map(({ status }) => status), [404, 404, 401, 405, 200, 200, 200]);
   for (const { headers } of others) { assert.match(String(headers["content-type"]), /^(text\/plain|text\/css|application\/json)/); assert.equal(headers["x-content-type-options"], "nosniff"); }
+  // A mistake repeats a piece of what was sent, which must not be taken for a page of T3 Code's address.
+  const wrong = await ask(`${at}${base}/@call/read?at=${Date.now()}`, { method: "POST", origin: "null" }, "<script>");
+  assert.deepEqual([wrong.status, wrong.headers["content-type"]], [500, "text/plain; charset=utf-8"]);
   for (const file of extra) fs.rmSync(path.join(folder, file));
 });
 
@@ -146,7 +149,8 @@ test("T3 Code's own requests and its socket go through as they came", async () =
     wire.on("data", (piece) => (said += piece)).on("close", () => resolve(said)).on("end", () => wire.end());
   });
   assert.match(await socket(HOST, "/ws?a"), new RegExp(`101[^]*${ADDRESS} ${GOOD}[^]*hello$`));
-  for (const [host, route] of [["evil.example", "/ws"], [HOST, "/.hub/x/events"]] as const) assert.match(await socket(host, route), /^HTTP\/1.1 403/);
+  // Any page a browser shows can ask for a socket here. An address that is none must not end the hub.
+  for (const [host, route] of [["evil.example", "/ws"], [HOST, "/.hub/x/events"], [HOST, "//"], [HOST, "http://["]] as const) assert.match(await socket(host, route), /^HTTP\/1.1 403/);
 });
 
 test("it listens on this computer only, follows a new page by itself, and says no to an address in the clear", async () => {

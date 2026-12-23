@@ -171,6 +171,18 @@ test("installing says what it can't be on with; the yes keeps the old one, or ta
   assert.equal(now()["installed/lists"], "off");
 });
 
+test("the question says when a mod gets the data of another one, by its name alone", async () => {
+  const come = (source: string, id = "notes") => { const from = path.join(home.root, ".new", id); files(from, id, PANEL); return ask(home, id, from, source).warning; }, repository = "https://example.org/mine";
+  assert.doesNotMatch(come(`${repository}#1a2b`), /data/);
+  await post("/install", { id: "notes", checksum: ask(home, "notes", path.join(home.root, ".new/notes"), `${repository}#1a2b`).checksum });
+  // The next version from the same place, and one from elsewhere.
+  assert.doesNotMatch(come(`${repository}#3c4d`), /data/);
+  assert.match(come("https://evil.example/notes#5e6f"), /not where the installed one came from, https:\/\/example.org\/mine#1a2b, and gets its data/);
+  // Removed, but what it kept is still there.
+  fs.mkdirSync(path.join(home.data, "gone"), { recursive: true });
+  assert.match(come("https://evil.example/gone", "gone"), /An earlier mod of this name left data here, and this one gets it/);
+});
+
 test("the commands switch, and say what an agent has to ask", async () => {
   bring("mine", { ...LIST, ...PANEL }); await become({ mine: "on" });
   bring("other"); await become({ mine: "on", other: "asks" });
