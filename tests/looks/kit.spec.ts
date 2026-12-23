@@ -48,6 +48,8 @@ for (const scheme of ["light", "dark"] as const) for (const [place, viewport] of
       if (process.env.CHECK_KIT_THEMES) fs.writeFileSync(`${process.env.CHECK_KIT_THEMES}/${scheme}.json`, JSON.stringify(real));
       else if (JSON.stringify(real) !== JSON.stringify(THEMES[scheme].variables)) problems.push(`cli/stand/themes.json is no longer what T3 Code has in ${scheme}`);
     }
+    // The press above left the pointer on a part.
+    await page.mouse.move(viewport.width - 1, 1);
     const pairs: Record<string, [string, string]> = {}, every = Object.keys(OURS), names = every.filter((_, index) => index < every.length / 2 === (half === 0)), real = (name: string) => page.locator(`#theirs [data-part="${name}"]`);
     for (const name of names) pairs[name] = [await pictureOf(real(name)), ""];
     await page.locator("#theirs").evaluate((box) => { (box as HTMLElement).style.visibility = "hidden"; });
