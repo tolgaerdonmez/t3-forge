@@ -46,9 +46,9 @@ All but `server`, `uses`, `conflicts` and `languages` is needed, with at least o
 
 `uses` names what the plugin asks T3 Code for. Anything else is refused, and the refusal says what to add.
 
-- **The tab** belongs to no thread. In front it stays in front when the reader opens another thread, behind other tabs it waits there. It is the same page all the time: nothing in it starts over, `t3.thread` changes.
+- **The tab** stays in the thread where the reader opened it, like T3 Code's own tabs. Open in several threads it is the same page in all of them: nothing in it starts over, `t3.thread` changes.
 - **The window** closes with Escape, ✕ and a click beside it. Its page has the keys from the start. Call `preventDefault()` on an Escape you use yourself, and leave the 44 pixels in the top right corner free for ✕. Text in fields with an `id` or `name` is there again next time.
-- A place you have no file for shows the nearest one: without `modal` the window shows `page` or `panel`. Where T3 Code has no right panel, as in its settings, the button opens the window.
+- A place you have no file for shows the nearest one: without `modal` the window shows `page` or `panel`. Where T3 Code has no right panel, as beside its list of pull requests, the button opens the page.
 
 ## Pages: card, panel, modal, line, page, top
 
@@ -137,6 +137,25 @@ t3.onOpen(({ thread, action }) => (action ? showFirst(thread) : showList(thread)
 ```
 
 Without a `line` file a press on the line or on the button opens the panel, and nothing unfolds. `thread` says for which thread, so you can show that part. Leave the reader a way to all of it: `t3.open("panel")` from a `line` file opens the tab for the same thread.
+
+### An answer in the writing box
+
+A question in a `line` file needs no field of its own: like T3 Code's own questions it can have the writing box below. With `"writing-box"` in `uses`:
+
+```js
+const ask = (question) => t3.writingBox.take({ key: question.id, options: question.options.length, ready: chosen !== null, back: hasOneBefore, step: 2, steps: 5 }, {
+  change(has) { /* false: T3 Code asks something itself. Show a field of your own until true comes */ },
+  async send(text, key) { await t3.call("answer", { key, option: chosen, text }); },   // empty box once this is done; if it throws, the words stay
+  choose(index) { /* ⌥1 to ⌥9 in the box */ },
+  back() { /* T3 Code's button "Previous" */ },
+});
+```
+
+- **Call `take` again whenever something changes**, with `null` when nothing is asked. `ready` says that it can be sent without a word. `step` and `steps` stand on the line as "2/5".
+- **The box says what it is for**, in T3 Code's own words, and its button reads "Submit answer". A message the reader had begun waits and is back afterwards. What they wrote for a question and didn't send waits for that `key`, until the window is loaded again.
+- **You never see the box**, only what the reader sends from it. `t3.writingBox.focus()` puts the keys there, `t3.writingBox.send()` is for Enter in your page: it sends if the box is empty and the question `ready`, and otherwise puts the keys there. Both only right after a press in your page.
+- **Unfolded by the pointer alone you don't have it yet**, and `change` comes with the press. T3 Code's own questions, approvals and a message that is being edited go first.
+- Pictures, files and `/side` don't go into an answer; T3 Code says so.
 
 ### Follow the threads
 

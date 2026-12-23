@@ -7,6 +7,8 @@ import type { partitionThreadList } from "@t3tools/client-runtime/state/thread-l
 import type { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import type { AppRoot } from "~/AppRoot";
 import type { AppSidebarLayout } from "~/components/AppSidebarLayout";
+import type { ChatComposer } from "~/components/chat/ChatComposer";
+import type { usePendingUserInputDraft } from "~/components/chat/usePendingThreadRequests";
 import type { ComposerBannerStack, ComposerBannerStackItem } from "~/components/chat/ComposerBannerStack";
 import type { MarkdownCodeBlock } from "~/components/chat/MarkdownCodeBlock";
 import type { ThreadTimeline } from "~/components/chat/ThreadTimeline";
@@ -70,6 +72,18 @@ holds<Gives<ComponentProps<typeof MarkdownCodeBlock>, { code: string; language: 
 // @point line
 holds<Gives<ComponentProps<typeof ComposerBannerStack>, { items: ReadonlyArray<ComposerBannerStackItem>; detached?: boolean }>>();
 export const added: ComposerBannerStackItem = { id: "plugin:x", variant: "info", icon: null, title: null, actions: null };
+
+// @point composer
+type Box = ComponentProps<typeof ChatComposer>;
+holds<Gives<Box, { pendingUserInputs: { requestId: string; createdAt: string; questions: readonly { id: string; header: string; question: string; options: readonly { label: string }[] }[] }[]; activePendingApproval: unknown; pendingApprovals: unknown[]; activeThreadId: string | null; environmentId: string; activePendingIsResponding: boolean; supportsQuestionAttachments: boolean }>>();
+holds<Gives<Parameters<Box["onChangeActivePendingUserInputCustomAnswer"]>, [string, string, ...unknown[]]>>();
+holds<Gives<Parameters<Box["onSelectActivePendingUserInputOption"]>, [string, string]>>();
+
+// @point question
+type Draft = ReturnType<typeof usePendingUserInputDraft>;
+holds<Gives<{ questionIndex: number; activeQuestion: NonNullable<Draft["activePendingProgress"]>["activeQuestion"]; activeDraft: { customAnswer: string }; selectedOptionValues: string[]; customAnswer: string; resolvedAnswer: string | null; usingCustomAnswer: boolean; answeredQuestionCount: number; isLastQuestion: boolean; isComplete: boolean; canAdvance: boolean }, Draft["activePendingProgress"]>>();
+holds<Gives<{ activePendingDraftAnswers: Record<string, { customAnswer: string }>; activePendingResolvedAnswers: Record<string, string> | null; activePendingQuestionIndex: number }, Pick<Draft, "activePendingDraftAnswers" | "activePendingResolvedAnswers" | "activePendingQuestionIndex">>>();
+holds<Gives<Parameters<typeof usePendingUserInputDraft>[0], { activePendingUserInput: { requestId: string; questions: readonly { id: string }[] } | null }>>();
 
 // @point chat
 holds<Gives<ComponentProps<typeof ThreadTimeline>, { threadDetailRef: ScopedThreadRef | null; activeThreadKey: string | null }>>();

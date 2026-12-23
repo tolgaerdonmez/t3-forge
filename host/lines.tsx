@@ -11,6 +11,7 @@ import { useLanguage } from "./language.ts";
 import { openPlugin } from "./tabs.ts";
 import { useWritingThread } from "./windows.tsx";
 import { wordsIn } from "./words.ts";
+import { Asking, useCount } from "./writing.tsx";
 
 type Props = ComponentProps<typeof ComposerBannerStack>;
 type By = Unfolded["by"];
@@ -108,6 +109,12 @@ function Above({ id, children }: { id: string; children: (known: () => void) => 
   );
 }
 
+/** Like ComposerBanner.Count on T3 Code's own question. */
+function Count({ id }: { id: string }) {
+  const count = useCount(id);
+  return count === null ? null : <span data-plugin-step="" className="flex-none font-medium text-muted-foreground tabular-nums">{count}</span>;
+}
+
 /** T3 Code draws them like its own notices. */
 export function Lines({ T3, props }: { T3: ComponentType<Props>; props: Props }) {
   const { plugins, statuses, unfolded } = useHub(), words = wordsIn(useLanguage()), thread = useWritingThread(), view = useOwnerWindow();
@@ -140,12 +147,13 @@ export function Lines({ T3, props }: { T3: ComponentType<Props>; props: Props })
       id: `plugin:${id}`, variant: "info", icon: <Icon name={plugin.icon} className="size-3" />,
       title: <Line id={id} threadId={threadId} onPress={() => press("press")}>{said?.line ?? plugin.title}</Line>,
       actions: <>
+        {open ? <Count id={id} /> : null}
         {threadId === null ? null : <span aria-hidden className="flex size-6 items-center justify-center text-muted-foreground" style={{ pointerEvents: "none" }}>{open ? <ChevronDown className="size-3.5" /> : <ChevronUp className="size-3.5" />}</span>}
         {action === undefined || open?.isStarted ? null : <Button size="xs" variant="ghost" data-plugin-action={id} onClick={() => press("action")}>{action}</Button>}
       </>,
-      ...(open && file ? { children: <Above id={id}>{(known) => (
-        <Frame plugin={plugin} file={file} fit={{ first: 120, least: 40, most: Math.round(Math.min(460, view.innerHeight * 0.5)) }} blend from={own ? thread : null} times={open.count} isAction={open.isStarted} isQuiet={open.by === "hover"} onHeight={known} onPress={() => { if (isMine(id, open.threadId)?.by === "hover") unfold(id, open.threadId, "press"); }} onEscape={fold} />
-      )}</Above> } : {}),
+      ...(open && file ? { children: <><Asking plugin={id} thread={thread!} /><Above id={id}>{(known) => (
+        <Frame plugin={plugin} file={file} fit={{ first: 120, least: 40, most: Math.round(Math.min(460, view.innerHeight * 0.5)) }} blend writes={thread!} from={own ? thread : null} times={open.count} isAction={open.isStarted} isQuiet={open.by === "hover"} onHeight={known} onPress={() => { if (isMine(id, open.threadId)?.by === "hover") unfold(id, open.threadId, "press"); }} onEscape={fold} />
+      )}</Above></> } : {}),
     }];
   });
   return ours.length === 0 ? <T3 {...props} /> : <><style>{STYLE}</style><T3 {...props} items={[...props.items, ...ours]} /></>;
