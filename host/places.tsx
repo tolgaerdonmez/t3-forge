@@ -1,7 +1,6 @@
 /** Where plugins appear in T3 Code, besides the thread list. */
-import { useLocation } from "@tanstack/react-router";
 import { AppWindow, ChevronDown, X } from "lucide-react";
-import { Component, type ComponentProps, type ComponentType, type ReactNode, useEffect, useRef, useState } from "react";
+import { Component, type ComponentProps, type ComponentType, type ReactNode, useEffect, useRef } from "react";
 import type { ComposerBannerStack, ComposerBannerStackItem } from "~/components/chat/ComposerBannerStack";
 import { Button } from "~/components/ui/button";
 import { SidebarMenuButton, useSidebarMobile } from "~/components/ui/sidebar";
@@ -10,7 +9,8 @@ import type { AppRouter } from "~/router";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import type { PluginInfo } from "../shared/protocol.ts";
 import { type Fit, Frame, setRouter } from "./Frame.tsx";
-import { follow, getState, showMain, update, useHub, usePlugin } from "./hub.ts";
+import { followHistory } from "./history.ts";
+import { follow, showMain, update, useHub, usePlugin } from "./hub.ts";
 import { openPlugin, togglePlugin } from "./tabs.ts";
 import { useWritingThread } from "./windows.tsx";
 import { useLanguage } from "./language.ts";
@@ -25,7 +25,7 @@ export class Boundary extends Component<{ children: ReactNode; fallback?: ReactN
 }
 
 export function Services({ router }: { router: AppRouter }) {
-  useEffect(() => { setRouter(router); return follow(); }, [router]);
+  useEffect(() => { setRouter(router); const stop = [followHistory(router), follow()]; return () => { for (const one of stop) one(); }; }, [router]);
   return null;
 }
 
@@ -44,12 +44,7 @@ function Bar({ plugin, atStart = false, onClose }: { plugin: PluginInfo; atStart
 
 /** T3 Code's own page stays mounted under a plugin's page, so nothing in it starts over. */
 export function Page({ children }: { children: ReactNode }) {
-  const plugin = usePlugin(useHub().page), pathname = useLocation({ select: (location) => location.pathname });
-  const [shownAt, setShownAt] = useState(pathname);
-  if (shownAt !== pathname) {
-    setShownAt(pathname);
-    if (getState().page !== null) queueMicrotask(() => update({ page: null }));
-  }
+  const plugin = usePlugin(useHub().page);
   // A plugin without a page of its own shows its panel on a small screen.
   const file = plugin?.places.page ?? plugin?.places.panel;
   return (
