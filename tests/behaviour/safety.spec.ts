@@ -50,7 +50,7 @@ test.describe("beside a thread of its own", () => {
   });
 });
 
-test("a plugin opens a thread and knows which one is open", async ({ t3, desk }) => {
+test("a plugin opens a thread and knows which one is open", async ({ t3, desk, page }) => {
   desk.write("edge", "index.html", page_(`const threads = await t3.threads.list(), notes = threads.find((thread) => thread.title === "Notes for Monday");
     t3.onContext(({ thread }) => { out.textContent = threads.find((one) => one.threadId === thread?.threadId)?.title ?? "none"; });
     out.onclick = () => t3.threads.open(notes);`));
@@ -60,6 +60,9 @@ test("a plugin opens a thread and knows which one is open", async ({ t3, desk })
   await expect(out).toHaveText("Pick a name");
   await out.click();
   await expect.poll(() => t3.isOpen("notes")).toBe(true);
+  // Its tab stayed in the thread it was opened in.
+  await expect(page.locator("[data-plugin-panel]")).toHaveCount(0);
+  await t3.entry("edge").click();
   await expect(out).toHaveText("Notes for Monday");
 });
 
