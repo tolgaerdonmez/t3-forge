@@ -118,6 +118,12 @@ export class T3Page {
   /** One of the menus above the thread list. */
   menu = (label: string) => this.page.locator("[data-plugin-controls]").getByRole("combobox", { name: label, exact: true });
   async choose(label: string, option: string) { await this.menu(label).click(); await this.page.getByRole("option", { name: option, exact: true }).click(); }
+  /** The window in the middle opens with a movement. Until it stands, a press on the plugin's page in it reaches only T3 Code's; no hand is that fast. */
+  async windowStands() {
+    const modal = this.page.locator("[data-plugin-modal]"), place = async () => JSON.stringify([await modal.boundingBox(), await modal.evaluate((element) => element.getAnimations({ subtree: true }).length)]);
+    await modal.waitFor();
+    await expect.poll(async () => { const before = await place(); await this.page.waitForTimeout(100); return before === (await place()) && before.endsWith(",0]"); }).toBe(true);
+  }
   writingBox = () => this.page.locator("[data-chat-composer-form] [contenteditable=true]").first();
 }
 
