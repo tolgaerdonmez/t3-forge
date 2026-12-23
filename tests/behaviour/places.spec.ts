@@ -182,8 +182,7 @@ test("a failed update is told in the sidebar", async ({ desk, t3 }) => {
   await expect(t3.entry("inbox")).toBeVisible();
   await expect(entry).toHaveCount(0);
   fs.writeFileSync(path.join(desk.home, "update-failed.md"), "# The host doesn't fit T3 Code v9.9.9\n");
-  await expect(entry).toContainText("Plugins need an update");
-  await expect(entry).toHaveAttribute("title", /v9\.9\.9.*update-failed\.md/);
+  await expect(entry).toHaveAccessibleName(/^Plugins need an update: .*v9\.9\.9.*update-failed\.md/);
   fs.rmSync(path.join(desk.home, "update-failed.md"));
   await expect(entry).toHaveCount(0);
 });

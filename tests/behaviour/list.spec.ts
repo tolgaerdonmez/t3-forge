@@ -150,7 +150,7 @@ test.describe("in two windows", () => {
     await other.evaluate(() => { const key = "t3code:client-settings:v1"; localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key) ?? "{}"), language: "de" })); });
     await expect(t3.frame("panel", "speaks").locator("p")).toHaveText("de");
     await expect(t3.menu("de")).toBeVisible();
-    await expect(t3.entry("speaks")).toContainText("Notizen");
+    await expect(t3.entry("speaks")).toHaveAccessibleName("Notizen");
     expect(await t3.stillHere()).toBe(true);
   });
 });
