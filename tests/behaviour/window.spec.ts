@@ -11,6 +11,7 @@ test("the small button in the entry opens the window; Escape, ✕ and a click ou
   // The keys are the page's at once.
   // (A desktop window nobody sees says no to document.hasFocus() in there.)
   await expect(modal.locator("iframe")).toBeFocused();
+  await t3.hearsKeys("modal", "inbox");
   await page.keyboard.press("Escape");
   await expect(modal).toHaveCount(0);
   // T3 Code gives the keys to its writing box whenever its window gets them back.
@@ -48,6 +49,7 @@ test("Tab stays inside, and T3 Code's shortcuts sleep behind the window", async 
   const modal = page.locator("[data-plugin-modal=inbox]");
   await expect(t3.frame("modal", "inbox").getByText("Release today or on Monday?")).toBeVisible();
   const inside = t3.frame("modal", "inbox"), close = modal.getByRole("button", { name: "Close" });
+  await t3.hearsKeys("modal", "inbox");
   for (const key of ["Tab", "Shift+Tab"]) {
     let rounds = 0;
     for (let i = 0; i < 14; i++) {
