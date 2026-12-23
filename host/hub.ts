@@ -61,13 +61,15 @@ export const PHONE = "(max-width: 767px), (pointer: coarse) and (max-height: 500
 /** Which plugin had a page for the start last time, and when this window was left. */
 const START = storageKey("start"), LEFT = storageKey("left"), HERE = storageKey("here"), AWAY_MS = 10 * 60_000;
 /** Whoever follows a link to a thread wants that one. And a phone throws away what isn't seen: who is back soon goes on where they were. */
-function isStartDue(): boolean {
-  if (!window.matchMedia(PHONE).matches) return false;
+function howItBegins(): "start" | "link" | "before" {
+  if (!window.matchMedia(PHONE).matches) return "before";
   const wasHere = sessionStorage.getItem(HERE) !== null, isThread = /^\/(?!settings\/|draft\/)[^/]+\/[^/]+$/.test(location.pathname);
   sessionStorage.setItem(HERE, "1");
-  return wasHere ? Date.now() - Number(localStorage.getItem(LEFT) ?? 0) > AWAY_MS : !isThread;
+  if (wasHere) return Date.now() - Number(localStorage.getItem(LEFT) ?? 0) > AWAY_MS ? "start" : "before";
+  return isThread ? "link" : "start";
 }
-let startDue = isStartDue();
+const beginning = howItBegins();
+let startDue = beginning === "start";
 const lastStart = startDue ? localStorage.getItem(START) : null;
 /** The plugins are here. The first time, and only then, one that has a page for the start shows it. */
 function start(plugins: readonly PluginInfo[]): Partial<State> {
@@ -83,7 +85,8 @@ export const beginsNow = () => isBeginning;
 /** It takes too long, or nobody is signed in: T3 Code's own page is what there is. */
 const goWithout = () => { if (state.isStarting) update({ isStarting: false }); };
 const MOST_THREADS = 100;
-let state: State = { plugins: [], off: null, page: lastStart ?? saved.page, isStarting: lastStart !== null, modal: null, tabs: [], front: null, byThread: saved.byThread, threadKey: null, hasPanel: false, unfolded: null, pictures: null, openedFrom: {}, opened: 0, revision: {}, statuses: {} };
+let state: State = { plugins: [], off: null, // The page saved last may be another window's.
+  page: beginning === "link" ? null : (lastStart ?? saved.page), isStarting: lastStart !== null, modal: null, tabs: [], front: null, byThread: saved.byThread, threadKey: null, hasPanel: false, unfolded: null, pictures: null, openedFrom: {}, opened: 0, revision: {}, statuses: {} };
 
 const listeners = new Set<() => void>();
 export const subscribe = (listener: () => void) => { listeners.add(listener); return () => void listeners.delete(listener); };
