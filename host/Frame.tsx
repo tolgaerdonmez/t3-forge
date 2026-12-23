@@ -24,7 +24,7 @@ let router: AppRouter | null = null;
 export const setRouter = (next: AppRouter) => { router = next; };
 
 /** One entry per call in api/types.d.ts. `use`: what the mod must have named in "uses". */
-const CALLS: Record<string, { readonly use?: string; readonly run: (mod: ModInfo, input: never, place: { /** Did the reader press something in the mod a moment ago? */ readonly isPressed: boolean; readonly close?: (() => void) | undefined; readonly focus: () => void; readonly from?: ThreadRef | null | undefined; readonly writer: Writer | null; readonly openLink: (url: unknown, isPressed: boolean) => Promise<void> }) => unknown }> = {
+const CALLS: Record<string, { readonly use?: string; readonly run: (mod: ModInfo, input: never, place: { /** Did the reader press something in the mod a moment ago? */ readonly isPressed: boolean; /** The same, but it may have been a key that the page took: for what does no harm then. */ readonly isActive: boolean; readonly close?: (() => void) | undefined; readonly focus: () => void; readonly from?: ThreadRef | null | undefined; readonly writer: Writer | null; readonly openLink: (url: unknown, isPressed: boolean) => Promise<void> }) => unknown }> = {
   "threads.list": { use: "threads", run: () => listedThreads() },
   "threads.open": {
     use: "open-thread",
@@ -39,8 +39,8 @@ const CALLS: Record<string, { readonly use?: string; readonly run: (mod: ModInfo
   },
   "threads.send": { use: "send-messages", run: (mod, { thread, text }: { thread: ThreadRef; text: unknown }, { isPressed }) => sendTo(mod.id, thread, text, isPressed) },
   writingBox: { use: "writing-box", run: (_mod, question: unknown, { writer }) => { if (!writer) throw new Error("Only a line above the writing box can have it"); writer.take(question === null ? null : cleanQuestion(question)); } },
-  "writingBox.focus": { use: "writing-box", run: (_mod, _input, { writer, isPressed }) => { if (isPressed) writer?.focus(); } },
-  "writingBox.send": { use: "writing-box", run: (_mod, _input, { writer, isPressed }) => { if (isPressed) writer?.send(); } },
+  "writingBox.focus": { use: "writing-box", run: (_mod, _input, { writer, isActive }) => { if (isActive) writer?.focus(); } },
+  "writingBox.send": { use: "writing-box", run: (_mod, _input, { writer, isActive }) => { if (isActive) writer?.send(); } },
   openLink: { use: "open-link", run: (_mod, url: unknown, { openLink, isPressed }) => openLink(url, isPressed) },
   // From a line above a writing box it opens for that thread.
   open: { run: (mod, place: OpenPlace, { from }) => openMod(mod.id, OPEN_PLACES.includes(place) ? place : "panel", from) },
@@ -175,7 +175,7 @@ export function Frame({ mod, file, input = null, fit, blend = false, from, opene
         // Nothing comes between the reader and that button: a window over it that goes away under a press would press it.
         if (OPENING.includes(message.method) && document.querySelector("[data-mod-question]")) throw new Error("Nothing opens while T3 Code asks whether to install a mod");
         if (IN_MAIN.includes(message.method)) showMain(view);
-        answer({ t3: "result", id: message.id, value: await call.run(latest.current.mod, message.input as never, { isPressed: isPressed && frame.current !== null && !isTaking(view, frame.current), close: latest.current.onEscape ?? (fit ? () => {} : undefined), focus: () => { handKeys(); answer({ t3: "focus", back: true }); }, from: latest.current.from, writer: writer.current, openLink: latest.current.openLink }) });
+        answer({ t3: "result", id: message.id, value: await call.run(latest.current.mod, message.input as never, { isPressed: isPressed && frame.current !== null && !isTaking(view, frame.current), isActive: isPressed, close: latest.current.onEscape ?? (fit ? () => {} : undefined), focus: () => { handKeys(); answer({ t3: "focus", back: true }); }, from: latest.current.from, writer: writer.current, openLink: latest.current.openLink }) });
       } catch (error) {
         answer({ t3: "result", id: message.id, error: error instanceof Error ? error.message : String(error) });
       }

@@ -90,6 +90,8 @@ test("the reader's sentence stays the agent's, whenever it comes", async ({ t3, 
   // Nothing moved under them.
   expect(await places()).toEqual(before);
   // Only a press in it gives it the box, and what is begun there comes back. (Enter: threads.spec.ts, on a server of its own.)
+  // A hand comes from the keys first: right after a letter a page could have taken the next one.
+  await page.waitForTimeout(600);
   await here.locator("#pick").click();
   await expect(here.locator("#has")).toHaveText("true");
   await expect(box).toHaveText("");
