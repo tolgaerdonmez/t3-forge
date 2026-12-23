@@ -7,11 +7,12 @@ import { type Extras, NOTHING, t3Modules } from "../seams/t3-modules.ts";
 import { Failed, ROOT, run } from "./run.ts";
 
 /** Our folder inside the checkout while something works on it. T3 Code's own files stay as they are. Each work has its own, so they can run side by side. */
-async function withHost<T>(checkout: string, name: string, work: (host: string) => Promise<T>, extras = NOTHING): Promise<T> {
+async function withHost<T>(checkout: string, name: string, work: (host: string) => Promise<T>, extras?: Extras): Promise<T> {
   const folder = path.join(checkout, "apps/web/src", name);
   fs.rmSync(folder, { recursive: true, force: true });
   for (const part of ["host", "shared"]) fs.cpSync(path.join(ROOT, part), path.join(folder, part), { recursive: true });
-  fs.writeFileSync(path.join(folder, "host/t3-modules.ts"), t3Modules(fs.realpathSync(checkout), extras));
+  // Only a page needs T3 Code's modules. With all of them a type check takes many times as long.
+  if (extras) fs.writeFileSync(path.join(folder, "host/t3-modules.ts"), t3Modules(checkout, extras));
   try { return await work(folder); } finally { fs.rmSync(folder, { recursive: true, force: true }); }
 }
 

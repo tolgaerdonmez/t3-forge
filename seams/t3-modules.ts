@@ -44,7 +44,7 @@ export function t3Modules(checkout: string, asked: Extras): string {
   const start = atStart(checkout), { extras, gone } = sortExtras(checkout, asked, start), known = (from: string, get: string) => `  ${JSON.stringify(from)}: () => ${get},`;
   return `// @ts-nocheck
 ${start.map((from, n) => `import * as m${n} from ${JSON.stringify(from)};`).join("\n")}
-export const T3 = {
+export const T3: Readonly<Record<string, () => Record<string, unknown> | Promise<Record<string, unknown>>>> = {
 ${[...start.map((from, n) => known(from, `m${n}`)), ...extras.modules.map((from) => known(from, `import(${JSON.stringify(from)})`))].join("\n")}
 };
 export const WRAPS = ${JSON.stringify(extras.wraps)};
