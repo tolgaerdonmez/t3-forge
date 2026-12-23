@@ -47,7 +47,8 @@ export default async function upgrade(args: string[]) {
   await isClean();
   await alone(home.make(), "upgrade", async () => {
     const start: Cut = { from: await head(), version: old, page: pageInfo(home), to: found };
-    fs.writeFileSync(home.upgrading, JSON.stringify(start), { mode: 0o600 });
+    // On the disk before anything changes: the power may go, too.
+    fs.writeFileSync(home.upgrading, JSON.stringify(start), { mode: 0o600, flush: true });
     await git("merge", "--quiet", "--ff-only", `v${version}`).catch(() => { fs.rmSync(home.upgrading); throw new Failed(`This copy has changes of its own, so ${version} can't simply follow`, `Clone the project anew next to ${ROOT}, or merge v${version} by hand`); });
     await bring(home, start);
   });

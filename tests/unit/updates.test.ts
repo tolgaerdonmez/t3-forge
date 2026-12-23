@@ -131,6 +131,17 @@ describe("this project", { concurrency: true }, () => {
     const { changed, version: brought } = await json(root, home, ["upgrade"]);
     assert.deepEqual([changed, brought, shown(home), (await json(root, home, ["status"])).project.isCut], [true, "0.2.0", "0.2.0 for v0.1.17", false]);
   });
+  test("cut off while the hub changes, its page is there and the hub follows", async () => {
+    const renew = (cut = "") => `import fs from "node:fs"; import { Home } from "../../hub/home.ts"; import { ownVersion } from "../news.ts"; export default async () => { const home = new Home(); ${cut} fs.appendFileSync(home.root + "/renewed", ownVersion()); };`;
+    const { root, release, version } = project({ "cli/commands/update.ts": PAGE.replace("BROKEN", "") }), home = homeOf();
+    await json(root, home, ["update", "--t3", "v0.1.17"]);
+    release("0.2.0", "v0.1.18", { "cli/commands/service.ts": renew(CUT) });
+    fs.writeFileSync(`${home.root}/cut`, "");
+    await json(root, home, ["upgrade", "0.2.0"]);
+    assert.deepEqual([version(), shown(home), fs.existsSync(`${home.root}/renewed`)], ["0.2.0", "0.2.0 for v0.1.17", false]);
+    assert.equal((await json(root, home, ["upgrade"])).version, "0.2.0");
+    assert.equal(fs.readFileSync(`${home.root}/renewed`, "utf8"), "0.2.0");
+  });
   test("cut off on the way back it goes back to the end, and doesn't try that version again", async () => {
     const { root, release, version } = project({ "cli/commands/update.ts": PAGE.replace("BROKEN", CUT) }), home = homeOf({ upgrades: true });
     await json(root, home, ["update", "--t3", "v0.1.17"]);
