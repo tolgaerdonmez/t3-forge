@@ -24,6 +24,7 @@ const USES = {
   threads: "reads your threads' names, states and folders",
   "open-thread": "opens threads",
   "send-messages": "sends messages to your agents, as if you had written them",
+  "show-itself": "unfolds its line above the writing box for a moment when it has something new; it gets no keys by that",
   "writing-box": "takes the writing box while its line above it is open: what you send then goes to it instead of your agent",
   "open-link": "opens web addresses you press on, which can carry data away",
 } as const;

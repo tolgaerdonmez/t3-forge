@@ -5,7 +5,8 @@ import type { ComposerBannerStack, ComposerBannerStackItem } from "~/components/
 import { Button } from "~/components/ui/button";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { focusPage, Frame } from "./Frame.tsx";
-import { getState, showMain, type Unfolded, update, useHub } from "./hub.ts";
+import { getState, isQuiet, showMain, type Unfolded, update, useHub } from "./hub.ts";
+import type { PluginInfo, Status, ThreadRef } from "../shared/protocol.ts";
 import { Icon } from "./Icon.tsx";
 import { useLanguage } from "./language.ts";
 import { openPlugin } from "./tabs.ts";
@@ -40,7 +41,7 @@ const isMine = (id: string, threadId: string) => { const { unfolded } = getState
 /** Unfolds a line. What is unfolded already stays the same page; only the button at the right tells it something new. */
 function unfold(id: string, threadId: string, by: By) {
   const open = isMine(id, threadId);
-  update({ unfolded: { id, threadId, by, isStarted: by === "action" || (open?.isStarted ?? false), count: (open?.count ?? 0) + (open && by !== "action" ? 0 : 1) } });
+  update({ unfolded: { id, threadId, by, show: by === "press" && open?.show ? { ...open.show, seconds: null } : undefined, isStarted: by === "action" || (open?.isStarted ?? false), count: (open?.count ?? 0) + (open && by !== "action" ? 0 : 1) } });
 }
 
 /** `threadId`: null where there is nothing to unfold; then a press is `onPress`. */
@@ -85,14 +86,63 @@ function Line({ id, threadId, children, onPress }: { id: string; threadId: strin
       line.removeEventListener("pointerleave", leave);
       line.removeEventListener("pointerdown", press);
       view.removeEventListener("keydown", typed, true);
-      if (isMine(id, threadId)?.by === "hover") update({ unfolded: null });
+      const open = isMine(id, threadId);
+      if (open && isQuiet(open)) update({ unfolded: null });
     };
   }, [id, threadId, view]);
   return <button ref={button} type="button" data-plugin-line={id} aria-expanded={threadId === null ? undefined : isOpen} onClick={onPress} className="max-w-full truncate text-start">{children}</button>;
 }
 
+/** The reader turned to one that showed itself: it stays until they close it. */
+function hold(id: string, threadId: string) {
+  const open = isMine(id, threadId);
+  if (open?.show && open.show.seconds !== null) update({ unfolded: { ...open, show: { ...open.show, seconds: null } } });
+}
+const STEP_MS = 200;
+/** How long it still stays. The time stands still while T3 Code isn't in front: the reader wouldn't see it go. */
+function TimeLeft({ id, threadId, seconds }: { id: string; threadId: string; seconds: number }) {
+  const bar = useRef<HTMLSpanElement>(null), view = useOwnerWindow();
+  useEffect(() => {
+    const { document } = view, line = bar.current?.closest<HTMLElement>("[data-slot=composer-banner]");
+    let left = seconds * 1000, at = performance.now();
+    const timer = setInterval(() => {
+      const now = performance.now(), passed = now - at;
+      at = now;
+      if (line?.querySelector("[data-plugin-unfolded]")?.contains(document.activeElement)) return hold(id, threadId);
+      if (document.visibilityState !== "visible" || !document.hasFocus()) return;
+      // A computer that slept hasn't shown anything meanwhile.
+      left -= Math.min(passed, STEP_MS * 3);
+      if (bar.current) bar.current.style.scale = `${Math.max(0, left / (seconds * 1000))} 1`;
+      if (left <= 0 && isMine(id, threadId)?.by === "show") update({ unfolded: null });
+    }, STEP_MS);
+    // Under a pointer at rest it may just have appeared.
+    const move = (event: PointerEvent) => { if (event.movementX !== 0 || event.movementY !== 0) hold(id, threadId); };
+    const come = () => hold(id, threadId);
+    line?.addEventListener("pointermove", move);
+    line?.addEventListener("focusin", come);
+    return () => { clearInterval(timer); line?.removeEventListener("pointermove", move); line?.removeEventListener("focusin", come); };
+  }, [id, threadId, seconds, view]);
+  return <span ref={bar} data-plugin-time-left="" aria-hidden className="pointer-events-none absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-muted-foreground/40 motion-safe:transition-[scale] motion-safe:duration-200 motion-safe:ease-linear" style={{ transformOrigin: "left" }} />;
+}
+/** Unfolds what is new, if it came while its thread was on screen. What was there when the thread opened isn't new, and nothing comes over what is open. */
+function useShows(thread: ThreadRef | null, plugins: readonly PluginInfo[], statuses: Readonly<Record<string, Status>>) {
+  const known = useRef<{ threadId: string | null; ids: Map<string, Set<string>> }>({ threadId: null, ids: new Map() });
+  useEffect(() => {
+    const threadId = thread?.threadId ?? null;
+    if (known.current.threadId !== threadId) known.current = { threadId, ids: new Map() };
+    if (threadId === null) return;
+    for (const { id, status = statuses[id], places, uses } of plugins) {
+      if (!status || !places.line || !uses.includes("show-itself")) continue;
+      const { show } = status.threads?.[threadId] ?? status, before = known.current.ids.get(id), isNew = before !== undefined && show !== undefined && !before.has(show.id);
+      known.current.ids.set(id, new Set([...(before ?? []), ...(show ? [show.id] : [])]));
+      const { unfolded, modal, page } = getState();
+      if (isNew && unfolded === null && modal === null && page === null) update({ unfolded: { id, threadId, by: "show", show, isStarted: false, count: 1 } });
+    }
+  });
+}
+
 /** Hangs over the chat, so nothing there moves. It shows itself once the page has its height, then slides up. */
-function Above({ id, children }: { id: string; children: (known: () => void) => ReactNode }) {
+function Above({ id, left, children }: { id: string; left: ReactNode; children: (known: () => void) => ReactNode }) {
   const [isKnown, setIsKnown] = useState(false), box = useRef<HTMLDivElement>(null);
   useEffect(() => { shown++; return () => void shown--; }, []);
   useEffect(() => { const timer = setTimeout(() => setIsKnown(true), SILENT_MS); return () => clearTimeout(timer); }, []);
@@ -101,9 +151,10 @@ function Above({ id, children }: { id: string; children: (known: () => void) => 
   }, [isKnown]);
   // Only unseen until then: a browser gives a page without any height no size either.
   return (
-    <div ref={box} data-plugin-above="" className={SURFACE} style={{ position: "absolute", left: 0, right: 0, bottom: "100%", isolation: "isolate", display: "grid", gridTemplateRows: "1fr", ...(isKnown ? {} : { opacity: 0 }) }}>
+    <div ref={box} data-plugin-above="" className={SURFACE} style={{ position: "absolute", left: 0, right: 0, bottom: "100%", isolation: "isolate", /* Its surface lets a little through, and a notice of T3 Code's may lie behind it. */ background: "var(--chat-composer-attached-surface)", borderRadius: "1rem 1rem 0 0", display: "grid", gridTemplateRows: "1fr", ...(isKnown ? {} : { opacity: 0 }) }}>
       <div style={{ minHeight: 0, minWidth: 0, overflow: "hidden", padding: "0 1px" }}>
         <div data-plugin-unfolded={id} style={{ minWidth: 0, paddingTop: 6 }}>{children(() => setIsKnown(true))}</div>
+        {isKnown ? left : null}
       </div>
     </div>
   );
@@ -118,6 +169,7 @@ function Count({ id }: { id: string }) {
 /** T3 Code draws them like its own notices. */
 export function Lines({ T3, props }: { T3: ComponentType<Props>; props: Props }) {
   const { plugins, statuses, unfolded } = useHub(), words = wordsIn(useLanguage()), thread = useWritingThread(), view = useOwnerWindow();
+  useShows(thread, plugins, statuses);
   const ours = plugins.flatMap((plugin): ComposerBannerStackItem[] => {
     const status = plugin.status ?? statuses[plugin.id], { id } = plugin;
     // A thread with a line of its own shows that one, also when it is empty.
@@ -151,8 +203,8 @@ export function Lines({ T3, props }: { T3: ComponentType<Props>; props: Props })
         {threadId === null ? null : <span aria-hidden className="flex size-6 items-center justify-center text-muted-foreground" style={{ pointerEvents: "none" }}>{open ? <ChevronDown className="size-3.5" /> : <ChevronUp className="size-3.5" />}</span>}
         {action === undefined || open?.isStarted ? null : <Button size="xs" variant="ghost" data-plugin-action={id} onClick={() => press("action")}>{action}</Button>}
       </>,
-      ...(open && file ? { children: <><Asking plugin={id} thread={thread!} /><Above id={id}>{(known) => (
-        <Frame plugin={plugin} file={file} fit={{ first: 120, least: 40, most: Math.round(Math.min(460, view.innerHeight * 0.5)) }} blend writes={thread!} from={own ? thread : null} times={open.count} isAction={open.isStarted} isQuiet={open.by === "hover"} onHeight={known} onPress={() => { if (isMine(id, open.threadId)?.by === "hover") unfold(id, open.threadId, "press"); }} onEscape={fold} />
+      ...(open && file ? { children: <><Asking plugin={id} thread={thread!} /><Above id={id} left={open.show && open.show.seconds !== null ? <TimeLeft key={open.show.id} id={id} threadId={open.threadId} seconds={open.show.seconds} /> : null}>{(known) => (
+        <Frame plugin={plugin} file={file} fit={{ first: 120, least: 40, most: Math.round(Math.min(460, view.innerHeight * 0.5)) }} blend writes={thread!} from={own ? thread : null} times={open.count} isAction={open.isStarted} {...(open.show ? { opened: { thread: own ? thread : null, action: false, show: open.show.id, count: open.count } } : {})} isQuiet={isQuiet(open)} onHeight={known} onPress={() => { const mine = isMine(id, open.threadId); if (mine && isQuiet(mine)) unfold(id, open.threadId, "press"); }} onMove={() => hold(id, open.threadId)} onEscape={fold} />
       )}</Above></> } : {}),
     }];
   });

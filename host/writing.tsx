@@ -9,7 +9,7 @@ import { toastManager } from "~/components/ui/toast";
 import type { ChatComposer } from "~/components/chat/ChatComposer";
 import type { usePendingUserInputDraft } from "~/components/chat/usePendingThreadRequests";
 import type { Question, ThreadRef, ToPlugin } from "../shared/protocol.ts";
-import { useHub } from "./hub.ts";
+import { isQuiet, useHub } from "./hub.ts";
 import { useLanguage } from "./language.ts";
 import { wordsIn } from "./words.ts";
 
@@ -88,10 +88,10 @@ export function Composer({ T3, props }: { T3: ComponentType<Props>; props: Props
   const isHere = from !== null && unfolded?.id === from.plugin && unfolded.threadId === from.thread.threadId && props.activeThreadId === from.thread.threadId && props.environmentId === from.thread.environmentId;
   // T3 Code's own question and approval go first, and so does a message that is being changed.
   const isFree = props.pendingUserInputs.length === 0 && props.pendingApprovals.length === 0 && props.activePendingApproval === null && props.editingQueuedAttachments === null;
-  // The pointer alone opens a line, but never takes the box.
-  const asks = isHere && isFree && unfolded!.by !== "hover" ? from : null;
+  // The pointer alone opens a line, and one may show itself, but neither takes the box.
+  const asks = isHere && isFree && !isQuiet(unfolded!) ? from : null;
   useLayoutEffect(() => {
-    if (!isHere || from!.isAway || unfolded!.by === "hover" || from!.told === isFree) return;
+    if (!isHere || from!.isAway || isQuiet(unfolded!) || from!.told === isFree) return;
     from!.post({ t3: "writing", has: isFree });
     set({ holder: { ...from!, told: isFree } });
   });
