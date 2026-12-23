@@ -75,8 +75,9 @@ window.addEventListener("pointerdown", (event) => press(event.button === 0 && !(
 window.addEventListener("pointermove", (event) => { if (event.buttons === 0) press(false); }, true);
 for (const type of ["pointerup", "pointercancel", "blur"]) window.addEventListener(type, () => press(false), type !== "blur");
 
-/** What was typed into a plugin's page outlives an edit of that page. */
+/** What was typed into a plugin's page outlives an edit of that page, and the time while the plugin is off. */
 const drafts = new Map<string, unknown>();
+export const hasDraft = (id: string) => [...drafts].some(([key, draft]) => (JSON.parse(key) as unknown[])[0] === id && Object.values((draft as { text?: Record<string, unknown> } | null)?.text ?? {}).some((text) => typeof text === "string" && text.trim() !== ""));
 /** Not every place has the chat's color, and which one it has differs between desktop, phone and themes. So it is asked, not known. */
 function colorBehind(element: Element | null): string | null {
   for (let at = element?.parentElement; at; at = at.parentElement) {

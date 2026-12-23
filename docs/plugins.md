@@ -26,7 +26,7 @@ node cli/main.ts list              # what the running hub says about every plugi
 }
 ```
 
-All but `server`, `uses` and `languages` is needed, with at least one place. `icon` is [a name](../shared/icons.json). The folder's name is the plugin's id: small letters, digits, dashes.
+All but `server`, `uses`, `conflicts` and `languages` is needed, with at least one place. `icon` is [a name](../shared/icons.json). The folder's name is the plugin's id: small letters, digits, dashes.
 
 | Place | Where | Size |
 |---|---|---|
@@ -195,13 +195,14 @@ export default {
 - Markup is cleaned: no scripts, links or addresses. **Escape titles**, they can hold `<`. Its styles come from a `.css` file with the name of the list file, and reach only your markup.
 - `data-t3` marks where T3 Code draws its own things in your row. What you write inside stands there when it has nothing to draw:
   - `<b data-t3="title">…</b>`: the field for renaming, in your title's place, letters and height. Let the element take the free width. Without it the field lies over the row.
+  - `data-t3="project"`: the logo of the thread's project as in T3 Code's own rows, 16 pixels, with what T3 Code shows for a project without one. It has no name for screen readers; give the element around it one.
   - `data-t3="harness"`, `data-t3="device"`: the icons, with the name as tooltip.
   - `data-t3="time"`: how long ago something happened, in the reader's language, or T3 Code's Done mark for a thread that finished and wasn't looked at. Both go on by themselves.
   - `data-t3="actions"`: under the mouse, T3 Code's buttons to snooze and settle, and always its pin and the pen of a draft. Put it right after the time: that goes while the buttons are there, and the title gives way.
 - `data-toggle="closed:x"` on an element flips `view["closed:x"]` on a click. Both this and the choices in `controls` are kept.
 - `controls` are menus in T3 Code's filter button, beside the search; the choice is `view[id]`, the first option is where it starts. While another is chosen the button has T3 Code's mark, so nobody wonders where threads went. Say `marks: false` for a menu that hides none, like an order.
 - `t3.on`, `t3.call` and `t3.language` work here, too. For a `settings` page, save in `server.js` and `send` the result: the list follows at once. After new data, call `t3.refresh()`.
-- One plugin arranges the list: [the one that is there first](#two-plugins-for-one-place). When it fails, a line above the list says so.
+- Only one plugin with a `list` [can be on](#on-off-and-two-that-dont-fit-together). When it fails, a line above the list says so.
 
 ### Menu and order of the rows
 
@@ -235,15 +236,21 @@ export default {
 - The whole chat of such a thread makes room for it, 43 pixels, so text never jumps. A drawing for some moments only would move everything each time: return something quiet instead of null.
 - It is 43 pixels wide and 34 high at most, as high as an answer of one line; the rest is cut. Leave a few pixels at the edges for what moves, and move it in `steps()`: a flowing animation draws with every frame of the screen, in the list as well.
 - Markup is cleaned as in the list, and its styles come from `beside.css` in the same way. `t3.on`, `t3.call`, `t3.language` and `t3.refresh()` work here, too. Nothing in it can be clicked, and screen readers skip it: it may only repeat what stands elsewhere.
-- One plugin draws beside answers: [the one that is there first](#two-plugins-for-one-place).
+- Several plugins may have it, and one of them [draws](#on-off-and-two-that-dont-fit-together).
 
-## Two plugins for one place
+## On, off, and two that don't fit together
 
-Only one plugin can have `list`, and only one `beside`. Whoever has the place keeps it, also when others come. Another one shows nothing there until the user chooses it in T3 Code's filter button, under **List drawn by** or **Beside answers**. The lines are there as soon as there is something to choose. “T3 Code” gives the plain list, and nothing has to be removed for it.
+The user switches plugins on and off in T3 Code's **Settings → Plugins**. One that is off isn't there: nothing of it runs or shows. Its files and its data stay, and so does text somebody typed into a field with an `id` or a `name`, until the window reloads.
 
-- `status` and `list` name a plugin that stands back, and why; `check` can't know it. Your new `list` doesn't show up? Look there first, then ask the user which one they want: `node cli/main.ts draws list <name>` does the same as the menu.
-- When the chosen one breaks or goes, T3 Code draws the list itself. No other plugin takes over by surprise, and the chosen one has its place again when it is back.
-- What the user chose in `controls` and folded is kept for each plugin apart.
+Cards, tabs, lines and what stands above the threads may come from any number of plugins at once. Two can't be on together when
+
+- both have a `list`,
+- both have the same name, like an installed one and your copy of it,
+- one of them says so: `"conflicts": ["other-name"]` in `plugin.json`. Only for what nobody else can see, like two that write the same file.
+
+The one that comes second is switched off and asks: “Use this one instead?” So is one that you edit until it wants what another has; take that out again, and it comes on by itself. Your new plugin shows nothing? `status` says whether it is off, and why. Ask the user which one they want before you run `node cli/main.ts on <name> --instead`.
+
+`beside` is shared: both stay on, and the first one draws there until the user says otherwise there. Take `beside` only if your plugin needs it, and let the reader switch it off in your own settings: return null, and the chat has no room for it either.
 
 ## When something is wrong
 
@@ -251,7 +258,7 @@ A plugin with a mistake shows a warning in the sidebar. Its panel, window or pag
 
 The warning goes with the next edit. A mistake your page makes while `t3.on` hands it a value goes with the next value of that topic, so damaged data can be repaired without an edit. A server part that gave up starts again when a file in its `dataDir` changes.
 
-Every type is in [api/types.d.ts](../api/types.d.ts). Samples to copy from: [inbox](../plugins/inbox) (card, panel, number, line), [plan](../plugins/plan) (a page an agent edits while you comment), [families](../plugins/families) (thread list), [branches](../plugins/branches) (follows threads, runs a program, writes to agents after a press).
+Every type is in [api/types.d.ts](../api/types.d.ts). Samples to copy from: [inbox](../plugins/inbox) (card, panel, number, line), [plan](../plugins/plan) (a page an agent edits while you comment), [families](../plugins/families) (thread list).
 
 ## Give it to others
 

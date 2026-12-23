@@ -1,11 +1,10 @@
-/** A list plugin's menus in T3 Code's own filter button, between its projects and its computers; and who draws, where only one plugin can. */
+/** A list plugin's menus in T3 Code's own filter button, between its projects and its computers. */
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon, SlidersHorizontalIcon } from "lucide-react";
 import { type ComponentProps, type ComponentType, createContext, type KeyboardEvent, use, useId, useState } from "react";
 import type { SidebarProjectScopeMenu } from "~/components/sidebar/SidebarProjectScopeMenu";
 import type { VirtualizedComboboxList } from "~/components/VirtualizedComboboxList";
-import { type Script, SCRIPTS } from "../../shared/manifest.ts";
-import type { ListControl, PluginInfo } from "../../shared/protocol.ts";
-import { drawerOf, tellHub, useHub, useListPlugin } from "../hub.ts";
+import type { ListControl } from "../../shared/protocol.ts";
+import { useListPlugin } from "../hub.ts";
 import { useLanguage } from "../language.ts";
 import { wordsIn } from "../words.ts";
 import { openSettings, setView, useList, useView } from "./state.ts";
@@ -15,9 +14,9 @@ const InFilter = createContext<(() => void) | null>(null);
 const startOf = (control: ListControl) => Object.keys(control.options)[0] ?? "";
 
 export function FilterButton({ T3, props }: { T3: ComponentType<ComponentProps<typeof SidebarProjectScopeMenu>>; props: ComponentProps<typeof SidebarProjectScopeMenu> }) {
-  const { controls } = useList(), view = useView(), plugin = useListPlugin(), hasChoice = useChoices().length > 0, [round, setRound] = useState(0);
+  const { controls } = useList(), view = useView(), plugin = useListPlugin(), [round, setRound] = useState(0);
   // Also while the plugin has nothing to say, or an open menu would close with every edit of it.
-  if (!plugin && !hasChoice) return <T3 {...props} />;
+  if (!plugin) return <T3 {...props} />;
   const active = controls.filter((control) => control.marks !== false && view[control.id] !== undefined && view[control.id] !== startOf(control) && control.options[String(view[control.id])] !== undefined);
   return (
     <span data-plugin-filter="" className="relative inline-flex shrink-0">
@@ -37,7 +36,7 @@ export function FilterButton({ T3, props }: { T3: ComponentType<ComponentProps<t
 type List = ComponentProps<typeof VirtualizedComboboxList>;
 export function FilterList({ T3, props }: { T3: ComponentType<List>; props: List }) {
   const close = use(InFilter);
-  return <><T3 {...props} />{close ? <><Group close={close} /><Drawers /></> : null}</>;
+  return <><T3 {...props} />{close ? <Group close={close} /> : null}</>;
 }
 
 const ROW = "flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1 text-left text-base outline-none hover:bg-accent sm:min-h-7 sm:text-sm";
@@ -59,57 +58,27 @@ function Group({ close }: { close: () => void }) {
     </div>
   );
 }
-function Control({ control, isOpen, onToggle }: { control: ListControl; isOpen: boolean; onToggle: () => void }) {
-  const given = String(useView()[control.id] ?? ""), chosen = control.options[given] === undefined ? startOf(control) : given;
-  return <Line label={control.label} options={Object.entries(control.options)} chosen={chosen} isOpen={isOpen} onToggle={onToggle} onChoose={(value) => setView(control.id, value)} />;
-}
 /** One line that says what is chosen, and unfolds like T3 Code's choice of computers. */
-function Line({ label, options, chosen, isOpen, onToggle, onChoose }: { label: string; options: readonly (readonly [value: string, label: string])[]; chosen: string; isOpen: boolean; onToggle: () => void; onChoose: (value: string) => void }) {
-  const panel = useId(), now = options.find(([value]) => value === chosen)?.[1] ?? "", Chevron = isOpen ? ChevronUpIcon : ChevronDownIcon;
+function Control({ control, isOpen, onToggle }: { control: ListControl; isOpen: boolean; onToggle: () => void }) {
+  const view = useView(), panel = useId(), given = String(view[control.id] ?? ""), chosen = control.options[given] === undefined ? startOf(control) : given, Chevron = isOpen ? ChevronUpIcon : ChevronDownIcon;
   return (
     <>
-      <button type="button" aria-expanded={isOpen} aria-controls={panel} aria-label={`${label}: ${now}`} className={`${ROW} ${RING}`} onClick={onToggle}>
-        <span className="shrink-0">{label}</span>
-        <span className="min-w-0 flex-1 truncate text-right text-muted-foreground">{now}</span>
+      <button type="button" aria-expanded={isOpen} aria-controls={panel} aria-label={`${control.label}: ${control.options[chosen] ?? ""}`} className={`${ROW} ${RING}`} onClick={onToggle}>
+        <span className="shrink-0">{control.label}</span>
+        <span className="min-w-0 flex-1 truncate text-right text-muted-foreground">{control.options[chosen]}</span>
         <Chevron aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
       </button>
       {isOpen ? (
-        <div id={panel} role="radiogroup" aria-label={label}>
-          {options.map(([value, name]) => (
+        <div id={panel} role="radiogroup" aria-label={control.label}>
+          {Object.entries(control.options).map(([value, label]) => (
             <label key={value} className={`${ROW} ps-5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset has-[:focus-visible]:ring-ring`}>
-              <input type="radio" name={panel} className="sr-only" checked={value === chosen} onChange={() => onChoose(value)} />
-              <span className="min-w-0 flex-1 truncate">{name}</span>
+              <input type="radio" name={panel} className="sr-only" checked={value === chosen} onChange={() => setView(control.id, value)} />
+              <span className="min-w-0 flex-1 truncate">{label}</span>
               {value === chosen ? <CheckIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" /> : null}
             </label>
           ))}
         </div>
       ) : null}
     </>
-  );
-}
-
-/** Places with something to choose: two plugins would like to have one, or a single one stands back. */
-function useChoices(): { readonly place: Script; readonly could: readonly PluginInfo[]; readonly by: PluginInfo | undefined }[] {
-  const { plugins } = useHub();
-  return SCRIPTS.map((place) => ({ place, could: plugins.filter((plugin) => plugin.places[place] !== undefined), by: drawerOf(plugins, place) })).filter(({ could, by }) => could.length > 1 || (could.length === 1 && !by));
-}
-function Drawers() {
-  const choices = useChoices(), [open, setOpen] = useState<string | null>(null), [isLost, setIsLost] = useState(false), words = wordsIn(useLanguage());
-  if (choices.length === 0) return null;
-  return (
-    <div data-plugin-drawers="" role="group" aria-label="Plugins" onKeyDown={keep} className="shrink-0 border-t border-border/70 p-1">
-      {choices.map(({ place, could, by }) => {
-        // A plugin can call itself anything, also what another one or T3 Code is called.
-        const names = [words.nobody[place], ...could.map(({ title }) => title)], isTaken = (title: string) => names.filter((name) => name === title).length > 1;
-        return (
-          <Line
-            key={place} label={words.draws[place]} chosen={by?.id ?? ""} isOpen={open === place} onToggle={() => setOpen(open === place ? null : place)}
-            options={[["", words.nobody[place]], ...could.map(({ id, title }) => [id, isTaken(title) ? `${title} (${id})` : title] as const)]}
-            onChoose={(id) => void tellHub("/draws", JSON.stringify({ place, by: id === "" ? null : id })).then((heard) => setIsLost(!heard))}
-          />
-        );
-      })}
-      {isLost ? <p role="alert" className="px-2 py-1 text-destructive-foreground text-xs">{words.lost}</p> : null}
-    </div>
   );
 }
