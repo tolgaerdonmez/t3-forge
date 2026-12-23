@@ -9,6 +9,7 @@ import { Button } from "~/components/ui/button";
 import { SidebarMenuButton, SidebarMenuItem } from "~/components/ui/sidebar";
 import { Switch } from "~/components/ui/switch";
 import { useOwnerWindow } from "~/lib/ownerWindow";
+import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem, WorkspaceBreadcrumbSeparator } from "~/components/WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "~/components/WorkspacePageContainer";
 import { NAME } from "../shared/brand.ts";
 import type { Ask, ForgeNews, ModInfo } from "../shared/protocol.ts";
@@ -90,7 +91,7 @@ function AllMods() {
   const isInstalled = ({ source }: ModInfo) => source !== undefined;
   return (
     <div ref={page} tabIndex={-1} data-mods-page="" className="outline-none flex min-h-0 min-w-0 flex-1 flex-col">
-      <header className="flex h-12 shrink-0 items-center gap-3 border-b ps-5 pe-2"><h1 className="font-medium text-sm">{words.all}</h1><div className="ms-auto"><AppRouteModalClose /></div></header>
+      <header className="flex h-12 shrink-0 items-center gap-3 border-b ps-5 pe-2"><WorkspaceBreadcrumb ariaLabel={`${words.settings}: ${words.all}`}><WorkspaceBreadcrumbItem>{words.settings}</WorkspaceBreadcrumbItem><WorkspaceBreadcrumbSeparator /><WorkspaceBreadcrumbItem current className="truncate">{words.all}</WorkspaceBreadcrumbItem></WorkspaceBreadcrumb><div className="ms-auto"><AppRouteModalClose /></div></header>
       <div className="topbar-scroll-fade min-h-0 flex-1 overflow-y-auto">
       <WorkspacePageContainer width="readable" className="gap-8">
         {isLost ? <p role="alert" className="px-4 text-destructive-foreground text-sm">{words.lost}</p> : null}

@@ -1,6 +1,6 @@
 # Changes
 
-## 0.1.0, not released yet
+## 0.1.0
 
 For T3 Code 0.1.17.
 

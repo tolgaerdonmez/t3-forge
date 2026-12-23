@@ -11,11 +11,10 @@ import { wordsIn } from "./words.ts";
 
 const FILES = 8;
 /** What stands against it, and what goes when it comes. */
-export function Against({ clashes, language }: { clashes: readonly Clash[]; language: string }) {
+export function Against({ clashes, language, isChosen = true }: { clashes: readonly Clash[]; language: string; /** It comes, so they go. */ isChosen?: boolean }) {
   const words = wordsIn(language);
-  return clashes.map(({ key, title, over, places }) => <span key={key} data-mod-against={key} className="mt-3 block">{words.over[over](title)} {words.goes(title, places)} {hasDraft(key.split("/").at(-1)!) ? words.written : null}</span>);
+  return clashes.map(({ key, title, over, places }) => <span key={key} data-mod-against={key} className="mt-3 block">{words.over[over](title)} {isChosen ? words.goes(title, places) : null} {isChosen && hasDraft(key.split("/").at(-1)!) ? words.written : null}</span>);
 }
-
 
 /** What the reader agrees to, or not. Also for a newer version of a mod they have. */
 export function Question({ ask, clashes, open, onClose, after }: { ask: Ask; clashes: readonly Clash[]; open: boolean; onClose: () => void; /** Gets the keys once it is answered: the button that opened it goes away then. */ after?: RefObject<HTMLElement | null> }) {
@@ -36,7 +35,7 @@ export function Question({ ask, clashes, open, onClose, after }: { ask: Ask; cla
             <p style={{ marginTop: 12 }}>{ask.warning} Your agent can read its files for you and tell you what it does.</p>
             {clashes.length > 0 ? (
               <>
-                <Against clashes={clashes.map((clash) => ({ ...clash, places: instead ? clash.places : [] }))} language="en" />
+                <p><Against clashes={clashes} language="en" isChosen={instead} />{instead ? null : <> Without your tick “{ask.title}” stays switched off, until you choose it in Settings → Mods.</>}</p>
                 <Label className="mt-3 text-foreground"><Checkbox checked={instead} onCheckedChange={(on) => setInstead(on === true)} />Use it instead of {clashes.map(({ title }) => `“${title}”`).join(" and ")}</Label>
               </>
             ) : null}

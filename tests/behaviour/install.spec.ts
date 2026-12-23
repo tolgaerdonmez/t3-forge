@@ -1,7 +1,7 @@
 /** Somebody else's mod comes in: an agent brings it, the user presses. */
 import fs from "node:fs";
 import path from "node:path";
-import { ask, readAsks } from "../../hub/asks.ts";
+import { agree, ask, readAsks } from "../../hub/asks.ts";
 import { Home } from "../../hub/home.ts";
 import { expect, SAMPLES, test } from "../support/desk.ts";
 
@@ -67,4 +67,19 @@ test("files that change after the question are not installed", async ({ t3, desk
   await question.getByRole("button", { name: "Install", exact: true }).click();
   await expect(question.getByRole("alert")).toContainText("Its files may have changed");
   expect(fs.readdirSync(home.installed)).toEqual([]);
+});
+
+test("what the pointer reads at a warning isn't in the way of the button that repairs it", async ({ t3, desk, page }) => {
+  const home = new Home(desk.home), from = path.join(SAMPLES, "plan"), bring = () => ask(home, "plan", from, "this project, mods/plan", true), words = page.getByText("Its files changed after it was installed").last();
+  agree(home, "plan", bring().checksum);
+  await expect(t3.entry("plan")).toBeVisible();
+  fs.appendFileSync(path.join(home.installed, "plan/plan.html"), " ");
+  await expect(t3.entry("plan")).toHaveAccessibleName(/Its files changed/);
+  bring();
+  await expect(page.locator("[data-mod-ask=plan]")).toBeVisible();
+  await t3.entry("plan").hover();
+  await expect(words).toBeVisible();
+  // Presses only where nothing else lies on top.
+  await page.locator("[data-mod-ask=plan]").click({ timeout: 3000 });
+  await expect(page.locator("[data-mod-question=plan]")).toBeVisible();
 });

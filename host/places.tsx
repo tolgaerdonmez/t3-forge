@@ -67,6 +67,8 @@ export function Page({ children }: { children: ReactNode }) {
 /** Like T3 Code's own buttons beside it, see SidebarUtilityItem in its SidebarChrome.tsx. */
 function Entry({ mod, isOff = false }: { mod: ModInfo; isOff?: boolean }) {
   const { page, front, hasPanel } = useHub(), status = useStatus(mod), isOpen = page === mod.id || (page === null && hasPanel && front === mod.id), words = wordsIn(useLanguage());
+  /** Ours, in words: an icon alone says nothing about all of them. */
+  const isNote = mod.id.startsWith("@");
   const { panel, page: own, modal } = mod.places, opens = (panel ?? own ?? modal) !== undefined, count = isOff ? 0 : (status?.count ?? 0), name = count > 0 ? `${mod.title} (${count})` : mod.title;
   const menu = async (event: MouseEvent) => {
     event.preventDefault();
@@ -83,15 +85,18 @@ function Entry({ mod, isOff = false }: { mod: ModInfo; isOff?: boolean }) {
       <SharedTooltipTrigger
         render={
           <SidebarMenuButton
-            type="button" size="icon" data-mod-entry={mod.id} aria-label={mod.error ? `${name}: ${mod.error}` : name} aria-pressed={isOpen} isActive={isOpen} disabled={isOff}
+            type="button" size={isNote ? "default" : "icon"} data-mod-entry={mod.id} aria-label={mod.error ? `${name}: ${mod.error}` : name} aria-pressed={isOpen} isActive={isOpen} disabled={isOff}
             onClick={(event) => { if (opens) toggleMod(mod.id, event.metaKey || event.ctrlKey ? "page" : "panel"); else update({ modal: mod.id }); }}
             onContextMenu={(event) => void menu(event)} onKeyDown={openContextMenuFromKeyboard}
           >
             <ModIcon mod={mod} />
+            {isNote ? <span className="whitespace-nowrap">{mod.title}</span> : null}
             {count > 0 ? <span aria-hidden data-mod-count="" className="pointer-events-none absolute top-0.5 right-0.5 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-primary px-0.5 font-medium text-3xs text-primary-foreground leading-none tabular-nums ring-2 ring-sidebar">{count > 99 ? "99+" : count}</span> : null}
           </SidebarMenuButton>
         }
         label={mod.error ? <>{name}<br />{mod.error}</> : name}
+        // Long words, and the button that repairs it stands right above.
+        {...(mod.error ? { className: "pointer-events-none" } : {})}
       />
     </SidebarMenuItem>
   );
