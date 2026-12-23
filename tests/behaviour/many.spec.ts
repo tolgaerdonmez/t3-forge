@@ -82,3 +82,42 @@ test.describe("a hub that takes nothing", () => {
     await expect.poll(() => desk.readData("inbox", "name.json").answer).toBe("Second");
   });
 });
+
+test.describe("five that have the same places", () => {
+  test.use({ surface: "browser", plugins: [], thread: "card" });
+  const FIVE = IDS.slice(0, 5);
+  test("stand side by side: above the threads, as tabs, lines and cards", async ({ t3, desk, page }, info) => {
+    test.slow();
+    for (const id of FIVE) {
+      desk.write(id, "server.js", `export default ({ status }) => { status({ line: "Line of ${id}" }); };`);
+      desk.write(id, "page.html", `<!doctype html><link rel="stylesheet" href="@base.css"><script src="@page.js"></script><p style="margin: 0">This is ${id}</p>`);
+      desk.write(id, "plugin.json", JSON.stringify({ api: 1, title: `Plugin ${id}`, icon: "star", version: "1", server: "server.js", places: { top: "page.html", panel: "page.html", line: "page.html", card: "page.html" } }));
+    }
+    // The sample's message has one card. On its way to the page it gets five; the server all checks share keeps the one.
+    const one = String.raw`{\"plugin\":\"inbox\",\"input\":{\"id\":\"name\"}}\n` + "```", five = FIVE.map((id) => String.raw`{\"plugin\":\"${id}\"}\n` + "```").join(String.raw`\n\n` + "```plugin" + String.raw`\n`);
+    await page.routeWebSocket(/\/ws/, (socket) => { const server = socket.connectToServer(); server.onMessage((said) => socket.send(typeof said === "string" ? said.replaceAll(one, five) : said)); });
+    await page.reload();
+    const says = (place: "top" | "card" | "panel" | "unfolded", id: string) => expect(t3.frame(place, id).locator("p")).toHaveText(`This is ${id}`);
+    for (const id of FIVE) { await says("top", id); await says("card", id); }
+    /** One under the other, none over another. */
+    const apart = async (what: string) => { const boxes = (await Promise.all(FIVE.map((id) => page.locator(`[data-plugin-${what}="${id}"]`).boundingBox()))).map((box) => box!).sort((a, b) => a.y - b.y); for (const [at, box] of boxes.entries()) { expect(box.height).toBeGreaterThan(8); if (at > 0) expect(box.y).toBeGreaterThanOrEqual(boxes[at - 1]!.y + boxes[at - 1]!.height - 1); } };
+    await apart("top");
+    await apart("card");
+    for (const id of FIVE) await t3.entry(id).click();
+    await says("panel", "five");
+    for (const id of FIVE) { await page.locator("[data-right-panel-tab-list] [data-active-tab]", { hasText: `Plugin ${id}` }).click(); await says("panel", id); }
+    await page.screenshot({ path: info.outputPath("five.png") });
+    await apart("line");
+    for (const id of FIVE) {
+      const line = page.locator(`[data-plugin-line="${id}"]`);
+      await line.click();
+      await says("unfolded", id);
+      await line.click();
+      await expect(page.locator("[data-plugin-unfolded]")).toHaveCount(0);
+    }
+    // Their buttons don't fit beside T3 Code's own, so all five are in one line below.
+    const places = await Promise.all(FIVE.map(async (id) => (await t3.entry(id).boundingBox())!.y)), own = (await page.getByRole("button", { name: "Settings", exact: true }).boundingBox())!;
+    expect(new Set(places).size).toBe(1);
+    expect(places[0]).toBeGreaterThanOrEqual(own.y + own.height);
+  });
+});

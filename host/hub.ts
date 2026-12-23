@@ -2,7 +2,6 @@
 import { useLanguage } from "./language.ts";
 import { useMemo, useSyncExternalStore } from "react";
 import { CONNECTION_FILE, storageKey } from "../shared/brand.ts";
-import type { Script } from "../shared/manifest.ts";
 import { type Connection, type Context, type Picture, type PluginInfo, spoken, type Status } from "../shared/protocol.ts";
 import { followTopics } from "./topics.ts";
 
@@ -62,9 +61,10 @@ export function useHub(): State {
     statuses: Object.fromEntries(Object.entries(known.statuses).map(([id, status]) => [id, inLanguage(status, language)])),
   }), [known, language]);
 }
-/** The one plugin that has this place now. */
-export const drawerOf = (plugins: readonly PluginInfo[], place: Script) => plugins.find((plugin) => plugin.draws?.includes(place));
-export const useListPlugin = () => drawerOf(useHub().plugins, "list");
+/** The hub never has two of them on. */
+export const useListPlugin = () => useHub().plugins.find((plugin) => plugin.places.list !== undefined);
+/** Of all that would draw beside answers, the one that does. */
+export const besideOf = (plugins: readonly PluginInfo[]) => plugins.find((plugin) => plugin.places.beside !== undefined && plugin.behind === undefined);
 export const usePlugin = (id: string | null) => useHub().plugins.find((plugin) => plugin.id === id) ?? null;
 export function update(patch: Partial<State>) {
   state = { ...state, ...patch };
