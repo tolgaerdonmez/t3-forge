@@ -4,6 +4,8 @@ import { defineConfig } from "@playwright/test";
 import type { Surface } from "./tests/support/desk.ts";
 
 const cache = path.join(import.meta.dirname, ".cache"), t3 = process.env.CHECK_T3 !== undefined && process.env.CHECK_OURS !== undefined, desktop = JSON.parse(process.env.CHECK_DESKTOP_APP ?? "null") !== null;
+// Linux smooths letters in color or in grey, layer by layer. That is the browser's choice and no difference in the look.
+const PICTURES = { launchOptions: { args: ["--disable-lcd-text"] } };
 export default defineConfig<{ surface: Surface }>({
   testDir: "tests",
   outputDir: path.join(cache, "test-results"),
@@ -21,7 +23,7 @@ export default defineConfig<{ surface: Surface }>({
   projects: [
     // Mod API without T3 Code.
     { name: "api", testMatch: "api/*.spec.ts" },
-    ...(t3 ? [{ name: "behaviour", testMatch: "behaviour/*.spec.ts", use: { surface: desktop ? "desktop" : "browser" } }, ...(desktop ? [{ name: "browser", testMatch: ["behaviour/places.spec.ts", "behaviour/many.spec.ts"] }] : []), { name: "same", testMatch: "looks/same.spec.ts" }, { name: "looks", testMatch: ["looks/ours.spec.ts", "looks/kit.spec.ts", "looks/kit-live.spec.ts", "looks/states.spec.ts"] }, { name: "pictures", testMatch: "pictures/*.spec.ts" }] : []),
+    ...(t3 ? [{ name: "behaviour", testMatch: "behaviour/*.spec.ts", use: { surface: desktop ? "desktop" : "browser" } }, ...(desktop ? [{ name: "browser", testMatch: ["behaviour/places.spec.ts", "behaviour/many.spec.ts"] }] : []), { name: "same", testMatch: "looks/same.spec.ts", use: PICTURES }, { name: "looks", testMatch: ["looks/ours.spec.ts", "looks/kit.spec.ts", "looks/kit-live.spec.ts", "looks/states.spec.ts"], use: PICTURES }, { name: "pictures", testMatch: "pictures/*.spec.ts" }] : []),
   ],
   ...(t3 ? { globalSetup: "./tests/support/setup.ts" } : {}),
 });
