@@ -45,7 +45,9 @@ function project(files: Record<string, string> = {}) {
   return { origin, root, release, at: () => git(root, "rev-parse", "HEAD"), version: () => (JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")) as { version: string }).version };
 }
 
-describe("this project", { concurrency: true }, () => {
+/** Each starts git and Node a dozen times. All at once, as `true` means, they take each other's time, and on a small computer run out of it. */
+const SIDE_BY_SIDE = 4;
+describe("this project", { concurrency: SIDE_BY_SIDE }, () => {
   test("status tells of a newer one, and nothing brings it by itself", async () => {
     const { root, release, at } = project(), home = homeOf(), before = at();
     await json(root, home, ["update", "--by-timer"]);
@@ -317,7 +319,7 @@ function repository() {
   commit({ "mod.json": manifest(), "index.html": "one", "old.js": "1" });
   return { root, env, commit };
 }
-describe("installed mods", { concurrency: true }, () => {
+describe("installed mods", { concurrency: SIDE_BY_SIDE }, () => {
   const bring = async (home: Home, env: NodeJS.ProcessEnv, address = ADDRESS) => { const { checksum } = await json(ROOT, home, ["install", address, "--folder", "counter"], env); agree(home, "counter", checksum); };
   test("a newer one is found where the mod came from, tells what differs, and waits without a word in the sidebar", async () => {
     const { root, env, commit } = repository(), home = homeOf(), installed = path.join(home.installed, "counter");
