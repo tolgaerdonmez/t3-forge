@@ -5,10 +5,15 @@ import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/th
 import { resolveThreadProviderStack } from "@t3tools/client-runtime/state/models";
 import { sidebarProviderEntriesAtom } from "~/components/Sidebar";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { DEFAULT_INTERACTION_MODE } from "~/types";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
-import { readProjects, readVisibleThreadShells } from "~/state/entities";
+import { readProjects, readThreadShells, readVisibleThreadShells } from "~/state/entities";
+import { localEnvironmentIdAtom } from "~/state/primaryEnvironment";
+import { startComposerTurn } from "~/state/threads";
+import { newMessageId } from "~/lib/utils";
+import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { environmentSummaries } from "~/state/presentation";
-import type { Section, ThreadInfo } from "../shared/protocol.ts";
+import type { Section, ThreadInfo, ThreadRef } from "../shared/protocol.ts";
 import { threadKey } from "./list/arrange.ts";
 import { seenThreads } from "./list/state.ts";
 
@@ -19,18 +24,21 @@ const STATUS: Record<ReturnType<typeof resolveThreadListStatus>, ThreadInfo["sta
   ready: "idle", connecting: "idle", reconnecting: "idle", offline: "idle",
 };
 
-function threadInfo(thread: EnvironmentThreadShell, section: Section, { projects, devices, harnesses }: Names): ThreadInfo {
+function threadInfo(thread: EnvironmentThreadShell, section: Section, { projects, devices, harnesses, local }: Names): ThreadInfo {
+  const project = projects.get(`${thread.environmentId}:${thread.projectId}`), here = thread.environmentId === local;
   return {
     id: threadKey(thread), environmentId: thread.environmentId, threadId: thread.id,
     title: thread.title, link: formatThreadLink({ environmentId: thread.environmentId, threadId: thread.id }, thread.title), section, status: STATUS[resolveThreadListStatus(thread)],
-    project: projects.get(`${thread.environmentId}:${thread.projectId}`) ?? null, group: thread.group?.name ?? null, pinned: thread.pinnedAt != null,
+    project: project?.title ?? null, group: thread.group?.name ?? null, pinned: thread.pinnedAt != null,
     harness: harnesses.get(thread.environmentId)?.get(resolveThreadProviderStack(thread).at(-1)!)?.displayName ?? null, model: thread.modelSelection.model,
-    device: devices.get(thread.environmentId) ?? null, branch: thread.branch, createdAt: thread.createdAt, askedAt: thread.latestUserMessageAt ?? null, activeAt: resolveThreadActivityTimestamp(thread),
+    device: devices.get(thread.environmentId) ?? null, branch: thread.branch, folder: here ? (thread.worktreePath ?? project?.workspaceRoot ?? null) : null, projectFolder: here ? (project?.workspaceRoot ?? null) : null,
+    parent: thread.lineage.parentThreadId === null ? null : threadKey({ environmentId: thread.environmentId, id: thread.lineage.parentThreadId }), createdAt: thread.createdAt, askedAt: thread.latestUserMessageAt ?? null, activeAt: resolveThreadActivityTimestamp(thread),
   };
 }
 type Names = ReturnType<typeof names>;
 const names = () => ({
-  projects: new Map(readProjects().map((project) => [`${project.environmentId}:${project.id}`, project.title])),
+  projects: new Map(readProjects().map((project) => [`${project.environmentId}:${project.id}`, project])),
+  local: appAtomRegistry.get(localEnvironmentIdAtom),
   devices: new Map(appAtomRegistry.get(environmentSummaries.identitiesAtom).map(({ environmentId, label }) => [environmentId as string, label])),
   harnesses: appAtomRegistry.get(sidebarProviderEntriesAtom),
 });
@@ -45,3 +53,26 @@ export function listedThreads(): ThreadInfo[] {
 }
 export const isThread = (environmentId: unknown, threadId: unknown) =>
   [...readVisibleThreadShells(), ...(seenThreads() ?? []).flatMap(([, threads]) => threads)].some((thread) => thread.environmentId === environmentId && thread.id === threadId);
+
+/** For server parts. A settled thread can be of use for a while; thousands of them would travel with every change. */
+const SETTLED = 200;
+/** The listed threads, and those that agents started under them, which T3 Code lists nowhere but which work in folders of their own. */
+export function followedThreads(): ThreadInfo[] {
+  const listed = listedThreads(), known = names(), ids = new Set(listed.map(({ id }) => id));
+  const under = readThreadShells().filter((thread) => thread.lineage.parentThreadId !== null && thread.settledOverride !== "settled" && !ids.has(threadKey(thread))).map((thread) => threadInfo(thread, "active", known));
+  let settled = 0;
+  return [...listed.filter(({ section }) => section !== "settled" || settled++ < SETTLED), ...under.slice(0, PER_SECTION)];
+}
+
+const MOST = 20_000;
+/** As if the reader had written it there: with the thread's own model and rights, after what the agent is doing now. */
+export async function sendTo({ environmentId, threadId }: ThreadRef, text: unknown): Promise<void> {
+  const thread = readThreadShells().find((one) => one.environmentId === environmentId && one.id === threadId);
+  if (!thread) throw new Error("There is no such thread");
+  if (typeof text !== "string" || text.trim() === "" || text.length > MOST) throw new Error(`A message is a text of 1 to ${MOST} characters`);
+  const result = await runAtomCommand(appAtomRegistry, startComposerTurn, {
+    environmentId: thread.environmentId,
+    input: { threadId: thread.id, message: { messageId: newMessageId(), role: "user", text, attachments: [] }, runtimeMode: thread.runtimeMode, interactionMode: DEFAULT_INTERACTION_MODE, dispatchMode: "queue" },
+  }, { reportFailure: false });
+  if (result._tag === "Failure") throw squashAtomCommandFailure(result);
+}

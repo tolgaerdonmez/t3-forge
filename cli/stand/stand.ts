@@ -8,7 +8,7 @@ import type { Context, ThreadInfo } from "../../shared/protocol.ts";
 /** T3 Code's own colors, as its page hands them to plugins. */
 export const THEMES = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "themes.json"), "utf8")) as Record<"light" | "dark", Context["theme"]>;
 
-export const thread = (title: string, more: Partial<ThreadInfo> = {}): ThreadInfo => ({ id: `e:${title}`, environmentId: "e", threadId: title, title, link: `[${title}](t3-thread://v2/e/${encodeURIComponent(title)})`, project: "demo", section: "active", status: "idle", group: null, pinned: false, harness: "Claude", model: "m", device: "Laptop", branch: null, createdAt: "2030-01-01T00:00:00Z", askedAt: null, activeAt: null, ...more });
+export const thread = (title: string, more: Partial<ThreadInfo> = {}): ThreadInfo => ({ id: `e:${title}`, environmentId: "e", threadId: title, title, link: `[${title}](t3-thread://v2/e/${encodeURIComponent(title)})`, project: "demo", section: "active", status: "idle", group: null, pinned: false, harness: "Claude", model: "m", device: "Laptop", branch: null, folder: null, projectFolder: null, parent: null, createdAt: "2030-01-01T00:00:00Z", askedAt: null, activeAt: null, ...more });
 
 const HTML = `<!doctype html><title>stand</title><style>body { margin: 0; } iframe { border: 0; display: block; width: 100%; height: 100vh; }</style><script>
 window.heard = []; window.refused = []; window.context = { theme: { appearance: "dark", variables: { "--primary": "rgb(1, 2, 3)" } }, input: { id: 7 }, thread: null, language: "en" }; window.answers = {};

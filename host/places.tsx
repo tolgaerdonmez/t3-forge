@@ -7,6 +7,7 @@ import type { AppRouter } from "~/router";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import type { PluginInfo } from "../shared/protocol.ts";
 import { type Fit, Frame, setRouter } from "./Frame.tsx";
+import { followThreads } from "./follow.ts";
 import { follow, getState, isNarrow, openPlugin, update, useHub } from "./hub.ts";
 
 /** A mistake of ours or of a plugin never takes T3 Code with it. */
@@ -18,7 +19,7 @@ export class Boundary extends Component<{ children: ReactNode; fallback?: ReactN
 }
 
 export function Services({ router }: { router: AppRouter }) {
-  useEffect(() => { setRouter(router); return follow(); }, [router]);
+  useEffect(() => { setRouter(router); const stops = [follow(), followThreads()]; return () => { for (const stop of stops) stop(); }; }, [router]);
   return null;
 }
 

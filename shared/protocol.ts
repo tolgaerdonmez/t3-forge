@@ -32,6 +32,8 @@ export interface PluginInfo extends Pick<Manifest, "title" | "icon" | "version" 
   /** Path of the plugin's files on the hub. It holds a secret of this plugin alone. */
   readonly base: string;
   readonly rights: readonly string[];
+  /** Its server part hears about threads. */
+  readonly follows?: boolean;
   readonly status?: Status;
   readonly error?: string;
 }
@@ -66,6 +68,12 @@ export interface ThreadInfo extends ThreadRef {
   /** The computer it runs on, by the name T3 Code shows. */
   readonly device: string | null;
   readonly branch: string | null;
+  /** Where its agent works: a worktree of its own, or the project's folder. Null for a thread on another computer. */
+  readonly folder: string | null;
+  /** The project's own folder. Null for a thread on another computer. */
+  readonly projectFolder: string | null;
+  /** The id of the thread whose agent started it, or it was forked from. */
+  readonly parent: string | null;
   readonly createdAt: string;
   readonly askedAt: string | null;
   /** The last time something happened in it. */

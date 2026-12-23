@@ -1,0 +1,9 @@
+{
+  "api": 1,
+  "title": "Branches",
+  "icon": "⑂",
+  "version": "1.0.0",
+  "places": { "panel": "branches.html", "page": "branches.html" },
+  "server": "server.js",
+  "uses": ["threads", "open-thread", "send-messages"]
+}

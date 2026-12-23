@@ -26,6 +26,8 @@ export interface PageApi extends ServerLink {
     list(): Promise<ThreadInfo[]>;
     /** Needs "open-thread" in "uses". */
     open(thread: ThreadRef): Promise<void>;
+    /** Writes to its agent as the reader would, after what it is doing now. Only on a press of the reader. Needs "send-messages" in "uses". */
+    send(thread: ThreadRef, text: string): Promise<void>;
   };
   open(place: "panel" | "page"): Promise<void>;
   /** For plugins without a server part. */
@@ -60,6 +62,11 @@ export interface ServerApi {
   status(status: Status): void;
   /** Runs `changed` once now and again after changes in a file or folder. */
   watch(target: string, changed: () => void): () => void;
+  /**
+   * Hears T3 Code's threads, now and after changes, at most once a second: the listed ones, of the settled ones the last 200,
+   * and those agents started under them. Quiet until T3 Code's window is open. Needs "threads" in "uses".
+   */
+  threads(changed: (threads: ThreadInfo[]) => void): void;
 }
 export type ServerPart = (t3: ServerApi) => Record<string, (input: any) => unknown> | void | Promise<Record<string, (input: any) => unknown> | void>;
 

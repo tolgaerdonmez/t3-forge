@@ -6,7 +6,7 @@ import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
 import type { AppRouter } from "~/router";
 import { cleanStatus, type Context, type FromPlugin, type PluginInfo, type ThreadRef, type ToPlugin } from "../shared/protocol.ts";
 import { address, getState, openPlugin, update, useHub } from "./hub.ts";
-import { isThread, listedThreads } from "./threads.ts";
+import { isThread, listedThreads, sendTo } from "./threads.ts";
 
 let router: AppRouter | null = null;
 export const setRouter = (next: AppRouter) => { router = next; };
@@ -22,6 +22,7 @@ const CALLS: Record<string, { readonly use?: string; readonly run: (plugin: Plug
       await router?.navigate({ to: "/$environmentId/$threadId", params: { environmentId: environmentId as never, threadId: threadId as never } });
     },
   },
+  "threads.send": { use: "send-messages", run: (_plugin, { thread, text }: { thread: ThreadRef; text: unknown }) => sendTo(thread, text) },
   open: { run: (plugin, place: "panel" | "page") => openPlugin(plugin.id, place === "page" ? "page" : "panel") },
   status: { run: (plugin, status: unknown) => update({ statuses: { ...getState().statuses, [plugin.id]: cleanStatus(status) } }) },
 };

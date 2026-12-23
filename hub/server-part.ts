@@ -27,6 +27,8 @@ export class ServerPart {
   readonly topics = new Map<string, unknown>();
   /** The files it runs: its own code and what that imports. */
   readonly files = new Set<string>();
+  /** The last ones T3 Code's page told of, or null for a part that may not hear them. */
+  #threads: unknown[] | null = null;
   readonly #file: string;
   readonly #data: string;
   readonly #on: ServerPartEvents;
@@ -42,6 +44,7 @@ export class ServerPart {
     const env = Object.fromEntries(["PATH", "HOME", "USER", "LANG", "TMPDIR", "TZ", "SystemRoot", "USERPROFILE", "APPDATA"].flatMap((name) => (process.env[name] === undefined ? [] : [[name, process.env[name]]])));
     const child = fork(path.join(import.meta.dirname, "run-part.ts"), [this.#file, this.#data], { cwd: this.#data, env, stdio: ["ignore", "pipe", "pipe", "ipc"], execArgv: [] });
     this.#child = child;
+    if (this.#threads) child.send({ threads: this.#threads });
     let last = "";
     const keep = (chunk: Buffer) => { const text = chunk.toString(); last = (last + text).slice(-4000); this.#on.log(text); };
     child.stdout?.on("data", keep);
@@ -78,6 +81,8 @@ export class ServerPart {
     this.#ready = Promise.withResolvers();
     this.#ready.promise.catch(() => {});
   }
+
+  hear(threads: unknown[]) { this.#threads = threads; if (this.#child?.connected) this.#child.send({ threads }); }
 
   /** When it stopped by itself, or null while it runs. */
   get stoppedAt() { return this.#child === null ? this.#stoppedAt : null; }
