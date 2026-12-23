@@ -215,7 +215,7 @@ test.describe("newer versions", () => {
     for (const id of ["three", "four", "five"]) await expect(row(id)).toContainText("Version 1");
     await closeAll(t3);
     await openAll(t3);
-    await row("three").getByRole("button", { name: "What is new…" }).click();
+    await row("three").getByRole("button", { name: "What differs…" }).click();
     await expect(question).toContainText("this is 2, from https://example.org/three#2222222" + "2 files differ: index.html, mod.json");
     await expect(question.getByText("(new)")).toHaveCount(1);
     await question.getByRole("button", { name: "Update", exact: true }).click();
@@ -223,5 +223,38 @@ test.describe("newer versions", () => {
     await closeAll(t3);
     await expect(page.locator("[data-mod-ask=four]")).toHaveCount(1);
     await expect(page.locator("[data-mod-ask]")).toHaveCount(1);
+  });
+
+  test("the version in use is named, also after one that went back; what can't come says why, and one that is off is told, too", async ({ t3, desk }) => {
+    const home = new Home(desk.home), row = (id: string) => all(t3).locator(`[data-mod-switch="installed/${id}"]`), own = all(t3).locator("[data-mods-forge]"), { version } = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "../../package.json"), "utf8")) as { version: string };
+    const bring = (id: string, version: string) => {
+      const from = path.join(desk.home, "elsewhere", id);
+      fs.mkdirSync(from, { recursive: true });
+      fs.writeFileSync(path.join(from, "index.html"), version);
+      fs.writeFileSync(path.join(from, "mod.json"), JSON.stringify({ api: 1, title: id, icon: "list", version, places: { settings: "index.html" } }));
+      return ask(home, id, from, `https://example.org/${id}#${version.repeat(40)}`);
+    };
+    const news = (forge: object | null, refused: object = {}) => fs.writeFileSync(home.news, JSON.stringify({ lookedAt: new Date().toISOString(), forge, refused }));
+    for (const id of ["one", "two"]) agree(home, id, bring(id, "1").checksum);
+    await openAll(t3);
+    await expect(own).toHaveText(`Version ${version}In use.`);
+    await flip(t3, "two").click();
+    bring("two", "2"); mark(home, "two", { quiet: true, files: ["index.html"] });
+    await expect(row("two")).toContainText("Version 2 is there. It is off and stays off. What differs…");
+    news({ version: "99.1.0", t3: "v0.1.17", changes: "- Faster.", failed: true, isFault: true, cause: "wrong" }, { one: { version: "3", needs: "99.9", why: "it needs more" } });
+    await expect(own).toHaveText(`Version ${version}99.1.0 didn't work here, ${version} is still in use.`);
+    await expect(all(t3).locator("[data-mods-news]")).toHaveCount(0);
+    await expect(row("one")).toContainText("Version 3 needs t3-forge 99.9 or newer, which isn't out yet.");
+    news({ version: "99.9.0", t3: "v0.1.17", changes: "- More." }, { one: { version: "3", needs: "99.9", why: "it needs more" } });
+    await expect(row("one")).toContainText("which is out. Bring that first.");
+    await expect(own).toHaveText(`Version ${version}In use.`);
+    await expect(all(t3).locator("[data-mods-news]")).toHaveCount(1);
+    await row("two").getByRole("button", { name: "What differs…" }).click();
+    const question = t3.page.locator("[data-mod-question=two]");
+    await expect(question).toContainText("It asks for nothing new.");
+    await expect(question).toContainText("As before: It sees which thread is open");
+    await question.getByRole("button", { name: "Update", exact: true }).click();
+    await expect(row("two")).toContainText("Version 2 · https");
+    await expect(flip(t3, "two")).not.toBeChecked();
   });
 });

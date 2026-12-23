@@ -49,24 +49,27 @@ export function SettingsNav({ T3, props }: { T3: ComponentType<NavProps>; props:
 
 const agree = ({ id, checksum }: Ask) => tellHub("/install", JSON.stringify({ id, checksum }));
 
-/** Bringing it runs new code of ours, so that is a command for whoever set this up, not a button. */
-function News({ news }: { news: ForgeNews }) {
+/** This project itself: the version in use, and what is new. Bringing that runs new code of ours, so it is a command for whoever set this up, not a button. */
+function Forge({ version, news }: { version: string; news: ForgeNews | null }) {
   const words = wordsIn(useLanguage()), view = useOwnerWindow(), [isCopied, setIsCopied] = useState(false);
-  const forAgent = `${NAME} ${news.version} is out, made for T3 Code ${news.t3}. Run \`node cli/main.ts upgrade ${news.version}\` in ${projectFolder() ?? `the folder of the project ${NAME}`}. If it doesn't work here, everything stays as it was.`;
+  const forAgent = news && `${NAME} ${news.version} is out, made for T3 Code ${news.t3}. Run \`node cli/main.ts upgrade ${news.version}\` in ${projectFolder() ?? `the folder of the project ${NAME}`}. If it doesn't work here, everything stays as it was.`;
   return (
     <SettingsSection title={NAME}>
-      <SettingsRow
-        data-mods-news={news.version} title={words.isOut(`${NAME} ${news.version}`)} description={words.madeFor(news.t3.replace(/^v/, ""))}
-        status={<span className="block max-h-40 overflow-y-auto whitespace-pre-wrap">{news.changes.replace(/^## \S+\n+(For T3 Code .*\n+)?/, "").replace(/^## /gm, "")}</span>}
-        control={<Button size="sm" variant="outline" onClick={() => void view.navigator.clipboard.writeText(forAgent).then(() => setIsCopied(true), () => {})}>{isCopied ? words.copied : words.copy}</Button>}
-      />
+      <SettingsRow data-mods-forge={version} title={words.version(version)} description={news?.failed ? words.wentBack(news.version, version) : words.inUse} />
+      {news && !news.failed ? (
+        <SettingsRow
+          data-mods-news={news.version} title={words.isOut(`${NAME} ${news.version}`)} description={words.madeFor(news.t3.replace(/^v/, ""))}
+          status={<span className="block max-h-40 overflow-y-auto whitespace-pre-wrap">{news.changes.replace(/^## \S+\n+(For T3 Code .*\n+)?/, "").replace(/^## /gm, "")}</span>}
+          control={<Button size="sm" variant="outline" onClick={() => void view.navigator.clipboard.writeText(forAgent!).then(() => setIsCopied(true), () => {})}>{isCopied ? words.copied : words.copy}</Button>}
+        />
+      ) : null}
     </SettingsSection>
   );
 }
 
 function AllMods() {
   const words = wordsIn(useLanguage()), all = useAll().toSorted((a, b) => a.title.localeCompare(b.title)), [asked, setAsked] = useState<string | null>(null), [isLost, setIsLost] = useState(false);
-  const { mods } = useHub(), news = mods.find((one) => one.news)?.news, updates = new Map(mods.flatMap(({ asks, clashes = [] }) => (asks?.before ? [[asks.id, { ask: asks, clashes }]] : []))), [updating, setUpdating] = useState<string | null>(null);
+  const { mods } = useHub(), forge = mods.find((one) => one.forge)?.forge, updates = new Map(mods.flatMap(({ asks, clashes = [] }) => (asks?.before ? [[asks.id, { ask: asks, clashes }]] : []))), [updating, setUpdating] = useState<string | null>(null);
   /** The same rights as before, from the same place: one press may stand for all of them. */
   const alike = [...updates.values()].filter(({ ask, clashes }) => clashes.length === 0 && !ask.isElsewhere && !ask.isRisky && ask.rights.every((right) => ask.before!.rights.includes(right)));
   const updateAll = async () => { let heard = true; for (const { ask } of alike) heard = (await agree(ask)) && heard; return heard; };
@@ -79,16 +82,24 @@ function AllMods() {
           key={mod.key} data-mod-switch={mod.key}
           title={<span className="inline-flex items-center gap-2"><ModIcon mod={mod} />{mod.title}</span>}
           description={[words.version(mod.version), mod.source && shortSource(mod.source)].filter(Boolean).join(" · ")}
-          status={update(mod) ?? mod.error ?? (mod.behind
-            ? SHARED.map((place) => { const other = mod.behind![place]; return other === undefined ? null : <span key={place} className="block">{words.behind[place](other)} <Button size="xs" variant="outline" className="ms-1" onClick={() => tell(turn(mod, true, { draws: [place] }))}>{words.takeOver}</Button></span>; })
-            : mod.off ? [...(mod.clashes ?? []).map(({ over, title: other }) => words.over[over](other)), hasDraft(mod.off.id) ? words.written : ""].filter(Boolean).join(" ") : undefined)}
+          status={told(mod)}
           control={<Switch aria-label={mod.title} checked={mod.off === undefined} onCheckedChange={(on) => { if (on && mod.clashes?.length) setAsked(mod.id); else tell(turn(mod, on)); }} />}
         />
       ))}
     </SettingsSection>
   );
-  /** A newer one is also the way out of a mistake. */
-  const update = ({ id, source, error }: ModInfo) => { const found = source === undefined ? undefined : updates.get(id); return found && <>{error ? <span className="block">{error}</span> : null}{words.newer(found.ask.version)} <Button size="xs" variant="outline" className="ms-1" data-mod-update={id} onClick={() => setUpdating(id)}>{words.look}</Button></>; };
+  /** What is to say about one, each on its own line. A newer one is also the way out of a mistake, so it comes right after it. */
+  function told(mod: ModInfo) {
+    const id = mod.off?.id ?? mod.id, found = mod.source === undefined ? undefined : updates.get(id), { blocked, behind, off } = mod;
+    const lines = [
+      mod.error,
+      found && <>{words.newer(found.ask.version)} {off ? `${words.staysOff} ` : null}<Button size="xs" variant="outline" className="ms-1" data-mod-update={id} onClick={() => setUpdating(id)}>{words.look}</Button></>,
+      blocked && (blocked.needs === undefined ? words.refused(blocked.version, blocked.why) : words.needs(blocked.version, `${NAME} ${blocked.needs}`, blocked.isOut ?? "unknown")),
+      ...(mod.error || !behind ? [] : SHARED.map((place) => { const other = behind[place]; return other !== undefined && <>{words.behind[place](other)} <Button size="xs" variant="outline" className="ms-1" onClick={() => tell(turn(mod, true, { draws: [place] }))}>{words.takeOver}</Button></>; })),
+      off && [...(mod.clashes ?? []).map(({ over, title: other }) => words.over[over](other)), hasDraft(off.id) ? words.written : ""].filter(Boolean).join(" "),
+    ].filter(Boolean);
+    return lines.length === 0 ? undefined : lines.map((line, at) => <span key={at} className="block">{line}</span>);
+  }
   const isInstalled = ({ source }: ModInfo) => source !== undefined;
   return (
     <div ref={page} tabIndex={-1} data-mods-page="" className="outline-none flex min-h-0 min-w-0 flex-1 flex-col">
@@ -96,7 +107,7 @@ function AllMods() {
       <div className="topbar-scroll-fade min-h-0 flex-1 overflow-y-auto">
       <WorkspacePageContainer width="readable" className="gap-8">
         {isLost ? <p role="alert" className="px-4 text-destructive-foreground text-sm">{words.lost}</p> : null}
-        {news ? <News news={news} /> : null}
+        {forge ? <Forge {...forge} /> : null}
         {section(words.yours, all.filter((one) => !isInstalled(one)))}
         {section(words.installed, all.filter(isInstalled), alike.length > 1 ? <Button size="xs" variant="outline" data-mods-update-all="" onClick={() => { page.current?.focus(); tell(updateAll()); }}>{words.updateAll(alike.length)}</Button> : undefined)}
       </WorkspacePageContainer>

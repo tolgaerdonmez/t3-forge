@@ -71,6 +71,8 @@ export class Home {
   get news() { return path.join(this.root, "news.json"); }
   /** There while an upgrade is on its way: what it needs to go on, or back. */
   get upgrading() { return path.join(this.root, "upgrading.json"); }
+  /** Why the last new version of this project went back. Gone once one works. */
+  get upgradeFailed() { return path.join(this.root, "upgrade-failed.md"); }
   /** There while the last update has failed. */
   get updateFailed() { return path.join(this.root, "update-failed.md"); }
 

@@ -49,7 +49,7 @@ const CALLS: Record<string, { readonly use?: string; readonly run: (mod: ModInfo
       if (other === undefined || other === mod.id) return openMod(mod.id, where, from);
       if (!mod.uses.includes("open-mods")) throw new Error('Opening another mod needs "open-mods" in the "uses" of mod.json');
       if (!isPressed) throw new Error("Another mod opens only after the reader pressed something in this one");
-      if (!getState().mods.some((one) => one.id === other && !one.off && !one.asks)) throw new Error("There is no such mod, or it is off");
+      if (!getState().mods.some((one) => one.id === other && one.key !== undefined && !one.off)) throw new Error("There is no such mod, or it is off");
       // As if the reader had pressed the line of that thread.
       openMod(other as string, where, thread && isThread(thread.environmentId, thread.threadId) ? { environmentId: thread.environmentId, threadId: thread.threadId } : null);
     },

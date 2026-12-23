@@ -10,6 +10,17 @@ export interface ForgeNews {
   readonly changes: string;
   /** It was tried here and taken back. */
   readonly failed?: true;
+  /** Its own checks failed on a T3 Code that the version before runs on. */
+  readonly isFault?: true;
+  /** What it printed then, shortened. Another program's words. */
+  readonly cause?: string;
+}
+/** A newer version of a mod that can't be installed here. `needs`: the version of this project it wants, and whether there is one. */
+export interface Blocked {
+  readonly version: string;
+  readonly why: string;
+  readonly needs?: string;
+  readonly isOut?: "yes" | "no" | "failed" | "unknown";
 }
 
 /** A short state a mod shows without being open: a number in the sidebar, a line above the writing box. */
@@ -100,8 +111,10 @@ export interface ModInfo extends Pick<Manifest, "title" | "icon" | "version" | "
   readonly behind?: Partial<Record<SharedPlace, string>>;
   readonly status?: Status;
   readonly error?: string;
-  /** No mod: a newer version of this project. */
-  readonly news?: ForgeNews;
+  /** No mod: this project. */
+  readonly forge?: { readonly version: string; readonly news: ForgeNews | null };
+  /** A newer version of it can't come. */
+  readonly blocked?: Blocked;
   /** Not a mod yet. */
   readonly asks?: Ask;
   /** Switched off: nothing of it runs or shows. `asks`: it couldn't be on, and the reader hasn't answered yet. */

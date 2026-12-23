@@ -6,9 +6,10 @@ import os from "node:os";
 import path from "node:path";
 import { after, afterEach, beforeEach, test } from "node:test";
 import { nextFor, stateOf } from "../../cli/state.ts";
-import { ask } from "../../hub/asks.ts";
+import { agree, ask } from "../../hub/asks.ts";
 import { Home } from "../../hub/home.ts";
 import { type Hub, startHub } from "../../hub/hub.ts";
+import { VERSION } from "../../hub/version.ts";
 import { envName } from "../../shared/brand.ts";
 
 const ROOT = path.join(import.meta.dirname, "../.."), made: string[] = [];
@@ -286,4 +287,19 @@ test("only the page's key switches, and what is kept may be damaged", async () =
   await hub.close();
   for (const damaged of ["{ half", '{"mods":{"own/mine":null,"own/x":{"on":true}}}', "[]"]) { fs.writeFileSync(home.switches, damaged); await start(); assert.deepEqual(now(), { mine: "on" }); await hub.close(); }
   await start();
+});
+
+test("the window and `status` hear which version is in use, what went back, and what can't come, also for one that is off", async () => {
+  for (const id of ["one", "two"]) { files(path.join(home.root, "elsewhere", id), id, PANEL); agree(home, id, ask(home, id, path.join(home.root, "elsewhere", id), `https://example.org/${id}#1`).checksum); }
+  await become({ "installed/one": "on", "installed/two": "on" });
+  hub.mods.turn("installed/two", false);
+  const needs = { version: "2", needs: "99.9", why: "it needs more" }, forge = { version: "99.1.0", t3: "v0.1.17", changes: "- Faster.", failed: true, isFault: true, cause: "wrong" };
+  fs.writeFileSync(home.news, JSON.stringify({ lookedAt: new Date().toISOString(), forge, refused: { one: needs, two: needs, gone: needs } }));
+  const own = hub.mods.list().find((one) => one.forge)!.forge!;
+  assert.deepEqual([own.version, own.news], [VERSION, forge]);
+  assert.deepEqual(real().map(({ blocked }) => blocked?.isOut), ["no", "no"]);
+  const { blocked, project, updates } = await command("status");
+  assert.deepEqual(blocked.map(({ id, version }: { id: string; version: string }) => [id, version]), [["one", "2"], ["two", "2"]]);
+  assert.match(blocked[0].what, /its version 2 can't come yet: it needs t3-forge 99\.9 or newer, which isn't out yet/);
+  assert.deepEqual([project.news.isFault, updates], [true, []]);
 });

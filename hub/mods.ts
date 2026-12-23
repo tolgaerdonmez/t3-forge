@@ -4,8 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { NAME } from "../shared/brand.ts";
 import { describeRights, isInnerPath, isModId, type Manifest, parseManifest, type Place, SHARED, type SharedPlace } from "../shared/manifest.ts";
-import { type Clash, cleanStatus, type ForgeNews, type ModInfo, type Status } from "../shared/protocol.ts";
-import { compareVersions } from "../shared/versions.ts";
+import { type Blocked, type Clash, cleanStatus, type ForgeNews, type ModInfo, type Status } from "../shared/protocol.ts";
+import { blockedNow, compareVersions } from "../shared/versions.ts";
 import { readAsks } from "./asks.ts";
 import type { Home } from "./home.ts";
 import { checksum, readLock } from "./lock.ts";
@@ -270,14 +270,13 @@ export class Mods {
 
   list(): ModInfo[] {
     const failed = fs.existsSync(this.#home.updateFailed) ? fs.readFileSync(this.#home.updateFailed, "utf8").split("\n", 1)[0]!.replace(/^# /, "") : null, none = { base: "", places: {}, uses: [], rights: [] };
-    const news = this.#news(), newer = news && !news.failed ? news : null;
+    const { news, blocked } = this.#news(), newer = news && !news.failed ? news : null;
     const note: ModInfo[] = [
       // The way out, if there is one, instead of what broke.
       ...(failed === null ? [] : [{ ...none, id: UPDATE, title: "Mods need an update", icon: "⚠", version: "", error: newer ? `${NAME} ${newer.version} is out, made for T3 Code ${newer.t3}. Your agent can bring it` : `${failed}. Your agent finds the details in ${this.#home.updateFailed}` }]),
-      ...(newer && this.#found.size > 0 ? [{ ...none, id: NEWS, title: NAME, icon: "", version: newer.version, news: newer }] : []),
     ];
     const asks = Object.values(readAsks(this.#home)).map((ask): ModInfo => ({ ...none, id: `${ASKS}/${ask.id}`, title: ask.title, icon: "", version: ask.version, asks: ask, clashes: this.#clashes(`installed/${ask.id}`, claimsOf(ask.id, { places: ask.places ?? {}, conflicts: ask.conflicts ?? [] })) }));
-    const lock = readLock(this.#home.lockFile), from = ({ id, installed }: Pick<Found, "id" | "installed">) => (installed ? { source: lock[id]?.source ?? "" } : {});
+    const lock = readLock(this.#home.lockFile), from = ({ id, installed }: Pick<Found, "id" | "installed">) => (installed ? { source: lock[id]?.source ?? "", ...(Object.hasOwn(blocked, id) ? { blocked: blocked[id]! } : {}) } : {});
     const off = [...this.#found.values()].filter(({ key }) => !this.#isOn(key)).map((one): ModInfo => ({
       ...none, id: `${OFF}${one.key}`, key: one.key, title: one.manifest?.title ?? one.id, icon: one.manifest?.icon ?? "⚠", version: one.manifest?.version ?? "", rights: one.manifest ? describeRights(one.manifest) : [],
       ...from(one), ...(one.manifest?.languages ? { languages: one.manifest.languages } : {}), off: { id: one.id, asks: this.#switches.mods[one.key]?.asks === true }, clashes: this.#clashes(one.key, this.#claims(one.key)),
@@ -290,10 +289,13 @@ export class Mods {
         places: manifest?.places ?? {}, uses: manifest?.uses ?? [], rights: manifest ? describeRights(manifest) : [], ...from(mod), ...(manifest?.languages ? { languages: manifest.languages } : {}),
         ...(follows(manifest) ? { follows: true } : {}), ...(Object.keys(others).length > 0 ? { behind: others } : {}), ...(mod.status ? { status: mod.status } : {}), ...(error ? { error } : {}),
       };
-    }), ...off];
+    }), ...off, ...(this.#found.size > 0 ? [{ ...none, id: NEWS, title: NAME, icon: "", version: VERSION, forge: { version: VERSION, news } }] : [])];
   }
-  #news(): ForgeNews | null {
-    try { const { forge } = JSON.parse(fs.readFileSync(this.#home.news, "utf8")) as { forge: ForgeNews | null }; return forge && compareVersions(forge.version, VERSION) > 0 ? forge : null; } catch { return null; }
+  #news(): { readonly news: ForgeNews | null; readonly blocked: Readonly<Record<string, Blocked>> } {
+    try {
+      const { forge, refused, lookedAt } = JSON.parse(fs.readFileSync(this.#home.news, "utf8")) as { forge: ForgeNews | null; refused?: Record<string, Blocked>; lookedAt: string }, news = forge && compareVersions(forge.version, VERSION) > 0 ? forge : null;
+      return { news, blocked: blockedNow(refused, VERSION, news, Date.parse(lookedAt) > 0) };
+    } catch { return { news: null, blocked: {} }; }
   }
   /** For the command line: where it is, too. */
   folders() { return new Map([...this.#found.values()].map(({ key, id, folder, installed }) => [this.#isOn(key) ? id : `${OFF}${key}`, { folder, installed }])); }

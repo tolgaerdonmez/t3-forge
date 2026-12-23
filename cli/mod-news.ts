@@ -5,9 +5,10 @@ import { ask, decline, mark, readAsks, readManifest } from "../hub/asks.ts";
 import type { Home } from "../hub/home.ts";
 import { checksum, type Locked, readLock } from "../hub/lock.ts";
 import { visible } from "../shared/manifest.ts";
-import type { Ask } from "../shared/protocol.ts";
+import type { Ask, Blocked } from "../shared/protocol.ts";
+import { compareVersions } from "../shared/versions.ts";
 import { fetchMod } from "./fetch-mod.ts";
-import { readNews, writeNews } from "./news.ts";
+import { ownVersion, readNews, writeNews } from "./news.ts";
 import { FETCH_MS, ROOT, run } from "./run.ts";
 
 export const updatesIn = (home: Home): Ask[] => Object.values(readAsks(home)).filter(({ before }) => before !== undefined);
@@ -30,9 +31,17 @@ async function placeOf({ source, ref }: Locked) {
   return at === undefined || at === commit ? null : { at, fetch: (home: Home) => fetchMod(`${address}${ref ? `#${ref}` : ""}`, inner, home) };
 }
 
-/** `quiet`: found by itself, so it is only told in T3 Code's settings. `refused`: why a newer one can't be installed here. */
-export async function lookForMods(home: Home, quiet: boolean): Promise<{ readonly unreachable: readonly string[]; readonly refused: Readonly<Record<string, string>> }> {
-  const seen: Record<string, string> = { ...readNews(home)?.mods }, unreachable: string[] = [], refused: Record<string, string> = {};
+/** Why it can't come, from its own mod.json, which a stranger wrote. */
+function refusalOf(folder: string, error: unknown): Blocked {
+  let raw: { version?: unknown; forge?: unknown } = {};
+  try { raw = JSON.parse(fs.readFileSync(path.join(folder, "mod.json"), "utf8")) as typeof raw; } catch { /* that is why, then */ }
+  const needs = /^>=(\d[\d.]{0,20})$/.exec(String(raw.forge))?.[1];
+  return { version: typeof raw.version === "string" ? visible(raw.version.slice(0, 20)) : "?", why: visible((error instanceof Error ? error.message : String(error)).slice(0, 200)), ...(needs !== undefined && compareVersions(needs, ownVersion()) > 0 ? { needs } : {}) };
+}
+
+/** `quiet`: found by itself, so it is only told in T3 Code's settings. Gives back whom it couldn't ask. */
+export async function lookForMods(home: Home, quiet: boolean): Promise<readonly string[]> {
+  const seen: Record<string, string> = { ...readNews(home)?.mods }, unreachable: string[] = [], refused: Record<string, Blocked> = {}, before = readNews(home)?.refused ?? {};
   for (const [id, locked] of Object.entries(readLock(home.lockFile))) {
     try {
       const place = await placeOf(locked);
@@ -42,15 +51,15 @@ export async function lookForMods(home: Home, quiet: boolean): Promise<{ readonl
       try {
         let asked: Ask;
         // Looked at again the next time: a newer version of this project may take it.
-        try { asked = ask(home, id, found.folder, found.source, found.isOurs); } catch (error) { refused[id] = (error instanceof Error ? error.message : String(error)).slice(0, 300); continue; }
+        try { asked = ask(home, id, found.folder, found.source, found.isOurs); } catch (error) { refused[id] = refusalOf(found.folder, error); continue; }
         if (asked.checksum === locked.checksum) decline(home, id);
         else mark(home, id, { quiet, files: changed(path.join(home.installed, id), path.join(home.incoming, id)), ...(locked.ref ? { ref: locked.ref } : {}) });
       } finally { found.clear(); }
       seen[id] = place.at;
-    } catch { unreachable.push(id); }
+    } catch { unreachable.push(id); if (Object.hasOwn(before, id)) refused[id] = before[id]!; }
   }
   if (!quiet) for (const { id } of updatesIn(home)) mark(home, id, { quiet });
   // Offline isn't the day's look.
-  writeNews(home, { mods: seen, ...(unreachable.length === 0 || unreachable.length < Object.keys(readLock(home.lockFile)).length ? { modsLookedAt: new Date().toISOString() } : {}) });
-  return { unreachable, refused };
+  writeNews(home, { mods: seen, refused, ...(unreachable.length === 0 || unreachable.length < Object.keys(readLock(home.lockFile)).length ? { modsLookedAt: new Date().toISOString() } : {}) });
+  return unreachable;
 }

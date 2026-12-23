@@ -5,12 +5,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Home } from "../hub/home.ts";
-import type { ForgeNews } from "../shared/protocol.ts";
-import { compareVersions } from "../shared/versions.ts";
+import { NAME } from "../shared/brand.ts";
+import type { Blocked, ForgeNews } from "../shared/protocol.ts";
+import { blockedNow, compareVersions } from "../shared/versions.ts";
 import { FETCH_MS, ROOT, run } from "./run.ts";
 import { DAY, releasesOf, type Upstream } from "./upstream.ts";
 
-export interface News { readonly lookedAt: string; readonly forge: ForgeNews | null; /** By mod: what was seen at its address. */ readonly mods?: Readonly<Record<string, string>>; readonly modsLookedAt?: string }
+export interface News { readonly lookedAt: string; readonly forge: ForgeNews | null; /** By mod: what was seen at its address. */ readonly mods?: Readonly<Record<string, string>>; readonly modsLookedAt?: string; /** By mod: a newer one that can't be installed here. */ readonly refused?: Readonly<Record<string, Blocked>> }
 export const readNews = (home: Home): News | null => { try { return JSON.parse(fs.readFileSync(home.news, "utf8")) as News; } catch { return null; } };
 export function writeNews(home: Home, more: Partial<News>) {
   const news: News = { lookedAt: new Date(0).toISOString(), forge: null, ...readNews(home), ...more };
@@ -53,7 +54,16 @@ export async function look(home: Home, isDue = false): Promise<{ readonly isSure
   if (!isDue && !isOld(readNews(home)?.lookedAt)) return { isSure: true, news: forge };
   const { isSure, found } = await newerForge();
   if (!isSure) return { isSure, news: forge };
-  const news = found && forge?.failed && forge.version === found.version ? { ...found, failed: true as const } : found;
+  const news = found && forge?.failed && forge.version === found.version ? { ...forge, ...found } : found;
   writeNews(home, { lookedAt: new Date().toISOString(), forge: news });
   return { isSure, news };
+}
+
+/** Newer mods that can't come yet, as far as the last look knows. */
+export const blockedIn = (home: Home) => blockedNow(readNews(home)?.refused, ownVersion(), knownForge(home), Date.parse(readNews(home)?.lookedAt ?? "") > 0);
+/** Said the same way wherever it is said. */
+export const triedAnd = ({ version, isFault }: ForgeNews) => `${NAME} ${version} ${isFault ? "has a fault" : "was tried here and didn't work"}`;
+export function describeBlocked({ version, needs, why, isOut }: Blocked): string {
+  if (needs === undefined) return `its version ${version} can't be installed here: ${why}`;
+  return `its version ${version} can't come yet: it needs ${NAME} ${needs} or newer${{ yes: ", which is out. Bring that first", no: ", which isn't out yet", failed: ", and the one that is out didn't work here", unknown: "" }[isOut ?? "unknown"]}`;
 }
