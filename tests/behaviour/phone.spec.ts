@@ -134,7 +134,8 @@ test("what needs a press works after a tap in that mod, and neither by itself no
   made("honest", "go.onclick = open;");
   made("greedy", 'const timer = setInterval(async () => { if ((await open()) === "opened") clearInterval(timer); }, 200);');
   const diary = async (id: string) => JSON.parse((await phone.t3.frame("top", id).locator("#out").getAttribute("data-diary")) ?? "[]") as string[];
-  await page.goto(phone.t3.address("card"));
+  // What it opens stays as a tab in its thread, for every check that comes later.
+  await page.goto(phone.t3.address("libraries"));
   await page.getByRole("button", { name: /sidebar/i }).first().tap();
   const middle = async (id: string) => { const box = (await page.locator(`[data-mod-top="${id}"]`).boundingBox())!; return [box.x + box.width / 2, box.y + 30] as const; };
   await page.locator('[data-mod-top="greedy"]').waitFor();

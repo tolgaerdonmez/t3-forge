@@ -117,6 +117,7 @@ export function Modal() {
   const mod = useMod(useHub().modal), file = mod?.places.modal ?? mod?.places.page ?? mod?.places.panel, words = wordsIn(useLanguage());
   // One that can't show anything says why.
   const isOpen = mod !== null && (file !== undefined || mod.error !== undefined), close = () => update({ modal: null });
+  // Closed from inside the page: on Linux T3 Code's window would lose the keys together with it.
   useLayoutEffect(() => { modalOpen = isOpen; return () => { modalOpen = false; }; }, [isOpen]);
   // The window fades out with what it showed.
   const [last, setLast] = useState(mod?.id);
@@ -128,7 +129,7 @@ export function Modal() {
           <>
             {/* A page that isn't made for this place doesn't know of the button in the corner. */}
             {mod.places.modal ? null : <header title={mod.error} style={{ height: 44, flexShrink: 0, display: "flex", alignItems: "center", gap: 6, padding: "0 16px", fontSize: "var(--text-sm)", fontWeight: 500 }}>{mod.error ? <ModIcon mod={mod} /> : null}{mod.title}</header>}
-            <div style={{ flex: 1, minHeight: 0 }}><Frame mod={mod} file={file} onEscape={close} /></div>
+            <div style={{ flex: 1, minHeight: 0 }}><Frame mod={mod} file={file} onEscape={() => { window.focus(); close(); }} /></div>
             <Pictures />
           </>
         ) : mod?.error ? <Trouble mod={mod} /> : <p>{words.gone}</p>}
