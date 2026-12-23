@@ -35,7 +35,7 @@ All but `server`, `uses` and `languages` is needed, with at least one place. The
 | `page` | instead of the chat, by ⌘ or Ctrl and a click on the entry, or ⤢ in the panel; on a phone always | the rest of the window |
 | `top` | at the top of the sidebar, above the threads; it steps aside while the reader searches | 240 wide, 190 at the narrowest, as high as its content, 240 at most |
 | `list` | arranges and draws the thread list | see below |
-| `beside` | a drawing beside a thread's latest answer | 43 wide, 36 high at most: [see below](#beside-the-latest-answer) |
+| `beside` | a drawing beside a thread's latest answer | 43 wide, 34 high at most: [see below](#beside-the-latest-answer) |
 | `settings` | beside the thread list, from a button above it; for a plugin with a `list` | up to 440 wide, as high as its content |
 
 **Languages.** `"languages": { "de": { "title": "Fragen" } }` gives the title in other languages of T3 Code. `status` takes the same: `languages: { de: { line: "…", action: "…" } }`. Pages and list files read `t3.language`; it is always one of the languages T3 Code itself has.
@@ -160,7 +160,7 @@ export default {
 
 - The drawing stands left of the thread's latest answer and scrolls with it. When the next answer comes, it moves there.
 - The whole chat of such a thread makes room for it, 43 pixels, so text never jumps. A drawing for some moments only would move everything each time: return something quiet instead of null.
-- It is 43 pixels wide and 36 high at most, as high as an answer of one line; the rest is cut. Leave a few pixels at the edges for what moves.
+- It is 43 pixels wide and 34 high at most, as high as an answer of one line; the rest is cut. Leave a few pixels at the edges for what moves, and move it in `steps()`: a flowing animation draws with every frame of the screen, in the list as well.
 - Markup is cleaned as in the list, and its styles come from `beside.css` in the same way. `t3.on`, `t3.call`, `t3.language` and `t3.refresh()` work here, too. Nothing in it can be clicked, and screen readers skip it: it may only repeat what stands elsewhere.
 - One plugin draws beside a thread, the first by name that returns something.
 

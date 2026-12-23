@@ -58,7 +58,7 @@ export interface ListPlugin {
 export interface BesidePlugin {
   /**
    * Runs for every thread whose chat is open, now and when something about it changes. Returns markup that stands beside its latest answer,
-   * 43 pixels wide and at most 36 high; nothing leaves this chat as T3 Code has it.
+   * 43 pixels wide and at most 34 high; nothing leaves this chat as T3 Code has it.
    */
   beside(thread: ThreadInfo): string | null | undefined;
 }

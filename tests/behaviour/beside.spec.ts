@@ -10,6 +10,8 @@ const BOX = ".box { display: block; width: 32px; height: 32px; margin: 2px 4px; 
 const drawn = (page: Page) => page.locator("[data-plugin-drawing=beside]"), answers = (page: Page) => page.locator('[data-timeline-row-kind="message"][data-message-role="assistant"]');
 const words = (row: Locator) => row.locator("[data-thread-find-text]");
 const left = async (row: Locator) => (await words(row).boundingBox())!.x;
+/** A check beside this one sends a message, which moves the rows, and T3 Code ignores a press on a row that just moved. */
+const go = (t3: T3Page, name: "notes" | "alpha2") => expect(async () => { await t3.rowsRest(); await t3.row(name).locator("[data-sidebar-row]").click(); await expect.poll(() => t3.isOpen(name), { timeout: 1000 }).toBe(true); }).toPass();
 async function start(t3: T3Page, desk: import("../support/desk.ts").Desk, code = drawing("libraries", "alpha2"), css = BOX) {
   await expect(answers(t3.page).first()).toBeVisible();
   const before = await left(answers(t3.page).last());
@@ -28,19 +30,18 @@ test("it stands beside the answer's first line, the chat makes room, and other c
   expect(box.x).toBe(before);
   expect(Math.abs(box.y - text.y)).toBeLessThanOrEqual(2);
   expect(box.x + box.width).toBeLessThan(text.x);
-  await t3.rowsRest();
-  await t3.row("notes").locator("[data-sidebar-row]").click();
-  await expect.poll(() => t3.isOpen("notes")).toBe(true);
+  await go(t3, "notes");
   await expect(answers(page).first()).toBeVisible();
   await expect(drawn(page)).toHaveCount(0);
   expect(await left(answers(page).last())).toBe(before);
   // A thread that waits for the reader says so, too.
-  await t3.row("alpha2").locator("[data-sidebar-row]").click();
-  await expect.poll(() => t3.isOpen("alpha2")).toBe(true);
+  await go(t3, "alpha2");
   await expect(page.locator('[data-plugin-room="beside"]')).toHaveCount(1);
 });
 
 test("it moves to the next answer, shows how the thread stands, and no word moves", async ({ t3, desk, page }) => {
+  // Two whole turns of the sample agent.
+  test.slow();
   await start(t3, desk);
   await expect(drawn(page)).toHaveText("idle");
   const count = await answers(page).count(), rowOf = () => drawn(page).evaluate((one) => one.closest("[data-timeline-row-id]")!.getAttribute("data-timeline-row-id"));
@@ -79,16 +80,14 @@ test("it moves to the next answer, shows how the thread stands, and no word move
 test("an open chat gets its room at once when it opens again", async ({ t3, desk, page }) => {
   await start(t3, desk);
   await expect(drawn(page)).toBeVisible();
-  await t3.rowsRest();
-  await t3.row("notes").locator("[data-sidebar-row]").click();
+  await go(t3, "notes");
   await expect(drawn(page)).toHaveCount(0);
   await page.evaluate((id) => {
     const seen = ((window as any).seen = new Set<number>());
     const look = () => { if (location.href.includes(encodeURIComponent(id)) || location.href.includes(id)) for (const row of document.querySelectorAll('[data-message-role="assistant"] [data-thread-find-text]')) if (row.checkVisibility()) seen.add(row.getBoundingClientRect().x); requestAnimationFrame(look); };
     look();
   }, world().threads.libraries);
-  await t3.row("libraries").locator("[data-sidebar-row]").click();
-  await expect(drawn(page)).toBeVisible();
+  await expect(async () => { await t3.rowsRest(); await t3.row("libraries").locator("[data-sidebar-row]").click(); await expect(drawn(page)).toBeVisible({ timeout: 1500 }); }).toPass();
   const at = await left(answers(page).last());
   expect(await page.evaluate(() => [...((window as any).seen as Set<number>)])).toEqual([at]);
 });
@@ -97,8 +96,11 @@ test("what is too big is cut, and no code gets in", async ({ t3, desk, page }) =
   await start(t3, desk, `export default { beside: () => '<div class="big" onclick="window.bad = 1"><img src="https://example.org/x.png" onerror="window.bad = 1">big</div>' };`, ".big { width: 400px; height: 400px; background: rgb(200, 0, 0); }");
   await expect(drawn(page)).toHaveText("big");
   const { width, height } = (await drawn(page).boundingBox())!;
-  expect([width, height]).toEqual([43, 36]);
+  expect([width, height]).toEqual([43, 34]);
   expect(await drawn(page).evaluate((one) => one.querySelector("[data-plugin-markup]")!.shadowRoot!.innerHTML)).not.toMatch(/onclick|onerror|example\.org/);
+  // The lowest answer there is, one line and nothing under it, must have room for it: T3 Code cuts at the row's end.
+  const lowest = await answers(page).last().evaluate((row) => { const line = document.createElement("p"); line.textContent = "One line"; const text = row.querySelector("[data-thread-find-text]")!, high = parseFloat(getComputedStyle(text.querySelector("p") ?? text).lineHeight), { paddingTop, paddingBottom } = getComputedStyle(text.parentElement!); return high + parseFloat(paddingTop) + parseFloat(paddingBottom) + 8; });
+  expect(lowest).toBeGreaterThanOrEqual(34);
   // The text beside it can still be reached.
   const text = (await words(answers(page).last()).boundingBox())!;
   expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x + 5, y + 8)?.closest("[data-thread-find-text]") !== null, text)).toBe(true);

@@ -93,8 +93,8 @@ export interface ListItem {
   readonly after?: string | undefined;
   readonly color?: string | undefined;
 }
-/** The room beside an answer, in pixels. The shortest answer is one line, and a drawing must not reach into what follows it. */
-export const BESIDE = { width: 43, height: 36 } as const;
+/** The room beside an answer, in pixels. T3 Code cuts a row at its end, and the lowest one, an answer of one line, is not quite 35 high. */
+export const BESIDE = { width: 43, height: 34 } as const;
 export interface ListControl {
   readonly id: string;
   readonly label: string;
