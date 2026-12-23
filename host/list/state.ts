@@ -43,12 +43,12 @@ export const rankOf = (id: string) => state.order.get(id) ?? -1;
 export const depthOf = (id: string) => state.depth.get(id) ?? 0;
 
 /** The list plugin's settings: closed, or how they were opened. `count` tells one time from the next. */
-export interface Settings { readonly thread: ThreadRef | null; readonly entry?: string; readonly count: number }
+export interface Settings { readonly thread: ThreadRef | null; readonly entry?: string; readonly action: false; readonly count: number }
 let settings: Settings | null = null, timesOpened = 0;
 const settingsListeners = new Set<() => void>();
 export const useSettings = () => useSyncExternalStore((listener) => { settingsListeners.add(listener); return () => void settingsListeners.delete(listener); }, () => settings);
-export function openSettings(asked: Omit<Settings, "count"> | null) {
-  settings = asked && { ...asked, count: ++timesOpened };
+export function openSettings(asked: Omit<Settings, "action" | "count"> | null) {
+  settings = asked && { ...asked, action: false, count: ++timesOpened };
   for (const listener of settingsListeners) listener();
 }
 
