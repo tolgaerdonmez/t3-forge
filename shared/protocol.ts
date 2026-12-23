@@ -108,6 +108,8 @@ export interface ThreadInfo extends ThreadRef {
   readonly project: string | null;
   readonly section: Section;
   readonly status: "working" | "waiting-for-you" | "failed" | "idle";
+  /** Its agent finished, and the reader hasn't looked at it since. T3 Code marks it "Done". */
+  readonly unseen: boolean;
   readonly group: string | null;
   readonly pinned: boolean;
   /** What runs it, by the name T3 Code shows, like "Claude". */

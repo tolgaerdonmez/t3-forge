@@ -105,6 +105,26 @@ test("a page doesn't stand beside its own panel", async ({ t3, page }) => {
   await expect(page.locator("[data-plugin-panel=inbox]")).toBeHidden();
 });
 
+test("a plugin knows which threads T3 Code marks as done, and that one was opened", async ({ t3, desk, page }) => {
+  const done = page.locator('[data-sidebar-row][aria-label*=", Done"]'), line = page.locator("[data-plugin-line=looks]");
+  const marked = async () => (await done.evaluateAll((rows) => rows.map((row) => row.getAttribute("aria-label")!.split(", Done")[0]!))).sort(), told = async () => JSON.parse((await line.textContent()) || "[]") as string[];
+  // The checks beside this one open threads, too, so both are asked at the same time.
+  const agree = () => expect(async () => expect(await told()).toEqual(await marked())).toPass({ timeout: 6000 });
+  desk.write("looks", "index.html", `<script src="@page.js"></script><script type="module">let last = ""; setInterval(async () => { const line = JSON.stringify((await t3.threads.list()).filter((one) => one.unseen && one.section === "active").map((one) => one.title).sort()); if (line !== last) t3.status({ line: (last = line) }); }, 200);</script>`);
+  desk.write("looks", "plugin.json", JSON.stringify({ api: 1, title: "Looks", icon: "L", version: "1", places: { top: "index.html" }, uses: ["threads"] }));
+  await expect(line).not.toHaveText("");
+  await agree();
+  await t3.rowsRest();
+  const row = page.locator("[data-sidebar-row]").filter({ hasText: "Compare two libraries" }).first(), unread = async () => { await row.click({ button: "right" }); await page.getByRole("menuitem", { name: /unread/i }).click(); };
+  if (!(await told()).includes("Compare two libraries")) await unread();
+  await expect.poll(told).toContain("Compare two libraries");
+  await agree();
+  await row.click();
+  await expect.poll(told).not.toContain("Compare two libraries");
+  await agree();
+  await unread();
+});
+
 test("back and forward lead to a plugin's page, too, and stay T3 Code's own", async ({ t3, desk, page }) => {
   desk.write("leads", "index.html", `<script src="@page.js"></script><button id="go">go</button><script type="module">go.onclick = async () => { const threads = await t3.threads.list(); t3.threads.open(threads.find((one) => one.title === "Notes for Monday")); };</script>`);
   desk.write("leads", "plugin.json", JSON.stringify({ api: 1, title: "Leads", icon: "L", version: "1", places: { page: "index.html" }, uses: ["threads", "open-thread"] }));

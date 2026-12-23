@@ -1,9 +1,10 @@
 /** T3 Code's threads in the words of the plugin API. T3 Code may rename its own; this is where the two meet. */
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
+import { hasUnseenCompletion, resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import { resolveThreadProviderStack } from "@t3tools/client-runtime/state/models";
 import { sidebarProviderEntriesAtom } from "~/components/Sidebar";
+import { resolveThreadLastVisitedAt } from "~/components/Sidebar.logic";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { DEFAULT_INTERACTION_MODE } from "~/types";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
@@ -14,6 +15,8 @@ import { environmentShell } from "~/state/shell";
 import { localEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { startComposerTurn } from "~/state/threads";
 import { newMessageId } from "~/lib/utils";
+import { useUiStateStore } from "~/uiStateStore";
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { environmentSummaries } from "~/state/presentation";
 import { type Section, SECTIONS, type ThreadInfo, type ThreadRef } from "../shared/protocol.ts";
@@ -32,6 +35,8 @@ function threadInfo(thread: EnvironmentThreadShell, section: Section, { projects
   return {
     id: threadKey(thread), environmentId: thread.environmentId, threadId: thread.id,
     title: thread.title, link: formatThreadLink({ environmentId: thread.environmentId, threadId: thread.id }, thread.title), section, status: STATUS[resolveThreadListStatus(thread)],
+    // The visit is the server's word; an older server leaves it to this window.
+    unseen: hasUnseenCompletion({ ...thread, lastVisitedAt: resolveThreadLastVisitedAt(thread.lastVisitedAt, useUiStateStore.getState().threadLastVisitedAtById[scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))]) }),
     project: project?.title ?? null, group: thread.group?.name ?? null, pinned: thread.pinnedAt != null,
     harness: harnesses.get(thread.environmentId)?.get(resolveThreadProviderStack(thread).at(-1)!)?.displayName ?? null, model: thread.modelSelection.model,
     device: devices.get(thread.environmentId) ?? null, branch: thread.branch, folder: here ? (thread.worktreePath ?? project?.workspaceRoot ?? null) : null, projectFolder: here ? (project?.workspaceRoot ?? null) : null,

@@ -156,6 +156,7 @@ export default {
 | `harness`, `device` | what runs it and on which computer, by the names T3 Code shows |
 | `link` | a Markdown link to the thread, as T3 Code writes it: for a message to an agent |
 | `status` | `working`, `waiting-for-you`, `failed`, `idle` |
+| `unseen` | its agent finished and the reader hasn't opened it since. T3 Code marks it "Done" |
 | `section` | `pinned`, `active`, `working`, `snoozed`, `settled` |
 | `folder`, `projectFolder` | where its agent works, a worktree or the project's own folder, and the project's. Null for a thread on another computer |
 | `parent` | the `id` of the thread whose agent started it, or null |

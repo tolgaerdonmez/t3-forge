@@ -18,7 +18,7 @@ const SIZES: Record<Exclude<Place, Script>, readonly (readonly [string, number, 
   card: [["wide", 640, 400], ["narrow", 320, 400]], panel: [["wide", 540, 760], ["narrow", 340, 760]], line: [["wide", 640, 400], ["narrow", 320, 400]], modal: [["wide", 1240, 780], ["narrow", 390, 760]], top: [["wide", 370, 240], ["narrow", 190, 240]], page: [["wide", 1000, 760], ["narrow", 390, 760]], settings: [["wide", 440, 600], ["narrow", 320, 600]],
 };
 const THREADS: ThreadInfo[] = [
-  thread("Plan the release", { status: "working", pinned: true, section: "pinned", branch: "release" }), thread("Research"), thread("Tidy the docs", { status: "waiting-for-you" }),
+  thread("Plan the release", { status: "working", pinned: true, section: "pinned", branch: "release" }), thread("Research", { unseen: true }), thread("Tidy the docs", { status: "waiting-for-you" }),
   thread("Fix the <login> page", { status: "failed", project: "other", askedAt: "2030-01-02T00:00:00Z" }), thread("An old one", { section: "settled" }),
 ];
 
