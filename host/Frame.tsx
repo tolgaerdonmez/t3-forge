@@ -43,7 +43,17 @@ const CALLS: Record<string, { readonly use?: string; readonly run: (mod: ModInfo
   "writingBox.send": { use: "writing-box", run: (_mod, _input, { writer, isActive }) => { if (isActive) writer?.send(); } },
   openLink: { use: "open-link", run: (_mod, url: unknown, { openLink, isPressed }) => openLink(url, isPressed) },
   // From a line above a writing box it opens for that thread.
-  open: { run: (mod, place: OpenPlace, { from }) => openMod(mod.id, OPEN_PLACES.includes(place) ? place : "panel", from) },
+  open: {
+    run: (mod, input: OpenPlace | { place: OpenPlace; mod?: unknown; thread?: ThreadRef | null }, { from, isPressed }) => {
+      const { place, mod: other, thread } = typeof input === "object" && input !== null ? input : { place: input, mod: undefined, thread: undefined }, where = OPEN_PLACES.includes(place) ? place : "panel";
+      if (other === undefined || other === mod.id) return openMod(mod.id, where, from);
+      if (!mod.uses.includes("open-mods")) throw new Error('Opening another mod needs "open-mods" in the "uses" of mod.json');
+      if (!isPressed) throw new Error("Another mod opens only after the reader pressed something in this one");
+      if (!getState().mods.some((one) => one.id === other && !one.off && !one.asks)) throw new Error("There is no such mod, or it is off");
+      // As if the reader had pressed the line of that thread.
+      openMod(other as string, where, thread && isThread(thread.environmentId, thread.threadId) ? { environmentId: thread.environmentId, threadId: thread.threadId } : null);
+    },
+  },
   // From the window in the middle, that one; what is behind it stays.
   close: { run: (mod, _input, { close }) => (close ? close() : closeMod(mod.id)) },
   pictures: { run: (_mod, input: unknown, { focus }) => { const { pictures, index } = cleanPictures(input); update({ pictures: { images: pictures, index, back: focus } }); } },

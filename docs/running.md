@@ -79,6 +79,8 @@ T3 Code's own page works in a phone's browser when you give its server an addres
 3. Put the address in front of it, for your own devices: `tailscale serve --bg --https=3334 http://127.0.0.1:4491`. Never `tailscale funnel`, which opens it to everybody.
 4. Open the address on the phone. Signed in to T3 Code under the same name already, you are here, too. Otherwise it asks for a pairing code, as T3 Code does.
 
+A mod with a [`start`](mods.md#the-start-page-on-a-phone) is what the phone shows first.
+
 The first address stays as it is, with T3 Code's own page. To take the second one away: `tailscale serve --https=3334 off`, and remove `web`. A new page is there after the phone loads it again.
 
 Whoever isn't signed in gets T3 Code's sign-in and nothing of your mods; see [SECURITY.md](../SECURITY.md). A session that may only read gets T3 Code without mods. The address has to begin with `https://`, and the hub answers under exactly this one.

@@ -16,7 +16,7 @@ test("each mistake is named", () => {
   assert.match(problems([]), /object/);
   assert.match(problems({ ...good, api: 2 }), /"api" must be 1/);
   assert.match(problems({ ...good, title: "" }), /"title"/);
-  assert.match(problems({ ...good, places: { window: "a.html" } }), /no "window"; it knows card, panel, modal, line, page, top, beside, list, settings/);
+  assert.match(problems({ ...good, places: { window: "a.html" } }), /no "window"; it knows card, panel, modal, line, page, start, top, beside, list, settings/);
   assert.match(problems({ ...good, places: { list: "a.html" } }), /\.js file/);
   assert.match(problems({ ...good, places: { beside: "a.html" } }), /"places\.beside" must be a \.js file/);
   assert.match(problems({ ...good, uses: ["everything"] }), /no "everything"/);

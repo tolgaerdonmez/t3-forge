@@ -15,6 +15,7 @@ import { followHistory } from "./history.ts";
 import { follow, update, useHub, useMod } from "./hub.ts";
 import { ModIcon } from "./Icon.tsx";
 import { InSettings, isPreferences, SettingsItem } from "./Mods.tsx";
+import { BAR_ROOM, StartButton, useIsPhone, useIsStarting, useStartButton } from "./start.tsx";
 import { openMod, toggleMod } from "./tabs.ts";
 import { useLanguage } from "./language.ts";
 import { wordsIn } from "./words.ts";
@@ -48,19 +49,21 @@ function Bar({ mod, atStart = false, onClose }: { mod: ModInfo; atStart?: boolea
 
 /** T3 Code's own page stays mounted under a mod's page, so nothing in it starts over. */
 export function Page({ children }: { children: ReactNode }) {
-  const mod = useMod(useHub().page);
+  const mod = useMod(useHub().page), isStarting = useIsStarting(), hasButton = useStartButton() !== undefined;
   // A mod without a page of its own shows its panel on a small screen.
-  const file = mod?.places.page ?? mod?.places.panel;
+  const file = mod?.places.page ?? mod?.places.start ?? mod?.places.panel;
   return (
-    <>
-      <div style={{ display: file ? "none" : "contents" }}>{children}</div>
+    <div style={{ display: "contents", ...(hasButton ? BAR_ROOM : {}) }}>
+      <div style={{ display: file || isStarting ? "none" : "contents" }}>{children}</div>
       {mod && file ? (
-        <main data-mod-page={mod.id} style={{ flex: 1, minWidth: 0, height: "100%", display: "flex", flexDirection: "column" }}>
+        <main data-mod-page={mod.id} style={{ flex: 1, minWidth: 0, height: "100%", display: "flex", flexDirection: "column", paddingBottom: "env(safe-area-inset-bottom)", paddingRight: "env(safe-area-inset-right)", paddingLeft: "env(safe-area-inset-left)" }}>
           <Bar mod={mod} atStart onClose={() => update({ page: null })} />
-          <Frame mod={mod} file={file} />
+          {/* Another mod gets a frame of its own. The same one, sent elsewhere, would be one more step back. */}
+          <Frame key={mod.id} mod={mod} file={file} />
         </main>
       ) : null}
-    </>
+      <Boundary><StartButton /></Boundary>
+    </div>
   );
 }
 
@@ -69,13 +72,13 @@ function Entry({ mod, isOff = false }: { mod: ModInfo; isOff?: boolean }) {
   const { page, front, hasPanel } = useHub(), status = useStatus(mod), isOpen = page === mod.id || (page === null && hasPanel && front === mod.id), words = wordsIn(useLanguage());
   /** Ours, in words: an icon alone says nothing about all of them. */
   const isNote = mod.id.startsWith("@");
-  const { panel, page: own, modal } = mod.places, opens = (panel ?? own ?? modal) !== undefined, count = isOff ? 0 : (status?.count ?? 0), name = count > 0 ? `${mod.title} (${count})` : mod.title;
+  const { panel, start, page: own = start, modal } = mod.places, opens = (panel ?? own ?? modal) !== undefined, count = isOff ? 0 : (status?.count ?? 0), name = count > 0 ? `${mod.title} (${count})` : mod.title;
   const menu = async (event: MouseEvent) => {
     event.preventDefault();
     if (!opens || isOff) return;
     const chosen = await readLocalApi()?.contextMenu.show([
       ...(panel ? [{ id: "panel" as const, label: words.inPanel }] : []),
-      { id: "modal" as const, label: words.inWindow },
+      ...(panel ?? mod.places.page ?? modal ? [{ id: "modal" as const, label: words.inWindow }] : []),
       ...(own ?? panel ? [{ id: "page" as const, label: words.asPage }] : []),
     ], { x: event.clientX, y: event.clientY }, contextMenuSourceOf(event));
     if (chosen) openMod(mod.id, chosen, null);
@@ -111,7 +114,8 @@ function useMakeRoom() {
 }
 export function Entries() {
   useMakeRoom();
-  const { mods, off } = useHub(), entries = (all: readonly ModInfo[]) => all.filter((mod) => mod.places.panel ?? mod.places.page ?? mod.places.modal ?? mod.error), shown = entries(mods);
+  // One with nothing but a page for the start has its button on a phone only.
+  const { mods, off } = useHub(), isPhone = useIsPhone(), entries = (all: readonly ModInfo[]) => all.filter((mod) => mod.places.panel ?? mod.places.page ?? mod.places.modal ?? (isPhone ? mod.places.start : undefined) ?? mod.error), shown = entries(mods);
   if (shown.length === 0) return null;
   // As one part of the row: where they don't all fit beside T3 Code's own, all of them stand in a line below.
   return <SidebarMenuItem className="min-w-0"><ul aria-label="Mods" className="flex min-w-0 flex-wrap items-center gap-1">{shown.map((mod) => <Entry key={mod.id} mod={mod} />)}{entries(off ?? []).map((mod) => <Entry key={mod.id} mod={mod} isOff />)}</ul></SidebarMenuItem>;

@@ -16,7 +16,7 @@ import { modAddress, startStand, THEMES, thread } from "./stand/stand.ts";
 
 /** Sizes a place has in T3 Code: on a desktop, and the narrowest one. */
 const SIZES: Record<Exclude<Place, Script>, readonly (readonly [string, number, number])[]> = {
-  card: [["wide", 640, 400], ["narrow", 320, 400]], panel: [["wide", 540, 760], ["narrow", 340, 760]], line: [["wide", 640, 400], ["narrow", 320, 400]], modal: [["wide", 1240, 780], ["narrow", 390, 760]], top: [["wide", 370, 240], ["narrow", 190, 240]], page: [["wide", 1000, 760], ["narrow", 390, 760]], settings: [["wide", 440, 600], ["narrow", 320, 600]],
+  card: [["wide", 640, 400], ["narrow", 320, 400]], panel: [["wide", 540, 760], ["narrow", 340, 760]], line: [["wide", 640, 400], ["narrow", 320, 400]], modal: [["wide", 1240, 780], ["narrow", 390, 760]], top: [["wide", 370, 240], ["narrow", 190, 240]], page: [["wide", 1000, 760], ["narrow", 390, 760]], start: [["upright", 390, 612], ["on its side", 750, 290]], settings: [["wide", 440, 600], ["narrow", 320, 600]],
 };
 const THREADS: ThreadInfo[] = [
   thread("Plan the release", { status: "working", pinned: true, section: "pinned", branch: "release" }), thread("Research", { unseen: true }), thread("Tidy the docs", { status: "waiting-for-you" }),
@@ -66,7 +66,7 @@ export async function checkMod(folder: string, pictures: string, { before = () =
           // Also what the page catches: a call that never works is a mistake.
           page.on("response", (response) => { if (/\/@call\//.test(response.url())) void response.text().then((text) => (response.ok() ? (JSON.parse(text) as { error?: string }).error ?? "" : text)).then((error) => { if (!withoutServer && /^(The server part has no|This mod has no)/.test(error)) said.add(error); }).catch(() => {}); });
           await page.goto(stand.url);
-          await page.evaluate(([context, answers]) => { Object.assign(window, { context, answers }); }, [{ theme: THEMES[theme], phone: width < 640 && (place === "page"), input: sampleInput(folder), thread: null, opened: place === "line" ? { thread: null, action: false, count: 1 } : null, language: "en" }, answersFor(manifest)] as const);
+          await page.evaluate(([context, answers]) => { Object.assign(window, { context, answers }); }, [{ theme: THEMES[theme], phone: place === "start" || (width < 640 && place === "page"), input: sampleInput(folder), thread: null, opened: place === "line" ? { thread: null, action: false, count: 1 } : null, language: "en" }, answersFor(manifest)] as const);
           await page.evaluate(([src, key]) => (window as any).show(src, key), [modAddress(hub.port, base(hub, id), `@frame?file=${encodeURIComponent(file)}`), home.key()]);
           const frame = page.frameLocator("iframe").frameLocator("iframe");
           const answered = await page.waitForFunction(() => (window as any).heard.some((one: FromMod) => one.t3 === "height"), null, { timeout: 5000 }).then(() => true, () => false);
