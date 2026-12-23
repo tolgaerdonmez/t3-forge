@@ -9,6 +9,7 @@ import { useOwnerWindow } from "~/lib/ownerWindow";
 import type { AppRouter } from "~/router";
 import { cleanPictures, cleanQuestion, cleanStatus, type Context, type FromMod, OPEN_PLACES, type OpenPlace, type ModInfo, type ThreadRef, type ToMod } from "../shared/protocol.ts";
 import { address, getState, showMain, update, useHub } from "./hub.ts";
+import { fontsInUse } from "./fonts.ts";
 import { answered, guardKeys, handKeys, isField, isTaking, pressedIn, watchPage } from "./keys.ts";
 import { closeMod, openMod } from "./tabs.ts";
 import { Trouble } from "./Trouble.tsx";
@@ -173,6 +174,7 @@ export function Frame({ mod, file, input = null, fit, blend = false, from, opene
         const isWriting = isField(view.document.activeElement), focus = latest.current.onEscape !== undefined && !latest.current.isQuiet && !isWriting, draft = drafts.get(draftKey);
         if (focus) handKeys();
         answer({ t3: "context", value: latest.current.context, through: blend, draft: draft && isWriting ? { ...draft, focus: "" } : draft, focus });
+        void fontsInUse().then((fonts) => { if (fonts.length > 0) answer({ t3: "fonts", fonts }); });
       }
       if (message.t3 === "escape") latest.current.onEscape?.();
       if (message.t3 === "draft") drafts.set(draftKey, message.value);
