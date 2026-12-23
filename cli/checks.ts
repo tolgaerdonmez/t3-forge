@@ -59,8 +59,16 @@ export async function inBrowser(groups: readonly (Group | "pictures")[], env: Re
 
 /** Waits for all of them even when one fails, so nothing goes on in the background. */
 async function sideBySide(...works: (Promise<unknown> | false)[]) {
-  const failed = (await Promise.allSettled(works)).find((one) => one.status === "rejected");
-  if (failed) throw failed.reason;
+  const [first, ...others] = (await Promise.allSettled(works)).filter((one) => one.status === "rejected");
+  // Each says why: on GitHub nobody can ask the second one.
+  for (const { reason } of others) tell(reason instanceof Error ? reason.message : String(reason));
+  if (first) throw first.reason;
+}
+/** The type check takes every core and over 4 GB. Beside it on a small computer, like GitHub's, others run out of their time. */
+async function besideOrInTurn(works: (() => Promise<unknown>)[]) {
+  if (os.availableParallelism() >= 8) return sideBySide(...works.map((work) => work()));
+  let before: Promise<unknown> = Promise.resolve();
+  await sideBySide(...works.map((work) => (before = before.catch(() => {}).then(work))));
 }
 
 const LOOKS = path.join(CACHE, "looks");
@@ -70,11 +78,11 @@ export async function runChecks(upstream: Upstream, groups: readonly Group[] = G
     (has("contract") || needsT3) && step(`T3 Code ${upstream.tag} (${upstream.commit.slice(0, 10)})`, () => fetchUpstream(upstream)),
     (has("api") || needsT3) && prepareBrowser(),
   );
-  await sideBySide(
-    has("unit") && step("unit", () => program(process.execPath, ["--test", "--test-timeout=20000", "--test-force-exit", "tests/unit/*.test.ts"])),
-    has("contract") && step("contract", () => checkContract(checkoutOf(upstream.commit))),
-    has("api") && step("mod API, without T3 Code", () => inBrowser(["api"])),
-  );
+  await besideOrInTurn([
+    has("unit") && (() => step("unit", () => program(process.execPath, ["--test", "--test-timeout=20000", "--test-force-exit", "tests/unit/*.test.ts"]))),
+    has("contract") && (() => step("contract", () => checkContract(checkoutOf(upstream.commit)))),
+    has("api") && (() => step("mod API, without T3 Code", () => inBrowser(["api"]))),
+  ].filter((work) => work !== false));
   if (!needsT3) return;
   let ours = "", plain = "", desktop: DesktopApp | null = null;
   const builds = [() => step("page with the host", async () => { ours = await pageFor(upstream.commit); }), () => step("T3 Code's own page", async () => { plain = await pageFor(upstream.commit, { plain: true }); })];
