@@ -138,6 +138,25 @@ t3.onOpen(({ thread, action }) => (action ? showFirst(thread) : showList(thread)
 
 Without a `line` file a press on the line or on the button opens the panel, and nothing unfolds. `thread` says for which thread, so you can show that part. Leave the reader a way to all of it: `t3.open("panel")` from a `line` file opens the tab for the same thread.
 
+### An answer in the writing box
+
+A question in a `line` file needs no field of its own: like T3 Code's own questions it can have the writing box below. With `"writing-box"` in `uses`:
+
+```js
+const ask = (question) => t3.writingBox.take({ key: question.id, options: question.options.length, ready: chosen !== null, back: hasOneBefore, step: 2, steps: 5 }, {
+  change(has) { /* false: T3 Code asks something itself. Show a field of your own until true comes */ },
+  async send(text, key) { await t3.call("answer", { key, option: chosen, text }); },   // empty box once this is done; if it throws, the words stay
+  choose(index) { /* ⌥1 to ⌥9 in the box */ },
+  back() { /* T3 Code's button "Previous" */ },
+});
+```
+
+- **Call `take` again whenever something changes**, with `null` when nothing is asked. `ready` says that it can be sent without a word. `step` and `steps` stand on the line as "2/5".
+- **The box says what it is for**, in T3 Code's own words, and its button reads "Submit answer". A message the reader had begun waits and is back afterwards. What they wrote for a question and didn't send waits for that `key`, until the window is loaded again.
+- **You never see the box**, only what the reader sends from it. `t3.writingBox.focus()` puts the keys there, `t3.writingBox.send()` is for Enter in your page: it sends if the box is empty and the question `ready`, and otherwise puts the keys there. Both only right after a press in your page.
+- **Unfolded by the pointer alone you don't have it yet**, and `change` comes with the press. T3 Code's own questions, approvals and a message that is being edited go first.
+- Pictures, files and `/side` don't go into an answer; T3 Code says so.
+
 ### Follow the threads
 
 With `"uses": ["threads"]` a server part hears what goes on in T3 Code, instead of asking by the clock:

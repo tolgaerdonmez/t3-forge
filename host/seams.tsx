@@ -2,6 +2,8 @@
 import type { ComponentProps, ReactNode } from "react";
 import type { AppRoot } from "~/AppRoot";
 import type { AppSidebarLayout } from "~/components/AppSidebarLayout";
+import type { ChatComposer } from "~/components/chat/ChatComposer";
+import type { usePendingUserInputDraft } from "~/components/chat/usePendingThreadRequests";
 import type { ComposerBannerStack } from "~/components/chat/ComposerBannerStack";
 import type { MarkdownCodeBlock } from "~/components/chat/MarkdownCodeBlock";
 import type { ThreadTimeline } from "~/components/chat/ThreadTimeline";
@@ -25,6 +27,7 @@ import { Lines } from "./lines.tsx";
 import { Boundary, Card, FooterMenu, InFooter, Page, Services, Top } from "./places.tsx";
 import { SettingsNav } from "./Plugins.tsx";
 import { pluginOf } from "./tabs.ts";
+import { Composer, useAnswer } from "./writing.tsx";
 import { Modal, PicturesAlone, SideThread, TabContent, TabFrames, TabIcon } from "./windows.tsx";
 
 const safe = (node: ReactNode) => <Boundary>{node}</Boundary>;
@@ -56,6 +59,11 @@ export const card = (T3: typeof MarkdownCodeBlock, props: ComponentProps<typeof 
   const own = <T3 {...props} />;
   return props.language === "plugin" && !props.isStreaming ? <Boundary fallback={own}><Card code={props.code} own={own} /></Boundary> : own;
 };
+
+/** The writing box itself. What a plugin may do with it is in writing.tsx. */
+export const composer = (T3: typeof ChatComposer, props: ComponentProps<typeof ChatComposer>) => <Boundary fallback={<T3 {...props} />}><Composer T3={T3} props={props} /></Boundary>;
+
+export const useQuestion = (useTheirs: typeof usePendingUserInputDraft, scope: Parameters<typeof usePendingUserInputDraft>[0]) => useAnswer(useTheirs, scope);
 
 /** T3 Code uses the same component away from the writing box, "detached"; ours belong at the box only. */
 export const line = (T3: typeof ComposerBannerStack, props: ComponentProps<typeof ComposerBannerStack>) =>

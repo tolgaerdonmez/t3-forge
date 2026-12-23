@@ -11,6 +11,8 @@ function start(base) {
   let context = null;
   /** @type {Set<(opened: any) => void>} */
   const openers = new Set();
+  /** What the page does with the writing box. @type {any} */
+  let writes = {};
   let timesOpened = 0;
   const opened = () => ({ thread: context.opened.thread, action: context.opened.action === true, ...(context.opened.entry === undefined ? {} : { entry: context.opened.entry }) });
   // The page around this one belongs to the hub; T3 Code is above it.
@@ -52,6 +54,10 @@ function start(base) {
     if (data.t3 === "topic") server.hear(data);
     if (data.t3 === "focus") takeKeys(data.back);
     if (data.t3 === "keys") post({ t3: "keys" });
+    if (data.t3 === "writing") writes.change?.(data.has);
+    if (data.t3 === "choose") writes.choose?.(data.index, data.key);
+    if (data.t3 === "back") writes.back?.();
+    if (data.t3 === "written") Promise.resolve().then(() => writes.send(data.text, data.key)).then(() => post({ t3: "taken", id: data.id }), (error) => post({ t3: "taken", id: data.id, error: String(error?.message ?? error) }));
     if (data.t3 === "result") {
       const call = waiting.get(data.id);
       waiting.delete(data.id);
@@ -113,6 +119,7 @@ function start(base) {
     call: server.call,
     on: server.on,
     threads: { list: () => ask("threads.list"), open: (thread) => ask("threads.open", thread), send: (thread, text) => ask("threads.send", { thread, text }) },
+    writingBox: { take: (question, answers) => { if (answers) writes = answers; return ask("writingBox", question); }, focus: () => ask("writingBox.focus"), send: () => ask("writingBox.send") },
     openLink: (url) => ask("openLink", String(url)),
     open: (place) => ask("open", place),
     close: () => ask("close"),
