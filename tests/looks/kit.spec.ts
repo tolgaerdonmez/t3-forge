@@ -28,8 +28,8 @@ const WIDE = /^(card|empty|notice)/;
 const SMOOTHING = (name: string) => (name === "empty" ? 450 : 110);
 const wrapped = (parts: Readonly<Record<string, string>>) => Object.entries(parts).map(([name, html]) => `<div data-part="${name}" style="width: 320px; min-height: 44px; padding: 6px; font-size: .875rem; line-height: 1.25rem; display: ${WIDE.test(name) ? "flow-root" : "flex; align-items: start"}">${html}</div>`).join("");
 const PLACES = { desktop: { width: 1280, height: 860 }, phone: { width: 390, height: 860 } } as const;
-for (const scheme of ["light", "dark"] as const) for (const [place, viewport] of Object.entries(PLACES))
-  test(`the kit is T3 Code's own look, ${scheme}, ${place}`, async ({ desk, t3, page }) => {
+for (const scheme of ["light", "dark"] as const) for (const [place, viewport] of Object.entries(PLACES)) for (const half of [0, 1])
+  test(`the kit is T3 Code's own look, ${scheme}, ${place}, ${half + 1} of 2`, async ({ desk, t3, page }) => {
     test.setTimeout(60_000);
     await page.setViewportSize(viewport);
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
@@ -41,12 +41,12 @@ for (const scheme of ["light", "dark"] as const) for (const [place, viewport] of
     await expect(frame.locator("[data-part=button] > *")).toBeVisible();
     await page.evaluate((html) => { const box = Object.assign(document.createElement("div"), { id: "theirs", innerHTML: html }); box.style.cssText = "position: fixed; inset: 0 auto 0 0; width: 330px; overflow: auto; z-index: 9999; background: var(--background); color: var(--foreground)"; document.body.append(box); }, wrapped(THEIRS));
     // `check my-plugin` shows plugins in these.
-    if (place === "desktop") {
+    if (place === "desktop" && half === 0) {
       const real = await frame.locator("html").evaluate((html) => Object.fromEntries([...(html as HTMLElement).style].filter((name) => name.startsWith("--")).map((name) => [name, (html as HTMLElement).style.getPropertyValue(name)])));
       if (process.env.CHECK_KIT_THEMES) fs.writeFileSync(`${process.env.CHECK_KIT_THEMES}/${scheme}.json`, JSON.stringify(real));
       else if (JSON.stringify(real) !== JSON.stringify(THEMES[scheme].variables)) problems.push(`cli/stand/themes.json is no longer what T3 Code has in ${scheme}`);
     }
-    const pairs: Record<string, [string, string]> = {}, names = Object.keys(OURS), real = (name: string) => page.locator(`#theirs [data-part="${name}"]`);
+    const pairs: Record<string, [string, string]> = {}, every = Object.keys(OURS), names = every.filter((_, index) => index < every.length / 2 === (half === 0)), real = (name: string) => page.locator(`#theirs [data-part="${name}"]`);
     for (const name of names) pairs[name] = [await pictureOf(real(name)), ""];
     await page.locator("#theirs").evaluate((box) => { (box as HTMLElement).style.visibility = "hidden"; });
     for (const name of names) {
@@ -56,6 +56,6 @@ for (const scheme of ["light", "dark"] as const) for (const [place, viewport] of
       const points = await pointsApart(page, ...pairs[name]!);
       if (points > SMOOTHING(name)) problems.push(`${name}: ${points} points of the picture differ`);
     }
-    if (process.env.CHECK_KIT_PICTURES) { fs.mkdirSync(process.env.CHECK_KIT_PICTURES, { recursive: true }); fs.writeFileSync(`${process.env.CHECK_KIT_PICTURES}/${scheme}-${place}.json`, JSON.stringify(pairs)); }
+    if (process.env.CHECK_KIT_PICTURES) { fs.mkdirSync(process.env.CHECK_KIT_PICTURES, { recursive: true }); fs.writeFileSync(`${process.env.CHECK_KIT_PICTURES}/${scheme}-${place}-${half + 1}.json`, JSON.stringify(pairs)); }
     expect(problems.join("\n")).toBe("");
   });

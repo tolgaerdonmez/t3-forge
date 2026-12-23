@@ -78,6 +78,9 @@ test("several stand one under the other, and one alone has no entry below", asyn
   desk.write("tiles", "panel.html", tiles());
   desk.write("tiles", "plugin.json", plugin({ places: { top: "top.html", panel: "panel.html" } }));
   await expect(t3.entry("tiles")).toBeVisible();
-  await t3.frame("top", "tiles").getByRole("button").click();
-  await expect(page.locator("[data-plugin-panel=tiles]")).toBeVisible();
+  // After an edit the plugin loads again, and a press meanwhile meets a page that is going.
+  await expect(async () => {
+    await t3.frame("top", "tiles").getByRole("button").click({ timeout: 1500 });
+    await expect(page.locator("[data-plugin-panel=tiles]")).toBeVisible();
+  }).toPass({ timeout: 15_000 });
 });
