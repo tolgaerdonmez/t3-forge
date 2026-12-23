@@ -34,6 +34,8 @@ export const POINTS: readonly Point[] = [
   place("filter", "components/sidebar/SidebarProjectScopeMenu.tsx", "SidebarProjectScopeMenu", "the mark on the filter button, and whose menu is open"),
   place("filterlist", "components/VirtualizedComboboxList.tsx", "VirtualizedComboboxList", "the thread list's menus in the filter button"),
   { key: "rowmenu", file: "apps/web/src/localApi.ts", name: "createLocalApi", from: "list/menu.ts", wrapper: "menu", gives: "a plugin's entries in the menu of its rows" },
+  { key: "menu", file: "apps/web/src/localApi.ts", name: "createLocalApi", from: "list/menu.ts", wrapper: "menu", gives: "a plugin's entries in the menu of its rows" },
+  { key: "actions", file: "apps/web/src/hooks/useThreadActions.ts", name: "useThreadActions", from: "list/actions.ts", wrapper: "useActions", gives: "threads that a plugin's list keeps from being settled, snoozed or archived" },
   { key: "drop", file: "apps/web/src/components/Sidebar.logic.ts", name: "planSidebarThreadDrop", from: "list/state.ts", wrapper: "drop", gives: "dragging while a plugin orders the list" },
   { key: "list", file: "packages/client-runtime/src/state/threadList.ts", name: "partitionThreadList", from: "list/state.ts", wrapper: "list", gives: "order, groups and filters of the thread list" },
   { key: "signal", file: "apps/web/src/state/entities.ts", name: "useDelegatedUnderParent", from: "list/state.ts", wrapper: "useSignal", gives: "changes of the thread list while it is open" },

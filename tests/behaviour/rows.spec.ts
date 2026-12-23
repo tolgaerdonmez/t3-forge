@@ -105,6 +105,70 @@ test("several are chosen with the keys T3 Code has for it, and share its menu", 
   await page.keyboard.press("Escape");
 });
 
+test.describe("a row that stays", () => {
+  const items = (page: Page) => page.getByRole("menuitem").allInnerTexts(), AWAY = /^(settle|snooze|archive)/i;
+  const menuOf = async (t3: T3Page, name: "alpha" | "alpha1" | "beta" | "beta1") => { await expect(async () => { await surface(t3, name).click({ button: "right", position: { x: 70, y: 10 } }); await expect(t3.page.getByRole("menuitem", { name: /rename|settle/i }).first()).toBeVisible({ timeout: 1000 }); }).toPass({ timeout: 8000 }); };
+  test.beforeEach(async ({ t3, desk }) => {
+    await makeMovable(t3, desk);
+    desk.edit("families", "threads.js", (code) => code.replace("movable: true,", "movable: true, stays: true,"));
+    await expect(async () => { await show(t3, "alpha"); await expect(t3.row("alpha").getByRole("button", { name: "Settle thread" })).toHaveCount(0, { timeout: 500 }); }).toPass({ timeout: 8000 });
+    await t3.rowsRest();
+  });
+  test("has no buttons and entries that take it away; the rows under it have them", async ({ t3, page }) => {
+    await show(t3, "alpha");
+    await surface(t3, "alpha").hover({ position: { x: 60, y: 8 } });
+    await expect(t3.row("alpha").getByRole("button", { name: /settle|snooze/i })).toHaveCount(0);
+    await expect(t3.row("alpha").locator('[data-t3="time"]')).toBeVisible();
+    await expect(t3.row("alpha1").getByRole("button", { name: "Settle thread" })).toHaveCount(1);
+    await menuOf(t3, "alpha");
+    const own = await items(page);
+    await page.keyboard.press("Escape");
+    await menuOf(t3, "alpha1");
+    const under = await items(page);
+    await page.keyboard.press("Escape");
+    expect(under.filter((one) => AWAY.test(one))).toHaveLength(3);
+    expect(own.filter((one) => AWAY.test(one))).toEqual([]);
+    expect(own.filter((one) => /^(pin|rename|delete)/i.test(one))).toHaveLength(3);
+  });
+  test("isn't settled by the shortcut, by a drag, or among several chosen", async ({ t3, page }) => {
+    const settled = page.getByRole("button", { name: /^Settled/ }), failed = page.getByText(/failed to settle/i);
+    // The open thread, by T3 Code's own key.
+    await surface(t3, "beta").click({ position: { x: 70, y: 10 } });
+    await expect.poll(() => t3.isOpen("beta")).toBe(true);
+    await page.keyboard.press("ControlOrMeta+Shift+S");
+    await page.waitForTimeout(1500);
+    await expect(t3.row("beta")).toHaveAttribute("data-sidebar-section", "active");
+    expect(await t3.isOpen("beta")).toBe(true);
+    // Both are chosen; only the one that doesn't stay goes.
+    await surface(t3, "beta").click({ modifiers: ["ControlOrMeta"], position: { x: 70, y: 10 } });
+    await surface(t3, "beta1").click({ modifiers: ["ControlOrMeta"], position: { x: 70, y: 10 } });
+    await menuOf(t3, "beta1");
+    await page.getByRole("menuitem", { name: /^settle/i }).click();
+    try {
+      await expect(t3.row("beta1")).toHaveCount(0);
+      await expect(t3.row("beta")).toHaveAttribute("data-sidebar-section", "active");
+      // Now there is a place to drag it to.
+      await settled.scrollIntoViewIfNeeded();
+      const goal = (await settled.boundingBox())!, from = (await surface(t3, "beta").boundingBox())!;
+      await page.mouse.move(from.x + 90, from.y + 12);
+      await page.mouse.down();
+      await page.mouse.move(from.x + 90, from.y + 24, { steps: 3 });
+      await page.mouse.move(from.x + 90, goal.y + goal.height / 2, { steps: 15 });
+      await expect(t3.row("beta").getByRole("status")).toHaveCount(0);
+      await page.mouse.up();
+      await page.waitForTimeout(1500);
+      await expect(t3.row("beta")).toHaveAttribute("data-sidebar-section", "active");
+      await expect(failed).toHaveCount(0);
+    } finally {
+      // All checks share T3 Code's server.
+      if (await t3.row("beta1").count() === 0) await settled.click();
+      await t3.row("beta1").locator("[data-sidebar-row]").click({ button: "right" });
+      await page.getByRole("menuitem", { name: /un-?settle/i }).first().click();
+      await expect(t3.row("beta1")).toHaveAttribute("data-plugin-row", "");
+    }
+  });
+});
+
 test.describe("the menu of a row", () => {
   const open = async (t3: T3Page, name: "alpha" | "beta" | "login") => { await expect(async () => { await surface(t3, name).click({ button: "right", position: { x: 70, y: 10 } }); await expect(t3.page.getByRole("menuitem", { name: /rename/i })).toBeVisible({ timeout: 1000 }); }).toPass({ timeout: 8000 }); };
   const items = (page: Page) => page.getByRole("menuitem").allInnerTexts();

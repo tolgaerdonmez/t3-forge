@@ -3,10 +3,24 @@ import type { ContextMenuItem, ContextMenuSource, LocalApi } from "@t3tools/cont
 
 export interface Entry { readonly label: string; readonly disabled?: boolean; readonly run: () => void }
 /** For the one menu that opens during a press on a row, and never for another. */
-let asked: readonly Entry[] = [];
-export function withEntries(entries: readonly Entry[], open: () => void) {
-  asked = entries;
-  try { open(); } finally { asked = []; }
+let asked: { readonly entries: readonly Entry[]; readonly stays: boolean } | null = null;
+/** `stays`: without T3 Code's entries that would take the thread out of the list. */
+export function withEntries(entries: readonly Entry[], stays: boolean, open: () => void) {
+  asked = { entries, stays };
+  try { open(); } finally { asked = null; }
+}
+const TAKES_AWAY: readonly string[] = ["settle", "snooze", "archive"];
+/** The line above a group stays, also when the group's first entry goes. */
+export function withoutAway<Item extends { readonly id: string; readonly separatorBefore?: boolean }>(items: readonly Item[]): Item[] {
+  const kept: Item[] = [];
+  let isNewGroup = false;
+  for (const item of items) {
+    isNewGroup ||= item.separatorBefore === true;
+    if (TAKES_AWAY.includes(item.id)) continue;
+    kept.push(isNewGroup && kept.length > 0 && !item.separatorBefore ? { ...item, separatorBefore: true } : item);
+    isNewGroup = false;
+  }
+  return kept;
 }
 
 const PREFIX = "plugin-entry:";
@@ -17,8 +31,8 @@ export function menu(create: () => LocalApi): LocalApi {
     ...own,
     contextMenu: {
       ...own.contextMenu,
-      show: async <T extends string>(items: readonly ContextMenuItem<T>[], position?: { x: number; y: number }, source?: ContextMenuSource, options?: { minWidth: number }): Promise<T | null> => {
-        const entries = asked;
+      show: async <T extends string>(all: readonly ContextMenuItem<T>[], position?: { x: number; y: number }, source?: ContextMenuSource, options?: { minWidth: number }): Promise<T | null> => {
+        const { entries, stays } = asked ?? { entries: [], stays: false }, items = stays ? withoutAway(all) : all;
         if (entries.length === 0) return own.contextMenu.show(items, position, source, options);
         const ours = entries.map(({ label, disabled }, index): ContextMenuItem<T> => ({ id: `${PREFIX}${index}` as T, label, ...(disabled ? { disabled } : {}), ...(index === 0 ? { separatorBefore: true } : {}) }));
         // Before T3 Code's last group: that one deletes, and stays the last.

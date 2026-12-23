@@ -23,6 +23,7 @@ export function readAnswer(value: unknown, known: ReadonlySet<string>): Answer {
       id: raw.id, hidden: raw.hidden === true, under: text(raw.under, 500), html: text(raw.html), after: text(raw.after), color: text(raw.color, 100),
       section: SECTIONS.find((section) => section === raw.section),
       ...(raw.movable === true ? { movable: true } : {}),
+      ...(raw.stays === true ? { stays: true } : {}),
       ...(Array.isArray(raw.menu) ? { menu: raw.menu.slice(0, 8).flatMap((one: unknown): RowEntry[] => { if (!isRecord(one)) return []; const own = text(one.id, 60), label = text(one.label, 60); return own && label ? [{ id: own, label, ...(one.opens === "settings" ? { opens: "settings" } : {}) }] : []; }) } : {}),
     });
   }
@@ -80,8 +81,10 @@ export interface Drop { readonly kind: string; readonly extraAssignments?: reado
 /**
  * Settling, pinning and waking by dragging mean the same as always. An order saved on the server would mean nothing: the plugin has its own.
  * A movable row isn't pinned by it: held at the top of the list for its first place, it would land in the section above.
+ * One that stays isn't settled by it.
  */
-export function withoutOrder<Result extends Drop>(plan: Result, isMovable = false): Result {
+export function withoutOrder<Result extends Drop>(plan: Result, isMovable = false, stays = false): Result {
+  if (stays && plan.kind === "settle") return { kind: "none" } as Result;
   if (isMovable && (plan.kind === "pin" || plan.unpin)) return { kind: "none" } as Result;
   if (plan.kind === "pin") return { ...plan, extraAssignments: [] };
   if (plan.kind === "move-active" && (plan.unpin || plan.unsettle || plan.unsnooze)) return { ...plan, assignments: [] };

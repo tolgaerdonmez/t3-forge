@@ -209,7 +209,7 @@ export default {
 | `color` | a line at the row's edge |
 | `after` | markup below T3 Code's own row |
 | `html` | markup instead of the lines in T3 Code's row. The row stays T3 Code's: hover card, click, menu, renaming, choosing several, dropping files, dragging, keyboard |
-| `movable`, `menu` | [see below](#menu-and-order-of-the-rows) |
+| `movable`, `stays`, `menu` | [see below](#menu-and-order-of-the-rows) |
 
 - Markup is cleaned: no scripts, links or addresses. **Escape titles**, they can hold `<`. Its styles come from a `.css` file with the name of the list file, and reach only your markup.
 - `data-t3` marks where T3 Code draws its own things in your row. What you write inside stands there when it has nothing to draw:
@@ -217,7 +217,7 @@ export default {
   - `data-t3="project"`: the logo of the thread's project as in T3 Code's own rows, 16 pixels, with what T3 Code shows for a project without one. It has no name for screen readers; give the element around it one.
   - `data-t3="harness"`, `data-t3="device"`: the icons, with the name as tooltip.
   - `data-t3="time"`: how long ago something happened, in the reader's language, or T3 Code's Done mark for a thread that finished and wasn't looked at. Both go on by themselves.
-  - `data-t3="actions"`: under the mouse, T3 Code's buttons to snooze and settle, and always its pin and the pen of a draft. Put it right after the time: that goes while the buttons are there, and the title gives way.
+  - `data-t3="actions"`: under the mouse, T3 Code's buttons to snooze and settle, and always its pin and the pen of a draft. A row that `stays` has only the last two. Put it right after the time: that goes while the buttons are there, and the title gives way.
 - `data-toggle="closed:x"` on an element flips `view["closed:x"]` on a click. Both this and the choices in `controls` are kept.
 - `controls` are menus in T3 Code's filter button, beside the search; the choice is `view[id]`, the first option is where it starts. While another is chosen the button has T3 Code's mark, so nobody wonders where threads went. Say `marks: false` for a menu that hides none, like an order.
 - `t3.on`, `t3.call` and `t3.language` work here, too. For a `settings` page, save in `server.js` and `send` the result: the list follows at once. After new data, call `t3.refresh()`.
@@ -235,10 +235,11 @@ export default {
 ```
 
 - `movable: true` lets the reader put a row elsewhere among the movable ones of its section: by dragging, with Alt or Option and the arrow keys, or by "Move up" and "Move down" in its menu. Rows that stand `under` it go along. Let the movable ones stand together, others don't step aside.
+- `stays: true` keeps a thread from being settled, snoozed or archived by accident: T3 Code's entries for it leave the menu, its buttons the row, and its shortcut, a drag to Settled and several chosen threads leave that one out. Deleting stays, and so do other devices and agents: a thread they settled comes to `list` with `section: "settled"`, and stands where you say.
 - `onMove` gets the row's `id`, the one it now stands `before` and the one it stands `after`; one of them is null at an end. The order is yours to keep: change your own list there, save it with `t3.call`, and answer the next `list` in it.
 - `menu`: up to 8 entries in the menu of the row, as a group of their own. A press runs `onMenu`. With `opens: "settings"` it also opens your settings, whose page hears `entry` and `thread` in `t3.onOpen`.
 - What `onMove` or `onMenu` returns chooses in your own menus.
-- T3 Code's own drags stay: into the writing box, to Settled, and to Pinned for rows that aren't movable; those are pinned from their menu. Its own order can't be changed while a plugin arranges the list.
+- T3 Code's own drags stay: into the writing box, to Settled for rows that don't stay, and to Pinned for rows that aren't movable; those are pinned from their menu. Its own order can't be changed while a plugin arranges the list.
 
 ## Beside the latest answer
 

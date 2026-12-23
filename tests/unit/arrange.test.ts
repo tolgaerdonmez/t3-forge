@@ -75,4 +75,7 @@ test("while a plugin has the order, a drag settles, pins and wakes, and writes n
   assert.deepEqual(withoutOrder({ kind: "pin" }, true), { kind: "none" });
   assert.deepEqual(withoutOrder({ kind: "move-active", unpin: true }, true), { kind: "none" });
   assert.deepEqual(withoutOrder({ kind: "settle" }, true), { kind: "settle" });
+  // One that stays isn't settled, and wakes as always.
+  assert.deepEqual(withoutOrder({ kind: "settle" }, true, true), { kind: "none" });
+  assert.deepEqual(withoutOrder({ kind: "pin", extraAssignments: [1] }, false, true), { kind: "pin", extraAssignments: [] });
 });
