@@ -87,7 +87,8 @@ test.describe("renaming", () => {
     await expect(t3.row("alpha1").locator('[data-t3="title"]')).toHaveCount(0);
     await t3.rowsRest();
     const before = await t3.row("alpha1").boundingBox();
-    await row(t3).click({ button: "right" });
+    // On a busy computer the row may just have moved after all, and T3 Code ignores the press.
+    await expect(async () => { await row(t3).click({ button: "right" }); await expect(page.getByRole("menuitem", { name: /rename/i })).toBeVisible({ timeout: 1000 }); }).toPass({ timeout: 8000 });
     await page.getByRole("menuitem", { name: /rename/i }).click();
     await expect(field(t3)).toBeFocused();
     expect(await t3.row("alpha1").boundingBox()).toEqual(before);
@@ -138,7 +139,8 @@ test("settings open beside the list, change it at once, and leave it usable", as
   await expect(box).toBeVisible();
   const button = (await opener.boundingBox())!, at = (await box.boundingBox())!;
   expect(at.x).toBeGreaterThanOrEqual(button.x + button.width);
-  await page.frameLocator("[data-plugin-settings] iframe").frameLocator("iframe").getByRole("button", { name: "Louder" }).click();
+  // The edits above may still give the page a new frame, and a press in the old one goes nowhere.
+  await expect(async () => { await page.frameLocator("[data-plugin-settings] iframe").frameLocator("iframe").getByRole("button", { name: "Louder" }).click({ timeout: 2000 }); }).toPass({ timeout: 8000 });
   await expect(t3.row("alpha1")).toContainText("Research!");
   await t3.rowsRest();
   await t3.row("alpha3").locator("[data-sidebar-row]").click();

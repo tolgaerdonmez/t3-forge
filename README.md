@@ -8,7 +8,7 @@ T3 Code has no plugins for its interface. This project builds T3 Code's own page
 |---|---|
 | Card in a message | a question with buttons |
 | Line above the writing box | "2 questions wait for you" |
-| Side panel, or a page of its own | a plan you comment on while an agent edits it |
+| A tab in the right panel, a window in the middle, or a page of its own | a plan you comment on while an agent edits it |
 | Entry in the sidebar, with a number | what is open |
 | Top of the sidebar, above the threads | your agents as tiles |
 | The thread list | threads grouped under the one that leads them, with your own filters and order |

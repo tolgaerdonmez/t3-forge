@@ -31,7 +31,7 @@ test("agents stand above the threads, and one opens in the panel or as a page", 
   await tiles.getByRole("button", { name: "Wren" }).click({ modifiers: ["ControlOrMeta"] });
   await expect(t3.frame("page", "openbot").locator("header")).toContainText("Wren");
   await expect(page.locator("[data-plugin-line=openbot]")).toHaveCount(0);
-  await expect(t3.entry("openbot")).not.toContainText("⚠");
+  await expect(t3.entry("openbot").locator("[data-plugin-error]")).toHaveCount(0);
   // Looking starts nothing.
   expect(openbot.heard).toEqual([]);
 });

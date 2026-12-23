@@ -7,6 +7,7 @@ import { useOpenInSystemBrowser } from "~/browser/useOpenInSystemBrowser";
 import { previewEnvironment } from "~/state/preview";
 import { useAtomCommand } from "~/state/use-atom-command";
 import type { ThreadRef } from "../shared/protocol.ts";
+import { update } from "./hub.ts";
 
 const LIMIT = 4000;
 export function useOpenLink(thread: ThreadRef | null): (url: unknown) => Promise<void> {
@@ -17,7 +18,8 @@ export function useOpenLink(thread: ThreadRef | null): (url: unknown) => Promise
     if (!navigator.userActivation.isActive) throw new Error("An address opens only after the reader pressed something");
     if (beside && canOpenLinksInApp(beside)) {
       const result = await openUrlInPreview({ threadRef: beside, url, openPreview });
-      if (result._tag === "Success" || isAtomCommandInterrupted(result)) return;
+      // It is beside the chat, so what covers the two makes way.
+      if (result._tag === "Success" || isAtomCommandInterrupted(result)) return update({ page: null, modal: null });
       console.error("[plugins] T3 Code's browser didn't open", result.cause);
     }
     await openOutside(url);

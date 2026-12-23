@@ -1,5 +1,6 @@
 /** Runs the list plugin and draws its rows. */
 import { type ComponentProps, type ComponentType, type CSSProperties, type MouseEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { TriangleAlert } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
 import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import { resolveThreadProviderStack } from "@t3tools/client-runtime/state/models";
@@ -171,7 +172,7 @@ function OwnRow({ html, style, ...props }: RowProps & { html: NonNullable<ListIt
 
 export function ListControls(): ReactNode {
   const { controls, error } = useList(), view = useView(), plugin = useListPlugin();
-  if (error !== null) return <div role="status" data-plugin-list-error="" title={error} style={{ fontSize: 12, padding: "4px 8px", color: "var(--muted-foreground)" }}>⚠ Plugin failed, this is T3 Code's own list</div>;
+  if (error !== null) return <div role="status" data-plugin-list-error="" title={error} className="flex items-center gap-1.5 px-2 py-1 text-muted-foreground text-xs"><TriangleAlert aria-hidden className="size-3 shrink-0 text-warning" /> Plugin failed, this is T3 Code's own list</div>;
   const settings = plugin?.places.settings;
   if (controls.length === 0 && !settings) return null;
   return (

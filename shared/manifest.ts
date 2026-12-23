@@ -5,7 +5,9 @@ export const API = 1;
 
 export const PLACES = {
   card: "a card inside a message",
-  panel: "a panel beside the chat",
+  panel: "a tab in the panel beside the chat",
+  modal: "a window in the middle",
+  line: "what unfolds above the writing box",
   page: "a page of its own",
   top: "the top of the sidebar, above the threads",
   list: "the thread list in the sidebar",
