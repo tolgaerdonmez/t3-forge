@@ -8,7 +8,8 @@ import { change, look } from "./git.js";
 /** What would go, in full, or an error that says why nothing may. */
 export async function plan(common, key, wanted, threads) {
   if (threads === null) throw new Error("T3 Code hasn't said yet which agents are running. Try again in a moment");
-  const facts = await lookAt(common, new Memory(), wanted), work = facts.works.find((one) => one.key === key);
+  // Nothing remembered: all of it is asked again.
+  const memory = new Memory(), facts = await lookAt(common, memory, wanted).finally(() => memory.close()), work = facts.works.find((one) => one.key === key);
   if (!work) throw new Error("It is gone already");
   const trees = await worktrees(common), { tree } = work;
   if (work.branch !== null && work.branch === facts.trunk) throw new Error(`${facts.trunk} itself stays`);

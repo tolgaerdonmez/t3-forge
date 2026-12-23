@@ -39,7 +39,7 @@ export function judge(facts, threads, now = Date.now()) {
       : old ? (work.tree || alive.length > 0 ? "forgotten" : "old")
       : work.merged === "maybe" && files === 0 ? "unsure" : "open";
     return {
-      key: work.key, kind, title: clean(shown), branch: work.branch === null ? null : clean(work.branch, 250), inTrunk: work.inTrunk === true, commits: work.ahead, behind: work.behind, files, days, at, busy,
+      key: work.key, kind, title: clean(shown), branch: work.branch === null ? null : clean(work.branch, 250), inTrunk: work.inTrunk === true, commits: work.ahead, files, days, at, busy,
       waits: all.some(({ status }) => status === "waiting-for-you"), empty: work.ahead === 0 && work.used === false, unread: work.unread ? clean(work.unread, 200) : null, blocked: work.blocked !== null, partly: work.partly === true, gone: work.tree?.gone === true,
       folder: work.tree && !work.tree.main ? work.tree.folder : null, partOf: (work.partOf ?? []).slice(0, 3).map((name) => clean(name)), left: work.left,
       names: (work.shown ?? []).slice(0, 50).map(({ name }) => clean(name, 300)), touched: work.touched.slice(0, 50).map((name) => clean(name, 300)),

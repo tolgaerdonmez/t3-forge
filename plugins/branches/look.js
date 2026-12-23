@@ -1,5 +1,4 @@
 // What git knows about one repository, without an opinion. judge.js makes words of it.
-import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { GitError, look, scratch } from "./git.js";
@@ -80,11 +79,16 @@ export class Memory {
   put(key, value) { this.#used.add(key); this.#kept.set(key, value); }
   get(key) { this.#used.add(key); return this.#kept.get(key); }
   /** After a whole look: what nobody asked for is over. */
-  tidy() { for (const key of this.#kept.keys()) if (!this.#used.has(key)) this.#kept.delete(key); this.#used.clear(); }
+  tidy() { for (const key of this.#kept.keys()) if (!this.#used.has(key)) this.#kept.delete(key); this.#used.clear(); this.looks++; }
+  looks = 0;
+  /** What git made while comparing goes on being of use, for as long as this memory. */
+  scratch(common) { return (this.own ??= scratch(common)); }
+  close() { this.own?.close(); this.own = null; this.#kept.clear(); }
 }
 
 /** @returns everything judge.js needs, for every branch and every worktree with work in it */
-export async function lookAt(common, memory, wanted, now = Date.now()) {
+/** `only`: the worktrees whose files may have changed; null for all of them. */
+export async function lookAt(common, memory, wanted, { only = null, now = Date.now() } = {}) {
   const trees = await worktrees(common);
   const refs = lines(await look(common, ["for-each-ref", "refs/heads", "--sort=-committerdate", "--format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(upstream:track)%00"]), "\0\n").map((line) => { const [ref, tip, at, track] = line.split("\0"); return { name: ref.replace(/^refs\/heads\//, ""), tip, at: Number(at) * 1000, left: track === "[gone]" }; });
   const names = new Set(refs.map(({ name }) => name)), trunk = await trunkOf(common, names, trees, wanted);
@@ -100,27 +104,34 @@ export async function lookAt(common, memory, wanted, now = Date.now()) {
       at: await memory.of(`at ${tree.head}`, async () => Number(await look(common, ["show", "-s", "--format=%ct", tree.head])) * 1000),
     }))),
   ];
-  const own = scratch(common);
-  try {
-    await Promise.all(works.map((work) => describe(common, memory, trunk.tip, work, now)));
-    const kept = works.filter((work) => !work.inTrunk || work.files.length > 0);
-    await snapshots(common, memory, own, kept);
-    await merges(common, memory, own, kept.flatMap((work) => (work.inTrunk ? [] : [...(work.ahead > 0 ? [[work, trunk.tip, work.tip, "intoTrunk"]] : []), ...(work.now === work.tip ? [] : [[work, trunk.tip, work.now, "withFiles"]])])));
-    for (const work of kept) work.merged = await isMerged(common, memory, own, trunk.tip, work);
-    const all = createHash("sha256").update(refs.map(({ tip }) => tip).join()).digest("hex");
-    await Promise.all(kept.filter((work) => work.merged !== "yes" && !work.inTrunk).map(async (work) => {
-      // Already part of another branch, like one where everything is gathered before it goes to main.
-      work.partOf = lines(await memory.of(`in ${work.tip} ${all}`, () => look(common, ["for-each-ref", `--contains=${work.tip}`, "--format=%(refname)", "refs/heads"])), "\n").map((ref) => ref.replace(/^refs\/heads\//, "")).filter((name) => name !== work.branch && refs.find((ref) => ref.name === name)?.tip !== work.tip);
-    }));
-    const collisions = await collide(common, memory, own, kept, now);
-    memory.tidy();
-    return { ...base, works: kept, collisions };
-  } finally { own.close(); }
+  const own = memory.scratch(common), graph = await historyOf(common, memory, trunk.tip, [...new Set(works.map(({ tip }) => tip))]);
+  await Promise.all(works.map((work) => describe(common, memory, trunk.tip, graph, work, only, now)));
+  const kept = works.filter((work) => !work.inTrunk || work.files.length > 0);
+  await snapshots(common, memory, own, kept);
+  await merges(common, memory, own, kept.flatMap((work) => (work.inTrunk ? [] : [...(work.ahead > 0 ? [[work, trunk.tip, work.tip, "intoTrunk"]] : []), ...(work.now === work.tip ? [] : [[work, trunk.tip, work.now, "withFiles"]])])));
+  for (const work of kept) work.merged = await isMerged(common, memory, own, trunk.tip, work);
+  // Already part of another branch, like one where everything is gathered before it goes to main.
+  for (const work of kept) if (work.merged !== "yes" && work.ahead > 0) work.partOf = kept.filter((other) => other.branch && other.tip !== work.tip && graph.get(other.tip).has(work.tip)).map(({ branch }) => branch);
+  const collisions = await collide(common, memory, own, kept, now);
+  memory.tidy();
+  return { ...base, works: kept, collisions };
 }
 
-async function describe(common, memory, trunk, work, now) {
-  const [behind, ahead] = (await memory.of(`count ${trunk} ${work.tip}`, () => look(common, ["rev-list", "--left-right", "--count", `${trunk}...${work.tip}`]))).trim().split("\t").map(Number);
-  Object.assign(work, { ahead, behind, files: [], touched: [], names: new Set(), blocked: null, unread: false });
+/** For every tip the commits that aren't in the main branch. One question to git for all of them. */
+async function historyOf(common, memory, trunk, tips) {
+  return memory.of(`history ${trunk} ${tips.toSorted().join()}`, async () => {
+    const parents = new Map(lines(await look(common, ["rev-list", "--parents", "--stdin"], { input: `${tips.join("\n")}\n^${trunk}\n` }), "\n").map((line) => { const [commit, ...before] = line.split(" "); return [commit, before]; }));
+    return new Map(tips.map((tip) => {
+      const seen = new Set(), open = [tip];
+      for (let commit; (commit = open.pop()) !== undefined; ) if (parents.has(commit) && !seen.has(commit)) { seen.add(commit); open.push(...parents.get(commit)); }
+      return [tip, seen];
+    }));
+  });
+}
+
+async function describe(common, memory, trunk, graph, work, only, now) {
+  const ahead = graph.get(work.tip).size;
+  Object.assign(work, { ahead, files: [], touched: [], names: new Set(), blocked: null, unread: false });
   // A branch nobody has committed on yet looks like a merged one: only git's own diary of it tells the two apart.
   if (ahead === 0 && work.branch && !work.inTrunk) work.used = await memory.of(`used ${work.branch} ${work.tip}`, async () => {
     const diary = lines(await look(common, ["reflog", "show", "--format=%gs", `refs/heads/${work.branch}`, "--"], { ok: [0, 128] }), "\n");
@@ -129,7 +140,9 @@ async function describe(common, memory, trunk, work, now) {
   if (ahead > 0) work.touched = await memory.of(`files ${trunk} ${work.tip}`, async () => lines(await look(common, ["diff", "--name-only", "--no-renames", "--no-ext-diff", "-z", `${trunk}...${work.tip}`, "--"], { ok: [0, 128] })));
   if (work.tree && !work.tree.gone) {
     try {
-      const { files } = await uncommitted(work.tree.folder);
+      const { folder } = work.tree, known = `status ${folder}`;
+      const files = only && !only.has(folder) && memory.has(known) ? memory.get(known) : (await uncommitted(folder)).files;
+      memory.put(known, files);
       Object.assign(work, { files, shown: shown(files), blocked: blockedBy(await gitFolder(memory, work.tree.folder)) });
     } catch (error) { if (!(error instanceof GitError)) throw error; work.unread = error.message; }
   }
@@ -150,11 +163,15 @@ async function snapshots(common, memory, own, works) {
     // Another repository inside this one ends with a slash. It can't collide.
     const names = work.files.filter(({ kind, name }) => !name.endsWith("/") && (kind !== "??" || (fresh.length <= MOST_NEW && (fs.lstatSync(path.join(folder, name), { throwIfNoEntry: false })?.size ?? 0) <= BIG))).map(({ name }) => name);
     if (names.length < work.files.length) work.partly = true;
+    // The same files as last time make the same commit.
+    const stamp = names.map((name) => { const file = fs.lstatSync(path.join(folder, name), { throwIfNoEntry: false }); return `${name} ${file?.size} ${file?.mtimeMs} ${file?.ctimeMs} ${file?.mode}`; }).join("\0"), key = `now ${work.tip} ${stamp}`;
+    if (memory.has(key)) { work.now = memory.get(key); return; }
     try {
       await look(folder, ["read-tree", work.tip], { env });
       await look(folder, ["update-index", "--add", "--remove", "-z", "--stdin"], { env, input: names.map((name) => `${name}\0`).join("") });
       const tree = (await look(folder, ["write-tree"], { env })).trim();
       work.now = (await look(folder, ["commit-tree", tree, "-p", work.tip, "-m", "x"], { env })).trim();
+      memory.put(key, work.now);
     } catch (error) { if (!(error instanceof GitError)) throw error; work.partly = true; }
   }));
 }

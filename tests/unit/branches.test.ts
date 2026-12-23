@@ -5,7 +5,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { plan, remove } from "../../plugins/branches/delete.js";
 import { linesFor } from "../../plugins/branches/judge.js";
-import { Memory, repositoryOf } from "../../plugins/branches/look.js";
+import { lookAt, Memory, repositoryOf } from "../../plugins/branches/look.js";
 import { repository, shop } from "../../plugins/branches/sample/make.js";
 import { agent, commonOf, filesOf, place, see } from "../support/branches.ts";
 
@@ -152,4 +152,14 @@ test("a second look asks git only for what is new", async () => {
   for (const word of ["merge-tree", "rev-list", "reflog", "cherry", "--name-only"]) assert.ok(!second.some((line) => line.includes(word)), word);
   repo.commit("one more", { "src/theme.ts": "export const dark = 1;\n" }, { at: trees.dark! });
   assert.equal((await calls()).filter((line) => line.includes("merge-tree")).length, 2);
+});
+
+test("when one agent wrote something, only its folder is asked for changed files", async () => {
+  const { folder, trees, repo } = shop(place()), common = await commonOf(folder), memory = new Memory();
+  await lookAt(common, memory, undefined);
+  for (const at of [trees.dark!, trees.checkout!]) repo.write({ "new.txt": `${at}\n` }, { at });
+  const files = async (only: Set<string> | null) => Object.fromEntries((await lookAt(common, memory, undefined, { only })).works.map((work: any) => [work.branch, work.files.length]));
+  assert.deepEqual(await files(new Set([trees.dark!])), { "dark-mode": 1, checkout: 0, "old-search": 3, "fix/login-bug": 0 });
+  assert.equal((await files(null)).checkout, 1);
+  memory.close();
 });

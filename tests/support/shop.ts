@@ -1,0 +1,48 @@
+/** The Branches plugin with T3 Code's own server: an invented project, whose agents got their worktrees from T3 Code itself. */
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { type Browser, chromium, type Page } from "@playwright/test";
+import { pageFor } from "../../cli/pages.ts";
+import { checkoutOf, pinned } from "../../cli/upstream.ts";
+import { fill, start, WORK } from "../../plugins/branches/sample/make.js";
+import { Desk, T3Page } from "./desk.ts";
+import { startFront } from "./front.ts";
+import { SIGNED_IN, signIn } from "./setup.ts";
+import { startT3, t3Command } from "./t3.ts";
+
+const TITLES: Record<string, string> = { "fix/login-bug": "Login bug", "dark-mode": "Dark mode", checkout: "Checkout", "old-search": "Old search" };
+const until = async <T>(what: string, find: () => Promise<T | null | undefined | false>): Promise<T> => { for (const end = Date.now() + 40_000; Date.now() < end; await new Promise((resolve) => setTimeout(resolve, 200))) { const found = await find().catch(() => null); if (found) return found; } throw new Error(`${what} never came`); };
+
+export interface Shop { readonly folder: string; readonly trees: Record<string, string>; readonly repo: ReturnType<typeof start>; readonly threads: Record<string, string>; readonly desk: Desk; open(options?: { width?: number; height?: number; dark?: boolean; phone?: boolean; video?: string }): Promise<{ page: Page; t3: T3Page; show(branch: string): Promise<void> }>; ask(...args: string[]): Promise<string>; close(): Promise<void> }
+
+export async function openShop(): Promise<Shop> {
+  const { commit } = pinned(), checkout = checkoutOf(commit), ours = await pageFor(commit), plain = await pageFor(commit, { plain: true });
+  const t3 = await startT3(checkout, (fresh, home) => signIn(checkout, plain, fresh, home), { first: ["Ideas for spring", "showcase"] });
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "shop-"))), repo = start(root), desk = new Desk(), ask = (...args: string[]) => t3Command(checkout, t3.home, args);
+  await ask("project", "add", repo.folder);
+  const threads: Record<string, string> = {}, trees: Record<string, string> = {};
+  for (const [branch, [name]] of Object.entries(WORK)) {
+    const { threadId } = JSON.parse(await ask("thread", "start", repo.folder, TITLES[branch]!, "--title", TITLES[branch]!, "--provider", "replay", "--model", "showcase", "--worktree", "main", "--branch", branch, "--json")) as { threadId: string };
+    threads[branch] = threadId;
+    trees[name as string] = await until(`the worktree of ${branch}`, async () => repo.git(["worktree", "list", "--porcelain"]).split("\n\n").find((block: string) => block.includes(`branch refs/heads/${branch}`))?.split("\n")[0]?.slice("worktree ".length));
+  }
+  await until("the agents' answers", async () => (JSON.parse(await ask("thread", "list", "--project", repo.folder, "--json")) as { status: string }[]).every(({ status }) => status === "completed"));
+  fill(repo, trees);
+  const front = await startFront(ours, t3.port);
+  desk.add("branches"); fs.rmSync(path.join(desk.home, "data/branches"), { recursive: true, force: true });
+  await desk.startHub(front.origins);
+  front.connect({ hub: desk.hubUrl, key: desk.key });
+  const { auth } = (await (await fetch(`http://127.0.0.1:${t3.port}/api/auth/session`)).json()) as { auth: { sessionCookieName: string } };
+  const kept = JSON.parse(fs.readFileSync(path.join(t3.home, SIGNED_IN), "utf8")) as { cookies: { name: string }[] }, state = { ...kept, cookies: kept.cookies.map((cookie) => ({ ...cookie, name: auth.sessionCookieName })) };
+  let browser: Browser | null = null;
+  return {
+    folder: repo.folder, trees, repo, threads, desk, ask,
+    async open({ width = 1280, height = 800, dark = true, phone = false, video } = {}) {
+      browser ??= await chromium.launch();
+      const context = await browser.newContext({ storageState: state as never, viewport: { width, height }, colorScheme: dark ? "dark" : "light", isMobile: phone, hasTouch: phone, ...(video ? { recordVideo: { dir: video, size: { width, height } } } : {}) }), page = await context.newPage(), view = new T3Page(page, front.url);
+      return { page, t3: view, show: async (branch) => { await page.goto(`${front.url}/${t3.environmentId}/${encodeURIComponent(threads[branch]!)}`); await page.locator("[data-chat-composer-form]").first().waitFor(); } };
+    },
+    async close() { await browser?.close(); await desk.close(); await front.close(); await t3.close(); fs.rmSync(root, { recursive: true, force: true }); },
+  };
+}

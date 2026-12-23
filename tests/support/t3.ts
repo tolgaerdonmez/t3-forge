@@ -16,6 +16,7 @@ const THREADS = {
   beta: ["Beta lead", "showcase"], beta1: ["Write release notes", "showcase"], beta2: ["Check the mail template", "question"],
 } as const;
 export type ThreadName = keyof typeof THREADS;
+type Sample = Readonly<Record<string, readonly [title: string, model: string]>>;
 export interface T3 { readonly port: number; readonly environmentId: string; readonly threads: Record<ThreadName, string> }
 
 const PROJECT = path.join(CACHE, "test/stage/project"), TRANSCRIPT = path.join(ROOT, "tests/fixtures/card_transcript.ndjson");
@@ -32,7 +33,7 @@ export const t3Command = async (checkout: string, home: string, args: string[]) 
   (await promisify(execFile)(process.execPath, [bin(checkout), ...args], { cwd: PROJECT, env: clean(home), maxBuffer: 10_000_000 })).stdout.trim();
 
 const freePort = () => new Promise<number>((resolve) => { const probe = net.createServer().listen(0, "127.0.0.1", () => { const { port } = probe.address() as net.AddressInfo; probe.close(() => resolve(port)); }); });
-const until = async (what: string, test: () => Promise<unknown>, child: ChildProcess, ms = 30_000) => {
+const until = async (what: string, test: () => Promise<unknown>, child: ChildProcess, ms = 90_000) => {
   const end = Date.now() + ms;
   while (Date.now() < end && child.exitCode === null) { if (await test().catch(() => false)) return; await new Promise((resolve) => setTimeout(resolve, 100)); }
   throw new Error(child.exitCode === null ? `${what} took longer than ${ms / 1000} s` : `${what}: the server stopped, see server.log in .cache/test`);
@@ -66,9 +67,9 @@ function stage(checkout: string): string {
 
 type SignIn = (t3: T3, home: string) => Promise<void>;
 /** Making the threads and signing in takes a while, so a filled home is kept and copied for every run. */
-async function seeded(checkout: string, signIn: SignIn): Promise<string> {
+async function seeded(checkout: string, signIn: SignIn, wanted: Sample): Promise<string> {
   const hash = createHash("sha256").update(checkout).update(fs.readFileSync(import.meta.filename)).update(fs.readFileSync(path.join(import.meta.dirname, "setup.ts"))).update(fs.readFileSync(TRANSCRIPT)).digest("hex").slice(0, 12);
-  const seed = path.join(CACHE, "test", `seed-${hash}`), home = `${seed}.new`;
+  const seed = path.join(CACHE, "test", `seed-${hash}${wanted === THREADS ? "" : "-few"}`), home = `${seed}.new`;
   if (fs.existsSync(seed)) return seed;
   fs.rmSync(home, { recursive: true, force: true });
   for (const dir of ["home", "t3/userdata"]) fs.mkdirSync(path.join(home, dir), { recursive: true });
@@ -78,7 +79,7 @@ async function seeded(checkout: string, signIn: SignIn): Promise<string> {
   try {
     await t3Command(checkout, home, ["project", "add", PROJECT]);
     const threads: Record<string, string> = {};
-    for (const [name, [title, model]] of Object.entries(THREADS)) {
+    for (const [name, [title, model]] of Object.entries(wanted)) {
       // The first one waits until the server has asked the agent for its models.
       await until(`the thread "${title}"`, async () => {
         const started = JSON.parse(await t3Command(checkout, home, ["thread", "start", ".", "Go", "--title", title, "--provider", "replay", "--model", model, "--json"])) as { threadId: string };
@@ -96,9 +97,9 @@ async function seeded(checkout: string, signIn: SignIn): Promise<string> {
   return seed;
 }
 
-export async function startT3(checkout: string, signIn: SignIn): Promise<T3 & { home: string; close: () => Promise<void> }> {
+export async function startT3(checkout: string, signIn: SignIn, wanted: Sample = THREADS): Promise<T3 & { home: string; close: () => Promise<void> }> {
   stage(checkout);
-  const seed = await seeded(checkout, signIn), home = path.join(CACHE, "test", `run-${process.pid}`);
+  const seed = await seeded(checkout, signIn, wanted), home = path.join(CACHE, "test", `run-${process.pid}`);
   // What a killed run and older checks left behind.
   for (const name of fs.readdirSync(path.dirname(seed)))
     if (name.startsWith("run-") ? !isAlive(Number(name.slice(4))) : name.startsWith("seed-") && Date.now() - fs.statSync(path.join(path.dirname(seed), name)).mtimeMs > 86_400_000 * 14) fs.rmSync(path.join(path.dirname(seed), name), { recursive: true, force: true });

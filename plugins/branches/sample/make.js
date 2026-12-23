@@ -42,29 +42,35 @@ export function repository(folder, trunk = "main") {
 const settings = (theme, pay) => `export const settings = {\n  title: "Shop",\n  language: "en",\n  theme: "${theme}",\n  currency: "EUR",\n  payment: "${pay}",\n  shipping: "standard",\n};\n`;
 const START = { "README.md": "# Shop\n", "src/settings.tsx": settings("light", "invoice"), "src/login.ts": "export const login = (name) => name;\n", "src/search.ts": "export const search = () => [];\n", "src/cart.ts": "export const cart = [];\n", ".gitignore": "node_modules\n*.local\n" };
 
+/** What the agents were asked for, by branch: the worktree's name, and how many days ago it began. */
+export const WORK = { "fix/login-bug": ["login", 4], "dark-mode": ["dark", 1], checkout: ["checkout", 1], "old-search": ["search", 10] };
+
 /** @returns {{ folder: string, trees: Record<string, string>, repo: ReturnType<typeof repository> }} */
 export function shop(root) {
-  const repo = repository(path.join(root, "shop")), trees = {};
+  const repo = start(root);
+  return fill(repo, Object.fromEntries(Object.entries(WORK).map(([branch, [name, ago]]) => [name, repo.branch(branch, { tree: `shop-${name}`, ago })])));
+}
+export function start(root) {
+  const repo = repository(path.join(root, "shop"));
   repo.commit("Start the shop", START, { ago: 30 });
-
+  return repo;
+}
+/** The agents' work, in the worktrees they were given. */
+export function fill(repo, trees) {
   // Merged on a server as one commit: git itself doesn't call this merged.
-  trees.login = repo.branch("fix/login-bug", { tree: "shop-login", ago: 4 });
   repo.commit("Find the bug", { "src/login.ts": "export const login = (name) => name.trim();\n" }, { at: trees.login, ago: 4 });
   repo.commit("Test it", { "src/login.test.ts": "// trims\n" }, { at: trees.login, ago: 3 });
   repo.git(["merge", "-q", "--squash", "fix/login-bug"]); repo.commit("Fix the login bug (#12)", {}, { ago: 2 });
   repo.write({ "notes.local": "try again\n" }, { at: trees.login });
 
-  trees.dark = repo.branch("dark-mode", { tree: "shop-dark", ago: 1 });
   repo.commit("Add a dark theme", { "src/theme.ts": "export const dark = {};\n" }, { at: trees.dark, ago: 0.2 });
   repo.commit("Choose the theme in the settings", { "src/settings.tsx": settings("system", "invoice").replace('currency: "EUR"', 'currency: "EUR", dark: true') }, { at: trees.dark, ago: 0.05 });
 
-  trees.checkout = repo.branch("checkout", { tree: "shop-checkout", ago: 1 });
   repo.commit("Pay by card", { "src/pay.ts": "export const pay = () => {};\n" }, { at: trees.checkout, ago: 0.4 });
   repo.commit("Keep the cart", { "src/cart.ts": "export const cart = new Map();\n" }, { at: trees.checkout, ago: 0.3 });
   repo.commit("Card is the usual way to pay", { "src/settings.tsx": settings("light", "card").replace('currency: "EUR"', 'currency: "USD"') }, { at: trees.checkout, ago: 0.2 });
   repo.commit("Say thank you", { "src/thanks.ts": "export const thanks = 1;\n" }, { at: trees.checkout, ago: 0.1 });
 
-  trees.search = repo.branch("old-search", { tree: "shop-search", ago: 10 });
   repo.commit("Try another search", { "src/search.ts": "export const search = (word) => [word];\n" }, { at: trees.search, ago: 9.2 });
   repo.write({ "src/index.ts": "// words\n", "src/words.ts": "// more words\n", "src/search.ts": "export const search = (word) => [word, word];\n" }, { at: trees.search, ago: 9.1 });
   return { folder: repo.folder, trees, repo };

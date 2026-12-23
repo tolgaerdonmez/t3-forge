@@ -6,8 +6,8 @@ import { plan, remove } from "./delete.js";
 import { clean, judge, linesFor } from "./judge.js";
 import { lookAt, Memory, repositoryOf, worktrees } from "./look.js";
 
-/** After a look that took a second, the next one waits ten: never more than a tenth of one processor's time. */
-const REST = 10, LEAST_REST_MS = 700;
+/** After a look that took a second, the next one waits five, unless the reader asks. After LOOKS of them it starts over with a clean memory. */
+const REST = 5, LOOKS = 500, LEAST_REST_MS = 700;
 const FEW = 60;
 
 /** @type {import("../../api/types.d.ts").ServerPart} */
@@ -29,7 +29,7 @@ export default ({ dataDir, send, status, threads: follow }) => {
 
   class Repository {
     constructor(common) {
-      Object.assign(this, { common, id: createHash("sha256").update(common).digest("hex").slice(0, 16), names: new Map(), memory: new Memory(), facts: null, view: null, problem: null, watchers: new Map(), timer: null, running: null, again: false, sent: "", took: 0, endedAt: 0 });
+      Object.assign(this, { common, id: createHash("sha256").update(common).digest("hex").slice(0, 16), names: new Map(), memory: new Memory(), facts: null, view: null, problem: null, watchers: new Map(), timer: null, running: null, /** Folders to ask for changed files; null for all. */ stale: null, again: false, sent: "", took: 0, endedAt: 0 });
       this.watch();
     }
     get name() { return this.names.values().next().value ?? path.basename(path.dirname(this.common)); }
@@ -40,8 +40,9 @@ export default ({ dataDir, send, status, threads: follow }) => {
         if (this.watchers.has(inner) || !fs.existsSync(folder)) continue;
         try {
           const watcher = fs.watch(folder, { recursive }, (_event, name) => {
-            if (inner === "" && !/^(HEAD|packed-refs|index|refs|worktrees|MERGE_HEAD)$/.test(name ?? "HEAD")) return;
-            if (name?.endsWith(".lock")) return;
+            // Not the index: every git status of anybody writes it.
+            if (inner === "" && !/^(HEAD|packed-refs|refs|worktrees|MERGE_HEAD)$/.test(name ?? "HEAD")) return;
+            if (/(\.lock|[/\\]index)$/.test(name ?? "")) return;
             this.soon();
           });
           watcher.on("error", () => { watcher.close(); this.watchers.delete(inner); });
@@ -49,27 +50,31 @@ export default ({ dataDir, send, status, threads: follow }) => {
         } catch { /* gone again */ }
       }
     }
-    soon(least = 300) {
+    /** `folder`: only there. */
+    soon(folder = null, least = 300) {
+      if (folder === null) this.stale = null; else this.stale?.add(folder);
       if (this.running) { this.again = true; return; }
-      this.timer ??= setTimeout(() => { this.timer = null; void this.look(); }, Math.max(least, this.endedAt + Math.max(LEAST_REST_MS, this.took * REST) - Date.now()));
+      this.timer ??= setTimeout(() => { this.timer = null; void this.look(this.stale); }, Math.max(least, this.endedAt + Math.max(LEAST_REST_MS, this.took * REST) - Date.now()));
     }
     /** One at a time. Asked for during one, another follows. */
-    look() {
+    look(only = null) {
       clearTimeout(this.timer); this.timer = null;
       return (this.running ??= (async () => {
         const start = performance.now();
-        this.again = false;
+        this.again = false; this.stale = new Set();
         try {
-          const [facts, trees] = await Promise.all([lookAt(this.common, this.memory, settings.trunks[this.common]), worktrees(this.common)]);
+          const [facts, trees] = await Promise.all([lookAt(this.common, this.memory, settings.trunks[this.common], { only }), worktrees(this.common)]);
           this.facts = { ...facts, trees }; this.problem = null;
+          if (this.memory.looks > LOOKS) { this.memory.close(); this.memory = new Memory(); }
         } catch (error) {
           if (!fs.existsSync(this.common)) this.problem = "Its folder is gone";
           else { this.problem = clean(error.message, 300); console.error(error); }
         }
         this.took = performance.now() - start; this.endedAt = Date.now(); this.running = null;
+        if (this.closed) return this.memory.close();
         this.watch();
         show();
-        if (this.again) this.soon();
+        if (this.again) this.soon(this.stale === null ? null : "");
       })());
     }
     show() {
@@ -78,7 +83,7 @@ export default ({ dataDir, send, status, threads: follow }) => {
       const text = JSON.stringify({ ...this.view, lookedAt: undefined });
       if (text !== this.sent) { this.sent = text; send(`project:${this.id}`, this.view); }
     }
-    close() { clearTimeout(this.timer); for (const watcher of this.watchers.values()) watcher.close(); }
+    close() { clearTimeout(this.timer); this.closed = true; if (!this.running) this.memory.close(); for (const watcher of this.watchers.values()) watcher.close(); }
   }
 
   function show() {
@@ -96,6 +101,7 @@ export default ({ dataDir, send, status, threads: follow }) => {
     if (text !== told) { told = text; status(now); }
   }
 
+  const real = (folder) => { try { return fs.realpathSync(folder); } catch { return folder; } };
   const folderOf = (thread) => thread.projectFolder ?? thread.folder;
   function place(folder) {
     if (!folders.has(folder)) folders.set(folder, repositoryOf(folder));
@@ -105,7 +111,7 @@ export default ({ dataDir, send, status, threads: follow }) => {
   async function repositoryIn(folder, name) {
     const { common, problem } = await place(folder);
     if (problem) { folders.delete(folder); return { problem }; }
-    if (!repositories.has(common)) { const fresh = new Repository(common); repositories.set(common, fresh); fresh.soon(0); }
+    if (!repositories.has(common)) { const fresh = new Repository(common); repositories.set(common, fresh); fresh.soon(null, 0); }
     const found = repositories.get(common);
     if (name) found.names.set(folder, name);
     return found;
@@ -120,7 +126,7 @@ export default ({ dataDir, send, status, threads: follow }) => {
     const kept = new Set([...found.values(), asked]);
     for (const [common, repository] of repositories) if (!kept.has(repository)) { repository.close(); repositories.delete(common); }
     const now = new Map(open.map((thread) => [thread.id, `${thread.status} ${thread.activeAt} ${thread.folder} ${thread.branch}`]));
-    for (const thread of open) if (states.get(thread.id) !== now.get(thread.id)) { const repository = found.get(folderOf(thread)); if (repository instanceof Repository) repository.soon(); }
+    for (const thread of open) if (states.get(thread.id) !== now.get(thread.id)) { const repository = found.get(folderOf(thread)); if (repository instanceof Repository) repository.soon(real(thread.folder)); }
     states = now;
     show();
   }
@@ -128,6 +134,8 @@ export default ({ dataDir, send, status, threads: follow }) => {
   follow((next) => { hearing = hearing.then(() => hear(next)).catch((error) => console.error(error)); });
 
   const byId = (id) => { const found = [...repositories.values()].find((one) => one.id === id); if (!found) throw new Error("There is no such project"); return found; };
+  process.on("exit", () => { for (const { memory } of repositories.values()) memory.close(); });
+  process.on("SIGTERM", () => process.exit(0));
   return {
     /** The project of the open thread, or why there is none to show. */
     async find(threadId) {

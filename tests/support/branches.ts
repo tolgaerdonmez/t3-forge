@@ -14,6 +14,7 @@ export const place = () => { const folder = path.join(root, String(++made)); fs.
 export const agent = (title: string, folder: string | null, more: object = {}) => ({ id: `e:${title}`, environmentId: "e", threadId: title, title, link: `[${title}](x)`, status: "idle", section: "active", branch: null, folder, projectFolder: folder, parent: null, activeAt: null, askedAt: null, ...more });
 export const commonOf = async (folder: string) => { const { common } = await repositoryOf(folder) as { common: string }; assert.ok(common); return common; };
 export async function see(folder: string, threads: object[] = [], wanted?: string, memory = new Memory()) {
+  after(() => memory.close());
   const common = await commonOf(folder), facts: any = await lookAt(common, memory, wanted), view: any = judge({ ...facts, trees: await worktrees(common) }, threads);
   return { common, facts, view, row: (branch: string) => view.rows.find((row: any) => row.branch === branch)!, kinds: Object.fromEntries(view.rows.map((row: any) => [row.branch, row.kind])) };
 }
