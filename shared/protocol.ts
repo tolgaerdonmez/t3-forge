@@ -160,6 +160,8 @@ export interface ThreadInfo extends ThreadRef {
   /** Markdown that names the thread and its machine. An agent with T3 Code's tools can read the thread by it, and T3 Code opens it with a click. */
   readonly link: string;
   readonly project: string | null;
+  /** The sign the reader chose for the project. Null without one: then T3 Code shows a picture from the project's folder, or two letters. */
+  readonly projectIcon: GroupIcon | null;
   readonly section: Section;
   readonly status: "working" | "waiting-for-you" | "failed" | "idle";
   /** Its agent finished, and the reader hasn't looked at it since. T3 Code marks it "Done". */

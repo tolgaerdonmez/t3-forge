@@ -35,12 +35,13 @@ All but `server`, `uses`, `conflicts` and `languages` is needed, with at least o
 | `modal` | a large window in the middle, from the menu of the plugin's button, or by `t3.open("modal")` | up to 1400 × 940; on a phone the whole width |
 | `line` | unfolds over the chat from the line above the writing box: [see below](#the-line-above-the-writing-box) | the width of the box, as high as its content up to half the window |
 | `page` | instead of the chat, by ⌘ or Ctrl and a click on the plugin's button, or from its menu; in a narrow window always | the rest of the window |
+| `start` | [what a phone shows first](#the-start-page-on-a-phone), and one press away from everywhere there | the whole window below T3 Code's bar |
 | `top` | at the top of the sidebar, above the threads; it steps aside while the reader searches | 240 wide, 190 at the narrowest, as high as its content, 240 at most |
 | `list` | arranges and draws the thread list | see below |
 | `beside` | a drawing beside a thread's latest answer | 43 wide, 34 high at most: [see below](#beside-the-latest-answer) |
 | `settings` | beside the thread list, from **Customize…** in T3 Code's filter button or from [the menu of a row](#menu-and-order-of-the-rows); for a plugin with a `list` | up to 440 wide, as high as its content |
 
-**The plugin's button** stands at the bottom of the sidebar, in one row with T3 Code's own: `icon` with the number from `status` on it, and `title` where the pointer rests. It is there for a plugin with a `panel`, `modal` or `page`. The right mouse button, or Shift+F10, gives a menu with each place. Many plugins go on in a second line.
+**The plugin's button** stands at the bottom of the sidebar, in one row with T3 Code's own: `icon` with the number from `status` on it, and `title` where the pointer rests. It is there for a plugin with a `panel`, `modal` or `page`, and on a phone for one with a `start`. The right mouse button, or Shift+F10, gives a menu with each place. Many plugins go on in a second line.
 
 **Languages.** `"languages": { "de": { "title": "Fragen" } }` gives the title in other languages of T3 Code. `status` takes the same: `languages: { de: { line: "…", action: "…" } }`. Pages and list files read `t3.language`; it is always one of the languages T3 Code itself has.
 
@@ -78,6 +79,7 @@ t3.on("questions", (questions) => { title.textContent = `${questions.length} ope
 | `t3.threads.send(thread, text)` | writes to its agent as the reader would; an agent that works reads it afterwards. Only right after the reader pressed something in your page, one message for each thread and press, so show the text first. Uses `send-messages` |
 | `t3.openLink(url)` | opens a web address in T3 Code's browser, or in the system's where it has none. Only right after a press in your page. Uses `open-link` |
 | `t3.open("panel")`, `"modal"`, `"page"` | opens this plugin there |
+| `t3.open("page", { plugin: "inbox", thread })` | opens another plugin, which hears `thread` in `t3.onOpen` as if its line there had been pressed. Only right after a press in your page. Uses `open-plugins` |
 | `t3.close()` | closes the window, tab, page or line this runs in |
 | `t3.pictures([{ src, name }], index)` | shows pictures large over the whole window, with zoom and the next one. `src` is a `data:image/…` address |
 | `t3.onOpen(({ thread, action, entry }) => …)` | runs when the reader opens the plugin, also when it is open already. `thread` is the one whose line was pressed, or null from the sidebar; `action` is true if they pressed the button at the line's right. In `settings`, `entry` is the entry of the row's menu that opened them, and `thread` that row's |
@@ -180,6 +182,19 @@ export default ({ threads, status }) => {
 - It holds the threads of every project, whatever the sidebar shows at the moment: also those a tag hides, and those that agents started under another (`parent` names it). Of the settled ones it holds the last 200 that T3 Code has loaded; archived ones never.
 - It comes from T3 Code's window. While none is open nothing arrives: the last list stays as it was, and a part that starts then gets that old one. So silence doesn't mean that nobody works. Before you do something that can't be undone, have the reader press a button: then a window is open.
 
+## The start page on a phone
+
+```json
+"places": { "start": "home.html" }
+```
+
+With a `start` file a plugin is what a phone shows when T3 Code opens there: in a window up to 767 pixels wide, or on a phone that lies on its side. In T3 Code's bar, beside its button for the sidebar, stands a button with the plugin's icon and the number from `status`; it leads there from every thread and page, and a second press leads back.
+
+- **On a computer nothing of it shows.** Add a `page` as well if it should open there, too.
+- Whoever follows a link to a thread gets that thread. And a phone throws away what isn't seen for a while: who is back within ten minutes goes on where they were.
+- The page starts over each time it opens. Keep it quick, and stop what moves while `document.hidden`.
+- With several such plugins the first one is it.
+
 ## The thread list
 
 ```js
@@ -196,6 +211,7 @@ export default {
 | A thread has | |
 |---|---|
 | `id`, `threadId`, `environmentId`, `title`, `project`, `group`, `model`, `branch` | |
+| `projectIcon` | the sign the reader chose for the project, like `groupIcon`. Null without one: then T3 Code shows a picture from the project's folder, or two letters |
 | `groupId`, `groupIcon` | the id stays when the group gets another name. Its picture is `{ kind: "lucide", name, color }`, `{ kind: "emoji", emoji }` or `{ kind: "monogram", text, color }`. Null without one. All three are null while **Thread groups** is off in T3 Code's settings, under Labs |
 | `harness`, `device` | what runs it and on which computer, by the names T3 Code shows |
 | `link` | a Markdown link to the thread, as T3 Code writes it: for a message to an agent |

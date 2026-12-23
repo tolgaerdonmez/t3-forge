@@ -11,5 +11,6 @@ For T3 Code 0.1.17.
 - `install` brings somebody else's plugin from this project, a folder or a repository; you say yes in T3 Code's window.
 - `new` and `check` for writing one.
 - The page with plugins in a phone's browser, at an address of your own, for whoever is signed in to T3 Code.
+- `start`: a page that a phone shows first, with a button in T3 Code's bar that leads there. `open-plugins`: a plugin may open the page of another one you press on.
 - Plugins are switched on and off in T3 Code's settings. Two that can't be on together never are: the second one asks.
 - Samples: inbox, plan, families.

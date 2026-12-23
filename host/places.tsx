@@ -15,6 +15,7 @@ import { followHistory } from "./history.ts";
 import { follow, update, useHub, usePlugin } from "./hub.ts";
 import { PluginIcon } from "./Icon.tsx";
 import { InSettings, isPreferences, SettingsItem } from "./Plugins.tsx";
+import { BAR_ROOM, StartButton, useIsPhone, useIsStarting, useStartButton } from "./start.tsx";
 import { openPlugin, togglePlugin } from "./tabs.ts";
 import { useLanguage } from "./language.ts";
 import { wordsIn } from "./words.ts";
@@ -48,32 +49,33 @@ function Bar({ plugin, atStart = false, onClose }: { plugin: PluginInfo; atStart
 
 /** T3 Code's own page stays mounted under a plugin's page, so nothing in it starts over. */
 export function Page({ children }: { children: ReactNode }) {
-  const plugin = usePlugin(useHub().page);
+  const plugin = usePlugin(useHub().page), isStarting = useIsStarting(), hasButton = useStartButton() !== undefined;
   // A plugin without a page of its own shows its panel on a small screen.
-  const file = plugin?.places.page ?? plugin?.places.panel;
+  const file = plugin?.places.page ?? plugin?.places.start ?? plugin?.places.panel;
   return (
-    <>
-      <div style={{ display: file ? "none" : "contents" }}>{children}</div>
+    <div style={{ display: "contents", ...(hasButton ? BAR_ROOM : {}) }}>
+      <div style={{ display: file || isStarting ? "none" : "contents" }}>{children}</div>
       {plugin && file ? (
-        <main data-plugin-page={plugin.id} style={{ flex: 1, minWidth: 0, height: "100%", display: "flex", flexDirection: "column" }}>
+        <main data-plugin-page={plugin.id} style={{ flex: 1, minWidth: 0, height: "100%", display: "flex", flexDirection: "column", paddingBottom: "env(safe-area-inset-bottom)", paddingRight: "env(safe-area-inset-right)", paddingLeft: "env(safe-area-inset-left)" }}>
           <Bar plugin={plugin} atStart onClose={() => update({ page: null })} />
           <Frame plugin={plugin} file={file} />
         </main>
       ) : null}
-    </>
+      <Boundary><StartButton /></Boundary>
+    </div>
   );
 }
 
 /** Like T3 Code's own buttons beside it, see SidebarUtilityItem in its SidebarChrome.tsx. */
 function Entry({ plugin, isOff = false }: { plugin: PluginInfo; isOff?: boolean }) {
   const { page, front, hasPanel } = useHub(), status = useStatus(plugin), isOpen = page === plugin.id || (page === null && hasPanel && front === plugin.id), words = wordsIn(useLanguage());
-  const { panel, page: own, modal } = plugin.places, opens = (panel ?? own ?? modal) !== undefined, count = isOff ? 0 : (status?.count ?? 0), name = count > 0 ? `${plugin.title} (${count})` : plugin.title;
+  const { panel, start, page: own = start, modal } = plugin.places, opens = (panel ?? own ?? modal) !== undefined, count = isOff ? 0 : (status?.count ?? 0), name = count > 0 ? `${plugin.title} (${count})` : plugin.title;
   const menu = async (event: MouseEvent) => {
     event.preventDefault();
     if (!opens || isOff) return;
     const chosen = await readLocalApi()?.contextMenu.show([
       ...(panel ? [{ id: "panel" as const, label: words.inPanel }] : []),
-      { id: "modal" as const, label: words.inWindow },
+      ...(panel ?? plugin.places.page ?? modal ? [{ id: "modal" as const, label: words.inWindow }] : []),
       ...(own ?? panel ? [{ id: "page" as const, label: words.asPage }] : []),
     ], { x: event.clientX, y: event.clientY }, contextMenuSourceOf(event));
     if (chosen) openPlugin(plugin.id, chosen, null);
@@ -106,7 +108,8 @@ function useMakeRoom() {
 }
 export function Entries() {
   useMakeRoom();
-  const { plugins, off } = useHub(), entries = (all: readonly PluginInfo[]) => all.filter((plugin) => plugin.places.panel ?? plugin.places.page ?? plugin.places.modal ?? plugin.error), shown = entries(plugins);
+  // One with nothing but a page for the start has its button on a phone only.
+  const { plugins, off } = useHub(), isPhone = useIsPhone(), entries = (all: readonly PluginInfo[]) => all.filter((plugin) => plugin.places.panel ?? plugin.places.page ?? plugin.places.modal ?? (isPhone ? plugin.places.start : undefined) ?? plugin.error), shown = entries(plugins);
   if (shown.length === 0) return null;
   // As one part of the row: where they don't all fit beside T3 Code's own, all of them stand in a line below.
   return <SidebarMenuItem className="min-w-0"><ul aria-label="Plugins" className="flex min-w-0 flex-wrap items-center gap-1">{shown.map((plugin) => <Entry key={plugin.id} plugin={plugin} />)}{entries(off ?? []).map((plugin) => <Entry key={plugin.id} plugin={plugin} isOff />)}</ul></SidebarMenuItem>;

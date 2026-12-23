@@ -9,6 +9,7 @@ export const PLACES = {
   modal: "a window in the middle",
   line: "what unfolds above the writing box",
   page: "a page of its own",
+  start: "the page a phone shows first",
   top: "the top of the sidebar, above the threads",
   beside: "beside a thread's latest answer",
   list: "the thread list in the sidebar",
@@ -26,6 +27,7 @@ const USES = {
   "send-messages": "sends messages to your agents, as if you had written them",
   "show-itself": "unfolds its line above the writing box for a moment when it has something new; it gets no keys by that",
   "writing-box": "takes the writing box while its line above it is open: what you send then goes to it instead of your agent",
+  "open-plugins": "opens the pages of your other plugins you press on",
   "open-link": "opens web addresses you press on, which can carry data away",
 } as const;
 
@@ -127,7 +129,7 @@ export function warning(manifest: Pick<Manifest, "uses" | "places" | "server">):
 }
 
 /** What a reader misses while a plugin is off. */
-const GONE: Record<Place, string> = { list: "its list", beside: "its drawings beside answers", top: "what it shows above the threads", panel: "its panel", page: "its page", modal: "its window", line: "its line", card: "its cards", settings: "" };
+const GONE: Record<Place, string> = { list: "its list", beside: "its drawings beside answers", top: "what it shows above the threads", panel: "its panel", page: "its page", start: "its start page", modal: "its window", line: "its line", card: "its cards", settings: "" };
 export const goneWith = (places: readonly Place[]) => { const all = places.map((place) => GONE[place]).filter(Boolean), last = all.at(-1); return all.length > 1 ? `${all.slice(0, -1).join(", ")} and ${last}` : (last ?? "all it shows"); };
 /** Why another one can't be on beside this one. */
 export const OVER = { list: (title: string) => `“${title}” draws the thread list already, and only one can`, name: (title: string) => `“${title}” has the same name already, and the two would share their data`, named: (title: string) => `“${title}” and this one don't work together, says one of them` } as const;

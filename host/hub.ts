@@ -25,6 +25,8 @@ interface State {
   readonly off: readonly PluginInfo[] | null;
   /** The plugin that covers the main area, and the one in the window in the middle. */
   readonly page: string | null;
+  /** The window has just opened on a phone, and the plugin whose page comes first isn't here yet. */
+  readonly isStarting: boolean;
   readonly modal: string | null;
   /** Plugins with a tab in the right panel of the thread on screen, and the one of them that is seen. tabs.ts brings them there. */
   readonly tabs: readonly string[];
@@ -54,8 +56,34 @@ const stored = <T>(key: string, fallback: T): T => {
   try { return { ...fallback, ...(JSON.parse(localStorage.getItem(key) ?? "{}") as Partial<T>) }; } catch { return fallback; }
 };
 const saved = stored<Pick<State, "page" | "byThread">>(VIEW, { page: null, byThread: {} });
+/** A narrow window, or a phone on its side. */
+export const PHONE = "(max-width: 767px), (pointer: coarse) and (max-height: 500px)";
+/** Which plugin had a page for the start last time, and when this window was left. */
+const START = storageKey("start"), LEFT = storageKey("left"), HERE = storageKey("here"), AWAY_MS = 10 * 60_000;
+/** Whoever follows a link to a thread wants that one. And a phone throws away what isn't seen: who is back soon goes on where they were. */
+function isStartDue(): boolean {
+  if (!window.matchMedia(PHONE).matches) return false;
+  const wasHere = sessionStorage.getItem(HERE) !== null, isThread = /^\/(?!settings\/|draft\/)[^/]+\/[^/]+$/.test(location.pathname);
+  sessionStorage.setItem(HERE, "1");
+  return wasHere ? Date.now() - Number(localStorage.getItem(LEFT) ?? 0) > AWAY_MS : !isThread;
+}
+let startDue = isStartDue();
+const lastStart = startDue ? localStorage.getItem(START) : null;
+/** The plugins are here. The first time, and only then, one that has a page for the start shows it. */
+function start(plugins: readonly PluginInfo[]): Partial<State> {
+  const plugin = plugins.find((one) => one.places.start !== undefined);
+  if (plugin) localStorage.setItem(START, plugin.id); else localStorage.removeItem(START);
+  if (!startDue) return {};
+  startDue = false;
+  return { isStarting: false, ...(plugin ? { page: plugin.id } : {}) };
+}
+/** The page comes by itself now, so it is no step to go back from. */
+let isBeginning = false;
+export const beginsNow = () => isBeginning;
+/** It takes too long, or nobody is signed in: T3 Code's own page is what there is. */
+const goWithout = () => { if (state.isStarting) update({ isStarting: false }); };
 const MOST_THREADS = 100;
-let state: State = { plugins: [], off: null, page: saved.page, modal: null, tabs: [], front: null, byThread: saved.byThread, threadKey: null, hasPanel: false, unfolded: null, pictures: null, openedFrom: {}, opened: 0, revision: {}, statuses: {} };
+let state: State = { plugins: [], off: null, page: lastStart ?? saved.page, isStarting: lastStart !== null, modal: null, tabs: [], front: null, byThread: saved.byThread, threadKey: null, hasPanel: false, unfolded: null, pictures: null, openedFrom: {}, opened: 0, revision: {}, statuses: {} };
 
 const listeners = new Set<() => void>();
 export const subscribe = (listener: () => void) => { listeners.add(listener); return () => void listeners.delete(listener); };
@@ -122,7 +150,7 @@ export function follow(): () => void {
   let events: EventSource | undefined, stopped = false, off: number | undefined, again: number | undefined, hiddenAt = 0;
   // A plugin's page hears T3 Code's window and the one that opened it, see api/page.js. No other site may be that one.
   window.opener = null;
-  const isOff = () => { if (state.off === null) off ??= window.setTimeout(() => { off = undefined; if (state.off === null) update({ plugins: [OFF], off: state.plugins }); }, PATIENCE_MS); };
+  const isOff = () => { if (state.off === null) off ??= window.setTimeout(() => { off = undefined; if (state.off === null) { startDue = false; update({ plugins: [OFF], off: state.plugins, isStarting: false }); } }, PATIENCE_MS); };
   const isOn = () => { clearTimeout(off); off = undefined; };
   const load = async (changed?: string) => {
     if (!connection) return;
@@ -131,7 +159,8 @@ export function follow(): () => void {
       if (!response.ok) throw new Error(await response.text());
       const plugins = (await response.json()) as PluginInfo[];
       isOn();
-      update({ plugins, off: null, ...(changed === undefined ? {} : { revision: { ...state.revision, [changed]: (state.revision[changed] ?? 0) + 1 } }) });
+      isBeginning = startDue;
+      try { update({ plugins, off: null, ...start(plugins), ...(changed === undefined ? {} : { revision: { ...state.revision, [changed]: (state.revision[changed] ?? 0) + 1 } }) }); } finally { isBeginning = false; }
     } catch { isOff(); }
   };
   const later = () => { clearTimeout(again); again = window.setTimeout(() => void connect(), AGAIN_MS); };
@@ -142,12 +171,12 @@ export function follow(): () => void {
     if (stopped) return;
     if (response?.status === 401) {
       // Signed out, or not signed in yet: what was here belongs to somebody who may see it.
-      connection = null; isOn();
+      connection = null; isOn(); goWithout();
       if (state.plugins.length > 0 || state.off !== null) update({ plugins: [], off: null });
       return later();
     }
     if (!response || response.status >= 500) { if (connection) isOff(); return later(); }
-    if (!response.ok || !response.headers.get("content-type")?.includes("json")) return;
+    if (!response.ok || !response.headers.get("content-type")?.includes("json")) return goWithout();
     const given = (await response.json()) as Connection;
     if (stopped) return;
     connection = { ...given, hub: hubAddress(given.hub) };
@@ -162,7 +191,7 @@ export function follow(): () => void {
   };
   // A phone that slept may believe in a connection that is long gone.
   const woke = () => {
-    if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
+    if (document.visibilityState === "hidden") { hiddenAt = Date.now(); localStorage.setItem(LEFT, String(hiddenAt)); return; }
     if (connection?.key === "" && hiddenAt > 0 && Date.now() - hiddenAt > PATIENCE_MS) void connect();
     hiddenAt = 0;
   };

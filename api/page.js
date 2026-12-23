@@ -126,7 +126,7 @@ function start(base) {
     threads: { list: () => ask("threads.list"), open: (thread) => ask("threads.open", thread), send: (thread, text) => ask("threads.send", { thread, text }) },
     writingBox: { take: (question, answers) => { if (answers) writes = answers; return ask("writingBox", question); }, focus: () => ask("writingBox.focus"), send: () => ask("writingBox.send") },
     openLink: (url) => ask("openLink", String(url)),
-    open: (place) => ask("open", place),
+    open: (place, other) => ask("open", other ? { ...other, place } : place),
     close: () => ask("close"),
     pictures: (pictures, index = 0) => ask("pictures", { pictures, index }),
     status: (status) => ask("status", status),

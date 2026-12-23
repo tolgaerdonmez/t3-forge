@@ -135,10 +135,10 @@ const coveredBy = new Map<string, string | null>();
 /** Shows a plugin in a place, or in the nearest one it has and the window has room for. `from`: the thread whose line the reader pressed, null for the entry; left out, the plugin opened itself. `action`: they pressed the button at its right. */
 export function openPlugin(id: string, place: OpenPlace, from?: ThreadRef | null, action = false) {
   const places = getState().plugins.find((plugin) => plugin.id === id)?.places, { tabs } = getState();
-  if (!places || !(places.panel ?? places.page ?? places.modal)) return;
+  if (!places || !(places.panel ?? places.page ?? places.start ?? places.modal)) return;
   if (from !== undefined) { const { openedFrom } = getState(); update({ openedFrom: { ...openedFrom, [id]: { thread: from, action, count: (openedFrom[id]?.count ?? 0) + 1 } } }); }
   const inTab = place !== "modal" && places.panel !== undefined && !isNarrow() && (place === "panel" || places.page === undefined);
-  const hasPage = (places.page ?? places.panel) !== undefined;
+  const hasPage = (places.page ?? places.start ?? places.panel) !== undefined;
   if (inTab && current && getState().front !== id) coveredBy.set(id, getState().front);
   if (inTab && current) update({ page: null, modal: null, tabs: tabs.includes(id) ? tabs : [...tabs, id], front: id });
   // Where there is no right panel, as in an empty window, it is the page.

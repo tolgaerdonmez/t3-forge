@@ -4,7 +4,8 @@ import net from "node:net";
 import path from "node:path";
 import { devices, type Page } from "@playwright/test";
 import { type Between, startBetween } from "../support/between.ts";
-import { expect, T3Page, test as base, world } from "../support/desk.ts";
+import { type Desk, expect, T3Page, test as base, world } from "../support/desk.ts";
+import { storageKey } from "../../shared/brand.ts";
 import { t3Command } from "../support/t3.ts";
 
 const { defaultBrowserType: _engine, ...iphone } = devices["iPhone 14"]!, SCREEN = { width: 390, height: 844 };
@@ -177,4 +178,84 @@ test("after sleep, a lost network and a new start of the hub it goes on by itsel
   await expect(title).toBeVisible({ timeout: 10_000 });
   await expect(inbox.getByRole("button").first()).toBeVisible();
   expect(await t3.stillHere()).toBe(true);
+});
+
+test.describe("a plugin with a page for the start", () => {
+  test.use({ plugins: ["families", "inbox"] });
+  const START = `<!doctype html><script src="@page.js"></script><button id="go">Alpha</button><button id="other">Inbox</button><pre id="out"></pre><script type="module">
+    go.onclick = () => t3.threads.list().then((all) => t3.threads.open(all.find((one) => one.title === "Alpha lead")));
+    other.onclick = () => t3.threads.list().then((all) => t3.open("page", { plugin: "inbox", thread: all[0] })).catch((error) => { out.textContent = error.message; });
+    t3.open("page", { plugin: "inbox" }).catch((error) => { out.textContent = error.message; });
+  </script>`;
+  const made = (desk: Desk) => {
+    desk.write("home", "index.html", START);
+    desk.write("home", "plugin.json", JSON.stringify({ api: 1, title: "Home", icon: "bot", version: "1", places: { start: "index.html" }, uses: ["threads", "open-thread", "open-plugins"] }));
+  };
+  const button = (page: Page) => page.locator("[data-plugin-start=home]"), shown = (page: Page) => page.locator("[data-plugin-page=home]");
+  const back = (page: Page) => page.evaluate(() => history.back());
+
+  test("it comes first, its button leads there from a thread and back, and a link to a thread shows the thread", async ({ phone, desk, page }) => {
+    made(desk);
+    await page.goto(phone.between.url);
+    await expect(shown(page)).toBeVisible();
+    const home = phone.t3.frame("page", "home");
+    // By itself it opens no other plugin.
+    await expect(home.locator("#out")).toHaveText(/only after the reader pressed/);
+    await home.locator("#go").tap();
+    await expect.poll(() => phone.t3.isOpen("alpha")).toBe(true);
+    await expect(shown(page)).toHaveCount(0);
+    // One press from here, and back again.
+    const place = (await button(page).boundingBox())!, sidebar = (await page.getByRole("button", { name: "Toggle main sidebar" }).boundingBox())!, title = await page.locator("header").first().evaluate((bar) => parseFloat(getComputedStyle(bar).paddingLeft));
+    expect(place.x).toBeGreaterThanOrEqual(sidebar.x + sidebar.width);
+    expect(title).toBeGreaterThanOrEqual(place.x + place.width);
+    await button(page).tap();
+    await expect(shown(page)).toBeVisible();
+    await button(page).tap();
+    await expect(shown(page)).toHaveCount(0);
+    expect(phone.t3.isOpen("alpha")).toBe(true);
+    // Its way back leads to it.
+    await back(page); await back(page); await back(page);
+    await expect(shown(page)).toBeVisible();
+    await home.locator("#other").tap();
+    await expect(page.locator("[data-plugin-page=inbox]")).toBeVisible();
+    await back(page);
+    await expect(shown(page)).toBeVisible();
+    // A link somebody pressed, in a window that was never here.
+    const other = await page.context().newPage();
+    await other.goto(phone.t3.address("card"));
+    await expect(button(other)).toBeVisible();
+    await expect(shown(other)).toHaveCount(0);
+  });
+
+  test("back within ten minutes it goes on where it was, later it begins anew; and without the hub T3 Code is there", async ({ phone, desk, page }) => {
+    made(desk);
+    await page.goto(phone.t3.address("card"));
+    await expect(button(page)).toBeVisible();
+    // Before the page's own code looks at it.
+    const left = (minutes: number) => page.addInitScript(([key, at]) => { if (window === top) localStorage.setItem(key!, at!); }, [storageKey("left"), String(Date.now() - minutes * 60_000)]);
+    await left(2);
+    await page.reload();
+    await expect(button(page)).toBeVisible();
+    await expect(shown(page)).toHaveCount(0);
+    await left(11);
+    await page.reload();
+    await expect(shown(page)).toBeVisible();
+    await left(11);
+    await desk.stopHub();
+    // Its page comes from the hub, too; what is asked here is the time without an answer, so only the plugins are gone.
+    await phone.start();
+    await page.route(/\/plugins$/, (route) => route.abort());
+    await page.reload();
+    await expect(page.locator("[data-chat-composer-form]")).toBeVisible({ timeout: 9000 });
+  });
+
+  test("on a computer there is nothing of it", async ({ phone, desk, page }) => {
+    made(desk);
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto(phone.between.url);
+    await expect(phone.t3.entry("inbox")).toBeVisible();
+    await expect(button(page)).toHaveCount(0);
+    await expect(shown(page)).toHaveCount(0);
+    await expect(phone.t3.entry("home")).toHaveCount(0);
+  });
 });

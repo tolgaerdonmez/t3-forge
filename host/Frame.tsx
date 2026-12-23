@@ -43,7 +43,17 @@ const CALLS: Record<string, { readonly use?: string; readonly run: (plugin: Plug
   "writingBox.send": { use: "writing-box", run: (_plugin, _input, { writer, isPressed }) => { if (isPressed) writer?.send(); } },
   openLink: { use: "open-link", run: (_plugin, url: unknown, { openLink, isPressed }) => openLink(url, isPressed) },
   // From a line above a writing box it opens for that thread.
-  open: { run: (plugin, place: OpenPlace, { from }) => openPlugin(plugin.id, OPEN_PLACES.includes(place) ? place : "panel", from) },
+  open: {
+    run: (plugin, input: OpenPlace | { place: OpenPlace; plugin?: unknown; thread?: ThreadRef | null }, { from, isPressed }) => {
+      const { place, plugin: other, thread } = typeof input === "object" && input !== null ? input : { place: input, plugin: undefined, thread: undefined }, where = OPEN_PLACES.includes(place) ? place : "panel";
+      if (other === undefined || other === plugin.id) return openPlugin(plugin.id, where, from);
+      if (!plugin.uses.includes("open-plugins")) throw new Error('Opening another plugin needs "open-plugins" in the "uses" of plugin.json');
+      if (!isPressed) throw new Error("Another plugin opens only after the reader pressed something in this one");
+      if (!getState().plugins.some((one) => one.id === other && !one.off && !one.asks)) throw new Error("There is no such plugin, or it is off");
+      // As if the reader had pressed the line of that thread.
+      openPlugin(other as string, where, thread && isThread(thread.environmentId, thread.threadId) ? { environmentId: thread.environmentId, threadId: thread.threadId } : null);
+    },
+  },
   // From the window in the middle, that one; what is behind it stays.
   close: { run: (plugin, _input, { close }) => (close ? close() : closePlugin(plugin.id)) },
   pictures: { run: (_plugin, input: unknown, { focus }) => { const { pictures, index } = cleanPictures(input); update({ pictures: { images: pictures, index, back: focus } }); } },
