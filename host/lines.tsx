@@ -32,7 +32,7 @@ const STYLE = `
 ${LINE} [data-slot=button] { position: relative; }
 ${OPEN}::before { border-top-color: transparent; border-top-left-radius: 0; border-top-right-radius: 0; }
 ${OPEN} [data-mod-line]::after { border-radius: 0; }
-@media (pointer: coarse) { [data-mod-line] { min-height: 2.125rem; } /* The whole line is 44 pixels high for a finger. */ }`;
+@media (pointer: coarse) { [data-mod-line]::after { top: -6px; } /* 44 pixels for a finger, and nothing in the line moves. */ }`;
 /** The look of T3 Code's own surface there, see Surface in its ComposerBanner.tsx. */
 const SURFACE = "before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-t-2xl before:border before:border-b-0 before:border-(--chat-composer-attached-outline) before:bg-(--chat-composer-attached-surface)/(--glass-opacity) before:glass-backdrop";
 
