@@ -28,10 +28,10 @@ export interface PageApi extends ServerLink {
     list(): Promise<ThreadInfo[]>;
     /** Needs "open-thread" in "uses". */
     open(thread: ThreadRef): Promise<void>;
-    /** Writes to its agent as the reader would, after what it is doing now. Only on a press of the reader. Needs "send-messages" in "uses". */
+    /** Writes to its agent as the reader would, after what it is doing now. Only on a press of the reader in your page, one message for each thread and press. Needs "send-messages" in "uses". */
     send(thread: ThreadRef, text: string): Promise<void>;
   };
-  /** Opens a web address in T3 Code's browser, or in the system's where it has none. Only right after the reader pressed something. Needs "open-link" in "uses". */
+  /** Opens a web address in T3 Code's browser, or in the system's where it has none. Only right after the reader pressed something in your page. Needs "open-link" in "uses". */
   openLink(url: string): Promise<void>;
   /** Without a file for that place, the nearest one opens. */
   open(place: "panel" | "page" | "modal"): Promise<void>;

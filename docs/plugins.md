@@ -73,8 +73,8 @@ t3.on("questions", (questions) => { title.textContent = `${questions.length} ope
 | `t3.onContext(watch)` | runs now and when colors, input, language or the open thread change |
 | `t3.threads.list()` | the threads of every project, in T3 Code's order; of the settled ones those it has loaded. Uses `threads` |
 | `t3.threads.open(thread)` | opens one. Uses `open-thread` |
-| `t3.threads.send(thread, text)` | writes to its agent as the reader would; an agent that works reads it afterwards. Only right after the reader pressed something, so show the text first. Uses `send-messages` |
-| `t3.openLink(url)` | opens a web address in T3 Code's browser, or in the system's where it has none. Only right after a press. Uses `open-link` |
+| `t3.threads.send(thread, text)` | writes to its agent as the reader would; an agent that works reads it afterwards. Only right after the reader pressed something in your page, one message for each thread and press, so show the text first. Uses `send-messages` |
+| `t3.openLink(url)` | opens a web address in T3 Code's browser, or in the system's where it has none. Only right after a press in your page. Uses `open-link` |
 | `t3.open("panel")`, `"modal"`, `"page"` | opens this plugin there |
 | `t3.close()` | closes the window, tab, page or line this runs in |
 | `t3.pictures([{ src, name }], index)` | shows pictures large over the whole window, with zoom and the next one. `src` is a `data:image/…` address |

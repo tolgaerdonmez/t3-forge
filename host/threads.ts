@@ -86,17 +86,22 @@ export function followedThreads(): ThreadInfo[] | null {
 }
 
 const MOST = 20_000;
+/** So long the browser counts a press. One press lets out one message for each thread. */
+const PRESS_MS = 5000;
+const sentAt = new Map<string, number>();
 /** As if the reader had written it there: with the thread's own model and rights, after what the agent is doing now. */
-/** `pressedIn`: the window the plugin stands in, for a press counts there. */
-export async function sendTo({ environmentId, threadId }: ThreadRef, text: unknown, pressedIn: Window): Promise<void> {
+export async function sendTo(plugin: string, { environmentId, threadId }: ThreadRef, text: unknown, isPressed: boolean): Promise<void> {
   const thread = readThreadShells().find((one) => one.environmentId === environmentId && one.id === threadId);
   if (!thread) throw new Error("There is no such thread");
   // An agent starts to work by it, so a plugin writes none by itself.
-  if (!pressedIn.navigator.userActivation.isActive) throw new Error("A message goes out only after the reader pressed something");
+  if (!isPressed) throw new Error("A message goes out only after the reader pressed something in the plugin");
   if (typeof text !== "string" || text.trim() === "" || text.length > MOST) throw new Error(`A message is a text of 1 to ${MOST} characters`);
+  const key = JSON.stringify([plugin, environmentId, threadId]), now = performance.now();
+  if (now - (sentAt.get(key) ?? -Infinity) < PRESS_MS) throw new Error("One press lets out one message for each thread. Wait a few seconds");
+  sentAt.set(key, now);
   const result = await runAtomCommand(appAtomRegistry, startComposerTurn, {
     environmentId: thread.environmentId,
     input: { threadId: thread.id, message: { messageId: newMessageId(), role: "user", text, attachments: [] }, runtimeMode: thread.runtimeMode, interactionMode: DEFAULT_INTERACTION_MODE, dispatchMode: "queue" },
   }, { reportFailure: false });
-  if (result._tag === "Failure") throw squashAtomCommandFailure(result);
+  if (result._tag === "Failure") { sentAt.delete(key); throw squashAtomCommandFailure(result); }
 }

@@ -86,7 +86,7 @@ test("a plugin sends nothing by itself", async ({ shop, view }) => {
   shop.desk.write("eager", "plugin.json", JSON.stringify({ api: 1, title: "Eager", icon: "!", version: "1", places: { top: "index.html" }, uses: ["send-messages"] }));
   await view.show("dark-mode");
   await new Promise((resolve) => setTimeout(resolve, 11_000));
-  await expect(view.t3.frame("top", "eager").locator("#out")).toHaveText("A message goes out only after the reader pressed something", SOON);
+  await expect(view.t3.frame("top", "eager").locator("#out")).toHaveText("A message goes out only after the reader pressed something in the plugin", SOON);
   expect(await shop.ask("thread", "show", shop.threads["dark-mode"]!, "--json")).not.toContain("by itself");
   fs.rmSync(path.join(shop.desk.own, "eager"), { recursive: true });
 });

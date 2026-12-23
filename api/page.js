@@ -19,7 +19,9 @@ function start(base) {
   const isHost = (/** @type {MessageEventSource | null} */ source) => source !== null && (source === host || source === host.opener);
   let calls = 0;
   /** @param {import("../shared/protocol.ts").FromPlugin} message */
-  const post = (message) => host.postMessage(message, "*");
+  const post = (message) => host.postMessage(message, { targetOrigin: "*", includeUserActivation: true });
+  // The browser vouches for the press. Without one, T3 Code asks and then closes a page that got the keys while the reader wrote elsewhere.
+  for (const type of ["pointerdown", "pointerup"]) addEventListener(type, () => post({ t3: "pressed" }), true);
 
   addEventListener("message", ({ data, source }) => {
     if (!isHost(source) || typeof data !== "object" || data === null) return;
@@ -41,6 +43,7 @@ function start(base) {
       if (data.focus) takeKeys();
     }
     if (data.t3 === "focus") takeKeys(data.back);
+    if (data.t3 === "keys") post({ t3: "keys" });
     if (data.t3 === "result") {
       const call = waiting.get(data.id);
       waiting.delete(data.id);

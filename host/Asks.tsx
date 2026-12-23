@@ -6,14 +6,14 @@ import type { Ask } from "../shared/protocol.ts";
 import { tellHub, useHub } from "./hub.ts";
 
 export function Asks() {
-  const asks = useHub().plugins.flatMap(({ asks }) => (asks ? [asks] : [])), [open, setOpen] = useState<string | null>(null);
+  const asks = useHub().plugins.flatMap(({ asks }) => (asks ? [asks] : [])), /** By its files: others that come while it is open are asked about anew. */ [open, setOpen] = useState<string | null>(null);
   if (asks.length === 0) return null;
   return (
     <div role="group" aria-label="Plugins that wait for you" style={{ padding: "4px 8px 0", display: "flex", flexDirection: "column", gap: 4 }}>
       {asks.map((ask) => (
-        <Button key={ask.id} variant="outline" size="sm" data-plugin-ask={ask.id} onClick={() => setOpen(ask.id)}>{ask.before ? "Update" : "Install"} “{ask.title}”?</Button>
+        <Button key={ask.id} variant="outline" size="sm" data-plugin-ask={ask.id} onClick={() => setOpen(ask.checksum)}>{ask.before ? "Update" : "Install"} “{ask.title}”?</Button>
       ))}
-      {asks.map((ask) => <Question key={ask.id} ask={ask} open={open === ask.id} onClose={() => setOpen(null)} />)}
+      {asks.map((ask) => <Question key={ask.id} ask={ask} open={open === ask.checksum} onClose={() => setOpen(null)} />)}
     </div>
   );
 }
