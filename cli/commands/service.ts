@@ -9,7 +9,7 @@ import { pageInfo } from "../install-page.ts";
 import { writeNotes } from "../notes.ts";
 import { answer, confirm, Failed, ROOT, tell } from "../run.ts";
 import type { Job, Manager } from "../service/jobs.ts";
-import { hubAnswers, serviceOf, tail } from "../service/service.ts";
+import { canKeepRunning, hubAnswers, serviceOf, tail } from "../service/service.ts";
 
 const UNDO = "node cli/main.ts service remove";
 export default async function service(args: string[]) {
@@ -21,6 +21,7 @@ export default async function service(args: string[]) {
 }
 
 async function install(home: Home, jobs: readonly Job[], manager: Manager, yes: boolean) {
+  if (!(await canKeepRunning())) throw new Failed("systemd has no session of this user here, so nothing can keep the hub running by itself", "By hand: node cli/main.ts update, then node cli/main.ts hub in a terminal that stays open");
   const { port } = home.config(), [hub] = await manager.states();
   if (!hub!.known) {
     const now = await hubAnswers(home);

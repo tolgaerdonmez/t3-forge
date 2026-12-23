@@ -1,7 +1,7 @@
 /** What runs by itself on this computer, whoever manages it. */
 import fs from "node:fs";
 import { connection, type Home } from "../../hub/home.ts";
-import { Failed } from "../run.ts";
+import { Failed, run } from "../run.ts";
 import { type Job, jobsOf, type Manager, serviceName } from "./jobs.ts";
 import { launchd } from "./launchd.ts";
 import { systemd } from "./systemd.ts";
@@ -13,6 +13,9 @@ export function serviceOf(home: Home): { jobs: readonly Job[]; manager: Manager 
   const jobs = jobsOf(home);
   return { jobs, manager: MAKE[process.platform as keyof typeof MAKE](serviceName(home), jobs) };
 }
+
+/** Not every Linux has systemd, and a container has no session. */
+export const canKeepRunning = async () => isSupported && (process.platform !== "linux" || (await run("systemctl", ["--user", "show-environment"], { allowFail: true }).then(({ code }) => code === 0, () => false)));
 
 /** Asked with the key, so another program on that port isn't taken for ours. */
 export async function askHub<T>(home: Home, route: string): Promise<T | "another program" | null> {

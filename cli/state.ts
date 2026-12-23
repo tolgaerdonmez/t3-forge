@@ -6,7 +6,7 @@ import type { Ask, PluginInfo } from "../shared/protocol.ts";
 import { pageInfo } from "./install-page.ts";
 import { fingerprint } from "./pages.ts";
 import { ROOT, run } from "./run.ts";
-import { askHub, isSupported, serviceState } from "./service/service.ts";
+import { askHub, canKeepRunning, isSupported, serviceState } from "./service/service.ts";
 import { runningT3 } from "./t3.ts";
 import { checkoutOf, pinned } from "./upstream.ts";
 
@@ -24,7 +24,7 @@ export interface State {
   readonly computer: { readonly system: string; readonly supported: boolean; readonly git: boolean; readonly freeGB: number };
   readonly t3: { readonly version: string; readonly address: string; readonly isDesktopApp: boolean; readonly isChecked: boolean } | null;
   readonly page: { readonly folder: string; readonly madeFor: string | null; readonly fits: boolean; readonly failed: string | null };
-  readonly hub: { readonly runs: boolean; readonly byItself: boolean; readonly problems: readonly string[] };
+  readonly hub: { readonly runs: boolean; readonly byItself: boolean; /** Is there something that can keep it running? */ readonly canLast: boolean; readonly problems: readonly string[] };
   /** Does an open window of T3 Code show the page with the plugins? */
   readonly window: boolean;
   readonly plugins: readonly PluginState[];
@@ -33,9 +33,9 @@ export interface State {
 
 const NEEDED_GB = 5;
 export async function stateOf(home: Home): Promise<State> {
-  const [t3, service, plugins, folders, windows, git] = await Promise.all([
+  const [t3, service, plugins, folders, windows, git, canLast] = await Promise.all([
     runningT3(home), serviceState(home), askHub<PluginInfo[]>(home, "/plugins"), askHub<Record<string, { folder: string; installed: boolean }>>(home, "/folders"), askHub<number>(home, "/windows"),
-    run("git", ["--version"], { allowFail: true }).then(({ code }) => code === 0, () => false),
+    run("git", ["--version"], { allowFail: true }).then(({ code }) => code === 0, () => false), canKeepRunning(),
   ]);
   const made = pageInfo(home), stat = fs.statfsSync(ROOT), listed = Array.isArray(plugins) ? plugins : [], where = typeof folders === "object" && folders !== null ? folders : {};
   const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")) as { version: string };
@@ -44,7 +44,7 @@ export async function stateOf(home: Home): Promise<State> {
     computer: { system: { darwin: "macOS", linux: "Linux", win32: "Windows" }[process.platform as string] ?? process.platform, supported: isSupported, git, freeGB: Math.floor((stat.bavail * stat.bsize) / 1e9) },
     t3: t3 && { version: t3.version, address: t3.address, isDesktopApp: t3.isApp, isChecked: t3.version === pinned().tag },
     page: { folder: home.page, madeFor: made?.tag ?? null, fits: made !== null && made.fingerprint === fingerprint(made.commit) && (t3 === null || t3.version === made.tag), failed: fs.existsSync(home.updateFailed) ? home.updateFailed : null },
-    hub: { runs: Array.isArray(plugins), byItself: service.isInstalled && service.problems.length === 0, problems: plugins === "another program" ? [`Another program answers on port ${home.config().port}`, ...service.problems] : service.problems },
+    hub: { runs: Array.isArray(plugins), byItself: service.isInstalled && service.problems.length === 0, canLast, problems: plugins === "another program" ? [`Another program answers on port ${home.config().port}`, ...service.problems] : service.problems },
     window: typeof windows === "number" && windows > 0,
     plugins: listed.flatMap(({ id, title, version, error, asks }) => (asks || id.startsWith("@") ? [] : [{ id, title, version, folder: where[id]?.folder ?? null, installed: where[id]?.installed ?? false, problem: error ?? null }])),
     waiting: listed.flatMap(({ asks }) => (asks ? [asks] : [])),
@@ -61,6 +61,8 @@ function nextFor({ computer, t3, page, hub, window, plugins, waiting }: Omit<Sta
   if (!t3.isDesktopApp) return user(`The T3 Code that runs here (${t3.address}) isn't the desktop app's own. Only the desktop app can show another page, so this has to be set up on the computer with its window`);
   if (page.failed && !page.fits) return agent(`The page doesn't fit T3 Code ${t3.version} yet${page.madeFor ? `; the one for ${page.madeFor} stays` : ""}. Get the newest version of this project and try once more. If that fails, too, tell the user what ${page.failed} says and that a fix has to come from the project`, "git pull --ff-only && node cli/main.ts update --again");
   if (page.madeFor === null && computer.freeGB < NEEDED_GB && !fs.existsSync(`${checkoutOf(pinned().commit)}.ready`)) return user(`Building the page needs about ${NEEDED_GB} GB, and ${computer.freeGB} are free`);
+  if (!hub.canLast && page.madeFor === null) return agent("Build the page. It fetches T3 Code's source, about 2 GB with what it needs, and takes up to 10 minutes, so tell the user first", "node cli/main.ts update");
+  if (!hub.canLast && !hub.runs) return agent("Nothing here can keep a program running for the user (no systemd session). Ask them whether you may start the hub in the background, and tell them that it ends with the computer and has to be started again", "node cli/main.ts hub");
   if (hub.problems.length > 0 || !hub.runs || page.madeFor === null) return agent("Set it up. Without --yes this only shows what it would do; tell the user and ask before you repeat it with --yes. It needs up to 10 minutes the first time and goes on where it stopped", "node cli/main.ts service install");
   if (!page.fits) return agent("Build the page for this version. Afterwards T3 Code's window reloads once, so the user should send half-written text first", "node cli/main.ts update");
   if (!window) return user(`In T3 Code's menu: View → Use Custom Frontend…, paste ${page.folder}, then "Trust and Use". The window reloads once, agents go on working. (On Linux the Alt key shows the menu.) Back at any time: View → Restore Bundled Frontend`);

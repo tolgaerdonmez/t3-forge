@@ -46,7 +46,7 @@ const failuresIn = (suite: Suite): Red["failures"] => [
   ...(suite.specs ?? []).filter((spec) => !spec.ok).map((spec) => ({ group: spec.tests[0]?.projectName ?? "", name: spec.title })),
   ...(suite.suites ?? []).flatMap(failuresIn),
 ];
-export async function inBrowser(groups: readonly Group[], env: Record<string, string> = {}, args: readonly string[] = []): Promise<void> {
+export async function inBrowser(groups: readonly (Group | "pictures")[], env: Record<string, string> = {}, args: readonly string[] = []): Promise<void> {
   const result = path.join(CACHE, `result-${process.pid}-${groups.join("-")}.json`), projects = groups.flatMap((group) => (group === "behaviour" && (env.CHECK_DESKTOP_APP ?? "null") !== "null" ? [group, "browser"] : [group]));
   try { await program(process.execPath, [PLAYWRIGHT, "test", ...projects.map((name) => `--project=${name}`), ...args], { PLAYWRIGHT_BROWSERS_PATH: BROWSERS, CHECK_RESULT: result, ...env }); }
   catch (error) {

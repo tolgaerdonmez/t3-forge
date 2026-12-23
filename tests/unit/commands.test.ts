@@ -121,10 +121,10 @@ test("with --json stdout is one value, also when something goes wrong, and says 
   // A port of its own: on the usual one the hub of whoever runs this may answer.
   fs.writeFileSync(path.join(home, "config.json"), JSON.stringify({ port: 4499 }));
   const plan = json(home, "service", "install");
-  if (process.platform === "darwin" || process.platform === "linux") {
+  if (status.hub.canLast) {
     assert.deepEqual([plan.status, plan.wantsYes, plan.next.who], [1, true, "user"]);
     for (const file of Object.keys(plan.files)) assert.equal(fs.existsSync(file), false, "nothing is written without the yes");
-  }
+  } else assert.ok(plan.problem && plan.next, "a computer that can't do it hears another way");
   assert.match(json(home, "check", "nobody").next, /one of/);
   assert.equal(json(home, "new", "hello").status, 0);
   assert.match(fs.readFileSync(path.join(home, "AGENTS.md"), "utf8"), /status --json/);

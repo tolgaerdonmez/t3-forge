@@ -134,6 +134,7 @@ Say what you built it on. A plugin with a `server.js` runs all the time as a pro
 - **T3 Code is newer than this project.** `next` says to pull the newest version and to run `update --again`. If that fails, too, stop. The last good page stays in use if there is one; otherwise the user keeps T3 Code's own page. `~/.t3-plugins/update-failed.md` says what broke. Look whether [an issue](https://github.com/tolgaerdonmez/t3-plugins/issues) is open for it. Don't repair the project in the user's copy, and don't open an issue without asking them.
 - **A plugin shows ⚠.** `status --json` has the `problem`, `~/.t3-plugins/log/<name>.log` the rest. The user's own: repair it. Somebody else's: tell the user.
 - **The window shows no plugins, but `status` says all is well.** The user chooses **View → Reload** in T3 Code's menu.
+- **A Linux without systemd.** `service install` says so. `status` then leads you through the way by hand: build the page, and keep `node cli/main.ts hub` running.
 - **Windows.** Nobody has tried it. `service` doesn't exist there. Tell the user it isn't supported, and stop.
 - **T3 Code's phone app** can't show plugins.
 
