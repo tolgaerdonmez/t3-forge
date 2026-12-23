@@ -21,6 +21,13 @@ export function readManifest(folder: string): Manifest {
   return parsed.manifest;
 }
 
+/** Data goes by the name alone, so a stranger's mod with a known name gets what the one before kept. */
+function takesOver(home: Home, id: string, source: string, before: string | undefined): string {
+  const place = (from: string) => from.replace(/#[0-9a-f]+(?=,|$)/, "");
+  if (before !== undefined) return place(before) === place(source) ? "" : ` It is from ${source}, not where the installed one came from, ${before}, and gets its data.`;
+  return fs.existsSync(path.join(home.data, id)) ? " An earlier mod of this name left data here, and this one gets it." : "";
+}
+
 /** Copies the files first and looks at the copy: what is asked for is what will be installed. */
 export function ask(home: Home, id: string, from: string, source: string, isOurs = false): Ask {
   const folder = path.join(home.incoming, id), fresh = path.join(home.incoming, `.${id}`);
@@ -29,7 +36,7 @@ export function ask(home: Home, id: string, from: string, source: string, isOurs
   try {
     fs.cpSync(from, fresh, { recursive: true, verbatimSymlinks: true, filter: (file) => path.basename(file) !== ".git" });
     const manifest = readManifest(fresh), rights = describeRights(manifest), lock = readLock(home.lockFile), before = Object.hasOwn(lock, id) ? lock[id] : undefined;
-    const asked: Ask = { id, title: manifest.title, version: manifest.version, source, rights, ...(before ? { before: { version: before.version, rights: before.rights } } : {}), warning: warning(manifest), ...(!isOurs && (manifest.server !== undefined || networkHosts(manifest).length > 0) ? { isRisky: true } : {}), places: manifest.places, ...(manifest.conflicts ? { conflicts: manifest.conflicts } : {}), checksum: checksum(fresh) };
+    const asked: Ask = { id, title: manifest.title, version: manifest.version, source, rights, ...(before ? { before: { version: before.version, rights: before.rights } } : {}), warning: warning(manifest) + takesOver(home, id, source, before?.source), ...(!isOurs && (manifest.server !== undefined || networkHosts(manifest).length > 0) ? { isRisky: true } : {}), places: manifest.places, ...(manifest.conflicts ? { conflicts: manifest.conflicts } : {}), checksum: checksum(fresh) };
     fs.rmSync(folder, { recursive: true, force: true });
     fs.renameSync(fresh, folder);
     writeAsks(home, { ...readAsks(home), [id]: asked });
