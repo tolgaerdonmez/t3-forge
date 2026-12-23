@@ -50,7 +50,7 @@ export class ServerPart {
     child.stdout?.on("data", keep);
     child.stderr?.on("data", keep);
     child.on("message", (message: any) => {
-      if (this.#child !== child) return;
+      if (this.#child !== child || typeof message !== "object" || message === null) return;
       if (message.ready) { this.#ready.resolve(); this.#on.failed(null); setTimeout(() => { if (this.#child === child) this.#tries = 0; }, 5000).unref(); }
       else if (message.uses) this.files.add(message.uses);
       else if ("topic" in message) { this.topics.set(message.topic, message.value); this.#on.topic(message.topic, message.value); }
