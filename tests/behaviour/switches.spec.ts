@@ -128,6 +128,20 @@ test.describe("beside answers", () => {
 
 test.describe("one that is off", () => {
   test.use({ plugins: ["inbox"], thread: "card" });
+  test("what was written in it and not sent is said to be kept, and is there again", async ({ t3, desk }) => {
+    desk.write("notes", "index.html", '<!doctype html><script src="@page.js"></script><textarea id="text"></textarea>');
+    desk.write("notes", "plugin.json", JSON.stringify({ api: 1, title: "Notes", icon: "x", version: "1", places: { panel: "index.html" } }));
+    const text = t3.frame("panel", "notes").locator("#text"), row = all(t3).locator('[data-plugin-switch="own/notes"]');
+    await t3.entry("notes").click();
+    await text.fill("half a thought");
+    await openAll(t3);
+    await expect(row).not.toContainText("What you wrote");
+    await flip(t3, "Notes").click();
+    await expect(row).toContainText("What you wrote in it and didn't send is kept until this window reloads.");
+    await flip(t3, "Notes").click();
+    await closeAll(t3);
+    await expect(text).toHaveValue("half a thought");
+  });
   test("leaves its places at once, and has them again", async ({ t3, page }) => {
     await t3.entry("inbox").click();
     await expect(t3.frame("panel", "inbox").locator("body")).not.toBeEmpty();

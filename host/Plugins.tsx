@@ -10,6 +10,7 @@ import { SidebarMenuButton, SidebarMenuItem } from "~/components/ui/sidebar";
 import { Switch } from "~/components/ui/switch";
 import { WorkspacePageContainer } from "~/components/WorkspacePageContainer";
 import type { Clash, PluginInfo } from "../shared/protocol.ts";
+import { hasDraft } from "./Frame.tsx";
 import { tellHub, useHub } from "./hub.ts";
 import { PluginIcon } from "./Icon.tsx";
 import { useLanguage } from "./language.ts";
@@ -53,7 +54,7 @@ function AllPlugins() {
           description={[words.version(plugin.version), plugin.source].filter(Boolean).join(" · ")}
           status={plugin.error ?? (plugin.behind !== undefined
             ? <>{words.behind(plugin.behind)} <Button size="xs" variant="outline" className="ms-1" onClick={() => tell(turn(plugin, true, { beside: true }))}>{words.takeOver}</Button></>
-            : plugin.off && plugin.clashes?.length ? plugin.clashes.map(({ over, title: other }) => words.over[over](other)).join(" ") : undefined)}
+            : plugin.off ? [...(plugin.clashes ?? []).map(({ over, title: other }) => words.over[over](other)), hasDraft(plugin.off.id) ? words.written : ""].filter(Boolean).join(" ") : undefined)}
           control={<Switch aria-label={plugin.title} checked={plugin.off === undefined} onCheckedChange={(on) => { if (on && plugin.clashes?.length) setAsked(plugin.id); else tell(turn(plugin, on)); }} />}
         />
       ))}
@@ -78,7 +79,7 @@ function AllPlugins() {
 /** What stands against it, and what goes when it comes. */
 export function Against({ clashes, language }: { clashes: readonly Clash[]; language: string }) {
   const words = wordsIn(language);
-  return clashes.map(({ key, title, over, places }) => <span key={key} data-plugin-against={key} className="mt-3 block">{words.over[over](title)} {words.goes(title, places)}</span>);
+  return clashes.map(({ key, title, over, places }) => <span key={key} data-plugin-against={key} className="mt-3 block">{words.over[over](title)} {words.goes(title, places)} {hasDraft(key.split("/").at(-1)!) ? words.written : null}</span>);
 }
 
 /** `mayLeave`: nobody pressed its switch, so it can also be left as it is for good. */

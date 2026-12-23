@@ -239,7 +239,7 @@ export default {
 
 ## On, off, and two that don't fit together
 
-The user switches plugins on and off in T3 Code's **Settings → Plugins**. One that is off isn't there: nothing of it runs or shows. Its files and its data stay.
+The user switches plugins on and off in T3 Code's **Settings → Plugins**. One that is off isn't there: nothing of it runs or shows. Its files and its data stay, and so does text somebody typed into a field with an `id` or a `name`, until the window reloads.
 
 Cards, tabs, lines and what stands above the threads may come from any number of plugins at once. Two can't be on together when
 
