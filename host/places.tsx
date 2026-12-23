@@ -108,17 +108,17 @@ export function Entries() {
   useMakeRoom();
   const { plugins, off } = useHub(), entries = (all: readonly PluginInfo[]) => all.filter((plugin) => plugin.places.panel ?? plugin.places.page ?? plugin.places.modal ?? plugin.error), shown = entries(plugins);
   if (shown.length === 0) return null;
-  // As one part of the row: with many of them, or in a narrow sidebar, they go on in a second line and T3 Code's own stay where they are.
+  // As one part of the row: where they don't all fit beside T3 Code's own, all of them stand in a line below.
   return <SidebarMenuItem className="min-w-0"><ul aria-label="Plugins" className="flex min-w-0 flex-wrap items-center gap-1">{shown.map((plugin) => <Entry key={plugin.id} plugin={plugin} />)}{entries(off ?? []).map((plugin) => <Entry key={plugin.id} plugin={plugin} isOff />)}</ul></SidebarMenuItem>;
 }
 
 /** Only the row of buttons at the bottom of the sidebar; T3 Code uses the same list elsewhere. */
 export const InFooter = createContext(false);
 export function FooterMenu({ T3, props }: { T3: ComponentType<ComponentProps<typeof SidebarMenu>>; props: ComponentProps<typeof SidebarMenu> }) {
-  const isRow = use(InFooter), [first, ...rest] = Children.toArray(props.children);
+  const isRow = use(InFooter), hasAny = useHub().plugins.length > 0, [first, ...rest] = Children.toArray(props.children);
   if (use(InSettings) && isPreferences(props.children)) return <T3 {...props}>{props.children}<Boundary><SettingsItem /></Boundary></T3>;
   // T3 Code's own buttons are one child; what it says beside them, like an update, comes after and keeps to the right.
-  return isRow ? <InFooter value={false}><T3 {...props}>{first}<Boundary><Entries /></Boundary>{rest}</T3></InFooter> : <T3 {...props} />;
+  return isRow ? <InFooter value={false}><T3 {...props} className={`${props.className ?? ""} ${hasAny ? "flex-wrap" : ""}`}>{first}<Boundary><Entries /></Boundary>{rest}</T3></InFooter> : <T3 {...props} />;
 }
 
 const TOP: Fit = { first: 40, least: 1, most: 240 };

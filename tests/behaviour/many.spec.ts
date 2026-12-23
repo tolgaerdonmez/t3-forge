@@ -90,7 +90,7 @@ test.describe("five that have the same places", () => {
     test.slow();
     for (const id of FIVE) {
       desk.write(id, "server.js", `export default ({ status }) => { status({ line: "Line of ${id}" }); };`);
-      desk.write(id, "page.html", `<!doctype html><link rel="stylesheet" href="@base.css"><p style="margin: 0">This is ${id}</p>`);
+      desk.write(id, "page.html", `<!doctype html><link rel="stylesheet" href="@base.css"><script src="@page.js"></script><p style="margin: 0">This is ${id}</p>`);
       desk.write(id, "plugin.json", JSON.stringify({ api: 1, title: `Plugin ${id}`, icon: "star", version: "1", server: "server.js", places: { top: "page.html", panel: "page.html", line: "page.html", card: "page.html" } }));
     }
     // The sample's message has one card. On its way to the page it gets five; the server all checks share keeps the one.
@@ -107,11 +107,17 @@ test.describe("five that have the same places", () => {
     await says("panel", "five");
     for (const id of FIVE) { await page.locator("[data-right-panel-tab-list] [data-active-tab]", { hasText: `Plugin ${id}` }).click(); await says("panel", id); }
     await page.screenshot({ path: info.outputPath("five.png") });
-    // T3 Code lays its notices one behind the other, and shows all of them under the pointer or with the keys.
-    const lines = page.locator("[data-composer-banner-stack]");
-    await lines.hover();
-    for (const id of FIVE) await expect(lines.getByRole("button", { name: `Line of ${id}` })).toBeVisible();
-    await page.screenshot({ path: info.outputPath("five-lines.png") });
-    for (const id of FIVE) { await lines.getByRole("button", { name: `Line of ${id}` }).click(); await says("unfolded", id); await lines.getByRole("button", { name: `Line of ${id}` }).click(); }
+    await apart("line");
+    for (const id of FIVE) {
+      const line = page.locator(`[data-plugin-line="${id}"]`);
+      await line.click();
+      await says("unfolded", id);
+      await line.click();
+      await expect(page.locator("[data-plugin-unfolded]")).toHaveCount(0);
+    }
+    // Their buttons don't fit beside T3 Code's own, so all five are in one line below.
+    const places = await Promise.all(FIVE.map(async (id) => (await t3.entry(id).boundingBox())!.y)), own = (await page.getByRole("button", { name: "Settings", exact: true }).boundingBox())!;
+    expect(new Set(places).size).toBe(1);
+    expect(places[0]).toBeGreaterThanOrEqual(own.y + own.height);
   });
 });
