@@ -22,6 +22,8 @@ export const POINTS: readonly Point[] = [
   place("tabicon", "components/ui/panel-tab-close-button.tsx", "PanelTabCloseButton", "a plugin's own icon on its tab"),
   place("card", "components/chat/MarkdownCodeBlock.tsx", "MarkdownCodeBlock", "cards in messages"),
   place("line", "components/chat/ComposerBannerStack.tsx", "ComposerBannerStack", "the line above the writing box"),
+  place("composer", "components/chat/ChatComposer.tsx", "ChatComposer", "the writing box as the answer to a plugin's question"),
+  { ...place("question", "components/chat/usePendingThreadRequests.ts", "usePendingUserInputDraft", "what stands in the writing box for a plugin's question"), wrapper: "useQuestion" },
   place("chat", "components/chat/ThreadTimeline.tsx", "ThreadTimeline", "the room for a drawing beside the answers, and which answer is the latest"),
   place("answer", "components/chat/TimelineAssistantRows.tsx", "AssistantTimelineRow", "drawings beside the latest answer"),
   place("working", "components/chat/TimelineWorkGroupRows.tsx", "WorkingTimelineRow", "drawings beside an answer that has no word yet"),

@@ -7,7 +7,7 @@ import { Button } from "~/components/ui/button";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import type { AppRouter } from "~/router";
-import { cleanPictures, cleanStatus, type Context, type FromPlugin, OPEN_PLACES, type OpenPlace, type PluginInfo, type ThreadRef, type ToPlugin } from "../shared/protocol.ts";
+import { cleanPictures, cleanQuestion, cleanStatus, type Context, type FromPlugin, OPEN_PLACES, type OpenPlace, type PluginInfo, type ThreadRef, type ToPlugin } from "../shared/protocol.ts";
 import { address, getState, showMain, update, useHub } from "./hub.ts";
 import { answered, guardKeys, handKeys, isField, isTaking, pressedIn, watchPage } from "./keys.ts";
 import { closePlugin, openPlugin } from "./tabs.ts";
@@ -16,6 +16,7 @@ import { useOpenLink } from "./links.ts";
 import { usePalette } from "./palette.ts";
 import { useApartThread } from "./windows.tsx";
 import { wordsIn } from "./words.ts";
+import { type Writer, writerFor } from "./writing.tsx";
 import { isThread, listedThreads, sendTo } from "./threads.ts";
 import { hearTopics } from "./topics.ts";
 
@@ -23,7 +24,7 @@ let router: AppRouter | null = null;
 export const setRouter = (next: AppRouter) => { router = next; };
 
 /** One entry per call in api/types.d.ts. `use`: what the plugin must have named in "uses". */
-const CALLS: Record<string, { readonly use?: string; readonly run: (plugin: PluginInfo, input: never, place: { /** Did the reader press something in the plugin a moment ago? */ readonly isPressed: boolean; readonly close?: (() => void) | undefined; readonly focus: () => void; readonly from?: ThreadRef | null | undefined; readonly openLink: (url: unknown, isPressed: boolean) => Promise<void> }) => unknown }> = {
+const CALLS: Record<string, { readonly use?: string; readonly run: (plugin: PluginInfo, input: never, place: { /** Did the reader press something in the plugin a moment ago? */ readonly isPressed: boolean; readonly close?: (() => void) | undefined; readonly focus: () => void; readonly from?: ThreadRef | null | undefined; readonly writer: Writer | null; readonly openLink: (url: unknown, isPressed: boolean) => Promise<void> }) => unknown }> = {
   "threads.list": { use: "threads", run: () => listedThreads() },
   "threads.open": {
     use: "open-thread",
@@ -37,6 +38,9 @@ const CALLS: Record<string, { readonly use?: string; readonly run: (plugin: Plug
     },
   },
   "threads.send": { use: "send-messages", run: (plugin, { thread, text }: { thread: ThreadRef; text: unknown }, { isPressed }) => sendTo(plugin.id, thread, text, isPressed) },
+  writingBox: { use: "writing-box", run: (_plugin, question: unknown, { writer }) => { if (!writer) throw new Error("Only a line above the writing box can have it"); writer.take(question === null ? null : cleanQuestion(question)); } },
+  "writingBox.focus": { use: "writing-box", run: (_plugin, _input, { writer, isPressed }) => { if (isPressed) writer?.focus(); } },
+  "writingBox.send": { use: "writing-box", run: (_plugin, _input, { writer, isPressed }) => { if (isPressed) writer?.send(); } },
   openLink: { use: "open-link", run: (_plugin, url: unknown, { openLink, isPressed }) => openLink(url, isPressed) },
   // From a line above a writing box it opens for that thread.
   open: { run: (plugin, place: OpenPlace, { from }) => openPlugin(plugin.id, OPEN_PLACES.includes(place) ? place : "panel", from) },
@@ -89,7 +93,7 @@ function colorBehind(element: Element | null): string | null {
 /** For a place as high as its content: the height it starts with, and the borders. Never 0: a browser stops drawing a frame without a height, and it would never grow again. */
 export interface Fit { readonly first: number; readonly least: number; readonly most: number }
 
-export function Frame({ plugin, file, input = null, fit, blend = false, from, opened, times = 1, isAction = false, isQuiet = false, onHeight, onPress, onEscape }: { plugin: PluginInfo; file: string; input?: unknown; fit?: Fit; blend?: boolean; from?: ThreadRef | null; opened?: Context["opened"]; /** How often it was opened, and whether by the button at the line. */ times?: number; isAction?: boolean; /** The pointer alone opened it, so it gets no keys. */ isQuiet?: boolean; onHeight?: () => void; onPress?: () => void; onEscape?: () => void }) {
+export function Frame({ plugin, file, input = null, fit, blend = false, from, opened, times = 1, isAction = false, isQuiet = false, onHeight, onPress, onEscape, writes }: { plugin: PluginInfo; file: string; input?: unknown; fit?: Fit; blend?: boolean; from?: ThreadRef | null; opened?: Context["opened"]; /** How often it was opened, and whether by the button at the line. */ times?: number; isAction?: boolean; /** The pointer alone opened it, so it gets no keys. */ isQuiet?: boolean; onHeight?: () => void; onPress?: () => void; onEscape?: () => void; /** The thread whose writing box this stands above. */ writes?: ThreadRef }) {
   const { revision, openedFrom } = useHub(), paletteAt = usePalette(), phone = useMediaQuery("max-sm"), pathname = useLocation({ select: (location) => location.pathname });
   const frame = useRef<HTMLIFrameElement>(null), view = useOwnerWindow();
   const [height, setHeight] = useState(fit?.first ?? 0);
@@ -119,6 +123,12 @@ export function Frame({ plugin, file, input = null, fit, blend = false, from, op
   // Apart from what follows: a card whose input changes stays the same page, which won't ask again.
   const topics = useRef<ReturnType<typeof hearTopics>>(null), [isLost, setIsLost] = useState(false);
   useEffect(() => { const mine = (topics.current = hearTopics(plugin.id, (message) => pageIn(frame.current)?.postMessage(message, "*"))); return mine.stop; }, [plugin.id]);
+  const writer = useRef<Writer>(null);
+  useEffect(() => {
+    if (!writes) return;
+    const mine = (writer.current = writerFor(plugin.id, plugin.title, { environmentId: writes.environmentId, threadId: writes.threadId }, (message) => pageIn(frame.current)?.postMessage(message, "*")));
+    return () => { writer.current = null; mine.stop(); };
+  }, [plugin.id, plugin.title, writes?.environmentId, writes?.threadId, now]);
   const draftKey = JSON.stringify([plugin.id, file, input]);
   useEffect(() => {
     const listen = async (event: MessageEvent<FromPlugin>) => {
@@ -129,6 +139,7 @@ export function Frame({ plugin, file, input = null, fit, blend = false, from, op
       if (message.t3 === "keys" && frame.current) answered(frame.current);
       if (message.t3 === "listen") topics.current?.listen(message.topic);
       if (message.t3 === "lost") setIsLost(true);
+      if (message.t3 === "taken") writer.current?.done(message.id, message.error);
       if (message.t3 === "ready") {
         topics.current?.again();
         setIsLost(false);
@@ -148,7 +159,7 @@ export function Frame({ plugin, file, input = null, fit, blend = false, from, op
         // Nothing comes between the reader and that button: a window over it that goes away under a press would press it.
         if (OPENING.includes(message.method) && document.querySelector("[data-plugin-question]")) throw new Error("Nothing opens while T3 Code asks whether to install a plugin");
         if (IN_MAIN.includes(message.method)) showMain(view);
-        answer({ t3: "result", id: message.id, value: await call.run(latest.current.plugin, message.input as never, { isPressed: isPress(event) && frame.current !== null && !isTaking(view, frame.current), close: latest.current.onEscape ?? (fit ? () => {} : undefined), focus: () => { handKeys(); answer({ t3: "focus", back: true }); }, from: latest.current.from, openLink: latest.current.openLink }) });
+        answer({ t3: "result", id: message.id, value: await call.run(latest.current.plugin, message.input as never, { isPressed: isPress(event) && frame.current !== null && !isTaking(view, frame.current), close: latest.current.onEscape ?? (fit ? () => {} : undefined), focus: () => { handKeys(); answer({ t3: "focus", back: true }); }, from: latest.current.from, writer: writer.current, openLink: latest.current.openLink }) });
       } catch (error) {
         answer({ t3: "result", id: message.id, error: error instanceof Error ? error.message : String(error) });
       }
