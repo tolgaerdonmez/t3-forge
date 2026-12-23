@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describeRights, isInnerPath, isPluginId, type Manifest, parseManifest } from "../shared/manifest.ts";
 import { cleanStatus, type PluginInfo, type Status } from "../shared/protocol.ts";
+import { readAsks } from "./asks.ts";
 import type { Home } from "./home.ts";
 import { checksum, readLock } from "./lock.ts";
 import { ServerPart } from "./server-part.ts";
@@ -30,7 +31,7 @@ export type HubEvent = { readonly kind: "changed" | "status"; readonly id: strin
 
 const LOG_LIMIT = 200_000, ASKED_LIMIT = 5000;
 /** Not a name a plugin can have. */
-const UPDATE = "@update";
+const UPDATE = "@update", ASKS = "@asks";
 
 export class Plugins {
   #plugins = new Map<string, Plugin>();
@@ -49,7 +50,7 @@ export class Plugins {
     this.#watchers.push(fs.watch(home.root, (_event, name) => { 
       // Its own timer: a plain scan that comes right after must not take its place.
       if (name === path.basename(home.lockFile)) this.#soon("@installed", () => this.#scan(true));
-      if (name === path.basename(home.updateFailed)) this.#soon(UPDATE, () => this.#tell({ kind: "changed", id: UPDATE }));
+      for (const [file, id] of [[home.updateFailed, UPDATE], [home.asks, ASKS]] as const) if (name === path.basename(file)) this.#soon(id, () => this.#tell({ kind: "changed", id }));
     }));
     this.#scan();
   }
@@ -167,7 +168,8 @@ export class Plugins {
   list(): PluginInfo[] {
     const failed = fs.existsSync(this.#home.updateFailed) ? fs.readFileSync(this.#home.updateFailed, "utf8").split("\n", 1)[0]!.replace(/^# /, "") : null;
     const note: PluginInfo[] = failed === null ? [] : [{ id: UPDATE, base: "", title: "Plugins need an update", icon: "⚠", version: "", places: {}, uses: [], rights: [], error: `${failed}. Your agent finds the details in ${this.#home.updateFailed}` }];
-    return [...note, ...[...this.#plugins.values()].sort((a, b) => (a.id < b.id ? -1 : 1)).map((plugin) => {
+    const asks = Object.values(readAsks(this.#home)).map((ask): PluginInfo => ({ id: `${ASKS}/${ask.id}`, base: "", title: ask.title, icon: "", version: ask.version, places: {}, uses: [], rights: [], asks: ask }));
+    return [...note, ...asks, ...[...this.#plugins.values()].sort((a, b) => (a.id < b.id ? -1 : 1)).map((plugin) => {
       const error = plugin.refused ?? plugin.serverError ?? plugin.pageError, { manifest } = plugin;
       return {
         id: plugin.id, base: `/p/${this.token(plugin.id)}/${plugin.id}`, title: manifest?.title ?? plugin.id, icon: manifest?.icon ?? "⚠", version: manifest?.version ?? "",

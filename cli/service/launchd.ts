@@ -36,9 +36,10 @@ export function launchd(name: string, jobs: readonly Job[], folder = path.join(o
   }
   async function start() {
     await stop();
+    const { output: switches } = await launchctl("print-disabled", domain);
     for (const job of jobs) {
-      // Switched off earlier, by hand or in the system's settings, it would never start.
-      await launchctl("enable", `${domain}/${labelOf(job)}`);
+      // Switched off by hand earlier, it would never start. macOS keeps a line about every job this is called for, so only then.
+      if (new RegExp(`"${labelOf(job)}" => (disabled|true)`).test(switches)) await launchctl("enable", `${domain}/${labelOf(job)}`);
       for (let tries = 0; ; tries++) {
         const { code, output } = await launchctl("bootstrap", domain, fileOf(job));
         if (code === 0) break;

@@ -28,10 +28,14 @@ function usePanelThread(): ScopedThreadRef | null {
 }
 /** A thread that stands in the right panel, beside the open one. */
 export const SideThread = createContext<ScopedThreadRef | null>(null);
+/** The thread whose own window this stands in, or null in the main one. */
+export function useApartThread(): ScopedThreadRef | null {
+  const view = useOwnerWindow();
+  return useThreadPopoutStore((store) => store.popouts.find((popout) => popout.window === view)?.threadRef) ?? null;
+}
 /** The thread a writing box belongs to. */
 export function useWritingThread(): ScopedThreadRef | null {
-  const route = useRouteThread(), side = use(SideThread), view = useOwnerWindow();
-  const apart = useThreadPopoutStore((store) => store.popouts.find((popout) => popout.window === view)?.threadRef);
+  const route = useRouteThread(), side = use(SideThread), apart = useApartThread();
   return side ?? apart ?? route;
 }
 

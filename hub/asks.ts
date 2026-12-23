@@ -1,0 +1,62 @@
+/** Somebody else's plugins on their way in. They lie in `incoming`, where nothing runs, until the user says yes in T3 Code's window. */
+import fs from "node:fs";
+import path from "node:path";
+import { describeRights, isPluginId, type Manifest, parseManifest, warning } from "../shared/manifest.ts";
+import type { Ask } from "../shared/protocol.ts";
+import type { Home } from "./home.ts";
+import { checksum, readLock, writeLock } from "./lock.ts";
+
+type Asks = Readonly<Record<string, Ask>>;
+export const readAsks = (home: Home): Asks => { try { return JSON.parse(fs.readFileSync(home.asks, "utf8")) as Asks; } catch { return {}; } };
+function writeAsks(home: Home, asks: Asks) {
+  fs.writeFileSync(`${home.asks}.new`, `${JSON.stringify(asks, null, 2)}\n`, { mode: 0o600 });
+  fs.renameSync(`${home.asks}.new`, home.asks);
+}
+
+export function readManifest(folder: string): Manifest {
+  let raw: unknown;
+  try { raw = JSON.parse(fs.readFileSync(path.join(folder, "plugin.json"), "utf8")); } catch (error) { throw new Error(`plugin.json: ${error instanceof Error ? error.message : error}`); }
+  const parsed = parseManifest(raw);
+  if ("problems" in parsed) throw new Error(`plugin.json: ${parsed.problems.join("; ")}`);
+  return parsed.manifest;
+}
+
+/** Copies the files first and looks at the copy: what is asked for is what will be installed. */
+export function ask(home: Home, id: string, from: string, source: string): Ask {
+  const folder = path.join(home.incoming, id), fresh = path.join(home.incoming, `.${id}`);
+  fs.rmSync(fresh, { recursive: true, force: true });
+  fs.mkdirSync(home.incoming, { recursive: true, mode: 0o700 });
+  try {
+    fs.cpSync(from, fresh, { recursive: true, verbatimSymlinks: true, filter: (file) => path.basename(file) !== ".git" });
+    const manifest = readManifest(fresh), rights = describeRights(manifest), before = readLock(home.lockFile)[id];
+    const asked: Ask = { id, title: manifest.title, version: manifest.version, source, rights, ...(before ? { before: { version: before.version, rights: before.rights } } : {}), warning: warning(manifest), checksum: checksum(fresh) };
+    fs.rmSync(folder, { recursive: true, force: true });
+    fs.renameSync(fresh, folder);
+    writeAsks(home, { ...readAsks(home), [id]: asked });
+    return asked;
+  } finally { fs.rmSync(fresh, { recursive: true, force: true }); }
+}
+
+export function decline(home: Home, id: string) {
+  const { [id]: known, ...rest } = readAsks(home);
+  // Only a name that was asked for: this deletes a folder.
+  if (!known || !isPluginId(id)) return;
+  writeAsks(home, rest);
+  fs.rmSync(path.join(home.incoming, id), { recursive: true, force: true });
+}
+
+/** The user's yes. It counts for the files they were shown and no others. */
+export function agree(home: Home, id: string, code: string): Ask {
+  const asked = Object.hasOwn(readAsks(home), id) ? readAsks(home)[id] : undefined, target = path.join(home.installed, id), fresh = path.join(home.installed, `.${id}`);
+  if (!asked) throw new Error(`"${id}" doesn't wait to be installed`);
+  fs.rmSync(fresh, { recursive: true, force: true });
+  try {
+    fs.cpSync(path.join(home.incoming, id), fresh, { recursive: true, verbatimSymlinks: true });
+    if (asked.checksum !== code || checksum(fresh) !== code) throw new Error("The files are other ones than those that were shown. Ask again");
+    fs.rmSync(target, { recursive: true, force: true });
+    fs.renameSync(fresh, target);
+  } finally { fs.rmSync(fresh, { recursive: true, force: true }); }
+  writeLock(home.lockFile, { ...readLock(home.lockFile), [id]: { source: asked.source, version: asked.version, rights: asked.rights, checksum: code } });
+  decline(home, id);
+  return asked;
+}

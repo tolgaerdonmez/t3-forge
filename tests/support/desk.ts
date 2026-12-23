@@ -20,7 +20,12 @@ const again = (name: "toHaveText" | "toContainText" | "toHaveValue" | "toBeVisib
   for (const end = Date.now() + 6000; ; ) {
     const expected = this.isNot ? baseExpect(locator).not : baseExpect(locator);
     try { await (expected[name] as (...args: unknown[]) => Promise<void>)(...args); return { pass: !this.isNot, message: () => name }; }
-    catch (error) { if (!String(error).includes("has been closed") || locator.page().isClosed() || Date.now() > end) throw error; }
+    catch (error) {
+      if (error instanceof Error && String(error).includes("has been closed") && !locator.page().isClosed() && Date.now() < end) continue;
+      // The place to show is the one in the check.
+      if (error instanceof Error && error.stack) error.stack = error.stack.split("\n").filter((line) => !line.includes(import.meta.filename)).join("\n");
+      throw error;
+    }
   }
 };
 export const expect = baseExpect.extend({ toHaveText: again("toHaveText"), toContainText: again("toContainText"), toHaveValue: again("toHaveValue"), toBeVisible: again("toBeVisible"), toHaveCount: again("toHaveCount") }) as typeof baseExpect;
@@ -120,11 +125,14 @@ export class T3Page {
 async function openDesktop(folder: string, viewport: { width: number; height: number } | null) {
   const { desktop, port } = world(), own = fs.mkdtempSync(path.join(os.tmpdir(), "desktop-"));
   if (!desktop) throw new Error("The desktop app isn't ready");
+  // How a Linux program finds the screen.
+  const screen = Object.fromEntries(["DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR"].flatMap((name) => (process.env[name] === undefined ? [] : [[name, process.env[name]!]])));
   const app = await _electron.launch({
     executablePath: desktop.electron, cwd: own,
-    // Many Linuxes let Electron's own sandbox start only after setup as root. The page's frames are kept in by the browser either way.
-    args: [desktop.main, `--user-data-dir=${own}`, "--use-mock-keychain", ...(process.platform === "linux" ? ["--no-sandbox"] : [])],
-    env: { PATH: `${NO_OPEN}:/usr/bin:/bin`, CHECK_OPENED: OPENED, HOME: own, LANG: "en_US.UTF-8", ...(process.env.DISPLAY ? { DISPLAY: process.env.DISPLAY } : {}), CHECK_DESKTOP: JSON.stringify({ page: folder, preload: desktop.preload, server: `http://127.0.0.1:${port}`, token: desktop.token }) },
+    // Many Linuxes let Electron's own sandbox start only after setup as root; the page's frames are kept in either way.
+    // Containers have little shared memory. Playwright does the same with its own browser.
+    args: [desktop.main, `--user-data-dir=${own}`, "--use-mock-keychain", ...(process.platform === "linux" ? ["--no-sandbox", "--disable-dev-shm-usage"] : [])],
+    env: { PATH: `${NO_OPEN}:/usr/bin:/bin`, CHECK_OPENED: OPENED, HOME: own, LANG: "en_US.UTF-8", ...screen, CHECK_DESKTOP: JSON.stringify({ page: folder, preload: desktop.preload, server: `http://127.0.0.1:${port}`, token: desktop.token }) },
   });
   const page = await app.firstWindow();
   if (viewport) await page.setViewportSize(viewport);
@@ -144,8 +152,8 @@ export const test = base.extend<{ desk: Desk; front: Front; t3: T3Page; plugins:
   // One page for all checks of a worker: these are thousands of files.
   ownFolder: [async ({}, use) => {
     let folder = "";
-    await use(() => { if (!folder) fs.cpSync(world().ours, (folder = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "page-")))), { recursive: true, mode: fs.constants.COPYFILE_FICLONE }); return folder; });
-    if (folder) fs.rmSync(folder, { recursive: true, force: true });
+    await use(() => { if (!folder) fs.cpSync(world().ours, (folder = path.join(fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "page-"))), "page")), { recursive: true, mode: fs.constants.COPYFILE_FICLONE }); return folder; });
+    if (folder) fs.rmSync(path.dirname(folder), { recursive: true, force: true });
   }, { scope: "worker" }],
   front: async ({ surface, ownFolder }, use) => { const front = surface === "desktop" ? openFolder(ownFolder()) : await startFront(world().ours, world().port); await use(front); await front.close(); },
   page: async ({ page, surface, front, viewport }, use) => {

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A security problem
+    url: https://github.com/tolgaerdonmez/t3-plugins/security/advisories/new
+    about: Please tell it here, where only the maintainers can read it.
+  - name: A problem of T3 Code itself
+    url: https://github.com/pingdotgg/t3code/issues
+    about: Only if it also happens after View → Restore Bundled Frontend.

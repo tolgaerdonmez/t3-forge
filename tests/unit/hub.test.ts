@@ -5,6 +5,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
+import { ask as askFor } from "../../hub/asks.ts";
 import { Home } from "../../hub/home.ts";
 import { type Hub, startHub } from "../../hub/hub.ts";
 import { checksum, writeLock } from "../../hub/lock.ts";
@@ -90,6 +91,23 @@ test("an installed plugin runs only as the user agreed to it", async () => {
   fs.appendFileSync(path.join(home.installed, "good/index.html"), "<script>changed</script>");
   await until(async () => /changed after it was installed/.test((await plugin("good")).error ?? ""));
   assert.equal((await ask(`${(await plugin("good")).base}/index.html`)).status, 404);
+});
+test("a plugin that waits is shown to the page, runs nothing, and only the page can say yes to it", async () => {
+  const from = path.join(home.root, "elsewhere/asked"), post = (route: string, headers: Record<string, string>, body: unknown) => ask(route, headers, "POST", JSON.stringify(body));
+  put(from, { "plugin.json": manifest({ title: "Asked", server: "server.js" }), "index.html": "<p>asked", "server.js": "export default () => ({ here: () => 1 });" });
+  const { checksum } = askFor(home, "asked", from, "a test");
+  await until(async () => (await plugin("@asks/asked"))?.asks?.rights[0] === "runs a program on this computer with all your rights");
+  assert.equal(await plugin("asked"), undefined);
+  const yes = { id: "asked", checksum };
+  assert.equal((await post("/install", { origin: PAGE }, yes)).status, 401);
+  assert.equal((await post("/install", { ...mine(), origin: "null" }, yes)).status, 403);
+  assert.equal((await post("/install", mine(), { ...yes, checksum: "0".repeat(64) })).status, 409);
+  assert.equal((await post("/decline", mine(), { id: "../own" })).status, 204);
+  assert.ok(fs.existsSync(path.join(home.own, "one")), "only what waits can be thrown away");
+  assert.equal((await post("/install", mine(), yes)).status, 204);
+  await until(async () => (await plugin("asked"))?.title === "Asked");
+  assert.equal(await plugin("@asks/asked"), undefined);
+  assert.equal((await ask("/windows", mine())).text, "0");
 });
 test("an own plugin wins over an installed one with its name", async () => {
   put(path.join(home.own, "good"), { "plugin.json": manifest({ title: "Mine" }), "index.html": "<p>mine" });

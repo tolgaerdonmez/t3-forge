@@ -56,6 +56,11 @@ export function update(patch: Partial<State>) {
   for (const listener of listeners) listener();
 }
 
+/** Plugins open in the main window. Whoever presses in a thread's own window has that one in front. */
+export function showMain(from: Window) {
+  if (from !== window && from.document.hasFocus()) void window.desktopBridge?.revealWindow();
+}
+
 let connection: Connection | null = null;
 /**
  * Browsers give frames of another site a process of their own. A page on 127.0.0.1 would share its site
@@ -64,9 +69,18 @@ let connection: Connection | null = null;
 const hubAddress = (hub: string) => (location.hostname === "127.0.0.1" ? hub.replace("//127.0.0.1:", "//localhost:") : hub);
 export const address = (plugin: PluginInfo, path: string) => `${connection?.hub ?? ""}${plugin.base}/${path}`;
 
+/** False when it didn't arrive. */
+export async function tellHub(route: string, body: string): Promise<boolean> {
+  if (!connection) return false;
+  const answer = await fetch(`${connection.hub}${route}`, { method: "POST", headers: { authorization: `Bearer ${connection.key}` }, body }).catch(() => null);
+  return answer?.ok === true;
+}
+
 export function follow(): () => void {
   let events: EventSource | undefined;
   let stopped = false;
+  // A plugin's page hears T3 Code's window and the one that opened it, see api/page.js. No other site may be that one.
+  window.opener = null;
   const load = async (changed?: string) => {
     if (!connection) return;
     try {

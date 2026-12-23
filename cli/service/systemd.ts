@@ -1,6 +1,6 @@
 import os from "node:os";
 import path from "node:path";
-import { Failed, run } from "../run.ts";
+import { run } from "../run.ts";
 import type { Job, Manager } from "./jobs.ts";
 
 /** "%" starts a name of systemd's in every value, "$" one of a variable in a command. */
@@ -28,7 +28,7 @@ WantedBy=timers.target
 
 export function systemd(name: string, jobs: readonly Job[], folder = path.join(process.env.XDG_CONFIG_HOME ?? path.join(os.homedir(), ".config"), "systemd/user")): Manager {
   const unitOf = (job: Job) => `${name}-${job.name}`, started = jobs.map((job) => `${unitOf(job)}.${job.every === undefined ? "service" : "timer"}`);
-  const systemctl = (args: string[], allowFail = false) => run("systemctl", ["--user", ...args], { allowFail }).catch((error) => { throw new Failed(`${error instanceof Error ? error.message : error}\nIt needs systemd with a session of your user.`); });
+  const systemctl = (args: string[], allowFail = false) => run("systemctl", ["--user", ...args], { allowFail });
   return {
     files: new Map(jobs.flatMap((job) => [[path.join(folder, `${unitOf(job)}.service`), service(job)], ...(job.every === undefined ? [] : [[path.join(folder, `${unitOf(job)}.timer`), timer(job)]])] as [string, string][])),
     async start() {

@@ -3,11 +3,13 @@ import { useLocation } from "@tanstack/react-router";
 import { useLanguage } from "./language.ts";
 import { useEffect, useRef, useState } from "react";
 import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import type { AppRouter } from "~/router";
 import { cleanPictures, cleanStatus, type Context, type FromPlugin, OPEN_PLACES, type OpenPlace, type PluginInfo, type ThreadRef, type ToPlugin } from "../shared/protocol.ts";
-import { address, getState, update, useHub } from "./hub.ts";
+import { address, getState, showMain, update, useHub } from "./hub.ts";
 import { closePlugin, openPlugin } from "./tabs.ts";
 import { useOpenLink } from "./links.ts";
+import { useApartThread } from "./windows.tsx";
 import { isThread, listedThreads } from "./threads.ts";
 
 let router: AppRouter | null = null;
@@ -32,6 +34,9 @@ const CALLS: Record<string, { readonly use?: string; readonly run: (plugin: Plug
   pictures: { run: (_plugin, input: unknown, { focus }) => { const { pictures, index } = cleanPictures(input); update({ pictures: { images: pictures, index, back: focus } }); } },
   status: { run: (plugin, status: unknown) => update({ statuses: { ...getState().statuses, [plugin.id]: cleanStatus(status) } }) },
 };
+
+/** What these show stands in the main window. */
+const IN_MAIN = ["open", "threads.open", "pictures"];
 
 /** The plugin's page stands inside a page of the hub, which keeps it from going anywhere else. */
 const pageIn = (frame: HTMLIFrameElement | null): Window | undefined => (frame?.contentWindow?.length ? frame.contentWindow[0] : undefined);
@@ -70,11 +75,13 @@ export interface Fit { readonly first: number; readonly least: number; readonly 
 
 export function Frame({ plugin, file, input = null, fit, blend = false, from, onEscape }: { plugin: PluginInfo; file: string; input?: unknown; fit?: Fit; blend?: boolean; from?: ThreadRef | null; onEscape?: () => void }) {
   const { revision, openedFrom } = useHub(), theme = useHtmlRenderTheme(), pathname = useLocation({ select: (location) => location.pathname });
-  const frame = useRef<HTMLIFrameElement>(null);
+  const frame = useRef<HTMLIFrameElement>(null), view = useOwnerWindow();
   const [height, setHeight] = useState(fit?.first ?? 0);
   const [, environmentId, threadId] = /^\/([^/]+)\/([^/]+)$/.exec(pathname) ?? [];
   const isOpen = environmentId !== undefined && threadId !== undefined && !["settings", "draft"].includes(environmentId);
-  const context: { -readonly [Key in keyof Context]: Context[Key] } = { theme, input, thread: isOpen ? { environmentId, threadId: decodeURIComponent(threadId) } : null, opened: from !== undefined ? { thread: from, count: 1 } : fit ? null : (openedFrom[plugin.id] ?? null), language: useLanguage() };
+  // The address is the main window's. A thread's own window shows another one.
+  const apart = useApartThread();
+  const context: { -readonly [Key in keyof Context]: Context[Key] } = { theme, input, thread: apart ?? (isOpen ? { environmentId, threadId: decodeURIComponent(threadId) } : null), opened: from !== undefined ? { thread: from, count: 1 } : fit ? null : (openedFrom[plugin.id] ?? null), language: useLanguage() };
   const openLink = useOpenLink(context.thread), latest = useRef({ plugin, context, openLink, onEscape, from });
   useEffect(() => {
     const behind = blend && colorBehind(frame.current);
@@ -97,14 +104,16 @@ export function Frame({ plugin, file, input = null, fit, blend = false, from, on
         const call = Object.hasOwn(CALLS, message.method) ? CALLS[message.method] : undefined;
         if (!call) throw new Error(`There is no "${message.method}"`);
         if (call.use && !latest.current.plugin.uses.includes(call.use)) throw new Error(`"${message.method}" needs "${call.use}" in the "uses" of plugin.json`);
+        if (IN_MAIN.includes(message.method)) showMain(view);
         answer({ t3: "result", id: message.id, value: await call.run(latest.current.plugin, message.input as never, { close: latest.current.onEscape ?? (fit ? () => {} : undefined), focus: () => answer({ t3: "focus", back: true }), from: latest.current.from, openLink: latest.current.openLink }) });
       } catch (error) {
         answer({ t3: "result", id: message.id, error: error instanceof Error ? error.message : String(error) });
       }
     };
-    window.addEventListener("message", listen);
-    return () => window.removeEventListener("message", listen);
-  }, [draftKey, fit]);
+    // T3 Code draws a thread's own window from here, but what happens in it is told there.
+    view.addEventListener("message", listen);
+    return () => view.removeEventListener("message", listen);
+  }, [draftKey, fit, view]);
   return (
     <iframe
       key={revision[plugin.id] ?? 0}

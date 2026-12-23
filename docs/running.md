@@ -4,13 +4,13 @@ Two things have to happen by themselves: the hub runs while T3 Code does, and `u
 
 ```sh
 node cli/main.ts service install   # shows the files it will write, asks, then starts both
-node cli/main.ts service status    # does everything run? If not, why
 node cli/main.ts service remove    # stops both and deletes those files, nothing else
+node cli/main.ts status            # does everything run? If not, what to do
 ```
 
 It uses launchd on macOS and systemd on Linux, for your user only and while you are logged in. Without a page it builds one first. Run `service install` again after you pulled a newer version of this project, moved its folder, or removed that Node. Both write into `~/.t3-plugins/log/`.
 
-The hourly look is quick when there is nothing to do, says nothing while T3 Code is closed, and never tries the same failure twice. A new page is checked before it takes the old one's place, which keeps the computer busy for about a minute. It then reloads T3 Code's window once: agents go on, but a text you are typing at that moment may be lost.
+The hourly look is quick when there is nothing to do, says nothing while T3 Code is closed, and never tries the same failure twice. A new page takes the old one's place only when it fits. The version this project was made for has passed every check already, so building it takes about a minute; for any other one the checks run here, too, and the first time they fetch a browser. It then reloads T3 Code's window once: agents go on, but a text you are typing at that moment may be lost.
 
 When an update fails, the last good page stays and T3 Code's sidebar says "⚠ Plugins need an update". Give your agent `~/.t3-plugins/update-failed.md`.
 
@@ -50,7 +50,7 @@ A server part finds only the programs on the hub's PATH; give the hub one, too, 
 |---|---|
 | `folders` | more folders with plugins of your own, for example one in a git repository |
 | `port` | the hub's, 4490. Run `update --again` after changing it |
-| `t3` | where T3 Code answers, `http://127.0.0.1:3773` |
+| `t3` | where T3 Code answers, for example `"http://127.0.0.1:3773"`. Without it the desktop app is found by itself |
 | `origins` | pages that may use the hub besides T3 Code's desktop window, none |
 
 `T3_PLUGINS_HOME` names another folder than `~/.t3-plugins`.
