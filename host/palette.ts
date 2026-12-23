@@ -1,5 +1,5 @@
 /** T3 Code's colors, sizes and fonts for plugins, as they are on screen: its theme, the contrast and the interface size the reader set. */
-import { useCallback, useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
 import type { Context } from "../shared/protocol.ts";
 
@@ -30,10 +30,19 @@ function watch(changed: () => void) {
 /** The palette where `element` stands, or the page's own. What T3 Code no longer has keeps the value it gives its own HTML pages. */
 export function usePalette(): (element: Element | null) => Context["theme"] {
   const theme = useHtmlRenderTheme(), changed = useSyncExternalStore(watch, () => changes);
-  return useCallback((element) => {
-    const root = getComputedStyle(document.documentElement), here = element?.parentElement ? getComputedStyle(element.parentElement) : root;
-    const read = Object.entries(PALETTE).flatMap(([name, theirs]) => { const value = here.getPropertyValue(theirs).trim(); return value ? [[name, value] as const] : []; });
-    return { appearance: theme.appearance, variables: { ...theme.variables, ...Object.fromEntries(read), "--font-size": root.fontSize, "--font-smoothing": root.getPropertyValue("-webkit-font-smoothing") || "auto" } };
+  return useMemo(() => {
+    // Asked for with every drawing, and read only once per change: it makes the browser work out all styles.
+    const known = new Map<Element | null, Context["theme"]>();
+    return (element: Element | null) => {
+      const place = element?.parentElement ?? null, theme = known.get(place) ?? read(place);
+      known.set(place, theme);
+      return theme;
+    };
+    function read(place: Element | null): Context["theme"] {
+    const root = getComputedStyle(document.documentElement), here = place ? getComputedStyle(place) : root;
+    const values = Object.entries(PALETTE).flatMap(([name, theirs]) => { const value = here.getPropertyValue(theirs).trim(); return value ? [[name, value] as const] : []; });
+    return { appearance: theme.appearance, variables: { ...theme.variables, ...Object.fromEntries(values), "--font-size": root.fontSize, "--font-smoothing": root.getPropertyValue("-webkit-font-smoothing") || "auto" } };
+    }
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [theme, changed]);
 }

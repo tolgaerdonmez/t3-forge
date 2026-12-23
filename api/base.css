@@ -75,7 +75,7 @@
   @media (hover: hover) { button.primary:hover, .button.primary:hover { background: color-mix(in srgb, var(--primary) 90%, transparent); } }
   button.primary:active, .button.primary:active { box-shadow: inset 0 1px rgb(0 0 0 / .08); }
   button.primary:disabled { box-shadow: none; }
-  button.primary:focus-visible, .button.primary:focus-visible { box-shadow: inset 0 0 0 1px var(--ring), inset 0 0 0 3px var(--primary-foreground), inset 0 1px rgb(255 255 255 / .16), 0 1px 2px color-mix(in srgb, var(--primary) 24%, transparent); }
+  button.primary:focus-visible, .button.primary:focus-visible { box-shadow: inset 0 1px rgb(255 255 255 / .16), inset 0 0 0 1px var(--ring), inset 0 0 0 3px var(--primary-foreground), 0 1px 2px color-mix(in srgb, var(--primary) 24%, transparent); }
   button.ghost, .button.ghost { border-color: transparent; background: none; color: var(--muted-foreground); box-shadow: none; }
   @media (hover: hover) { button.ghost:hover, .button.ghost:hover { background: var(--accent-surface); color: var(--foreground); } }
   button.ghost:is([aria-pressed="true"], [aria-current]:not([aria-current="false"])) { background: var(--accent-surface); color: var(--foreground); }
