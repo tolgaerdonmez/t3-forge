@@ -9,7 +9,8 @@ test("the small button in the entry opens the window; Escape, ✕ and a click ou
   await expect(inside.getByText("Release today or on Monday?")).toBeVisible();
   await expect(page.locator("[data-plugin-panel]")).toHaveCount(0);
   // The keys are the page's at once.
-  await expect.poll(() => inside.locator("body").evaluate(() => document.hasFocus())).toBe(true);
+  // (A desktop window nobody sees says no to document.hasFocus() in there.)
+  await expect(modal.locator("iframe")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(modal).toHaveCount(0);
   // T3 Code gives the keys to its writing box whenever its window gets them back.
@@ -109,7 +110,7 @@ test.describe("lines", () => {
   test("pictures a page brings are shown large, also over the window, and addresses elsewhere are refused", async ({ t3, desk, page }) => {
     const dot = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='300'%3E%3Crect width='400' height='300' fill='teal'/%3E%3C/svg%3E";
     desk.write("show", "plugin.json", JSON.stringify({ api: 1, title: "Show", icon: "S", version: "1", places: { modal: "a.html" } }));
-    desk.write("show", "a.html", `<script src="@page.js"></script><button id="go">go</button><p id="out"></p><script type="module">go.onclick = () => t3.pictures([{ src: ${JSON.stringify(dot)}, name: "One" }, { src: ${JSON.stringify(dot)}, name: "Two" }], 1); out.textContent = await t3.pictures([{ src: "https://example.org/a.png" }]).catch((error) => error.message);</script>`);
+    desk.write("show", "a.html", `<script src="@page.js"></script><button>first</button><button id="go">go</button><p id="out"></p><script type="module">go.onclick = () => t3.pictures([{ src: ${JSON.stringify(dot)}, name: "One" }, { src: ${JSON.stringify(dot)}, name: "Two" }], 1); out.textContent = await t3.pictures([{ src: "https://example.org/a.png" }]).catch((error) => error.message);</script>`);
     await t3.entry("show").click();
     const inside = t3.frame("modal", "show"), large = page.getByRole("dialog", { name: "Expanded image preview" });
     await expect(inside.locator("#out")).toContainText("data:image/");
@@ -121,7 +122,8 @@ test.describe("lines", () => {
     // Escape and a click beside it close the picture, not the window under it.
     await page.keyboard.press("Escape");
     await expect(large).toHaveCount(0);
-    await expect(inside.locator("#go")).toBeVisible();
+    // The keys are where they were, not at the page's beginning.
+    await expect.poll(() => inside.locator("body").evaluate(() => document.activeElement?.id)).toBe("go");
     await inside.locator("#go").click();
     await expect(large).toBeVisible();
     await page.mouse.click(6, 400);
@@ -130,5 +132,20 @@ test.describe("lines", () => {
     await expect.poll(() => inside.locator("body").evaluate(() => document.hasFocus())).toBe(true);
     await page.keyboard.press("Escape");
     await expect(page.locator("[data-plugin-modal]")).toHaveCount(0);
+  });
+});
+
+for (const colorScheme of ["light", "dark"] as const) test.describe(`${colorScheme} surroundings`, () => {
+  test.use({ colorScheme, surface: "browser" });
+  test("what is unfolded has no surface of its own", async ({ desk, t3, page }) => {
+    const box = page.locator("[data-plugin-unfolded=bare]");
+    desk.write("bare", "plugin.json", JSON.stringify({ api: 1, title: "Bare", icon: "B", version: "1", places: { line: "line.html" }, server: "server.js" }));
+    desk.write("bare", "line.html", `<link rel="stylesheet" href="@base.css"><script src="@page.js"></script><p id="up">nothing here</p>`);
+    desk.write("bare", "server.js", `export default ({ status }) => { status({ line: "bare", action: "Look" }); };`);
+    await page.locator("[data-composer-banner-stack]").getByRole("button", { name: "Look" }).click();
+    await expect(t3.frame("unfolded", "bare").locator("#up")).toBeVisible();
+    // The same color right above the page, in T3 Code's own part, and in it.
+    const color = async (down: number) => { const { x, y } = (await box.boundingBox())!; return (await page.screenshot({ clip: { x: Math.round(x) + 2, y: Math.round(y) + down, width: 1, height: 1 } })).toString("base64"); };
+    await expect.poll(async () => (await color(4)) === (await color(-3))).toBe(true);
   });
 });

@@ -107,50 +107,54 @@ test("T3 Code's own means work on it: move, close, close all, fold away, maximis
   await expect(t3.entry("inbox")).toHaveAttribute("aria-pressed", "false");
 });
 
-test("T3 Code never saves a tab of ours, and its own page finds its tabs untouched", async ({ t3, page, front }) => {
-  await add(page, "Files");
-  await t3.entry("inbox").click();
-  await expect(question(t3)).toBeVisible();
-  await add(page, "Diff");
-  await t3.entry("inbox").click();
-  await expect.poll(() => tabs(page)).toEqual(["Files", "Questions *", "Diff"]);
-  expect(await saved(page)).toContain('"files"');
-  expect(await page.evaluate((ours) => Object.entries(localStorage).filter(([key]) => key !== ours).join(), storageKey("view"))).not.toContain("plugin:");
-  // The reader's page after "Restore Bundled Frontend": the same storage, without the host.
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  front.show(world().plain);
-  await page.reload();
-  await expect(t3.writingBox()).toBeVisible();
-  await expect.poll(() => tabs(page)).toEqual(["Files", "Diff *"]);
-  await tab(page, "Files").click();
-  await expect.poll(() => tabs(page)).toEqual(["Files *", "Diff"]);
-  // And back again.
-  front.show(world().ours);
-  await page.reload();
-  await expect.poll(() => tabs(page)).toEqual(["Files", "Diff", "Questions *"]);
-  await expect(question(t3)).toBeVisible();
-  expect(errors).toEqual([]);
-});
-
-test("T3 Code's own page stands a tab of ours in its storage", async ({ t3, page, front }) => {
-  // Should ours ever get there, by an older host or a mistake.
-  await add(page, "Files");
-  await page.evaluate(() => {
-    const key = "t3code:right-panel-state:v2", kept = JSON.parse(localStorage.getItem(key)!);
-    for (const panel of Object.values<any>(kept.state.byThreadKey)) { panel.surfaces.push({ id: "workflow-run:plugin:inbox", kind: "workflow-run", environmentId: "plugin", runId: "inbox", title: "Questions" }); panel.activeSurfaceId = "workflow-run:plugin:inbox"; }
-    localStorage.setItem(key, JSON.stringify(kept));
+test.describe("with T3 Code's own page in its place", () => {
+  // The desktop app reads one folder, so another page comes in a browser. What is saved is the same code in both.
+  test.use({ surface: "browser" });
+  test("T3 Code never saves a tab of ours, and its own page finds its tabs untouched", async ({ t3, page, front }) => {
+    await add(page, "Files");
+    await t3.entry("inbox").click();
+    await expect(question(t3)).toBeVisible();
+    await add(page, "Diff");
+    await t3.entry("inbox").click();
+    await expect.poll(() => tabs(page)).toEqual(["Files", "Questions *", "Diff"]);
+    expect(await saved(page)).toContain('"files"');
+    expect(await page.evaluate((ours) => Object.entries(localStorage).filter(([key]) => key !== ours).join(), storageKey("view"))).not.toContain("plugin:");
+    // The reader's page after "Restore Bundled Frontend": the same storage, without the host.
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    front.show(world().plain);
+    await page.reload();
+    await expect(t3.writingBox()).toBeVisible();
+    await expect.poll(() => tabs(page)).toEqual(["Files", "Diff *"]);
+    await tab(page, "Files").click();
+    await expect.poll(() => tabs(page)).toEqual(["Files *", "Diff"]);
+    // And back again.
+    front.show(world().ours);
+    await page.reload();
+    await expect.poll(() => tabs(page)).toEqual(["Files", "Diff", "Questions *"]);
+    await expect(question(t3)).toBeVisible();
+    expect(errors).toEqual([]);
   });
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  front.show(world().plain);
-  await page.reload();
-  await expect.poll(() => tabs(page)).toEqual(["Files", "Questions *"]);
-  await tab(page, "Files").click();
-  await tab(page, "Questions").hover();
-  await strip(page).getByRole("button", { name: "Close Questions" }).click();
-  await expect.poll(() => tabs(page)).toEqual(["Files *"]);
-  expect(errors).toEqual([]);
+
+  test("T3 Code's own page stands a tab of ours in its storage", async ({ t3, page, front }) => {
+    // Should ours ever get there, by an older host or a mistake.
+    await add(page, "Files");
+    await page.evaluate(() => {
+      const key = "t3code:right-panel-state:v2", kept = JSON.parse(localStorage.getItem(key)!);
+      for (const panel of Object.values<any>(kept.state.byThreadKey)) { panel.surfaces.push({ id: "workflow-run:plugin:inbox", kind: "workflow-run", environmentId: "plugin", runId: "inbox", title: "Questions" }); panel.activeSurfaceId = "workflow-run:plugin:inbox"; }
+      localStorage.setItem(key, JSON.stringify(kept));
+    });
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    front.show(world().plain);
+    await page.reload();
+    await expect.poll(() => tabs(page)).toEqual(["Files", "Questions *"]);
+    await tab(page, "Files").click();
+    await tab(page, "Questions").hover();
+    await strip(page).getByRole("button", { name: "Close Questions" }).click();
+    await expect.poll(() => tabs(page)).toEqual(["Files *"]);
+    expect(errors).toEqual([]);
+  });
 });
 
 test("a plugin that goes takes its tab along, and brings it back", async ({ t3, desk, page }) => {
@@ -196,7 +200,7 @@ test("a new chat has the tab, too, and settings open the window instead", async 
   await page.getByRole("button", { name: /^New thread/ }).first().click();
   await expect(page).toHaveURL(/\/draft\//);
   await expect(question(t3)).toBeVisible();
-  await page.goto(`${t3.url}/pull-requests`);
+  await page.goto(t3.at("/pull-requests"));
   await t3.entry("inbox").click();
   await expect(t3.frame("modal", "inbox").getByText("Release today or on Monday?")).toBeVisible();
 });
@@ -207,7 +211,8 @@ test("the panel's edge can be dragged across a plugin's page, both ways", async 
   const panel = page.locator("[data-plugin-panel=inbox]"), width = async () => (await panel.boundingBox())!.width, before = await width();
   const drag = async (by: number) => {
     const { x, y, height } = (await panel.boundingBox())!;
-    await page.mouse.move(x, y + height / 2);
+    // T3 Code's handle is 4 wide, and its edge may lie between two pixels.
+    await page.mouse.move(x + 2, y + height / 2);
     await page.mouse.down();
     await page.mouse.move(x + by, y + height / 2, { steps: 8 });
     await page.mouse.up();

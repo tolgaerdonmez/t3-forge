@@ -39,6 +39,21 @@ const pageIn = (frame: HTMLIFrameElement | null): Window | undefined => (frame?.
 /** Hands the keys to the plugin's page in there. */
 export const focusPage = (inside: Element | null) => pageIn(inside?.querySelector<HTMLIFrameElement>("[data-plugin-frame]") ?? null)?.postMessage({ t3: "focus" } satisfies ToPlugin, "*");
 
+/*
+ * A press that began outside a plugin's page belongs to T3 Code until it ends, like a drag at the panel's edge. T3 Code's
+ * desktop window gives the pointer to a page as soon as it is over it, and the drag would stop there.
+ */
+let isPressed = false;
+function press(next: boolean) {
+  if (isPressed === next) return;
+  isPressed = next;
+  for (const frame of document.querySelectorAll<HTMLElement>("[data-plugin-frame]")) frame.style.pointerEvents = next ? "none" : "";
+}
+window.addEventListener("pointerdown", (event) => press(event.button === 0), true);
+// An end nobody told of, outside the window, shows in the next move.
+window.addEventListener("pointermove", (event) => { if (event.buttons === 0) press(false); }, true);
+for (const type of ["pointerup", "pointercancel", "blur"]) window.addEventListener(type, () => press(false), type !== "blur");
+
 /** What was typed into a plugin's page outlives an edit of that page. */
 const drafts = new Map<string, unknown>();
 /** Not every place has the chat's color, and which one it has differs between desktop, phone and themes. So it is asked, not known. */
@@ -65,7 +80,7 @@ export function Frame({ plugin, file, input = null, fit, blend = false, from, on
     const behind = blend && colorBehind(frame.current);
     if (behind) context.theme = { ...theme, variables: { ...theme.variables, "--background": behind } };
     latest.current = { plugin, context, openLink, onEscape, from };
-    pageIn(frame.current)?.postMessage({ t3: "context", value: context } satisfies ToPlugin, "*");
+    pageIn(frame.current)?.postMessage({ t3: "context", value: context, through: blend } satisfies ToPlugin, "*");
   });
   const draftKey = JSON.stringify([plugin.id, file, input]);
   useEffect(() => {
@@ -73,7 +88,7 @@ export function Frame({ plugin, file, input = null, fit, blend = false, from, on
       const source = pageIn(frame.current);
       if (!source || event.source !== source || typeof event.data !== "object" || event.data === null) return;
       const message = event.data, answer = (reply: ToPlugin) => source.postMessage(reply, "*");
-      if (message.t3 === "ready") answer({ t3: "context", value: latest.current.context, draft: drafts.get(draftKey), focus: latest.current.onEscape !== undefined });
+      if (message.t3 === "ready") answer({ t3: "context", value: latest.current.context, through: blend, draft: drafts.get(draftKey), focus: latest.current.onEscape !== undefined });
       if (message.t3 === "escape") latest.current.onEscape?.();
       if (message.t3 === "draft") drafts.set(draftKey, message.value);
       if (message.t3 === "height" && fit) setHeight(Math.min(fit.most, Math.max(fit.least, Number(message.value) || 0)));
@@ -82,7 +97,7 @@ export function Frame({ plugin, file, input = null, fit, blend = false, from, on
         const call = Object.hasOwn(CALLS, message.method) ? CALLS[message.method] : undefined;
         if (!call) throw new Error(`There is no "${message.method}"`);
         if (call.use && !latest.current.plugin.uses.includes(call.use)) throw new Error(`"${message.method}" needs "${call.use}" in the "uses" of plugin.json`);
-        answer({ t3: "result", id: message.id, value: await call.run(latest.current.plugin, message.input as never, { close: latest.current.onEscape ?? (fit ? () => {} : undefined), focus: () => answer({ t3: "focus" }), from: latest.current.from, openLink: latest.current.openLink }) });
+        answer({ t3: "result", id: message.id, value: await call.run(latest.current.plugin, message.input as never, { close: latest.current.onEscape ?? (fit ? () => {} : undefined), focus: () => answer({ t3: "focus", back: true }), from: latest.current.from, openLink: latest.current.openLink }) });
       } catch (error) {
         answer({ t3: "result", id: message.id, error: error instanceof Error ? error.message : String(error) });
       }

@@ -25,14 +25,17 @@ function start(base) {
       context = data.value;
       const root = document.documentElement;
       for (const [name, value] of Object.entries(context.theme.variables)) root.style.setProperty(name, value);
-      root.style.colorScheme = context.theme.appearance;
+      // A frame whose root names another color scheme than its surroundings is filled with a color. So only what is on the page names it.
+      root.style.colorScheme = data.through ? "normal" : context.theme.appearance;
+      if (data.through) root.style.background = "transparent";
+      if (document.body) document.body.style.colorScheme = context.theme.appearance;
       for (const watch of watchers) watch(context);
       if (context.opened && context.opened.count !== timesOpened) { timesOpened = context.opened.count; for (const watch of openers) watch(opened()); }
       if (data.draft) keepDraft(data.draft);
       // The window in the middle takes the keys as soon as it is there.
       if (data.focus) takeKeys();
     }
-    if (data.t3 === "focus") takeKeys();
+    if (data.t3 === "focus") takeKeys(data.back);
     if (data.t3 === "result") {
       const call = waiting.get(data.id);
       waiting.delete(data.id);
@@ -41,11 +44,15 @@ function start(base) {
   });
   // Keys pressed in here never reach T3 Code. Escape closes the window in the middle, unless the page used it itself.
   addEventListener("keydown", (event) => { if (event.key === "Escape" && !event.isComposing) setTimeout(() => { if (!event.defaultPrevented) post({ t3: "escape" }); }); });
-  /** The next Tab goes to the first thing on the page. */
-  function takeKeys() {
+  /** The browser forgets who had the keys as soon as they leave the page. @type {EventTarget | null} */
+  let hadKeys = null;
+  addEventListener("focusin", ({ target }) => { hadKeys = target; });
+  /** The next Tab goes to the first thing on the page; `back`: to what had the keys last. @param {boolean} [back] */
+  function takeKeys(back = false) {
     if (document.hasFocus()) return;
     window.focus();
     if (document.activeElement !== document.body) return;
+    if (back && hadKeys instanceof HTMLElement && hadKeys.isConnected) return hadKeys.focus({ preventScroll: true });
     const root = document.documentElement;
     root.tabIndex = -1;
     root.focus({ preventScroll: true });

@@ -1,10 +1,10 @@
 /** Where plugins appear in T3 Code, besides the thread list. */
 import { useLocation } from "@tanstack/react-router";
-import { AppWindow } from "lucide-react";
-import { Component, type ComponentProps, type ComponentType, type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { AppWindow, ChevronDown, X } from "lucide-react";
+import { Component, type ComponentProps, type ComponentType, type ReactNode, useEffect, useRef, useState } from "react";
 import type { ComposerBannerStack, ComposerBannerStackItem } from "~/components/chat/ComposerBannerStack";
 import { Button } from "~/components/ui/button";
-import { useSidebarMobile } from "~/components/ui/sidebar";
+import { SidebarMenuButton, useSidebarMobile } from "~/components/ui/sidebar";
 import type { AppRouter } from "~/router";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import type { PluginInfo } from "../shared/protocol.ts";
@@ -30,14 +30,13 @@ export function Services({ router }: { router: AppRouter }) {
 
 const useStatus = (plugin: PluginInfo) => { const { statuses } = useHub(); return plugin.status ?? statuses[plugin.id]; };
 const BAR = "var(--workspace-topbar-height, 44px)";
-const quiet = { background: "none", border: 0, color: "var(--muted-foreground)", cursor: "pointer", font: "inherit", padding: "4px 8px", borderRadius: 6 } satisfies CSSProperties;
 
 /** `atStart`: at the window's left edge while the sidebar is folded away, where T3 Code puts the button that unfolds it. */
 function Bar({ plugin, atStart = false, onClose }: { plugin: PluginInfo; atStart?: boolean; onClose: () => void }) {
   return (
     <header className={`px-3 ${atStart ? COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS : ""}`} title={[plugin.error, plugin.rights.length > 0 ? `${plugin.title} ${plugin.version}: ${plugin.rights.join("; ")}` : ""].filter(Boolean).join("\n")} style={{ height: BAR, flexShrink: 0, display: "flex", alignItems: "center", gap: 4, fontSize: 13, fontWeight: 500, borderBottom: "1px solid var(--border)" }}>
       <span style={{ flex: 1 }}>{plugin.error ? "⚠ " : ""}{plugin.title}</span>
-      <button type="button" style={quiet} aria-label={wordsIn(useLanguage()).close(plugin.title)} onClick={onClose}>✕</button>
+      <Button size="icon-sm" variant="ghost" aria-label={wordsIn(useLanguage()).close(plugin.title)} onClick={onClose}><X /></Button>
     </header>
   );
 }
@@ -70,15 +69,14 @@ function Entry({ plugin }: { plugin: PluginInfo }) {
   const { panel, page: own, modal } = plugin.places, name = words.inWindow(plugin.title);
   return (
     <div style={{ position: "relative" }}>
-      <button
-        type="button" data-plugin-entry={plugin.id} title={plugin.error} aria-pressed={isOpen}
-        style={{ ...quiet, width: "100%", display: "flex", gap: 8, fontSize: 13, textAlign: "start", color: "var(--foreground)", background: isOpen ? "var(--accent)" : "none" }}
+      <SidebarMenuButton
+        type="button" data-plugin-entry={plugin.id} title={plugin.error} aria-pressed={isOpen} isActive={isOpen}
         onClick={(event) => togglePlugin(plugin.id, event.metaKey || event.ctrlKey ? "page" : "panel")}
       >
         <span aria-hidden>{plugin.error ? "⚠" : plugin.icon}</span>
         <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", paddingInlineEnd: 28 }}>{plugin.title}</span>
         <span style={{ minWidth: 14, textAlign: "end", fontVariantNumeric: "tabular-nums", color: "var(--muted-foreground)" }}>{status?.count}</span>
-      </button>
+      </SidebarMenuButton>
       {panel ?? own ?? modal ? (
         // Beside the entry, not in it: a button in a button reaches nobody without a mouse.
         <Button size="icon-xs" variant="ghost-muted" aria-label={name} title={name} style={{ position: "absolute", insetInlineEnd: 30, top: "50%", translate: "0 -50%" }} onClick={() => openPlugin(plugin.id, "modal", null)}><AppWindow /></Button>
@@ -137,7 +135,7 @@ export function Lines({ T3, props }: { T3: ComponentType<StripProps>; props: Str
     if (!said?.line && !(isOpen && file)) return [];
     return [{
       id: `plugin:${plugin.id}`, variant: "info", icon: <span aria-hidden>{plugin.icon}</span>, title: <span data-plugin-line={plugin.id}>{said?.line ?? plugin.title}</span>,
-      actions: <button type="button" style={{ ...quiet, color: "var(--foreground)" }} aria-expanded={file && thread ? isOpen : undefined} onClick={() => { if (file && thread) update({ unfolded: isOpen ? null : { id: plugin.id, threadId: thread.threadId } }); else openPlugin(plugin.id, "panel", own ? thread : null); }}>{isOpen && file ? words.fold : (said?.action ?? words.open)}</button>,
+      actions: <Button {...(isOpen && file ? { size: "icon-xs", "aria-label": words.fold, title: words.fold } : { size: "xs" })} variant="ghost" aria-expanded={file && thread ? isOpen : undefined} onClick={() => { if (file && thread) update({ unfolded: isOpen ? null : { id: plugin.id, threadId: thread.threadId } }); else openPlugin(plugin.id, "panel", own ? thread : null); }}>{isOpen && file ? <ChevronDown /> : (said?.action ?? words.open)}</Button>,
       ...(isOpen && file ? { children: <div data-plugin-unfolded={plugin.id} style={{ minWidth: 0 }}><Frame plugin={plugin} file={file} fit={{ first: 120, least: 40, most: Math.round(Math.min(460, window.innerHeight * 0.5)) }} blend from={own ? thread : null} onEscape={() => update({ unfolded: null })} /></div> } : {}),
     }];
   });

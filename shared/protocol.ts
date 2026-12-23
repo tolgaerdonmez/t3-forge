@@ -144,7 +144,7 @@ export type FromPlugin =
   | { readonly t3: "list"; readonly value?: unknown; readonly error?: string };
 /** From the host to a plugin's page or worker. */
 export type ToPlugin =
-  | { readonly t3: "context"; readonly value: Context; readonly draft?: unknown; readonly focus?: boolean }
-  | { readonly t3: "focus" }
+  | { readonly t3: "context"; readonly value: Context; readonly draft?: unknown; readonly focus?: boolean; /** What is behind the page shows through it. */ readonly through?: boolean }
+  | { readonly t3: "focus"; /** To where they were, not to the beginning. */ readonly back?: true }
   | { readonly t3: "result"; readonly id: number; readonly value?: unknown; readonly error?: string }
   | { readonly t3: "threads"; readonly value: { readonly threads: readonly ThreadInfo[]; readonly view: Readonly<Record<string, unknown>>; readonly language: string } };
