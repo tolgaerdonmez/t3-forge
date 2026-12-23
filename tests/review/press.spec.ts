@@ -1,4 +1,4 @@
-/** Final review: what a press lets a plugin do, and whose press it is. Red until it is repaired. */
+/** What a press lets a plugin do, and whose press it is. */
 import fs from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
@@ -88,11 +88,9 @@ test("the question holds still: files that change while it is open are asked abo
   // An agent brings the next version while the user reads, right before the press.
   fs.writeFileSync(file, JSON.stringify(manifest));
   ask(home, "plan", from, "https://example.org/plan#1");
-  await rest(1000);
-  const install = question.getByRole("button", { name: "Install", exact: true });
-  if (await install.isVisible()) await install.click();
-  await rest(1000);
-  console.log("SWAP installed:", fs.readdirSync(home.installed));
+  await expect(question).toHaveCount(0);
+  await page.locator("[data-plugin-ask=plan]").click();
+  await expect(question).not.toContainText("It asks for nothing.");
   expect(fs.readdirSync(home.installed)).toEqual([]);
 });
 

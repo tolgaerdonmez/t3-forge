@@ -46,6 +46,7 @@ const CALLS: Record<string, { readonly use?: string; readonly run: (plugin: Plug
 
 /** What these show stands in the main window. */
 const IN_MAIN = ["open", "threads.open", "pictures"];
+const OPENING = ["open", "pictures"];
 
 /** The plugin's page stands inside a page of the hub, which keeps it from going anywhere else. */
 const pageIn = (frame: HTMLIFrameElement | null): Window | undefined => (frame?.contentWindow?.length ? frame.contentWindow[0] : undefined);
@@ -131,6 +132,8 @@ export function Frame({ plugin, file, input = null, fit, blend = false, from, on
         const call = Object.hasOwn(CALLS, message.method) ? CALLS[message.method] : undefined;
         if (!call) throw new Error(`There is no "${message.method}"`);
         if (call.use && !latest.current.plugin.uses.includes(call.use)) throw new Error(`"${message.method}" needs "${call.use}" in the "uses" of plugin.json`);
+        // Nothing comes between the reader and that button: a window over it that goes away under a press would press it.
+        if (OPENING.includes(message.method) && document.querySelector("[data-plugin-question]")) throw new Error("Nothing opens while T3 Code asks whether to install a plugin");
         if (IN_MAIN.includes(message.method)) showMain(view);
         answer({ t3: "result", id: message.id, value: await call.run(latest.current.plugin, message.input as never, { isPressed: isPress(event) && frame.current !== null && !isTaking(view, frame.current), close: latest.current.onEscape ?? (fit ? () => {} : undefined), focus: () => { handKeys(); answer({ t3: "focus", back: true }); }, from: latest.current.from, openLink: latest.current.openLink }) });
       } catch (error) {
