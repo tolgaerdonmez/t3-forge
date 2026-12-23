@@ -40,7 +40,7 @@ Writing a plugin? You need only [docs/plugins.md](docs/plugins.md). This page is
 | looks | our parts against approved pictures |
 
 - The test server has a folder, a home and a port of its own. Never point a check at an installed T3 Code or its `~/.t3`.
-- Behaviour is checked in the desktop app's window: its Electron with T3 Code's own files for the address, the content rules, the headers and the bridge (`tests/support/desktop/`). A browser is kinder than that window and missed that it sends no `Origin`; it gets only the places. The rest of the desktop app never starts here, because it would register itself as the computer's T3 Code.
+- Behaviour is checked in the desktop app's window: its Electron with T3 Code's own files for the address, the content rules, the headers and the bridge (`tests/support/desktop/`). A browser is kinder than that window and missed that it sends no `Origin`; it gets only the places. On Linux that needs `CI=1 xvfb-run -a` in front of the command, as on GitHub. The rest of the desktop app never starts here, because it would register itself as the computer's T3 Code.
 - Look into a plugin's frame only through `t3.frame` and the `expect` of `tests/support/desk.ts`: a frame is replaced with every edit, and Playwright's own `expect` takes that for the end of the page.
 - Wait for conditions, never for time. Every check brings its own hub and plugins, so they can run side by side.
 - `node tests/checks-of-checks.ts` changes T3 Code's code the way an update might and shows which check notices. Run it after changing the checks.

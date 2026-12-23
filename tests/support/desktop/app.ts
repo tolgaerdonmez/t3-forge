@@ -7,9 +7,9 @@ import { CACHE, Failed, run } from "../../../cli/run.ts";
 
 export interface DesktopApp { readonly electron: string; readonly main: string; readonly preload: string }
 
-/** null: this computer has no screen, which Electron needs even for a window nobody sees. */
+/** null on Linux outside of CI: the window has to show there, and dozens of them would get in somebody's way. */
 export async function desktopApp(checkout: string): Promise<DesktopApp | null> {
-  if (process.platform === "linux" && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) return null;
+  if (process.platform === "linux" && !(process.env.CI && process.env.DISPLAY)) return null;
   const packages = path.join(checkout, "node_modules/.pnpm"), found = fs.readdirSync(packages).find((name) => /^electron@\d/.test(name));
   if (!found) throw new Failed("T3 Code's checkout has no Electron any more. See tests/support/desktop/app.ts");
   const out = path.join(CACHE, "test/desktop", path.basename(checkout)), electron = path.join(packages, found, "node_modules/electron");

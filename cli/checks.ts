@@ -1,6 +1,7 @@
 /** Every check, cheap ones first. The first failure ends the run. */
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { type DesktopApp, desktopApp } from "../tests/support/desktop/app.ts";
 import { checkContract } from "./build.ts";
@@ -74,11 +75,14 @@ export async function runChecks(upstream: Upstream, groups: readonly Group[] = G
   );
   if (!needsT3) return;
   let ours = "", plain = "", desktop: DesktopApp | null = null;
-  await sideBySide(has("behaviour") && step("T3 Code's desktop window", async () => { desktop = await desktopApp(checkoutOf(upstream.commit)); }), step("page with the host", async () => { ours = await pageFor(upstream.commit); }), step("T3 Code's own page", async () => { plain = await pageFor(upstream.commit, { plain: true }); }));
+  const builds = [() => step("page with the host", async () => { ours = await pageFor(upstream.commit); }), () => step("T3 Code's own page", async () => { plain = await pageFor(upstream.commit, { plain: true }); })];
+  // One build takes up to 4 GB.
+  const inTurn = async () => { for (const one of builds) await one(); };
+  await sideBySide(has("behaviour") && step("T3 Code's desktop window", async () => { desktop = await desktopApp(checkoutOf(upstream.commit)); }), ...(os.totalmem() < 12e9 ? [inTurn()] : builds.map((one) => one())));
   // Pictures from another computer never match here: outside GitHub's Linux the first run makes its own.
   const first = has("looks") && process.platform !== "linux" && !fs.existsSync(LOOKS);
   if (first) console.log("      first run on this computer: its pictures are kept to compare with from now on");
-  if (has("behaviour") && !desktop) console.log("      no screen here, so the behaviour checks run in a browser instead of the desktop window");
+  if (has("behaviour") && !desktop) console.log("      on Linux the behaviour checks run in a browser; GitHub runs them in the desktop window, too");
   await step(late.join(", "), () => inBrowser(late, { CHECK_DESKTOP_APP: JSON.stringify(desktop), CHECK_T3: checkoutOf(upstream.commit), CHECK_OURS: ours, CHECK_PLAIN: plain }, first ? ["--update-snapshots=missing"] : []));
 }
 /** The next run makes new ones. */
