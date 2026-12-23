@@ -21,7 +21,7 @@
 - **The host is part of T3 Code's page** and can do what T3 Code can. So can whoever can write to `~/.t3-plugins/page/`, or to this repository before you build.
 - **What a plugin sees, it can send away**, also without a host in `uses`. Browsers offer no rule against WebRTC, which reaches any address, and there may be other small ways. The fence keeps honest plugins honest and makes a hostile one work for it; it is no promise. So a plugin that lists your threads, or arranges them, needs the same trust as one that names a host. That is what it gets: names, states, projects, groups, models, branches, and the folders on this computer that the agents work in. It never gets the messages themselves, but a card gets the `input` an agent wrote into one.
 - **A message makes an agent work.** A plugin with `send-messages` writes to your threads in your name, with the rights those threads have. T3 Code's page lets one out only within seconds after you pressed something in that plugin, and one for each thread and press, but it can't know whether the plugin showed you the text before.
-- **A page can take the keys** while you write in T3 Code. Browsers have no rule against it. T3 Code's page notices, closes that page and gives the keys back, but a few letters may have gone there by then.
+- **A page can take the keys** while you write in T3 Code. Browsers have no rule against it. T3 Code's page notices and gives the keys back, and closes a page that takes them again at once, or a third time. A few letters may have gone there by then.
 - `check` runs a plugin, its server part included. Read somebody else's first.
 - A program on your computer that runs as you can read the key.
 

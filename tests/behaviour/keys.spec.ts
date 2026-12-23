@@ -33,6 +33,19 @@ test("also when the pointer lies over it, and when it waits for a pause", async 
   expect(((await t3.writingBox().textContent()) ?? "").length).toBeGreaterThanOrEqual(WORDS.length * 2 - 6);
 });
 
+test("a page that takes the keys once by mistake has to give them back, and stays open", async ({ t3, desk, page }) => {
+  page_(desk, `setTimeout(() => box.focus(), 2500);`);
+  const place = page.locator("[data-plugin-top=keys] iframe");
+  await expect(place).toBeVisible();
+  await t3.writingBox().click();
+  await expect.poll(() => page.evaluate(() => document.activeElement?.tagName), { intervals: [20] }).toBe("IFRAME");
+  await expect(t3.writingBox()).toBeFocused();
+  await page.keyboard.type(WORDS, { delay: 60 });
+  await expect(t3.writingBox()).toContainText(WORDS);
+  await expect(place).toBeVisible();
+  await expect(page.locator("[data-plugin-shut]")).toHaveCount(0);
+});
+
 test("a click and Tab lead into a page as ever, and what is written there is the page's", async ({ t3, desk, page }) => {
   page_(desk, "");
   const place = page.locator("[data-plugin-top=keys] iframe"), box = t3.frame("top", "keys").locator("#box");
