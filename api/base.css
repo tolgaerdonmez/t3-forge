@@ -63,8 +63,9 @@
   }
   @media (hover: hover) { button:hover, .button:hover { background-color: light-dark(color-mix(in srgb, var(--accent-surface) 50%, transparent), color-mix(in srgb, var(--input) 64%, transparent)); } }
   button:active, .button:active { scale: .97; box-shadow: none; }
-  /* The browser lets the keys scroll a box that nothing in can be pressed. */
+  /* The browser lets a script or the keys into every box that scrolls. Only one with nothing to press in it is framed. */
   :where(div, section, main, aside, nav, article, ol, ul, pre):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+  :where(div, section, main, aside, nav, article, ol, ul):where(:has(button, a, input, select, textarea, summary)):focus-visible { outline: 0; }
   /* tabindex="-1" is mostly on a box that a script gives the keys, like the whole page: nothing in there is pressed next, so it has no frame. */
   [tabindex="-1"]:where(:not(a, button, input, select, textarea, summary)):focus-visible { outline: 0; }
   /* One of many that the arrow keys go through has it, too, and says by its role what it is. */

@@ -25,7 +25,7 @@ const read = (target: Element): Omit<Seen, "at"> => {
   const own = getComputedStyle(target), words = (target.getAttribute("aria-label") ?? target.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 24), unit = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
   return {
     name: `<${target.tagName.toLowerCase()}${target.classList.length > 0 ? ` class="${target.classList}"` : ""}> ${words}`.trim(),
-    fill: own.backgroundColor, ring: `${own.outlineStyle === "none" ? "" : `${own.outlineWidth} ${own.outlineColor}`} ${own.boxShadow}`, line: own.borderTopWidth === "0px" ? "" : own.borderTopColor, text: `${own.color} ${own.textDecorationLine}`,
+    fill: own.backgroundColor, ring: `${own.outlineStyle === "none" ? "" : `${own.outlineWidth} ${own.outlineColor}`} ${own.boxShadow}`, line: own.borderTopWidth === "0px" ? "" : own.borderTopColor, text: `${own.color} ${own.textDecorationLine} ${own.textDecorationLine === "none" ? "" : own.textDecorationColor}`,
     corner: Math.round((parseFloat(own.borderTopLeftRadius) / unit) * 10) / 10, cursor: own.cursor,
     chosen: ["aria-pressed", "aria-selected", "aria-checked", "aria-current"].some((one) => !["false", null].includes(target.getAttribute(one))), field: target.matches("input, textarea, select"),
   };

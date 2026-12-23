@@ -22,15 +22,15 @@ ul { list-style: none; margin: 0; padding: 0; }
 .branch > .link { position: absolute; left: calc(2.125rem - 1px); top: calc(var(--pad) + var(--text-line) / 2 + .625rem); bottom: calc(.25rem - var(--pad) - var(--text-line) / 2 + .125rem); border-left: 2px dashed var(--warning); }
 .link > span { position: absolute; left: calc(-.5rem - 1px); top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 1rem; height: 1rem; border-radius: 50%; background: var(--warning); color: var(--background); --icon: .75rem; }
 /* Unfolds, like a file in T3 Code's review tour: colored under the pointer, a chevron that turns. */
-.text { grid-column: 2; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; justify-content: stretch; gap: 0 .5rem; height: auto; min-width: 0; margin: -.25rem -.5rem; padding: .25rem .5rem; border: 0; border-radius: var(--radius-medium); background: none; text-align: start; white-space: normal; overflow-wrap: anywhere; }
+.text { grid-column: 2; display: grid; grid-template-columns: fit-content(calc(100% - 1.25rem)) minmax(0, 1fr); align-items: start; justify-content: stretch; gap: 0 .375rem; height: auto; min-width: 0; margin: -.25rem -.5rem; padding: .25rem .5rem; border: 0; border-radius: var(--radius-medium); background: none; text-align: start; white-space: normal; overflow-wrap: anywhere; }
 .text:not(:focus-visible) { box-shadow: none; }
 @media (hover: hover) { .text:hover { background: color-mix(in srgb, var(--accent-surface) 50%, transparent); } }
 .text:focus-visible { box-shadow: var(--focus-row); }
 .text:active { scale: 1; }
 .text > i { --icon: .875rem; grid-area: 1 / 2; margin: calc((var(--text-line) - .875rem) / 2) 0; color: var(--muted-foreground); }
 .text[aria-expanded="true"] > i { rotate: 90deg; }
-.text > span { grid-column: 1; display: block; font-size: var(--text-tiny); font-weight: 400; line-height: var(--text-tiny-line); }
-.text > .title { font-size: var(--text); font-weight: 500; line-height: var(--text-line); }
+.text > span { grid-column: 1 / -1; display: block; font-size: var(--text-tiny); font-weight: 400; line-height: var(--text-tiny-line); }
+.text > .title { grid-column: 1; font-size: var(--text); font-weight: 500; line-height: var(--text-line); }
 .text > .plain { color: var(--muted-foreground); }
 .act { align-self: center; }
 .more { grid-column: 2 / -1; min-width: 0; margin-top: .5rem; font-size: var(--text-tiny); line-height: var(--text-tiny-line); }
