@@ -28,7 +28,7 @@ import { step, stepOf, useDrag, useGoesAlong, useStep } from "./drag.ts";
 import { asksFor, Markup, type Part } from "./Markup.tsx";
 import { type Entry, withEntries } from "./menu.ts";
 import { SettingsBox } from "./Settings.tsx";
-import { connect, flipView, openSettings, pickEntry, setList, setView, takeAnswer, useDepth, useItem, useList, useView, watchThreads } from "./state.ts";
+import { connect, flipView, openSettings, pickEntry, setList, setView, showViewOf, takeAnswer, useDepth, useItem, useList, useView, watchThreads } from "./state.ts";
 
 export function ListPlugin() {
   const { revision } = useHub(), plugin = useListPlugin();
@@ -48,6 +48,7 @@ function Runner({ plugin }: { plugin: PluginInfo }) {
   const view = useView(), language = useLanguage(), { id } = plugin;
   // Their names are part of what the plugin hears, so a new one asks again.
   useProjects(); useEnvironmentIdentities(); useAtomValue(sidebarProviderEntriesAtom);
+  useLayoutEffect(() => showViewOf(id), [id]);
   useEffect(() => () => setList(null), []);
   usePluginStyles(plugin, "list", (css) => setList({ css }));
   return (

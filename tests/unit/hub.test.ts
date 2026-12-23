@@ -133,9 +133,12 @@ test("a plugin that waits is shown to the page, runs nothing, and only the page 
   assert.equal(await plugin("@asks/asked"), undefined);
   assert.equal((await ask("/windows", mine())).text, "0");
 });
-test("an own plugin wins over an installed one with its name", async () => {
+test("an own plugin with the name of an installed one takes its place only when the reader says so", async () => {
   put(path.join(home.own, "good"), { "plugin.json": manifest({ title: "Mine" }), "index.html": "<p>mine" });
-  await until(async () => (await plugin("good")).title === "Mine");
+  await until(async () => hub.plugins.list().some(({ key, off }) => key === "own/good" && off?.asks === true));
+  assert.notEqual((await plugin("good")).title, "Mine");
+  hub.plugins.turn("own/good", true, true);
+  assert.equal((await plugin("good")).title, "Mine");
 });
 test("the key and the folder are the user's alone", { skip: process.platform === "win32" }, () => {
   assert.equal(fs.statSync(path.join(home.root, "key")).mode & 0o077, 0);

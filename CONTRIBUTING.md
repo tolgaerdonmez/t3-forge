@@ -13,7 +13,7 @@ Agents write most of the code here, and yours is welcome to. Let it read [AGENTS
 
 **Doesn't fit**
 - Changes of T3 Code itself. Those belong to [T3 Code](https://github.com/pingdotgg/t3code).
-- Its name or logo in ours beyond saying what this works with.
+- T3 Code's name beyond saying what this works with, or a logo or picture of T3 Code or Minecraft.
 
 ## Before you send it
 

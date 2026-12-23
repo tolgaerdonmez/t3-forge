@@ -91,12 +91,22 @@ export async function startHub(home: Home, options: { port?: number } = {}): Pro
     const { end, json } = answers(response);
     if (url.pathname === "/plugins") return json(plugins.list());
     if (url.pathname === "/folders") return json(Object.fromEntries(plugins.folders()));
+    // Off, on, on instead of those it can't be on with, or on and the one that draws beside answers.
+    if (url.pathname === "/switch" && request.method === "POST") {
+      const { key: which, on, instead, beside } = JSON.parse(await bodyOf(request)) as { key: unknown; on: unknown; instead?: unknown; beside?: unknown };
+      if (typeof which !== "string" || typeof on !== "boolean") return end(400, "It takes a key, and on");
+      try {
+        const clashes = plugins.turn(which, on, instead === true);
+        if (on && beside === true && clashes.length === 0) plugins.beside(which);
+        return json({ clashes });
+      } catch (error) { return end(409, error instanceof Error ? error.message : String(error)); }
+    }
     if (url.pathname === "/events") return open(response);
     // Is anybody looking?
     if (url.pathname === "/windows") return json(windows.size);
     if (request.method === "POST" && (url.pathname === "/install" || url.pathname === "/decline")) {
-      const { id, checksum } = JSON.parse(await bodyOf(request)) as { id: unknown; checksum: unknown };
-      try { if (url.pathname === "/install") agree(home, String(id), String(checksum)); else decline(home, String(id)); } catch (error) { return end(409, error instanceof Error ? error.message : String(error)); }
+      const { id, checksum, instead } = JSON.parse(await bodyOf(request)) as { id: unknown; checksum: unknown; instead?: unknown };
+      try { if (url.pathname === "/install") { const { before } = agree(home, String(id), String(checksum)); plugins.installed(String(id), before === undefined, instead === true); } else decline(home, String(id)); } catch (error) { return end(409, error instanceof Error ? error.message : String(error)); }
       return end(204);
     }
     if (url.pathname === "/threads" && request.method === "POST") {

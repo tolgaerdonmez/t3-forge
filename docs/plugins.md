@@ -26,7 +26,7 @@ node cli/main.ts list              # what the running hub says about every plugi
 }
 ```
 
-All but `server`, `uses` and `languages` is needed, with at least one place. `icon` is [a name](../shared/icons.json). The folder's name is the plugin's id: small letters, digits, dashes.
+All but `server`, `uses`, `conflicts` and `languages` is needed, with at least one place. `icon` is [a name](../shared/icons.json). The folder's name is the plugin's id: small letters, digits, dashes.
 
 | Place | Where | Size |
 |---|---|---|
@@ -88,6 +88,7 @@ t3.on("questions", (questions) => { title.textContent = `${questions.length} ope
 - Colors, sizes and fonts are CSS variables: `--foreground`, `--muted-foreground`, `--border`, `--primary` and [the others](design.md#variables). Use them, and every theme, light and dark work.
 - Give fields an `id` or `name`. Then typed text outlives your edits, and the reader goes on typing.
 - The page is shut in: no storage, no links or forms to other addresses, no access to T3 Code's window. It loads its own files and the hosts in `uses`. Keep state in `server.js`.
+- `t3.onOpen` tells about the reader, not about your own `t3.open`. A page that opens another one, like a `top` its `panel`, says what was pressed through `server.js`.
 
 **A card** appears where an agent writes this into a message:
 
@@ -188,6 +189,7 @@ export default {
 | A thread has | |
 |---|---|
 | `id`, `threadId`, `environmentId`, `title`, `project`, `group`, `model`, `branch` | |
+| `groupId`, `groupIcon` | the id stays when the group gets another name. Its picture is `{ kind: "lucide", name, color }`, `{ kind: "emoji", emoji }` or `{ kind: "monogram", text, color }`. Null without one. All three are null while **Thread groups** is off in T3 Code's settings, under Labs |
 | `harness`, `device` | what runs it and on which computer, by the names T3 Code shows |
 | `link` | a Markdown link to the thread, as T3 Code writes it: for a message to an agent |
 | `status` | `working`, `waiting-for-you`, `failed`, `idle` |
@@ -219,7 +221,7 @@ export default {
 - `data-toggle="closed:x"` on an element flips `view["closed:x"]` on a click. Both this and the choices in `controls` are kept.
 - `controls` are menus in T3 Code's filter button, beside the search; the choice is `view[id]`, the first option is where it starts. While another is chosen the button has T3 Code's mark, so nobody wonders where threads went. Say `marks: false` for a menu that hides none, like an order.
 - `t3.on`, `t3.call` and `t3.language` work here, too. For a `settings` page, save in `server.js` and `send` the result: the list follows at once. After new data, call `t3.refresh()`.
-- One plugin arranges the list, the first by name. When it fails, a line above the list says so.
+- Only one plugin with a `list` [can be on](#on-off-and-two-that-dont-fit-together). When it fails, a line above the list says so.
 
 ### Menu and order of the rows
 
@@ -254,7 +256,21 @@ export default {
 - The whole chat of such a thread makes room for it, 43 pixels, so text never jumps. A drawing for some moments only would move everything each time: return something quiet instead of null.
 - It is 43 pixels wide and 34 high at most, as high as an answer of one line; the rest is cut. Leave a few pixels at the edges for what moves, and move it in `steps()`: a flowing animation draws with every frame of the screen, in the list as well.
 - Markup is cleaned as in the list, and its styles come from `beside.css` in the same way. `t3.on`, `t3.call`, `t3.language` and `t3.refresh()` work here, too. Nothing in it can be clicked, and screen readers skip it: it may only repeat what stands elsewhere.
-- One plugin draws beside a thread, the first by name that returns something.
+- Several plugins may have it, and one of them [draws](#on-off-and-two-that-dont-fit-together).
+
+## On, off, and two that don't fit together
+
+The user switches plugins on and off in T3 Code's **Settings → Plugins**. One that is off isn't there: nothing of it runs or shows. Its files and its data stay, and so does text somebody typed into a field with an `id` or a `name`, until the window reloads.
+
+Cards, tabs, lines and what stands above the threads may come from any number of plugins at once. Two can't be on together when
+
+- both have a `list`,
+- both have the same name, like an installed one and your copy of it,
+- one of them says so: `"conflicts": ["other-name"]` in `plugin.json`. Only for what nobody else can see, like two that write the same file.
+
+The one that comes second is switched off and asks: “Use this one instead?” So is one that you edit until it wants what another has; take that out again, and it comes on by itself. Your new plugin shows nothing? `status` says whether it is off, and why. Ask the user which one they want before you run `node cli/main.ts on <name> --instead`.
+
+`beside` is shared: both stay on, and the first one draws there until the user says otherwise there. Take `beside` only if your plugin needs it, and let the reader switch it off in your own settings: return null, and the chat has no room for it either.
 
 ## When something is wrong
 
@@ -262,7 +278,7 @@ A plugin with a mistake shows a warning in the sidebar. Its panel, window or pag
 
 The warning goes with the next edit. A mistake your page makes while `t3.on` hands it a value goes with the next value of that topic, so damaged data can be repaired without an edit. A server part that gave up starts again when a file in its `dataDir` changes.
 
-Every type is in [api/types.d.ts](../api/types.d.ts). Samples to copy from: [inbox](../plugins/inbox) (card, panel, number, line), [plan](../plugins/plan) (a page an agent edits while you comment), [families](../plugins/families) (thread list), [openbot](../plugins/openbot) (top of the sidebar, another program on the computer), [branches](../plugins/branches) (follows threads, runs a program, writes to agents after a press).
+Every type is in [api/types.d.ts](../api/types.d.ts). Samples to copy from: [inbox](../plugins/inbox) (card, panel, number, line), [plan](../plugins/plan) (a page an agent edits while you comment), [families](../plugins/families) (thread list).
 
 ## Give it to others
 

@@ -109,6 +109,7 @@ It answers `"state": "waiting"`. The files are here, in `files`, but nothing of 
 2. **Tell the user in plain words** what the plugin does, what it may do (`rights`), and anything that doesn't fit its purpose: addresses it talks to, files it reads outside its own folder, code nobody can read, programs it starts.
 3. **They press** “Install …?” at the bottom of T3 Code's sidebar, and then Install.
 4. `status --json` shows it under `plugins`. If it is neither there nor under `waiting`, they said no. Don't ask again.
+5. **Does the answer have `clashes`?** Then it can't be on together with a plugin the user has: both draw the thread list, both have the same name, or one of them says so. Tell them which one, and that the question lets them choose. Without a choice it comes switched off. Later it is their word again: `node cli/main.ts on <name> --instead`, only after they said so.
 
 There is no command for this yes. **Don't make one**: no copying into `installed/` or `own/`, no writing into `installed.json`, no call to the hub with its key. You run with the user's rights, so nothing on this computer could stop you; it is the user's trust that you would break. If they tell you "just install it", tell them what it may do and where the button is.
 
@@ -128,7 +129,7 @@ Say what you built it on. A plugin with a `server.js` runs all the time as a pro
 
 | | |
 |---|---|
-| A plugin for a while | put a dot before its folder's name, `~/.t3-plugins/installed/clock` to `.clock` (the user's own are in `own/`). Without the dot it is back, and nobody is asked again |
+| A plugin for a while | `node cli/main.ts off <name> --json`, and `on` to have it back; or the user, in T3 Code's **Settings → Plugins**. Its data stays |
 | One plugin of somebody else's | `node cli/main.ts remove <name> --json` |
 | One of the user's own | ask, then delete its folder in `~/.t3-plugins/own/` |
 | What runs in the background | `node cli/main.ts service remove --json` |

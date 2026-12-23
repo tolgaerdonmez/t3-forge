@@ -13,6 +13,8 @@ const COMMANDS: Record<string, { readonly help: string; /** What follows its nam
   new: { help: "start a plugin of your own from a template", usage: "<name>", load: () => import("./commands/new.ts") },
   check: { help: "run a plugin in every place and size, find its mistakes, take pictures. Read somebody else's first", usage: "<name | ./folder>", load: () => import("./commands/plugin-check.ts") },
   install: { help: "bring somebody else's plugin; you say yes in T3 Code", usage: "<name | ./folder | git address> [--folder <folder in the repository>] [--as <name>]", load: () => import("./commands/install.ts") },
+  on: { help: "switch a plugin on. --instead: and off those it can't be on with. --beside: it draws beside answers", usage: "<name> [--instead] [--beside]", load: () => import("./commands/switch.ts").then(({ on }) => ({ default: on })) },
+  off: { help: "switch a plugin off. It stays, with its data", usage: "<name>", load: () => import("./commands/switch.ts").then(({ off }) => ({ default: off })) },
   remove: { help: "remove an installed plugin", usage: "<name>", load: () => import("./commands/remove.ts") },
   // For working on this repository:
   build: { help: "only the page, into a folder", usage: "<folder> [--t3 <version>]", load: () => import("./commands/build.ts") },

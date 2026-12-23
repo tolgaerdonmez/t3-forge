@@ -67,8 +67,10 @@ export function useHub(): State {
     statuses: Object.fromEntries(Object.entries(known.statuses).map(([id, status]) => [id, inLanguage(status, language)])),
   }), [known, language]);
 }
-/** One plugin arranges the thread list: the first by name. */
+/** The hub never has two of them on. */
 export const useListPlugin = () => useHub().plugins.find((plugin) => plugin.places.list !== undefined);
+/** Of all that would draw beside answers, the one that does. */
+export const besideOf = (plugins: readonly PluginInfo[]) => plugins.find((plugin) => plugin.places.beside !== undefined && plugin.behind === undefined);
 export const usePlugin = (id: string | null) => useHub().plugins.find((plugin) => plugin.id === id) ?? null;
 export function update(patch: Partial<State>) {
   state = { ...state, ...patch };

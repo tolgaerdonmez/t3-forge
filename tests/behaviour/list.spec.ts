@@ -36,7 +36,8 @@ test("a redrawn row opens, has T3 Code's menu, and takes the keyboard", async ({
 test.describe("renaming", () => {
   const row = (t3: T3Page, name: "alpha1" | "beta1" = "alpha1") => t3.row(name).locator("[data-sidebar-row]");
   const title = (t3: T3Page) => t3.row("alpha1").locator('[data-t3="title"]'), field = (t3: T3Page, name: "alpha1" | "beta1" = "alpha1") => t3.row(name).getByLabel("Thread title");
-  const place = async (t3: T3Page) => Promise.all([t3.row("alpha1"), t3.row("alpha2"), title(t3)].map((one) => one.boundingBox()));
+  /** Not how wide: a check beside this one may open the thread, and then a short time stands where "Done" was. */
+  const place = async (t3: T3Page) => Promise.all([t3.row("alpha1"), t3.row("alpha2"), title(t3)].map(async (one) => { const { x, y, height } = (await one.boundingBox())!; return { x, y, height }; }));
 
   test("stands in the plugin's title, and nothing moves", async ({ t3, page }) => {
     await t3.rowsRest();

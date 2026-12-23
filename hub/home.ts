@@ -57,6 +57,8 @@ export class Home {
   get data() { return path.join(this.root, "data"); }
   get logs() { return path.join(this.root, "log"); }
   get lockFile() { return path.join(this.root, "installed.json"); }
+  /** Which plugins are on. */
+  get switches() { return path.join(this.root, "switches.json"); }
   /** The page T3 Code opens. */
   get page() { return path.join(this.root, "page"); }
   /** What that page was built from. */

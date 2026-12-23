@@ -38,6 +38,7 @@ for (const scheme of ["light", "dark"] as const)
       await page.mouse.move(640, 4);
       await expect.soft(t3.menus()).toHaveScreenshot(`menus, ${scheme}.png`, CLOSE);
       await page.keyboard.press("Escape");
+      await expect(t3.menus()).toHaveCount(0);
       await t3.choose("Show", "All threads");
       ask(new Home(desk.home), "plan", path.join(SAMPLES, "plan"), "https://example.org/plan#1");
       const waits = page.getByRole("group", { name: "Plugins that wait for you" });

@@ -20,5 +20,5 @@ export async function theirParts(checkout: string): Promise<Record<string, strin
       build.onLoad({ filter: /.*/, namespace: "nothing" }, () => ({ contents: "export default ''" }));
     } }],
   });
-  try { return JSON.parse((await run(process.execPath, [out])).output.split("\n").find((line) => line.startsWith("{"))!) as Record<string, string>; } finally { fs.rmSync(out, { force: true }); }
+  try { return JSON.parse((await run(process.execPath, [out, checkout])).output.split("\n").find((line) => line.startsWith("{"))!) as Record<string, string>; } finally { fs.rmSync(out, { force: true }); }
 }
