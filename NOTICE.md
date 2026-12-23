@@ -69,3 +69,5 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+The lettering in `docs/pictures/banner.png` and `social.png` is set in Gasoek One and Anybody, both under the SIL Open Font License 1.1.

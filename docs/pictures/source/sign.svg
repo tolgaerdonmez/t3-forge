@@ -1,0 +1,26 @@
+<svg width="64" height="64" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+        <clipPath id="b">
+            <path fill="#000000" stroke="none" d="M 14 0 L 50 0 C 57.731987 0 64 6.2680135 64 14 L 64 50 C 64 57.731987 57.731987 64 50 64 L 14 64 C 6.2680135 64 0 57.731987 0 50 L 0 14 C -0 6.2680135 6.2680135 0 14 0 Z"/>
+        </clipPath>
+        <clipPath id="c">
+            <path fill="#000000" stroke="none" d="M 9 18 L 35 18 C 38.31371 18 41 20.68629 41 24 L 41 45 C 41 48.31371 38.31371 51 35 51 L 9 51 C 5.6862917 51 3 48.31371 3 45 L 3 24 C 3 20.68629 5.6862917 18 9 18 Z"/>
+        </clipPath>
+    </defs>
+    <g clip-path="url(#b)">
+        <path fill="#1b1a33" stroke="none" d="M 0 0 L 64 0 L 64 64 L 0 64 Z"/>
+        <path fill="#5a2740" stroke="none" d="M 56 38 C 56 54.56854 42.568542 68 26 68 C 9.4314575 68 -4 54.56854 -4 38 C -4 21.431458 9.4314575 8 26 8 C 42.568542 8 56 21.431458 56 38 Z"/>
+        <g transform="matrix(0.9135454 -0.40673664 0.40673664 0.9135454 -11.569309 15.2753105)">
+            <g clip-path="url(#c)">
+                <path fill="#ffe45c" stroke="none" d="M 0 0 L 64 0 L 64 64 L 0 64 Z"/>
+                <path fill="#ff8b1f" stroke="none" d="M 70 35 C 70 49.91169 57.91169 62 43 62 C 28.088312 62 16 49.91169 16 35 C 16 20.088312 28.088312 8 43 8 C 57.91169 8 70 20.088312 70 35 Z"/>
+                <path fill="#f2521b" stroke="none" d="M 60 35 C 60 44.38884 52.38884 52 43 52 C 33.61116 52 26 44.38884 26 35 C 26 25.611158 33.61116 18 43 18 C 52.38884 18 60 25.611158 60 35 Z"/>
+            </g>
+            <path fill="#000000" stroke="#3a1022" stroke-width="5.5" stroke-linecap="round" d="M 10 28 L 22 28 M 10 40 L 19 40"/>
+            <g>
+                <path fill="none" stroke="#8ea6b8" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M 34 42 L 42 42 Q 46 42 51 35 L 76 24"/>
+                <path fill="none" stroke="#e3edf1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M 34 28 L 42 28 Q 46 28 51 35 L 76 46"/>
+            </g>
+        </g>
+    </g>
+</svg>

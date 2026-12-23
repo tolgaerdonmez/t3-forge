@@ -1,5 +1,7 @@
 # t3-forge
 
+<img src="docs/pictures/banner.png" width="100%" alt="t3-forge, mods for T3 Code: tongs bring a red-hot question card to its empty place in the T3 Code window">
+
 **Unofficial.** A mod loader for [T3 Code](https://github.com/pingdotgg/t3code), made by its users. It is not affiliated with, endorsed by or supported by T3 Tools. Please report problems with it here, not there.
 
 The name is a nod to Forge, which brings mods to Minecraft. There is no connection to it, to Mojang or to Microsoft.
