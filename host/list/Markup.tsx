@@ -20,12 +20,22 @@ function cleanMarkup(html: string) {
   return safe;
 }
 
-const sheets = new Map<string, CSSStyleSheet>();
-/** Drops every rule that would load something. The browser has read the rules by then, so other spellings don't help. */
-function cleanSheet(css: string) {
-  const known = sheets.get(css);
+/** A style sheet belongs to the document it was made for. A thread's own window has another one. */
+const documents = new WeakMap<Document, { readonly base: CSSStyleSheet; readonly sheets: Map<string, CSSStyleSheet> }>();
+function sheetsOf(at: Document) {
+  const known = documents.get(at);
   if (known) return known;
-  const sheet = new CSSStyleSheet();
+  const base = new (at.defaultView ?? window).CSSStyleSheet();
+  base.replaceSync(":host { display: block; }");
+  const own = { base, sheets: new Map<string, CSSStyleSheet>() };
+  documents.set(at, own);
+  return own;
+}
+/** Drops every rule that would load something. The browser has read the rules by then, so other spellings don't help. */
+function cleanSheet(css: string, at: Document) {
+  const { sheets } = sheetsOf(at), known = sheets.get(css);
+  if (known) return known;
+  const sheet = new (at.defaultView ?? window).CSSStyleSheet();
   sheet.replaceSync(css);
   for (let index = sheet.cssRules.length - 1; index >= 0; index--)
     if (/\\|@import|image-set|src\(|url\((?!\s*["']?(data:|#))/i.test(sheet.cssRules[index]!.cssText)) sheet.deleteRule(index);
@@ -33,8 +43,6 @@ function cleanSheet(css: string) {
   sheets.set(css, sheet);
   return sheet;
 }
-const base = new CSSStyleSheet();
-base.replaceSync(":host { display: block; }");
 
 export type Part = (typeof PARTS)[number];
 const slotOf = (part: Part) => `t3-${part}`;
@@ -72,7 +80,7 @@ function morph(from: ParentNode & Node, to: ParentNode & Node) {
 export function Markup({ html, css, parts = {} }: { html: string; css: string; parts?: Partial<Record<Part, ReactNode>> }) {
   const host = useRef<HTMLDivElement>(null);
   const root = () => host.current!.shadowRoot ?? host.current!.attachShadow({ mode: "open" });
-  useEffect(() => { root().adoptedStyleSheets = [base, cleanSheet(css)]; }, [css]);
+  useEffect(() => { const at = host.current!.ownerDocument; root().adoptedStyleSheets = [sheetsOf(at).base, cleanSheet(css, at)]; }, [css]);
   useEffect(() => {
     const next = document.createElement("template");
     next.innerHTML = cleanMarkup(html);

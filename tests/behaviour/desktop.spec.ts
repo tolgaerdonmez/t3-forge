@@ -65,4 +65,15 @@ test.describe("a thread's own window", () => {
     await card.getByRole("button", { name: "Open" }).click();
     await expect(card.locator("#out")).toHaveText("opened");
   });
+  test("a drawing beside the answer stands there with its styles", async ({ t3, desk, page }) => {
+    desk.write("beside", "beside.css", ".box { display: block; width: 32px; height: 32px; background: rgb(200, 0, 0); }");
+    desk.write("beside", "beside.js", 'export default { beside: () => `<b class="box"></b>` };');
+    desk.write("beside", "plugin.json", JSON.stringify({ api: 1, title: "Beside", icon: "x", version: "0", places: { beside: "beside.js" } }));
+    // First in the main window, so its styles were made there.
+    await expect(page.locator("[data-plugin-drawing=beside] .box")).toHaveCSS("background-color", "rgb(200, 0, 0)");
+    const opened = page.context().waitForEvent("page");
+    await t3.row("libraries").locator("[data-sidebar-row]").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "window" }).click();
+    await expect((await opened).locator("[data-plugin-drawing=beside] .box")).toHaveCSS("background-color", "rgb(200, 0, 0)");
+  });
 });
