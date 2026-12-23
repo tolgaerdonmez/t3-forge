@@ -93,6 +93,7 @@ t3.on("questions", (questions) => { title.textContent = `${questions.length} ope
 - Give fields an `id` or `name`. Then typed text outlives your edits, and the reader goes on typing.
 - The page is shut in: no storage, no links or forms to other addresses, no access to T3 Code's window. It loads its own files, and reaches the hosts in `uses` by `https://` and `wss://`: each one named as `network:api.example.org`, no `*` and no other port. Keep state in `server.js`.
 - `t3.onOpen` tells about the reader, not about your own `t3.open`. A page that opens another one, like a `top` its `panel`, says what was pressed through `server.js`.
+- Another mod with `open-mods` can open yours, and `t3.onOpen` sounds the same then. So only show something there. What changes, sends or deletes waits for a press in your own page.
 
 **A card** appears where an agent writes this into a message:
 

@@ -188,14 +188,15 @@ test.describe("newer versions", () => {
   test.use({ mods: ["inbox"], thread: "card" });
   test("they stand in the settings, and one press brings all that ask for nothing new", async ({ t3, desk, page }) => {
     const home = new Home(desk.home), row = (id: string) => all(t3).locator(`[data-mod-switch="installed/${id}"]`), question = page.locator("[data-mod-question=three]");
-    const bring = (id: string, version: string, uses: string[] = []) => {
+    const bring = (id: string, version: string, uses: string[] = [], place = "https://example.org") => {
       const from = path.join(desk.home, "elsewhere", id);
       fs.mkdirSync(from, { recursive: true });
       fs.writeFileSync(path.join(from, "index.html"), version);
-      fs.writeFileSync(path.join(from, "mod.json"), JSON.stringify({ api: 1, title: id, icon: "list", version, places: { settings: "index.html" }, uses }));
-      return ask(home, id, from, `https://example.org/${id}#${version.repeat(40)}`);
+      fs.writeFileSync(path.join(from, "mod.json"), JSON.stringify({ api: 1, title: id, icon: "list", version, places: { settings: "index.html" }, uses, ...(id === "five" ? { server: "server.js" } : {}) }));
+      if (id === "five") fs.writeFileSync(path.join(from, "server.js"), `export default () => ({ version: () => ${version} });`);
+      return ask(home, id, from, `${place}/${id}#${version.repeat(40)}`);
     };
-    for (const id of ["one", "two", "three"]) agree(home, id, bring(id, "1").checksum);
+    for (const id of ["one", "two", "three", "four", "five"]) agree(home, id, bring(id, "1").checksum);
     await openAll(t3);
     await expect(row("three")).toContainText("Version 1");
     for (const id of ["one", "two", "three"]) { bring(id, "2", id === "three" ? ["threads"] : []); mark(home, id, { quiet: true, files: ["index.html", "mod.json"] }); }
@@ -203,9 +204,15 @@ test.describe("newer versions", () => {
     await expect(all(t3).locator("[data-mods-news]")).toContainText("99.1.0 is outMade for T3 Code 0.1.18.");
     await expect(all(t3).locator("[data-mods-news]")).toContainText("here.- A new place. 99.0.0 - Older.");
     for (const id of ["one", "two", "three"]) await expect(row(id)).toContainText("Version 2 is there.");
+    // An agent brought this one from somewhere else. That is a question of its own, whatever it asks for.
+    bring("four", "2", [], "https://evil.example");
+    await expect(row("four")).toContainText("Version 2 is there.");
+    // Its program can do everything, so what is new in it is a question of its own, too.
+    bring("five", "2"); mark(home, "five", { quiet: true, files: ["server.js"] });
+    await expect(row("five")).toContainText("Version 2 is there.");
     await all(t3).getByRole("button", { name: "Update all 2" }).click();
     for (const id of ["one", "two"]) { await expect(row(id)).toContainText("Version 2 · https"); await expect(row(id)).not.toContainText("is there"); }
-    await expect(row("three")).toContainText("Version 1");
+    for (const id of ["three", "four", "five"]) await expect(row(id)).toContainText("Version 1");
     await closeAll(t3);
     await openAll(t3);
     await row("three").getByRole("button", { name: "What is new…" }).click();
@@ -215,6 +222,7 @@ test.describe("newer versions", () => {
     await question.getByRole("button", { name: "Update", exact: true }).click();
     await expect(row("three")).toContainText(/Version 2 · https\S+#2{7}(?!2)/);
     await closeAll(t3);
-    await expect(page.locator("[data-mod-ask]")).toHaveCount(0);
+    await expect(page.locator("[data-mod-ask=four]")).toHaveCount(1);
+    await expect(page.locator("[data-mod-ask]")).toHaveCount(1);
   });
 });

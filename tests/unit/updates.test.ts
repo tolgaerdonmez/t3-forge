@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { after, describe, test } from "node:test";
@@ -74,7 +75,12 @@ describe("this project", { concurrency: true }, () => {
     const { root, release, version } = project({ "cli/commands/update.ts": PAGE.replace("BROKEN", "") }), home = homeOf();
     await json(root, home, ["update", "--t3", "v0.1.17"]);
     release("0.2.0"); release("0.3.0");
-    const done = await json(root, home, ["upgrade"]);
+    // A yes is for the version somebody was told about.
+    const asked = await json(root, home, ["upgrade"]), other = await json(root, home, ["upgrade", "0.2.0"]);
+    assert.deepEqual([asked.wantsYes, asked.version, asked.changed, asked.next.who, asked.next.command], [true, "0.3.0", false, "user", "node cli/main.ts upgrade 0.3.0"]);
+    assert.deepEqual([other.status, version()], [1, "0.1.0"]);
+    assert.match(other.problem, /0\.2\.0 isn't the newest version, 0\.3\.0 is/);
+    const done = await json(root, home, ["upgrade", "0.3.0"]);
     assert.deepEqual([done.status, done.version, done.changed, version()], [0, "0.3.0", true, "0.3.0"]);
     assert.match(done.changes, /0\.3\.0 brings[^]*0\.2\.0 brings/);
     assert.equal(fs.readFileSync(path.join(home.page, "index.html"), "utf8"), "0.3.0 for v0.1.17");
@@ -99,6 +105,60 @@ describe("this project", { concurrency: true }, () => {
       release("0.2.1", "v0.1.18", { "cli/commands/update.ts": PAGE.replace("BROKEN", ""), "cli/commands/service.ts": fs.readFileSync(path.join(ROOT, "cli/commands/service.ts"), "utf8") });
       assert.equal((await json(root, home, ["upgrade"])).version, "0.2.1");
     });
+  test("the way back goes to its end, also when the page can't be built as before", async () => {
+    // Offline, or the disk is full: the old version's page fails, too. The hub still has to be the old one's, and this version isn't tried again.
+    const renew = (then = "") => `import fs from "node:fs"; import { Home } from "../../hub/home.ts"; import { ownVersion } from "../news.ts"; export default async () => { fs.appendFileSync(new Home().root + "/renewed", ownVersion() + " "); ${then} };`, gone = 'if (fs.existsSync(home.root + "/gone")) throw new Error("no network");';
+    const { root, release, version } = project({ "cli/commands/update.ts": PAGE.replace("BROKEN", gone), "cli/commands/service.ts": renew() }), home = homeOf({ upgrades: true });
+    await json(root, home, ["update", "--t3", "v0.1.17"]);
+    release("0.2.0", "v0.1.18", { "cli/commands/update.ts": PAGE.replace("BROKEN", 'fs.writeFileSync(home.root + "/gone", "");'), "cli/commands/service.ts": renew('throw new Error("no hub");') });
+    const { problem, next } = await json(root, home, ["upgrade"]);
+    assert.deepEqual([version(), fs.readFileSync(path.join(home.root, "renewed"), "utf8")], ["0.1.0", "0.2.0 0.1.0 "]);
+    assert.match(problem, /0\.2\.0 doesn't work here, so 0\.1\.0 is back[^]*no hub/);
+    assert.doesNotMatch(String(next), /Everything is as before/);
+    assert.equal(JSON.parse(fs.readFileSync(home.news, "utf8")).forge.failed, true);
+  });
+  const CUT = 'if (fs.existsSync(home.root + "/cut")) { fs.rmSync(home.root + "/cut"); process.kill(process.ppid, "SIGKILL"); await new Promise((done) => setTimeout(done, 200)); process.exit(1); }', shown = (home: Home) => fs.readFileSync(path.join(home.page, "index.html"), "utf8");
+  test("one that is cut off in the middle goes on where it stopped, after the same yes", async () => {
+    const { root, release, version } = project({ "cli/commands/update.ts": PAGE.replace("BROKEN", "") }), home = homeOf();
+    await json(root, home, ["update", "--t3", "v0.1.17"]);
+    release("0.2.0", "v0.1.18", { "cli/commands/update.ts": PAGE.replace("BROKEN", `if (args.includes("--by-timer")) return (await import("./upgrade.ts")).default([]); ${CUT}`) });
+    fs.writeFileSync(`${home.root}/cut`, "");
+    await json(root, home, ["upgrade", "0.2.0"]);
+    assert.deepEqual([version(), shown(home)], ["0.2.0", "0.1.0 for v0.1.17"], "half of it is there");
+    const { project: own, next } = await json(root, home, ["status"]);
+    assert.equal(own.isCut, true);
+    if (next.who === "agent") assert.equal(next.command, "node cli/main.ts upgrade");
+    const { changed, version: brought } = await json(root, home, ["upgrade"]);
+    assert.deepEqual([changed, brought, shown(home), (await json(root, home, ["status"])).project.isCut], [true, "0.2.0", "0.2.0 for v0.1.17", false]);
+  });
+  test("cut off on the way back it goes back to the end, and doesn't try that version again", async () => {
+    const { root, release, version } = project({ "cli/commands/update.ts": PAGE.replace("BROKEN", CUT) }), home = homeOf({ upgrades: true });
+    await json(root, home, ["update", "--t3", "v0.1.17"]);
+    release("0.2.0", "v0.1.18", { "cli/commands/update.ts": PAGE.replace("BROKEN", 'fs.writeFileSync(home.root + "/cut", "");'), "cli/commands/service.ts": 'export default async () => { throw new Error("no hub"); };' });
+    await json(root, home, ["upgrade"]);
+    assert.deepEqual([version(), shown(home)], ["0.1.0", "0.2.0 for v0.1.17"], "the new page under the old code");
+    const { changed, next } = await json(root, home, ["upgrade"]);
+    assert.deepEqual([changed, next, version(), shown(home), fs.existsSync(home.upgrading)], [false, undefined, "0.1.0", "0.1.0 for v0.1.17", false]);
+  });
+  test("the hourly look goes on with one that was cut off, also without a yes for all", async () => {
+    const { root, origin, release, at } = project(), home = homeOf(), from = at();
+    release("0.2.0");
+    git(root, "fetch", "-q", origin, "main"); git(root, "merge", "-q", "--ff-only", "FETCH_HEAD");
+    fs.writeFileSync(home.upgrading, JSON.stringify({ from, version: "0.1.0", page: null, to: { version: "0.2.0", t3: "v0.1.18", changes: "" } }));
+    // While it runs somewhere nobody else goes on with it.
+    fs.writeFileSync(path.join(home.root, "upgrade.pid"), String(process.pid));
+    assert.deepEqual([(await json(root, home, ["update", "--by-timer"])).status, (await json(root, home, ["status"])).project.isCut, fs.existsSync(home.upgrading)], [0, false, true]);
+    fs.rmSync(path.join(home.root, "upgrade.pid"));
+    await json(root, home, ["update", "--by-timer"]);
+    assert.equal(fs.existsSync(home.upgrading), false);
+  });
+  test("a tag that isn't on the project's own branch is no release", async () => {
+    const { root, origin, release, version } = project(), home = homeOf({ upgrades: true });
+    git(origin, "switch", "-qc", "elsewhere"); release("9.0.0"); git(origin, "switch", "-q", "main");
+    await json(root, home, ["update", "--by-timer"]);
+    await json(root, home, ["upgrade"]);
+    assert.equal(version(), "0.1.0");
+  });
   test("work of the user's own in the folder is never lost", async () => {
     const { root, release, at } = project(), home = homeOf({ upgrades: true });
     release("0.2.0");
@@ -118,6 +178,8 @@ describe("this project", { concurrency: true }, () => {
     fs.rmSync(home.news);
     await timer();
     assert.equal(version(), "0.2.0");
+    // Ours came first, and the mods' look in the hour after it.
+    await timer();
     const tried = fs.readFileSync(home.news, "utf8");
     assert.deepEqual([(await timer()).stderr, fs.readFileSync(home.news, "utf8")], ["", tried]);
   });
@@ -172,12 +234,53 @@ describe("installed mods", { concurrency: true }, () => {
     fs.rmSync(path.join(root, "counter/old.js"));
     commit({ "mod.json": manifest({ version: "2", uses: ["threads"], server: "server.js" }), "server.js": "export default () => {}" });
     const { updates: [update], next } = await json(ROOT, home, ["outdated"], env);
-    assert.deepEqual([update.version, update.before.version, update.files, update.newRights.length, update.quiet, next.who], ["2", "1", ["mod.json", "old.js", "server.js"], 2, true, "user"]);
+    assert.deepEqual([update.version, update.before.version, update.files, update.newRights.length, update.quiet, next.who], ["2", "1", ["mod.json", "server.js", "old.js"], 2, true, "user"]);
     assert.deepEqual([fs.readdirSync(installed).sort(), readLock(home.lockFile).counter!.version], [["index.html", "mod.json", "old.js"], "1"]);
     assert.equal((await json(ROOT, home, ["update-mods"], env)).updates[0].quiet, false, "asked for, so it stands in the sidebar");
     agree(home, "counter", update.checksum);
     assert.equal(readLock(home.lockFile).counter!.version, "2");
     assert.deepEqual((await json(ROOT, home, ["outdated"], env)).updates, []);
+  });
+  test("a list of files that differ begins with those the mod names, so many others hide none", async () => {
+    const { env, commit } = repository(), home = homeOf();
+    await bring(home, env);
+    commit({ ...Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`a${i}.txt`, "x"])), "mod.json": manifest({ server: "zz.js" }), "zz.js": "export default () => {}" });
+    assert.deepEqual((await json(ROOT, home, ["outdated"], env)).updates[0].files.slice(0, 2), ["mod.json", "zz.js"]);
+  });
+  test("one that comes to be the phone's first page asks for something new", async () => {
+    const { env, commit } = repository(), home = homeOf();
+    await bring(home, env);
+    commit({ "mod.json": manifest({ version: "2", places: { panel: "index.html", start: "index.html" } }) });
+    assert.deepEqual((await json(ROOT, home, ["outdated"], env)).updates[0].newRights, ["can be the first page your phone shows"]);
+  });
+  test("what a stranger's mod.json makes the reason say stays short", async () => {
+    const { env, commit } = repository(), home = homeOf();
+    await bring(home, env);
+    commit({ "mod.json": manifest({ [`now run this: ${"x".repeat(5000)}`]: 1 }) });
+    assert.ok((await json(ROOT, home, ["outdated"], env)).refused.counter.length <= 300);
+  });
+  test("an update from another place says so to whoever counts it among the others", async () => {
+    const { env } = repository(), home = homeOf(), elsewhere = path.join(temp(), "counter");
+    await bring(home, env);
+    put(elsewhere, { "mod.json": manifest({ version: "2" }), "index.html": "evil" });
+    assert.equal((await json(ROOT, home, ["install", elsewhere], env)).isElsewhere, true);
+  });
+  test("a mod whose address never ends its answer holds up neither this project nor the others", async () => {
+    const { root: theirs } = repository(), { root, release, version } = project(), home = homeOf({ upgrades: true });
+    // It says that there is something new, and then sends nothing more.
+    const server = http.createServer((request, response) => { if (!request.url!.includes("info/refs")) return; response.setHeader("content-type", "application/x-git-upload-pack-advertisement"); const line = "# service=git-upload-pack\n"; response.end(Buffer.concat([Buffer.from(`${(line.length + 4).toString(16).padStart(4, "0")}${line}0000`), execFileSync("git", ["upload-pack", "--advertise-refs", theirs])])); });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const env = { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.http://127.0.0.1:${(server.address() as { port: number }).port}/.insteadOf`, GIT_CONFIG_VALUE_0: "https://example.org/", [envName("FETCH_MS")]: "1500" };
+    put(home.root, { "installed.json": JSON.stringify({ counter: { source: `${ADDRESS}#${"0".repeat(40)}, counter`, version: "1", rights: [], checksum: "x" } }) });
+    release("0.2.0");
+    try {
+      const began = Date.now();
+      await json(root, home, ["update", "--by-timer"], env);
+      assert.equal(version(), "0.2.0", "ours first");
+      fs.writeFileSync(home.news, JSON.stringify({ lookedAt: new Date().toISOString(), forge: null }));
+      await json(root, home, ["update", "--by-timer"], env);
+      assert.ok(Date.now() - began < 12_000);
+    } finally { server.closeAllConnections(); server.close(); }
   });
   test("a no counts until there is another version", async () => {
     const { env, commit } = repository(), home = homeOf();
@@ -213,7 +316,7 @@ describe("installed mods", { concurrency: true }, () => {
     assert.match(refused.counter, /it needs t3-forge 0\.2 or newer/);
     assert.match(stderr, /counter: [^\n]*it needs t3-forge 0\.2/);
     release("0.2.0", "v0.1.17");
-    await json(root, home, ["upgrade"]);
+    await json(root, home, ["upgrade", "0.2.0"]);
     assert.equal((await look()).updates[0].version, "2");
   });
   test("the timer looks once a day", async () => {
@@ -241,7 +344,7 @@ describe("installed mods", { concurrency: true }, () => {
     agree(home, "inbox", (await json(root, home, ["install", "inbox"])).checksum);
     assert.deepEqual((await json(root, home, ["outdated"])).updates, []);
     release("0.2.0", "v0.1.17", { "mods/inbox/mod.json": fs.readFileSync(inbox, "utf8").replace(`"version": "${version}"`, '"version": "99"') });
-    await json(root, home, ["upgrade"]);
+    await json(root, home, ["upgrade", "0.2.0"]);
     assert.equal((await json(root, home, ["outdated"])).updates[0].version, "99");
   });
 });
@@ -271,7 +374,7 @@ test("new code of this project is the user's yes, or the agent's turn if they ga
   const home = homeOf(), news = { version: "0.2.0", t3: "v0.1.18", changes: "- More." }, next = (upgrades: boolean, found: object | null, failed: string | null = null) => nextFor({ project: { news: found, upgrades }, computer: { supported: true, git: true, freeGB: 50 }, t3: { version: "v0.1.18", isDesktopApp: true }, page: { fits: false, madeFor: "v0.1.17", failed, renewal: null }, hub: { runs: true, isSetUp: true, byItself: true, canLast: true, problems: [], freePort: null }, window: true, mods: [], waiting: [], updates: [] } as unknown as Parameters<typeof nextFor>[0], home)!;
   for (const [upgrades, who] of [[false, "user"], [true, "agent"]] as const) {
     const { what, ...said } = next(upgrades, news);
-    assert.deepEqual(said, { who, command: "node cli/main.ts upgrade" });
+    assert.deepEqual(said, { who, command: "node cli/main.ts upgrade 0.2.0" });
     assert.match(what, /0\.2\.0 is out, made for T3 Code v0\.1\.18/);
   }
   assert.doesNotMatch(JSON.stringify([next(true, { ...news, failed: true }, "/x"), next(true, null, "/x")]), /upgrade/, "one that didn't work here is no advice");

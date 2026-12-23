@@ -15,7 +15,7 @@ export default async function status() {
   line(hub.runs && hub.problems.length === 0, "hub", `${hub.runs ? "runs" : "is off"}${hub.byItself ? ", by itself" : hub.runs ? ", started by hand" : ""}`);
   for (const problem of hub.problems) say(`      ${problem.replace(/\n/g, "\n      ")}`);
   line(window, "window", window ? "shows the mods" : "doesn't show them");
-  if (project.news) line(false, "new", `${NAME} ${project.news.version}, made for T3 Code ${project.news.t3}${project.news.failed ? ". It was tried here and didn't work" : `. Bring it: node cli/main.ts upgrade`}`);
+  if (project.news) line(false, "new", `${NAME} ${project.news.version}, made for T3 Code ${project.news.t3}${project.news.failed ? ". It was tried here and didn't work" : `. Bring it: node cli/main.ts upgrade ${project.news.version}`}`);
   for (const mod of mods) { line(mod.problem === null, "mod", `${mod.id} ${mod.version}${mod.installed ? ", installed" : ""}${mod.on ? "" : ", off"}`); if (mod.problem) say(`      ${mod.problem}`); if (mod.note) say(`      ${mod.note}. To change that: ${mod.command}`); }
   for (const { id, version, before } of updates) line(false, "new", `${id} ${version}, ${before!.version} is installed. The user finds it in T3 Code's Settings → Mods`);
   for (const ask of waiting) line(false, "waits", `${ask.id} ${ask.version}, for a yes in T3 Code's sidebar`);

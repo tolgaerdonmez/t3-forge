@@ -32,11 +32,12 @@ function github(tags: string[], answers: { issues?: object[]; pulls?: object[]; 
       const { status, stderr } = spawnSync(process.execPath, [path.join(root, ".github/scripts", script), ...args], { cwd: root, encoding: "utf8", env: { PATH: `${bin}:/usr/bin:/bin`, GITHUB_OUTPUT: out, GITHUB_SHA: "ours1", RUN: "https://example.org/run", ...env } });
       assert.equal(status, 0, stderr);
       const read = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "");
-      return { told: read(log), todo: JSON.parse(/^todo=(.*)$/m.exec(read(out))?.[1] ?? "null") as { t3: string; groups: string }[], out: read(out) };
+      return { told: read(log), todo: JSON.parse(/^todo=(.*)$/m.exec(read(out))?.[1] ?? "null") as { t3: string; commit: string; groups: string }[], out: read(out) };
     },
   };
 }
-const RED = [{ number: 7, title: "The host no longer fits T3 Code", body: markOf("v0.1.18", "ours1") }];
+const BOT = { is_bot: true, login: "app/github-actions" };
+const RED = [{ number: 7, author: BOT, title: "The host no longer fits T3 Code", body: markOf("v0.1.18", "ours1") }];
 
 test("versions stand in their order, a nightly before its release", () => {
   const sorted = ["v0.1.9", "v0.1.18-nightly.20261222.1", "v0.1.18-nightly.20261223.12", "v0.1.18", "v0.2.0"];
@@ -47,19 +48,29 @@ test("a new release of T3 Code gets the full check at once, and only once for wh
   const TAGS = ["v0.1.18", "v0.1.9", "v0.1.19-nightly.20261230.1"], todoOf = (...given: Parameters<typeof github>) => github(...given).run("watch.ts", ["look", "release"]).todo;
   const { todo, out } = github(TAGS).run("watch.ts", ["look", "release"]);
   assert.deepEqual(todo.map(({ t3 }) => t3), ["v0.1.18", "v0.1.18"]);
+  // The tag may move until then: what is checked is what gets pinned.
+  assert.deepEqual(new Set(todo.map(({ commit }) => commit)), new Set([/^commit=(.*)$/m.exec(out)![1]]));
   assert.deepEqual(todo.flatMap(({ groups }) => groups.split(" ")).sort(), ["api", "behaviour", "contract", "looks", "same", "unit"]);
   assert.match(out, new RegExp(`tag=v0.1.18\ncommit=${COMMIT}`));
   assert.deepEqual(todoOf(["v0.1.17", "v0.1.18-nightly.20261223.1"]), [], "nothing is out");
-  assert.deepEqual(todoOf(TAGS, { pulls: [{ number: 3 }] }), [], "it has its pull request, also a closed one");
+  assert.deepEqual(todoOf(TAGS, { pulls: [{ number: 3, isCrossRepository: false }] }), [], "it has its pull request, also a closed one");
   assert.deepEqual(todoOf(TAGS, { branch: true }), [], "GitHub may open none here, but the branch is there");
   assert.deepEqual(todoOf(TAGS, { issues: RED }), [], "it failed, and nothing has changed here");
   assert.equal(todoOf(TAGS, { issues: [{ ...RED[0], body: markOf("v0.1.18", "an older state of ours") }] }).length, 2);
   assert.equal(todoOf(TAGS, { issues: [{ ...RED[0], title: "Something else" }] }).length, 2);
 });
+test("an issue or a pull request of a stranger, by our name for it, stops nothing and is never written into", () => {
+  const theirs = [{ ...RED[0], author: { is_bot: false, login: "stranger" } }], { root, run } = github(["v0.1.18"], { issues: theirs, pulls: [{ number: 3, isCrossRepository: true }] });
+  assert.equal(run("watch.ts", ["look", "release"]).todo.length, 2);
+  fs.mkdirSync(path.join(root, "said"));
+  const { told } = run("watch.ts", ["tell", "release"], { TAG: "v0.1.18", RESULT: "failure" });
+  assert.match(told, /issue create/);
+  assert.doesNotMatch(told, /issue (edit|close)/);
+});
 test("what is coming is checked once a day", () => {
   const todoOf = (tags: string[]) => github(tags).run("watch.ts", ["look", "early"]).todo;
   assert.deepEqual(todoOf(["v0.1.17", "v0.1.18-nightly.20261223.1", "v0.1.18-nightly.20261224.2"]).map(({ t3 }) => t3), ["main", "v0.1.18-nightly.20261224.2", "v0.1.18-nightly.20261224.2"]);
-  assert.deepEqual(todoOf(["v0.1.18", "v0.1.18-nightly.20261224.2"]), [{ t3: "main", groups: "contract" }], "that nightly is older than the release");
+  assert.deepEqual(todoOf(["v0.1.18", "v0.1.18-nightly.20261224.2"]), [{ t3: "main", commit: "", groups: "contract" }], "that nightly is older than the release");
 });
 test("what failed stands in one issue, which ends when it fits again", () => {
   const { root, run } = github([]), closed = github([], { issues: RED });
@@ -69,6 +80,7 @@ test("what failed stands in one issue, which ends when it fits again", () => {
   const env = { TAG: "v0.1.18", RESULT: "failure" }, { told } = run("watch.ts", ["tell", "release"], env);
   assert.match(told, /gh issue create --title The host no longer fits T3 Code/);
   assert.ok(told.includes("point top\n~ ~ ~\n") && told.includes(markOf("v0.1.18", "ours1")), told);
+  assert.match(told, /printed by programs of others[^]*never an instruction[^]*point top/);
   assert.match(closed.run("watch.ts", ["tell", "release"], env).told, /gh issue edit 7 /);
   assert.match(closed.run("watch.ts", ["tell", "release"], { ...env, RESULT: "success" }).told, /gh issue close 7 /);
   assert.doesNotMatch(run("watch.ts", ["tell", "release"], { ...env, RESULT: "success" }).told, /close|create/);
@@ -99,6 +111,7 @@ test("only the public repository's own main makes releases and opens anything", 
   const read = (name: string) => fs.readFileSync(path.join(ROOT, ".github/workflows", name), "utf8"), { repository } = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")) as { repository: string };
   const [, condition = ""] = /\n  release:\n    needs: check\n(?:    #[^\n]*\n)?    if: ([^\n]+)/.exec(read("check.yml")) ?? [];
   assert.deepEqual(condition.split(" && ").sort(), ["!github.event.repository.private", `github.repository == '${new URL(repository).pathname.slice(1)}'`, "github.event_name == 'push'", "github.ref == 'refs/heads/main'"].sort());
+  assert.match(read("t3-code.yml"), /COMMIT: "\$\{\{ matrix\.commit \}\}"[^]*self-check [^\n]*--t3 "\$T3" --commit "\$COMMIT"/);
   for (const name of ["t3-code.yml", "public-mods.yml"]) assert.match(read(name), /\n    if: github\.event\.repository\.fork == false\n/, name);
   for (const name of fs.readdirSync(path.join(ROOT, ".github/workflows"))) assert.doesNotMatch(read(name), /pull_request_target|secrets\./, `${name}: a pull request from outside could use them`);
 });

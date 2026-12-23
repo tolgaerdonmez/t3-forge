@@ -52,7 +52,7 @@ const agree = ({ id, checksum }: Ask) => tellHub("/install", JSON.stringify({ id
 /** Bringing it runs new code of ours, so that is a command for whoever set this up, not a button. */
 function News({ news }: { news: ForgeNews }) {
   const words = wordsIn(useLanguage()), view = useOwnerWindow(), [isCopied, setIsCopied] = useState(false);
-  const forAgent = `${NAME} ${news.version} is out, made for T3 Code ${news.t3}. Run \`node cli/main.ts upgrade\` in ${projectFolder() ?? `the folder of the project ${NAME}`}. If it doesn't work here, everything stays as it was.`;
+  const forAgent = `${NAME} ${news.version} is out, made for T3 Code ${news.t3}. Run \`node cli/main.ts upgrade ${news.version}\` in ${projectFolder() ?? `the folder of the project ${NAME}`}. If it doesn't work here, everything stays as it was.`;
   return (
     <SettingsSection title={NAME}>
       <SettingsRow
@@ -67,8 +67,8 @@ function News({ news }: { news: ForgeNews }) {
 function AllMods() {
   const words = wordsIn(useLanguage()), all = useAll().toSorted((a, b) => a.title.localeCompare(b.title)), [asked, setAsked] = useState<string | null>(null), [isLost, setIsLost] = useState(false);
   const { mods } = useHub(), news = mods.find((one) => one.news)?.news, updates = new Map(mods.flatMap(({ asks, clashes = [] }) => (asks?.before ? [[asks.id, { ask: asks, clashes }]] : []))), [updating, setUpdating] = useState<string | null>(null);
-  /** The same rights as before: one press may stand for all of them. */
-  const alike = [...updates.values()].filter(({ ask, clashes }) => clashes.length === 0 && ask.rights.every((right) => ask.before!.rights.includes(right)));
+  /** The same rights as before, from the same place: one press may stand for all of them. */
+  const alike = [...updates.values()].filter(({ ask, clashes }) => clashes.length === 0 && !ask.isElsewhere && !ask.isRisky && ask.rights.every((right) => ask.before!.rights.includes(right)));
   const updateAll = async () => { let heard = true; for (const { ask } of alike) heard = (await agree(ask)) && heard; return heard; };
   const page = useRef<HTMLDivElement>(null);
   const tell = (sent: Promise<boolean>) => void sent.then((heard) => setIsLost(!heard));

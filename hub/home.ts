@@ -69,6 +69,8 @@ export class Home {
   get pageInfo() { return path.join(this.root, "page.json"); }
   /** What is new out there. */
   get news() { return path.join(this.root, "news.json"); }
+  /** There while an upgrade is on its way: what it needs to go on, or back. */
+  get upgrading() { return path.join(this.root, "upgrading.json"); }
   /** There while the last update has failed. */
   get updateFailed() { return path.join(this.root, "update-failed.md"); }
 

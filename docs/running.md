@@ -19,7 +19,8 @@ When an update fails, the last good page stays and T3 Code's sidebar says "⚠ M
 ## Newer versions of this project
 
 ```sh
-node cli/main.ts upgrade   # the newest release: its code, a page made with it, the hub. If one doesn't work here, the old one is back
+node cli/main.ts upgrade   # is there a newer release, and what is new in it
+node cli/main.ts upgrade 0.2.0   # brings that one: its code, a page made with it, the hub. If one doesn't work here, the old one is back
 ```
 
 Once a day the hourly look asks this project's address for a release. `status` and **Settings → Mods** then say so. When T3 Code got a version that nobody has tried with your copy, it asks at once, and doesn't start checks that a newer release has passed already.

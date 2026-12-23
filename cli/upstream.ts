@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { compareVersions } from "../shared/versions.ts";
-import { CACHE, Failed, pnpm, ROOT, run, tell } from "./run.ts";
+import { CACHE, Failed, FETCH_MS, pnpm, ROOT, run, tell } from "./run.ts";
 
 export interface Upstream { readonly repository: string; readonly tag: string; readonly commit: string }
 const FILE = path.join(ROOT, "upstream.json");
@@ -15,7 +15,7 @@ const git = (...args: string[]) => run("git", ["-C", STORE, ...args], { env: { G
 
 /** The versions a repository has, the newest last. */
 export async function releasesOf(repository: string): Promise<string[]> {
-  const { output } = await run("git", ["-c", "http.lowSpeedLimit=1", "-c", "http.lowSpeedTime=15", "ls-remote", "--tags", "--refs", "--", repository, "v*"], { env: { GIT_TERMINAL_PROMPT: "0" } });
+  const { output } = await run("git", ["-c", "http.lowSpeedLimit=1", "-c", "http.lowSpeedTime=15", "ls-remote", "--tags", "--refs", "--", repository, "v*"], { env: { GIT_TERMINAL_PROMPT: "0" }, most: FETCH_MS });
   return [...output.matchAll(/refs\/tags\/(v\d+\.\d+\.\d+(?:-nightly\.[\d.]+)?)$/gm)].map(([, tag]) => tag!).sort(compareVersions);
 }
 const isNightly = (tag: string) => tag.includes("-nightly.");

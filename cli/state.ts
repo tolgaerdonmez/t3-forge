@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Home } from "../hub/home.ts";
+import { readCut } from "./alone.ts";
 import { NAME } from "../shared/brand.ts";
 import { goneWith, NEEDS_NEWER, OVER, SHARED, type SharedPlace } from "../shared/manifest.ts";
 import type { Ask, Clash, ForgeNews, ModInfo } from "../shared/protocol.ts";
@@ -42,16 +43,16 @@ export interface ModState {
 }
 export const describeClash = ({ title, over, places }: Clash) => `${OVER[over](title)}. “${title}” would go off, and ${goneWith(places)} with it; nothing is deleted`;
 const SHOWS: Record<SharedPlace, string> = { beside: "draws beside answers", start: "is what a phone shows first" };
-function modState({ id, key = id, title, version, places, error, off, clashes = [], behind, source = null }: ModInfo, where: { folder: string; installed: boolean } | undefined): ModState {
+function modState({ id, key = id, title, version, places, error, off, clashes = [], behind, source }: ModInfo, where: { folder: string; installed: boolean } | undefined): ModState {
   const others = SHARED.filter((place) => behind?.[place] !== undefined);
   const note = others.length > 0 ? others.map((place) => `“${behind![place]}” ${SHOWS[place]}, so this one ${place === "beside" ? "doesn't" : "isn't"}`).join(". ") : off && clashes.length > 0 ? clashes.map(describeClash).join(". ") : null;
   const command = others.length > 0 ? `node cli/main.ts on ${key}${others.map((place) => ` --${place}`).join("")}` : off ? `node cli/main.ts on ${key}${clashes.length > 0 ? " --instead" : ""}` : null;
-  return { id: off?.id ?? id, key, title, version, on: off === undefined, places: Object.keys(places), folder: where?.folder ?? null, installed: where?.installed ?? false, source, problem: error ?? null, asks: off?.asks ?? false, note, command };
+  return { id: off?.id ?? id, key, title, version, on: off === undefined, places: Object.keys(places), folder: where?.folder ?? null, installed: where?.installed ?? false, source: source ?? null, problem: error ?? null, asks: off?.asks ?? false, note, command };
 }
 export interface State {
   readonly ok: boolean;
   readonly next: Next | null;
-  readonly project: { readonly version: string; readonly folder: string; /** A newer version of it. */ readonly news: ForgeNews | null; /** The user agreed that those come by themselves. */ readonly upgrades: boolean };
+  readonly project: { readonly version: string; readonly folder: string; /** A newer version of it. */ readonly news: ForgeNews | null; /** The user agreed that those come by themselves. */ readonly upgrades: boolean; /** Bringing one was cut off. */ readonly isCut: boolean };
   readonly computer: { readonly system: string; readonly supported: boolean; readonly git: boolean; readonly freeGB: number };
   readonly t3: { readonly version: string; readonly address: string; readonly isDesktopApp: boolean; readonly isChecked: boolean } | null;
   readonly page: { readonly folder: string; readonly madeFor: string | null; readonly fits: boolean; /** It doesn't fit exactly, and that is no fault. */ readonly renewal: Renewal | null; readonly failed: string | null };
@@ -80,7 +81,7 @@ export async function stateOf(home: Home): Promise<State> {
   const made = pageInfo(home), stat = fs.statfsSync(ROOT), listed = Array.isArray(mods) ? mods : [], where = typeof folders === "object" && folders !== null ? folders : {};
   const byItself = service.isInstalled && service.problems.length === 0, hasFailed = fs.existsSync(home.updateFailed);
   const state: Omit<State, "ok" | "next"> = {
-    project: { version: ownVersion(), folder: ROOT, news: knownForge(home), upgrades: home.config().upgrades },
+    project: { version: ownVersion(), folder: ROOT, news: knownForge(home), upgrades: home.config().upgrades, isCut: readCut(home) !== null },
     computer: { system: { darwin: "macOS", linux: "Linux", win32: "Windows" }[process.platform as string] ?? process.platform, supported: isSupported, git, freeGB: Math.floor((stat.bavail * stat.bsize) / 1e9) },
     t3: t3 && { version: t3.version, address: t3.address, isDesktopApp: t3.isApp, isChecked: t3.version === pinned().tag },
     page: { folder: home.page, madeFor: made?.tag ?? null, fits: made !== null && made.fingerprint === fingerprint(made.commit) && (t3 === null || t3.version === made.tag), renewal: t3 && renewalOf(made, t3.version, byItself, hasFailed), failed: hasFailed ? home.updateFailed : null },
@@ -94,18 +95,19 @@ export async function stateOf(home: Home): Promise<State> {
   return { ok: next === null, next, ...state };
 }
 
-export function nextFor({ project: { news, upgrades }, computer, t3, page, hub, window, mods, waiting, updates }: Omit<State, "ok" | "next">, home: Home): Next | null {
+export function nextFor({ project: { news, upgrades, isCut }, computer, t3, page, hub, window, mods, waiting, updates }: Omit<State, "ok" | "next">, home: Home): Next | null {
   const user = (what: string): Next => ({ who: "user", what }), agent = (what: string, command?: string): Next => ({ who: "agent", what, ...(command === undefined ? {} : { command }) });
   if (!computer.supported) return user(`This works on macOS and Linux. On ${computer.system} nobody has tried it yet. Stop here; nothing was changed`);
   if (!computer.git) return user("git is missing. It has to be installed first");
   if (t3 === null) return user("No T3 Code answers on this computer. Open its desktop app here. If its window is on another computer, this has to be set up there, by an agent that runs there");
   if (!t3.isDesktopApp) return user(`The T3 Code that runs here (${t3.address}) isn't the desktop app's own. Only the desktop app can show another page, so this has to be set up on the computer with its window`);
+  if (isCut) return agent(`Bringing a new version of ${NAME} was cut off in the middle. The user agreed to that one; this goes on where it stopped, or back`, "node cli/main.ts upgrade");
   // Before the page and the service: neither gets anywhere without it.
   if (hub.freePort !== null) return agent(`${hub.problems[0]}, so the hub can't have it. ${howToMove(home, hub.freePort, page.madeFor !== null, "ask for the status again")}`);
   // A newer one of ours comes before a try with this one, and before the news that nothing fits. It is new code, so it needs a yes, now or once in `service install`.
   if (!page.fits && page.renewal === null && news && !news.failed && (page.failed || news.t3 === t3.version)) {
     const what = `${NAME} ${news.version} is out, made for T3 Code ${news.t3}${page.madeFor ? `; the page for ${page.madeFor} stays until then` : ""}`, after = "If it doesn't work here, everything is as before. T3 Code's window reloads once";
-    return { ...(upgrades ? agent(`${what}. The user agreed that new versions come by themselves, so bring it now or wait for the hourly look. ${after}`) : user(`${what}. It brings new code of this project, because this one doesn't fit the T3 Code they have. Tell the user that, and what is new (\`project.news.changes\`), and ask. After their yes run this. ${after}`)), command: "node cli/main.ts upgrade" };
+    return { ...(upgrades ? agent(`${what}. The user agreed that new versions come by themselves, so bring it now or wait for the hourly look. ${after}`) : user(`${what}. It brings new code of this project, because this one doesn't fit the T3 Code they have. Tell the user that, and what is new (\`project.news.changes\`), and ask. After their yes run this. ${after}`)), command: `node cli/main.ts upgrade ${news.version}` };
   }
   if (page.failed && !page.fits) return user(`${NAME} doesn't fit T3 Code ${t3.version} yet, and there is no newer version of it${page.madeFor ? `. The page for ${page.madeFor} stays` : ""}. A fix has to come from the project; it is looked for every hour. ${page.failed} says what broke. Tell the user, and that T3 Code's own page always works: View → Restore Bundled Frontend`);
   if (page.madeFor === null && computer.freeGB < NEEDED_GB && !fs.existsSync(`${checkoutOf(pinned().commit)}.ready`)) return user(`Building the page needs about ${NEEDED_GB} GB, and ${computer.freeGB} are free`);

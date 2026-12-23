@@ -7,7 +7,7 @@ import path from "node:path";
 import type { Home } from "../hub/home.ts";
 import type { ForgeNews } from "../shared/protocol.ts";
 import { compareVersions } from "../shared/versions.ts";
-import { ROOT, run } from "./run.ts";
+import { FETCH_MS, ROOT, run } from "./run.ts";
 import { DAY, releasesOf, type Upstream } from "./upstream.ts";
 
 export interface News { readonly lookedAt: string; readonly forge: ForgeNews | null; /** By mod: what was seen at its address. */ readonly mods?: Readonly<Record<string, string>>; readonly modsLookedAt?: string }
@@ -22,7 +22,7 @@ export const isOld = (lookedAt: string | undefined) => !(Date.now() - Date.parse
 
 /** As it lies there now, which after an upgrade isn't what this process runs. */
 export const ownVersion = (root = ROOT) => (JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")) as { version: string }).version;
-const git = (root: string, ...args: string[]) => run("git", ["-c", "http.lowSpeedLimit=1", "-c", "http.lowSpeedTime=15", "-C", root, ...args], { env: { GIT_TERMINAL_PROMPT: "0" } });
+const git = (root: string, ...args: string[]) => run("git", ["-c", "http.lowSpeedLimit=1", "-c", "http.lowSpeedTime=15", "-C", root, ...args], { env: { GIT_TERMINAL_PROMPT: "0" }, most: FETCH_MS });
 
 /** The newest release after ours, or null. A copy without an address, or a network that is down, has no news: `isSure` is false then. */
 export async function newerForge(root = ROOT): Promise<{ readonly isSure: boolean; readonly found: ForgeNews | null }> {
@@ -32,6 +32,9 @@ export async function newerForge(root = ROOT): Promise<{ readonly isSure: boolea
     if (tag === undefined || compareVersions(tag, now) <= 0) return { isSure: true, found: null };
     // Its files come into git's own store, where nothing runs, to read which T3 Code it was made for.
     await git(root, "fetch", "--quiet", "--no-tags", "origin", `refs/tags/${tag}:refs/tags/${tag}`);
+    // A release stands on the project's own branch. A tag somebody put elsewhere is none.
+    await git(root, "fetch", "--quiet", "--no-tags", "origin", "HEAD");
+    await git(root, "merge-base", "--is-ancestor", `refs/tags/${tag}`, "FETCH_HEAD");
     const [upstream, changelog] = await Promise.all(["upstream.json", "CHANGELOG.md"].map(async (file) => (await git(root, "show", `${tag}:${file}`)).output));
     return { isSure: true, found: { version: tag.slice(1), t3: (JSON.parse(upstream!) as Upstream).tag, changes: changesSince(changelog!, now) } };
   } catch { return { isSure: false, found: null }; }

@@ -5,7 +5,7 @@ import { parseArgs } from "node:util";
 import { Home } from "../../hub/home.ts";
 import { POINTS } from "../../seams/points.ts";
 import { NAME } from "../../shared/brand.ts";
-import { alone } from "../alone.ts";
+import { alone, readCut } from "../alone.ts";
 import { Drift } from "../build.ts";
 import { forgetLooks, type Group, Red, runChecks } from "../checks.ts";
 import { installPage, pageInfo, waitsUntil } from "../install-page.ts";
@@ -19,16 +19,18 @@ import { changesIn, cleanUp, pinned, resolve, type Upstream } from "../upstream.
 export default async function update(args: string[]) {
   const { values } = parseArgs({ args, options: { t3: { type: "string" }, again: { type: "boolean" }, thorough: { type: "boolean" }, "by-timer": { type: "boolean" } } }), byTimer = values["by-timer"] === true;
   const home = new Home(), version = values.t3 ?? (await runningT3(home))?.version, now = pageInfo(home);
+  if (byTimer && readCut(home)) return (await import("./upgrade.ts")).default([]);
   // Nobody has tried ours with that version, and no page is made for it: a newer one of ours may know it.
   const isStranger = version !== undefined && version !== pinned().tag && now?.tag !== version && !waitsUntil(now, version);
   if ((byTimer || isStranger) && !values.again) {
     const { news } = await look(home, isStranger);
+    // Ours first: no mod's address may stand in the way of it.
+    if (byTimer && news && !news.failed && home.config().upgrades) return (await import("./upgrade.ts")).default([]);
     if (byTimer && isOld(readNews(home)?.modsLookedAt)) await lookForMods(home, true);
-    if (byTimer && news && !news.failed && home.config().upgrades) return (await import("./upgrade.ts")).default();
     // Trying it with ours would take minutes and a browser, and the answer is there already.
     if (isStranger && news?.t3 === version && !news.failed) {
       if (byTimer) return;
-      throw new Failed(`${NAME} ${news.version} is out and made for T3 Code ${version}, this one isn't`, `${home.config().upgrades ? "" : "It is new code of this project. Ask the user, then: "}node cli/main.ts upgrade. To try it with this one all the same: node cli/main.ts update --again`);
+      throw new Failed(`${NAME} ${news.version} is out and made for T3 Code ${version}, this one isn't`, `${home.config().upgrades ? "" : "It is new code of this project. Ask the user, then: "}node cli/main.ts upgrade ${news.version}. To try it with this one all the same: node cli/main.ts update --again`);
     }
   }
   if (version === undefined) {

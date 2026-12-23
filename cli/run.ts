@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
+import { envName } from "../shared/brand.ts";
 import { visible } from "../shared/manifest.ts";
 
 export const ROOT = path.join(import.meta.dirname, "..");
@@ -52,15 +53,20 @@ export function requireNode() {
   throw new Failed(`Node 26 or newer is needed, this is ${process.versions.node}`, "Install Node 26 the way this computer gets its other tools, then run the same command with it");
 }
 
+/** Whoever has the other end may say little or nothing for ever, and the timer would wait with it. */
+export const FETCH_MS = Number(process.env[envName("FETCH_MS")]) || 300_000;
 /** Runs a program and gives back what it printed. A failure carries the end of it. */
-export function run(command: string, args: readonly string[], options: { cwd?: string; env?: NodeJS.ProcessEnv; allowFail?: boolean } = {}): Promise<{ code: number; output: string }> {
+export function run(command: string, args: readonly string[], options: { cwd?: string; env?: NodeJS.ProcessEnv; allowFail?: boolean; /** In milliseconds; then it is ended. */ most?: number } = {}): Promise<{ code: number; output: string }> {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, { cwd: options.cwd ?? ROOT, env: { ...process.env, ...options.env }, stdio: ["ignore", "pipe", "pipe"] });
+    // What it started may live on for a while and hold on to what we read, so that ends, too.
+    const late = options.most === undefined ? undefined : setTimeout(() => { child.kill(); child.stdout.destroy(); child.stderr.destroy(); }, options.most);
     let output = "";
     child.stdout.on("data", (chunk) => (output += chunk));
     child.stderr.on("data", (chunk) => (output += chunk));
-    child.on("error", (error) => reject(new Failed(`${command}: ${error.message}`)));
+    child.on("error", (error) => { clearTimeout(late); reject(new Failed(`${command}: ${error.message}`)); });
     child.on("close", (code) => {
+      clearTimeout(late);
       if (code === 0 || options.allowFail) resolve({ code: code ?? 1, output });
       else reject(new Failed(`${[command, ...args].join(" ").slice(0, 200)} ended with ${code}\n${output.trim().split("\n").slice(-25).join("\n")}`));
     });

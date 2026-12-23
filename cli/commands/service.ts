@@ -11,7 +11,7 @@ import { writeNotes } from "../notes.ts";
 import { freePort, howToMove } from "../ports.ts";
 import { answer, confirm, Failed, ROOT, SIZE, tell } from "../run.ts";
 import type { Job, Manager } from "../service/jobs.ts";
-import { canKeepRunning, hubAnswers, serviceOf, tail } from "../service/service.ts";
+import { askHub, canKeepRunning, hubAnswers, serviceOf, tail } from "../service/service.ts";
 
 const UNDO = "node cli/main.ts service remove";
 const MORE = `Shall new versions of ${NAME} come by themselves, too? They run new code of the project here, after its checks passed on this computer`;
@@ -64,10 +64,13 @@ ${notes.map((note) => `\nnote  ${note}\n`).join("")}`);
 /** After an upgrade: the hub runs the code that lies here now. For that command only, so no help names it. */
 async function renew(home: Home) {
   const { manager } = serviceOf(home), there = [...manager.files].filter(([file]) => fs.existsSync(file));
+  const windows = async () => Number(await askHub<number>(home, "/windows")), hadWindow = (await windows()) > 0;
   if (there.length === 0) return tell((await hubAnswers(home)) === "our hub" ? "note  the hub was started by hand: end it and start it again" : "no hub runs");
   for (const [file, text] of there) fs.writeFileSync(file, text);
   await manager.start("hub");
   for (let tries = 0; (await hubAnswers(home)) !== "our hub"; tries++) { if (tries > 100) throw new Failed("The hub doesn't answer"); await sleep(100); }
+  // T3 Code's window finds it again within seconds. Until then `status` would send the user to a menu for nothing.
+  for (let tries = 0; hadWindow && tries < 60 && !((await windows()) > 0); tries++) await sleep(100);
 }
 
 async function remove(home: Home, manager: Manager) {
