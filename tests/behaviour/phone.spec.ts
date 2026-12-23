@@ -6,7 +6,6 @@ import { devices, type Page } from "@playwright/test";
 import { CONNECTION_FILE } from "../../shared/brand.ts";
 import { type Between, startBetween } from "../support/between.ts";
 import { type Desk, expect, T3Page, test as base, world } from "../support/desk.ts";
-import { storageKey } from "../../shared/brand.ts";
 import { t3Command } from "../support/t3.ts";
 
 const { defaultBrowserType: _engine, ...iphone } = devices["iPhone 14"]!, SCREEN = { width: 390, height: 844 };
@@ -135,7 +134,8 @@ test("what needs a press works after a tap in that mod, and neither by itself no
   made("honest", "go.onclick = open;");
   made("greedy", 'const timer = setInterval(async () => { if ((await open()) === "opened") clearInterval(timer); }, 200);');
   const diary = async (id: string) => JSON.parse((await phone.t3.frame("top", id).locator("#out").getAttribute("data-diary")) ?? "[]") as string[];
-  await page.goto(phone.t3.address("card"));
+  // What it opens stays as a tab in its thread, for every check that comes later.
+  await page.goto(phone.t3.address("libraries"));
   await page.getByRole("button", { name: /sidebar/i }).first().tap();
   const middle = async (id: string) => { const box = (await page.locator(`[data-mod-top="${id}"]`).boundingBox())!; return [box.x + box.width / 2, box.y + 30] as const; };
   await page.locator('[data-mod-top="greedy"]').waitFor();
@@ -215,7 +215,7 @@ test.describe("a mod with a page for the start", () => {
   test.use({ mods: ["families", "inbox"] });
   const START = `<!doctype html><script src="@page.js"></script><button id="go">Alpha</button><button id="other">Inbox</button><pre id="out"></pre><script type="module">
     go.onclick = () => t3.threads.list().then((all) => t3.threads.open(all.find((one) => one.title === "Alpha lead")));
-    other.onclick = () => t3.threads.list().then((all) => t3.open("page", { mod: "inbox", thread: all[0] })).catch((error) => { out.textContent = error.message; });
+    other.onclick = () => t3.threads.list().then((all) => t3.open("page", { mod: "inbox", thread: all[0], entry: "a-question" })).catch((error) => { out.textContent = error.message; });
   </script>`;
   const made = (desk: Desk) => {
     desk.write("home", "index.html", START);
@@ -255,20 +255,43 @@ test.describe("a mod with a page for the start", () => {
     await expect(shown(other)).toHaveCount(0);
   });
 
-  test("back within ten minutes it goes on where it was, later it begins anew; and without the hub T3 Code is there", async ({ phone, desk, page }) => {
+  test("it comes on every opening; a mod's page and a link stay; and without the hub T3 Code is there", async ({ phone, desk, page }) => {
     made(desk);
     await page.goto(phone.t3.address("card"));
     await expect(button(page)).toBeVisible();
-    // Before the page's own code looks at it.
-    const left = (minutes: number) => page.addInitScript(([key, at]) => { if (window === top) localStorage.setItem(key!, at!); }, [storageKey("left"), String(Date.now() - minutes * 60_000)]);
-    await left(2);
-    await page.reload();
-    await expect(button(page)).toBeVisible();
     await expect(shown(page)).toHaveCount(0);
-    await left(11);
+    // The phone threw the page away and loads it again.
     await page.reload();
     await expect(shown(page)).toBeVisible();
-    await left(11);
+    await phone.t3.frame("page", "home").locator("#go").tap();
+    await expect.poll(() => phone.t3.isOpen("alpha")).toBe(true);
+    /** Another app for so many seconds, with the page kept alive. */
+    const away = (seconds: number) => page.evaluate((seconds) => {
+      const see = (state: string) => { Object.defineProperty(document, "visibilityState", { value: state, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); }, now = Date.now;
+      see("hidden");
+      Date.now = () => now() + seconds * 1000;
+      see("visible");
+      Date.now = now;
+    }, seconds);
+    await away(20);
+    await page.waitForTimeout(300);
+    await expect(shown(page)).toHaveCount(0);
+    await away(70);
+    await expect(shown(page)).toBeVisible();
+    // The chat is one step back.
+    await back(page);
+    await expect(shown(page)).toHaveCount(0);
+    expect(phone.t3.isOpen("alpha")).toBe(true);
+    await button(page).tap();
+    await phone.t3.frame("page", "home").locator("#other").tap();
+    await expect(page.locator("[data-mod-page=inbox]")).toBeVisible();
+    await away(70);
+    await page.waitForTimeout(300);
+    await expect(page.locator("[data-mod-page=inbox]")).toBeVisible();
+    // A link to another thread, in the same window.
+    await page.goto(phone.t3.address("notes"));
+    await expect(button(page)).toBeVisible();
+    await expect(shown(page)).toHaveCount(0);
     await desk.stopHub();
     // Its page comes from the hub, too; what is asked here is the time without an answer, so only the mods are gone.
     await phone.start();
@@ -286,8 +309,6 @@ test.describe("a mod with a page for the start", () => {
     desk.write("a-porch", "mod.json", JSON.stringify({ api: 1, title: "Porch", icon: "bot", version: "1", places: { start: "index.html" } }));
     await drawer();
     await expect(phone.t3.entry("a-porch")).toBeVisible();
-    // Later, as if it had been away for a while.
-    await page.addInitScript(([key, at]) => { if (window === top) localStorage.setItem(key!, at!); }, [storageKey("left"), String(Date.now() - 11 * 60_000)]);
     await page.reload();
     await expect(shown(page)).toBeVisible();
     await drawer();

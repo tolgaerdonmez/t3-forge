@@ -24,12 +24,13 @@ const answers: Partial<Record<string, unknown>> = {
   [Channels.GET_CLIENT_SETTINGS_CHANNEL]: { threadPopoutWindowsEnabled: true },
 };
 /** Outside macOS T3 Code asks for the system's own menu, which no check can see. This one names the same things and can be pressed. */
-interface Item { readonly id: string; readonly label?: string; readonly children?: readonly Item[] }
-const flat = (items: readonly Item[]): Item[] => items.flatMap((item) => (item.children ? flat(item.children) : [item]));
+interface Item { readonly id: string; readonly label?: string; readonly disabled?: boolean; readonly children?: readonly Item[] }
+/** What leads to more entries stands before them, and a press on it does nothing. */
+const flat = (items: readonly Item[]): Item[] => items.flatMap((item) => (item.children ? [{ ...item, disabled: true }, ...flat(item.children)] : [item]));
 const menu = (event: IpcMainInvokeEvent, { items }: { items: readonly Item[] }) => event.sender.executeJavaScript(`new Promise((done) => {
   const menu = Object.assign(document.createElement("div"), { role: "menu" }), close = (id) => { menu.remove(); done(id); };
   menu.style = "position:fixed;inset:0 auto auto 0;z-index:9999";
-  for (const { id, label } of ${JSON.stringify(flat(items))}) menu.append(Object.assign(document.createElement("div"), { role: "menuitem", textContent: label, onclick: () => close(id) }));
+  for (const { id, label, disabled } of ${JSON.stringify(flat(items))}) menu.append(Object.assign(document.createElement("div"), { role: "menuitem", textContent: label, ariaDisabled: disabled ? "true" : null, onclick: () => { if (!disabled) close(id); } }));
   document.body.append(menu);
   addEventListener("keydown", () => close(null), { once: true });
 })`);

@@ -61,15 +61,15 @@ const stored = <T>(key: string, fallback: T): T => {
 const saved = stored<Pick<State, "page" | "byThread">>(VIEW, { page: null, byThread: {} });
 /** A narrow window, or a phone on its side. */
 export const PHONE = "(max-width: 767px), (pointer: coarse) and (max-height: 500px)";
-/** Which mod had a page for the start last time, and when this window was left. */
-const START = storageKey("start"), LEFT = storageKey("left"), HERE = storageKey("here"), AWAY_MS = 10 * 60_000;
-/** Whoever follows a link to a thread wants that one. And a phone throws away what isn't seen: who is back soon goes on where they were. */
+/** Which mod had a page for the start last time, and where this window was when it was seen last. */
+const START = storageKey("start"), HERE = storageKey("here"), AWAY_MS = 60_000;
+/** Every opening begins with it. Only whoever follows a link to a thread wants that one: it leads elsewhere than where the window was. */
+const stay = () => sessionStorage.setItem(HERE, location.pathname);
 function howItBegins(): "start" | "link" | "before" {
   if (!window.matchMedia(PHONE).matches) return "before";
-  const wasHere = sessionStorage.getItem(HERE) !== null, isThread = /^\/(?!settings\/|draft\/)[^/]+\/[^/]+$/.test(location.pathname);
-  sessionStorage.setItem(HERE, "1");
-  if (wasHere) return Date.now() - Number(localStorage.getItem(LEFT) ?? 0) > AWAY_MS ? "start" : "before";
-  return isThread ? "link" : "start";
+  const isThread = /^\/(?!settings\/|draft\/)[^/]+\/[^/]+$/.test(location.pathname), wasHere = sessionStorage.getItem(HERE) === location.pathname;
+  stay();
+  return isThread && !wasHere ? "link" : "start";
 }
 const beginning = howItBegins();
 let startDue = beginning === "start";
@@ -81,6 +81,12 @@ function start(mods: readonly ModInfo[]): Partial<State> {
   if (!startDue) return {};
   startDue = false;
   return { isStarting: false, ...(mod ? { page: mod.id } : {}) };
+}
+/** A phone may keep the window alive for hours, and nobody sees whether it did: back in it is an opening, too. Who was in a mod's page goes on there. The chat is one step back. */
+function comeBack() {
+  if (!window.matchMedia(PHONE).matches || state.page !== null || state.modal !== null) return;
+  const mod = showsIn("start", state.mods);
+  if (mod && !mod.error) update({ page: mod.id });
 }
 /** The page comes by itself now, so it is no step to go back from. */
 let isBeginning = false;
@@ -212,11 +218,13 @@ export function follow(): () => void {
   };
   // A phone that slept may believe in a connection that is long gone.
   const woke = () => {
-    if (document.visibilityState === "hidden") { hiddenAt = Date.now(); localStorage.setItem(LEFT, String(hiddenAt)); return; }
+    if (document.visibilityState === "hidden") { hiddenAt = Date.now(); stay(); return; }
+    if (hiddenAt > 0 && Date.now() - hiddenAt > AWAY_MS) comeBack();
     if (connection?.key === "" && hiddenAt > 0 && Date.now() - hiddenAt > PATIENCE_MS) void connect();
     hiddenAt = 0;
   };
   document.addEventListener("visibilitychange", woke);
+  window.addEventListener("pagehide", stay);
   void connect();
-  return () => { stopped = true; clearTimeout(off); clearTimeout(again); document.removeEventListener("visibilitychange", woke); events?.close(); };
+  return () => { stopped = true; clearTimeout(off); clearTimeout(again); document.removeEventListener("visibilitychange", woke); window.removeEventListener("pagehide", stay); events?.close(); };
 }

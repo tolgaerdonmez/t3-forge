@@ -63,6 +63,8 @@
   }
   @media (hover: hover) { button:hover, .button:hover { background-color: light-dark(color-mix(in srgb, var(--accent-surface) 50%, transparent), color-mix(in srgb, var(--input) 64%, transparent)); } }
   button:active, .button:active { scale: .97; box-shadow: none; }
+  /* As T3 Code has it: without this Linux and Windows smooth the word in a button another way than T3 Code's. */
+  :is(button, .button):not([aria-haspopup], :disabled, [aria-disabled=true], .link, .row, .choice, .option, :is(.segmented, .tabs, .menu) > *) { will-change: scale; }
   /* The browser lets a script or the keys into every box that scrolls. Only one with nothing to press in it is framed. */
   :where(div, section, main, aside, nav, article, ol, ul, pre):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
   :where(div, section, main, aside, nav, article, ol, ul):where(:has(button, a, input, select, textarea, summary)):focus-visible { outline: 0; }

@@ -1,6 +1,6 @@
 /** What a mod's tab in the right panel shows, and the window in the middle. */
 import { useParams } from "@tanstack/react-router";
-import { createContext, use, useLayoutEffect, useState } from "react";
+import { createContext, use, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ExpandedImageDialog } from "~/components/chat/ExpandedImageDialog";
 import { Dialog, DialogPopup } from "~/components/ui/dialog";
@@ -118,17 +118,23 @@ export function Modal() {
   // One that can't show anything says why.
   const isOpen = mod !== null && (file !== undefined || mod.error !== undefined), close = () => update({ modal: null });
   useLayoutEffect(() => { modalOpen = isOpen; return () => { modalOpen = false; }; }, [isOpen]);
+  /** Closed from inside the page, T3 Code's window gets the keys back by itself, and gives them to its writing box. On Linux it loses them together with the page. */
+  const isFromInside = useRef(false), closed = () => {
+    // The page goes right after this.
+    if (isFromInside.current) setTimeout(() => { if (document.activeElement === document.body) window.focus(); }, 100);
+    isFromInside.current = false;
+  };
   // The window fades out with what it showed.
   const [last, setLast] = useState(mod?.id);
   if (mod && last !== mod.id) setLast(mod.id);
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) close(); }}>
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) close(); }} onOpenChangeComplete={(open) => { if (!open) closed(); }}>
       <DialogPopup aria-label={mod?.title} data-mod-modal={last} style={{ ...(mod && !file ? { maxWidth: "min(520px, 94vw)", paddingTop: 36 } : { maxWidth: "min(1400px, 94vw)", height: "min(940px, 90dvh)" }), overflow: "hidden" }} closeButtonSize="icon-sm">
         {mod && file ? (
           <>
             {/* A page that isn't made for this place doesn't know of the button in the corner. */}
             {mod.places.modal ? null : <header title={mod.error} style={{ height: 44, flexShrink: 0, display: "flex", alignItems: "center", gap: 6, padding: "0 16px", fontSize: "var(--text-sm)", fontWeight: 500 }}>{mod.error ? <ModIcon mod={mod} /> : null}{mod.title}</header>}
-            <div style={{ flex: 1, minHeight: 0 }}><Frame mod={mod} file={file} onEscape={close} /></div>
+            <div style={{ flex: 1, minHeight: 0 }}><Frame mod={mod} file={file} onEscape={() => { isFromInside.current = true; close(); }} /></div>
             <Pictures />
           </>
         ) : mod?.error ? <Trouble mod={mod} /> : <p>{words.gone}</p>}

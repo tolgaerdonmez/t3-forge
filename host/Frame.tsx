@@ -9,6 +9,7 @@ import { useOwnerWindow } from "~/lib/ownerWindow";
 import type { AppRouter } from "~/router";
 import { cleanPictures, cleanQuestion, cleanStatus, type Context, type FromMod, OPEN_PLACES, type OpenPlace, type ModInfo, type ThreadRef, type ToMod } from "../shared/protocol.ts";
 import { address, getState, showMain, update, useHub } from "./hub.ts";
+import { fontsInUse } from "./fonts.ts";
 import { answered, guardKeys, handKeys, isField, isTaking, pressedIn, watchPage } from "./keys.ts";
 import { closeMod, openMod } from "./tabs.ts";
 import { Trouble } from "./Trouble.tsx";
@@ -46,14 +47,14 @@ const CALLS: Record<string, { readonly use?: string; readonly run: (mod: ModInfo
   openLink: { use: "open-link", run: (_mod, url: unknown, { openLink, isPressed }) => openLink(url, isPressed) },
   // From a line above a writing box it opens for that thread.
   open: {
-    run: (mod, input: OpenPlace | { place: OpenPlace; mod?: unknown; thread?: ThreadRef | null }, { from, isPressed }) => {
-      const { place, mod: other, thread } = typeof input === "object" && input !== null ? input : { place: input, mod: undefined, thread: undefined }, where = OPEN_PLACES.includes(place) ? place : "panel";
+    run: (mod, input: OpenPlace | { place: OpenPlace; mod?: unknown; thread?: ThreadRef | null; entry?: unknown }, { from, isPressed }) => {
+      const { place, mod: other, thread, entry } = typeof input === "object" && input !== null ? input : { place: input, mod: undefined, thread: undefined, entry: undefined }, where = OPEN_PLACES.includes(place) ? place : "panel";
       if (other === undefined || other === mod.id) return openMod(mod.id, where, from);
       if (!mod.uses.includes("open-mods")) throw new Error('Opening another mod needs "open-mods" in the "uses" of mod.json');
       if (!isPressed) throw new Error("Another mod opens only after the reader pressed something in this one");
       if (!getState().mods.some((one) => one.id === other && one.key !== undefined && !one.off)) throw new Error("There is no such mod, or it is off");
       // As if the reader had pressed the line of that thread.
-      openMod(other as string, where, thread && isThread(thread.environmentId, thread.threadId) ? { environmentId: thread.environmentId, threadId: thread.threadId } : null);
+      openMod(other as string, where, thread && isThread(thread.environmentId, thread.threadId) ? { environmentId: thread.environmentId, threadId: thread.threadId } : null, false, typeof entry === "string" && entry.length <= 200 ? entry : undefined);
     },
   },
   // From the window in the middle, that one; what is behind it stays.
@@ -181,6 +182,7 @@ function PageFrame({ mod, file, input = null, fit, blend = false, from, opened, 
         const isWriting = isField(view.document.activeElement), focus = latest.current.onEscape !== undefined && !latest.current.isQuiet && !isWriting, draft = drafts.get(draftKey);
         if (focus) handKeys();
         answer({ t3: "context", value: latest.current.context, through: blend, draft: draft && isWriting ? { ...draft, focus: "" } : draft, focus });
+        void fontsInUse().then((fonts) => { if (fonts.length > 0) answer({ t3: "fonts", fonts }); });
       }
       if (message.t3 === "escape") latest.current.onEscape?.();
       if (message.t3 === "draft") drafts.set(draftKey, message.value);

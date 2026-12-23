@@ -56,6 +56,8 @@ function start(base) {
       // The window in the middle takes the keys as soon as it is there.
       if (data.focus) takeKeys();
     }
+    // Only bytes: a page can load nothing from T3 Code.
+    if (data.t3 === "fonts") for (const { family, data: file, ...rest } of data.fonts) document.fonts.add(new FontFace(family, file, rest));
     if (data.t3 === "topic") server.hear(data);
     if (data.t3 === "focus") takeKeys(data.back);
     if (data.t3 === "keys") post({ t3: "keys" });

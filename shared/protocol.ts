@@ -248,7 +248,7 @@ export interface Opened {
   readonly action: boolean;
   /** It showed itself, for what came just now: the `id` of `show` in the status. The reader has pressed nothing. */
   readonly show?: string;
-  /** The entry in the menu of a row that opened the settings. */
+  /** The entry in the menu of a row that opened the settings, or what was pressed in the mod that opened this one. */
   readonly entry?: string;
 }
 
@@ -309,12 +309,15 @@ export type FromMod =
   | { readonly t3: "call"; readonly id: number; readonly method: string; readonly input: unknown }
   /** `view`: choices the mod itself changed. */
   | { readonly t3: "list"; readonly value?: unknown; readonly view?: unknown; readonly error?: string };
+/** A font file T3 Code brought along, and which letters it is for. */
+export interface Font { readonly family: string; readonly data: ArrayBuffer; readonly weight: string; readonly style: string; readonly unicodeRange: string }
 /** From the host to a mod's page or worker. */
 export type ToMod =
   | { readonly t3: "context"; readonly value: Context; readonly draft?: unknown; readonly focus?: boolean; /** What is behind the page shows through it. */ readonly through?: boolean }
   | { readonly t3: "focus"; /** To where they were, not to the beginning. */ readonly back?: true }
   /** Did a press lead the keys to you? */
   | { readonly t3: "keys" }
+  | { readonly t3: "fonts"; readonly fonts: readonly Font[] }
   | { readonly t3: "topic"; readonly topic: string; /** JSON, or nothing. */ readonly value: string }
   /** The writing box is the page's now, or T3 Code needs it itself. */
   | { readonly t3: "writing"; readonly has: boolean }
