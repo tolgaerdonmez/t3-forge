@@ -26,7 +26,7 @@ Elements without a class already look right: `button`, `input`, `textarea`, `sel
 | Answers to pick | `<button class="option" aria-pressed="false"><i class="radio"></i><span>Monday<small>Everyone is back</small></span><kbd>1</kbd></button>`. Where several may be picked: `<i class="check"></i>` |
 | Rows to open | `<button class="row" aria-current="true"><i class="icon-file"></i><span>Notes</span><small>2 h</small></button>` |
 | Rows under each other | `<ul class="rows"><li>…</li></ul>` keeps them 4px apart, so a chosen row and the one under the pointer don't run together. With a second line: `<button class="row"><i class="icon-circle"></i><span>A question<small>January 5</small></span></button>` |
-| Cards to pick | `<div class="choices"><button class="choice" aria-pressed="false"><span><kbd>1</kbd>Blue</span><small>Calm</small></button>…</div>`, where an answer needs a picture or more than a line |
+| Cards to pick | `<div class="cards"><button class="choice" aria-pressed="false"><span><kbd>1</kbd>Blue</span><small>Calm</small></button>…</div>`, where an answer needs a picture or more than a line |
 | List and content | `<body class="panes"><aside>…</aside><main>…</main></body>` |
 | How far | `<div class="progress" role="progressbar" aria-label="Answered" aria-valuenow="2" aria-valuemax="5"><i style="width: 40%"></i></div>` |
 | What the keys do | `<footer class="keys"><span><kbd>Esc</kbd>Close</span></footer>`, the last line of a window |
