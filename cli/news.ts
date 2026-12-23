@@ -1,0 +1,55 @@
+/**
+ * What is new out there, for whoever set this up: a newer version of this project, and of installed mods. Asked from the addresses
+ * they came from and from nowhere else, once a day, with git, which sends nothing about the user. Nothing of it runs by being found.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import type { Home } from "../hub/home.ts";
+import type { ForgeNews } from "../shared/protocol.ts";
+import { compareVersions } from "../shared/versions.ts";
+import { ROOT, run } from "./run.ts";
+import { DAY, releasesOf, type Upstream } from "./upstream.ts";
+
+export interface News { readonly lookedAt: string; readonly forge: ForgeNews | null; /** By mod: what was seen at its address. */ readonly mods?: Readonly<Record<string, string>> }
+export const readNews = (home: Home): News | null => { try { return JSON.parse(fs.readFileSync(home.news, "utf8")) as News; } catch { return null; } };
+export function writeNews(home: Home, more: Partial<News>) {
+  const news: News = { lookedAt: new Date(0).toISOString(), forge: null, ...readNews(home), ...more };
+  fs.writeFileSync(`${home.news}.new`, `${JSON.stringify(news, null, 2)}\n`, { mode: 0o600 });
+  fs.renameSync(`${home.news}.new`, home.news);
+}
+export const isOld = (news: News | null) => news === null || !(Date.now() - Date.parse(news.lookedAt) < DAY);
+
+/** As it lies there now, which after an upgrade isn't what this process runs. */
+export const ownVersion = (root = ROOT) => (JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")) as { version: string }).version;
+const git = (root: string, ...args: string[]) => run("git", ["-c", "http.lowSpeedLimit=1", "-c", "http.lowSpeedTime=15", "-C", root, ...args], { env: { GIT_TERMINAL_PROMPT: "0" } });
+
+/** The newest release after ours, or null. A copy without an address, or a network that is down, has no news: `isSure` is false then. */
+export async function newerForge(root = ROOT): Promise<{ readonly isSure: boolean; readonly found: ForgeNews | null }> {
+  const now = ownVersion(root);
+  try {
+    const origin = (await git(root, "remote", "get-url", "origin")).output.trim(), tag = (await releasesOf(origin)).findLast((one) => !one.includes("-"));
+    if (tag === undefined || compareVersions(tag, now) <= 0) return { isSure: true, found: null };
+    // Its files come into git's own store, where nothing runs, to read which T3 Code it was made for.
+    await git(root, "fetch", "--quiet", "--no-tags", "origin", `refs/tags/${tag}:refs/tags/${tag}`);
+    const [upstream, changelog] = await Promise.all(["upstream.json", "CHANGELOG.md"].map(async (file) => (await git(root, "show", `${tag}:${file}`)).output));
+    return { isSure: true, found: { version: tag.slice(1), t3: (JSON.parse(upstream!) as Upstream).tag, changes: changesSince(changelog!, now) } };
+  } catch { return { isSure: false, found: null }; }
+}
+/** The entries after that version. */
+export function changesSince(changelog: string, version: string): string {
+  const entries = changelog.split(/^(?=## )/m).slice(1), old = entries.findIndex((entry) => compareVersions(/^## ([\d.]+)/.exec(entry)?.[1] ?? "0", version) <= 0);
+  return entries.slice(0, old < 0 ? 1 : old).join("").trim().slice(0, 4000);
+}
+
+/** What was found before. One that was brought since is no news. */
+export const knownForge = (home: Home): ForgeNews | null => { const forge = readNews(home)?.forge; return forge && compareVersions(forge.version, ownVersion()) > 0 ? forge : null; };
+/** Asks if a day has passed, or at once with `isDue`. Offline it stays quiet and tries again the next time. */
+export async function look(home: Home, isDue = false): Promise<ForgeNews | null> {
+  const forge = knownForge(home);
+  if (!isDue && !isOld(readNews(home))) return forge;
+  const { isSure, found } = await newerForge();
+  if (!isSure) return forge;
+  const news = found && forge?.failed && forge.version === found.version ? { ...found, failed: true as const } : found;
+  writeNews(home, { lookedAt: new Date().toISOString(), forge: news });
+  return news;
+}

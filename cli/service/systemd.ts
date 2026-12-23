@@ -31,10 +31,11 @@ export function systemd(name: string, jobs: readonly Job[], folder = path.join(p
   const systemctl = (args: string[], allowFail = false) => run("systemctl", ["--user", ...args], { allowFail });
   return {
     files: new Map(jobs.flatMap((job) => [[path.join(folder, `${unitOf(job)}.service`), service(job)], ...(job.every === undefined ? [] : [[path.join(folder, `${unitOf(job)}.timer`), timer(job)]])] as [string, string][])),
-    async start() {
+    async start(only) {
+      const some = started.filter((_unit, index) => only === undefined || jobs[index]!.name === only);
       await systemctl(["daemon-reload"]);
-      await systemctl(["enable", ...started]);
-      await systemctl(["restart", ...started]);
+      await systemctl(["enable", ...some]);
+      await systemctl(["restart", ...some]);
     },
     async stop() { await systemctl(["disable", "--now", ...started], true); await systemctl(["stop", ...jobs.map((job) => `${unitOf(job)}.service`)], true); },
     states: () => Promise.all(jobs.map(async (job, index) => {

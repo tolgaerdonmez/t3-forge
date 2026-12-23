@@ -2,9 +2,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Home } from "../hub/home.ts";
+import { NAME } from "../shared/brand.ts";
 import { goneWith, OVER } from "../shared/manifest.ts";
-import type { Ask, Clash, ModInfo } from "../shared/protocol.ts";
+import type { Ask, Clash, ForgeNews, ModInfo } from "../shared/protocol.ts";
 import { type PageInfo, pageInfo, waitsUntil } from "./install-page.ts";
+import { knownForge, ownVersion } from "./news.ts";
 import { fingerprint } from "./pages.ts";
 import { freePort, howToMove } from "./ports.ts";
 import { ROOT, run } from "./run.ts";
@@ -47,7 +49,7 @@ function modState({ id, key = id, title, version, places, error, off, clashes = 
 export interface State {
   readonly ok: boolean;
   readonly next: Next | null;
-  readonly project: { readonly version: string; readonly folder: string };
+  readonly project: { readonly version: string; readonly folder: string; /** A newer version of it. */ readonly news: ForgeNews | null; /** The user agreed that those come by themselves. */ readonly upgrades: boolean };
   readonly computer: { readonly system: string; readonly supported: boolean; readonly git: boolean; readonly freeGB: number };
   readonly t3: { readonly version: string; readonly address: string; readonly isDesktopApp: boolean; readonly isChecked: boolean } | null;
   readonly page: { readonly folder: string; readonly madeFor: string | null; readonly fits: boolean; /** It doesn't fit exactly, and that is no fault. */ readonly renewal: Renewal | null; readonly failed: string | null };
@@ -56,6 +58,8 @@ export interface State {
   readonly window: boolean;
   readonly mods: readonly ModState[];
   readonly waiting: readonly Ask[];
+  /** New versions of installed mods. They wait in T3 Code's settings, and there is no hurry. */
+  readonly updates: readonly Ask[];
 }
 
 export interface Renewal { readonly what: string; /** Then, in the hour after it. */ readonly at: string; /** Does it now. */ readonly command: string }
@@ -72,23 +76,23 @@ export async function stateOf(home: Home): Promise<State> {
     run("git", ["--version"], { allowFail: true }).then(({ code }) => code === 0, () => false), canKeepRunning(),
   ]);
   const made = pageInfo(home), stat = fs.statfsSync(ROOT), listed = Array.isArray(mods) ? mods : [], where = typeof folders === "object" && folders !== null ? folders : {};
-  const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")) as { version: string };
   const byItself = service.isInstalled && service.problems.length === 0, hasFailed = fs.existsSync(home.updateFailed);
   const state: Omit<State, "ok" | "next"> = {
-    project: { version, folder: ROOT },
+    project: { version: ownVersion(), folder: ROOT, news: knownForge(home), upgrades: home.config().upgrades },
     computer: { system: { darwin: "macOS", linux: "Linux", win32: "Windows" }[process.platform as string] ?? process.platform, supported: isSupported, git, freeGB: Math.floor((stat.bavail * stat.bsize) / 1e9) },
     t3: t3 && { version: t3.version, address: t3.address, isDesktopApp: t3.isApp, isChecked: t3.version === pinned().tag },
     page: { folder: home.page, madeFor: made?.tag ?? null, fits: made !== null && made.fingerprint === fingerprint(made.commit) && (t3 === null || t3.version === made.tag), renewal: t3 && renewalOf(made, t3.version, byItself, hasFailed), failed: hasFailed ? home.updateFailed : null },
     hub: { runs: Array.isArray(mods), isSetUp: service.isInstalled, byItself, canLast, problems: mods === "another program" ? [`Another program answers on port ${home.config().port}`, ...service.problems] : service.problems, freePort: mods === "another program" ? await freePort(home.config()) : null },
     window: typeof windows === "number" && windows > 0,
     mods: listed.flatMap((one) => (one.asks || one.key === undefined ? [] : [modState(one, where[one.id])])),
-    waiting: listed.flatMap(({ asks }) => (asks ? [asks] : [])),
+    waiting: listed.flatMap(({ asks }) => (asks && !asks.quiet ? [asks] : [])),
+    updates: listed.flatMap(({ asks }) => (asks?.quiet ? [asks] : [])),
   };
   const next = nextFor(state, home);
   return { ok: next === null, next, ...state };
 }
 
-export function nextFor({ computer, t3, page, hub, window, mods, waiting }: Omit<State, "ok" | "next">, home: Home): Next | null {
+export function nextFor({ project: { news }, computer, t3, page, hub, window, mods, waiting }: Omit<State, "ok" | "next">, home: Home): Next | null {
   const user = (what: string): Next => ({ who: "user", what }), agent = (what: string, command?: string): Next => ({ who: "agent", what, ...(command === undefined ? {} : { command }) });
   if (!computer.supported) return user(`This works on macOS and Linux. On ${computer.system} nobody has tried it yet. Stop here; nothing was changed`);
   if (!computer.git) return user("git is missing. It has to be installed first");
@@ -96,7 +100,9 @@ export function nextFor({ computer, t3, page, hub, window, mods, waiting }: Omit
   if (!t3.isDesktopApp) return user(`The T3 Code that runs here (${t3.address}) isn't the desktop app's own. Only the desktop app can show another page, so this has to be set up on the computer with its window`);
   // Before the page and the service: neither gets anywhere without it.
   if (hub.freePort !== null) return agent(`${hub.problems[0]}, so the hub can't have it. ${howToMove(home, hub.freePort, page.madeFor !== null, "ask for the status again")}`);
-  if (page.failed && !page.fits) return agent(`The page doesn't fit T3 Code ${t3.version} yet${page.madeFor ? `; the one for ${page.madeFor} stays` : ""}. Get the newest version of this project and try once more. If that fails, too, tell the user what ${page.failed} says and that a fix has to come from the project`, "git pull --ff-only && node cli/main.ts update --again");
+  // A newer one of ours comes before a try with this one, and before the news that nothing fits.
+  if (!page.fits && page.renewal === null && news && !news.failed && (page.failed || news.t3 === t3.version)) return { ...user(`${NAME} ${news.version} is out, made for T3 Code ${news.t3}${page.madeFor ? `; the page for ${page.madeFor} stays until then` : ""}. It brings new code of this project. Tell the user what is new (\`project.news.changes\`) and ask. After their yes run this; if it doesn't work here, everything is as before. T3 Code's window reloads once`), command: "node cli/main.ts upgrade" };
+  if (page.failed && !page.fits) return user(`${NAME} doesn't fit T3 Code ${t3.version} yet, and there is no newer version of it${page.madeFor ? `. The page for ${page.madeFor} stays` : ""}. A fix has to come from the project; it is looked for every hour. ${page.failed} says what broke. Tell the user, and that T3 Code's own page always works: View → Restore Bundled Frontend`);
   if (page.madeFor === null && computer.freeGB < NEEDED_GB && !fs.existsSync(`${checkoutOf(pinned().commit)}.ready`)) return user(`Building the page needs about ${NEEDED_GB} GB, and ${computer.freeGB} are free`);
   if (!hub.canLast && page.madeFor === null) return agent("Build the page. It fetches T3 Code's source, about 2 GB with what it needs, and takes up to 10 minutes, so tell the user first", "node cli/main.ts update");
   if (!hub.canLast && !hub.runs) return agent("Nothing here can keep a program running for the user (no systemd session). Ask them whether you may start the hub in the background, and tell them that it ends with the computer and has to be started again", "node cli/main.ts hub");

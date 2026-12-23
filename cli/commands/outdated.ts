@@ -1,0 +1,17 @@
+import { Home } from "../../hub/home.ts";
+import { readLock } from "../../hub/lock.ts";
+import { lookForMods, newRights, updatesIn } from "../mod-news.ts";
+import { answer, say } from "../run.ts";
+
+/** `isLoud`: the user asked for the updates, so they stand in the sidebar. */
+async function look(isLoud: boolean) {
+  const home = new Home().make(), installed = Object.keys(readLock(home.lockFile)), unreachable = await lookForMods(home, !isLoud), updates = updatesIn(home);
+  for (const update of updates) say(`new    ${update.id}  ${update.before!.version} → ${update.version}, from ${update.source}\n      ${update.files?.length ?? 0} files differ: ${(update.files ?? []).slice(0, 12).join("  ")}${newRights(update).map((right) => `\n      NEW: ${right}`).join("")}`);
+  for (const id of unreachable) say(`note   ${id}: its address didn't answer`);
+  if (updates.length === 0) say(installed.length === 0 ? "No mods are installed" : "Every installed mod is the newest");
+  const what = `Read what differs: the new files are in ${home.incoming}, the installed ones in ${home.installed}. Tell the user what changed, in plain words, and what is new in what they may do. Then they press Update, ${isLoud ? "at the bottom of T3 Code's sidebar" : "in T3 Code's Settings → Mods"}. No command does that for them`;
+  answer({ ok: true, updates: updates.map((update) => ({ ...update, newRights: newRights(update) })), unreachable, next: updates.length === 0 ? null : { who: "user", what } });
+  if (updates.length > 0) say(`\nNext, by the user: ${what}`);
+}
+export default () => look(false);
+export const updateMods = () => look(true);

@@ -6,6 +6,7 @@ import { readAnswer } from "../host/list/arrange.ts";
 import { Home } from "../hub/home.ts";
 import { type Hub, startHub } from "../hub/hub.ts";
 import { checksum } from "../hub/lock.ts";
+import { VERSION } from "../hub/version.ts";
 import { describeRights, isModId, type Manifest, parseManifest, type Place, type Script, SCRIPTS } from "../shared/manifest.ts";
 import type { FromMod, ThreadInfo } from "../shared/protocol.ts";
 import { lookAt, lookAtStyles } from "./design-check.ts";
@@ -30,7 +31,7 @@ export async function checkMod(folder: string, pictures: string, before: (right:
   let raw: unknown;
   try { raw = JSON.parse(fs.readFileSync(path.join(folder, "mod.json"), "utf8")); }
   catch (error) { problems.push(`mod.json: ${error instanceof Error ? error.message : error}`); return done; }
-  const parsed = parseManifest(raw);
+  const parsed = parseManifest(raw, VERSION);
   if ("problems" in parsed) { problems.push(...parsed.problems.map((problem) => `mod.json: ${problem}`)); return done; }
   const { manifest } = parsed;
   for (const file of [...Object.values(manifest.places), ...(manifest.server ? [manifest.server] : [])]) if (!fs.existsSync(path.join(folder, file))) problems.push(`mod.json names ${file}, which isn't there`);

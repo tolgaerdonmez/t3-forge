@@ -2,12 +2,15 @@
 import { createHmac } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { NAME } from "../shared/brand.ts";
 import { describeRights, isInnerPath, isModId, type Manifest, parseManifest, type Place } from "../shared/manifest.ts";
-import { type Clash, cleanStatus, type ModInfo, type Status } from "../shared/protocol.ts";
+import { type Clash, cleanStatus, type ForgeNews, type ModInfo, type Status } from "../shared/protocol.ts";
+import { compareVersions } from "../shared/versions.ts";
 import { readAsks } from "./asks.ts";
 import type { Home } from "./home.ts";
 import { checksum, readLock } from "./lock.ts";
 import { ServerPart } from "./server-part.ts";
+import { VERSION } from "./version.ts";
 import { against, type Claims, claimsOf, readSwitches, settle, type Switches, turn, writeSwitches } from "./switches.ts";
 
 /** A folder that holds one. `key`: the folder as seen from the user's, "own/clock". */
@@ -38,7 +41,7 @@ export type HubEvent = { readonly kind: "changed" | "status" | /** What its serv
 
 const LOG_LIMIT = 200_000, ASKED_LIMIT = 5000;
 /** Not a name a mod can have. */
-const UPDATE = "@update", ASKS = "@asks", SWITCHES = "@switches";
+const UPDATE = "@update", ASKS = "@asks", SWITCHES = "@switches", NEWS = "@news";
 /** A mod that is off, in the list. */
 const OFF = "@off/";
 
@@ -67,7 +70,7 @@ export class Mods {
     this.#watchers.push(fs.watch(home.root, (_event, name) => { 
       // Its own timer: a plain scan that comes right after must not take its place.
       if (name === path.basename(home.lockFile)) this.#soon("@installed", () => this.#scan({ installed: true }));
-      for (const [file, id] of [[home.updateFailed, UPDATE], [home.asks, ASKS]] as const) if (name === path.basename(file)) this.#soon(id, () => this.#tell({ kind: "changed", id }));
+      for (const [file, id] of [[home.updateFailed, UPDATE], [home.asks, ASKS], [home.news, NEWS]] as const) if (name === path.basename(file)) this.#soon(id, () => this.#tell({ kind: "changed", id }));
     }));
     this.#scan();
     // A folder that came while these began to listen, see #recheck. Without any mod nothing else would ask for it.
@@ -184,7 +187,7 @@ export class Mods {
     let raw: unknown;
     try { raw = JSON.parse(fs.readFileSync(path.join(folder, "mod.json"), "utf8")); }
     catch (error) { return no(`mod.json: ${error instanceof Error ? error.message : error}`); }
-    const parsed = parseManifest(raw);
+    const parsed = parseManifest(raw, VERSION);
     return "problems" in parsed ? no(parsed.problems.join("; ")) : { manifest: parsed.manifest, refused: null };
   }
 
@@ -267,7 +270,12 @@ export class Mods {
 
   list(): ModInfo[] {
     const failed = fs.existsSync(this.#home.updateFailed) ? fs.readFileSync(this.#home.updateFailed, "utf8").split("\n", 1)[0]!.replace(/^# /, "") : null, none = { base: "", places: {}, uses: [], rights: [] };
-    const note: ModInfo[] = failed === null ? [] : [{ ...none, id: UPDATE, title: "Mods need an update", icon: "⚠", version: "", error: `${failed}. Your agent finds the details in ${this.#home.updateFailed}` }];
+    const news = this.#news(), newer = news && !news.failed ? news : null;
+    const note: ModInfo[] = [
+      // The way out, if there is one, instead of what broke.
+      ...(failed === null ? [] : [{ ...none, id: UPDATE, title: "Mods need an update", icon: "⚠", version: "", error: newer ? `${NAME} ${newer.version} is out, made for T3 Code ${newer.t3}. Your agent can bring it` : `${failed}. Your agent finds the details in ${this.#home.updateFailed}` }]),
+      ...(newer && this.#found.size > 0 ? [{ ...none, id: NEWS, title: NAME, icon: "", version: newer.version, news: newer }] : []),
+    ];
     const asks = Object.values(readAsks(this.#home)).map((ask): ModInfo => ({ ...none, id: `${ASKS}/${ask.id}`, title: ask.title, icon: "", version: ask.version, asks: ask, clashes: this.#clashes(`installed/${ask.id}`, claimsOf(ask.id, { places: ask.places ?? {}, conflicts: ask.conflicts ?? [] })) }));
     const lock = readLock(this.#home.lockFile), from = ({ id, installed }: Pick<Found, "id" | "installed">) => (installed ? { source: lock[id]?.source ?? "" } : {});
     const off = [...this.#found.values()].filter(({ key }) => !this.#isOn(key)).map((one): ModInfo => ({
@@ -283,6 +291,9 @@ export class Mods {
         ...(follows(manifest) ? { follows: true } : {}), ...(isBehind ? { behind: drawer.manifest?.title ?? drawer.id } : {}), ...(mod.status ? { status: mod.status } : {}), ...(error ? { error } : {}),
       };
     }), ...off];
+  }
+  #news(): ForgeNews | null {
+    try { const { forge } = JSON.parse(fs.readFileSync(this.#home.news, "utf8")) as { forge: ForgeNews | null }; return forge && compareVersions(forge.version, VERSION) > 0 ? forge : null; } catch { return null; }
   }
   /** For the command line: where it is, too. */
   folders() { return new Map([...this.#found.values()].map(({ key, id, folder, installed }) => [this.#isOn(key) ? id : `${OFF}${key}`, { folder, installed }])); }

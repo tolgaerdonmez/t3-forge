@@ -1,5 +1,7 @@
 /** mod.json: what a mod is, where it appears, and what it uses. Checked by the hub, the host and the CLI alike. */
+import { NAME } from "./brand.ts";
 import ICONS from "./icons.json" with { type: "json" };
+import { compareVersions } from "./versions.ts";
 
 export const API = 1;
 
@@ -37,6 +39,8 @@ export interface Manifest {
   readonly version: string;
   readonly places: Partial<Record<Place, string>>;
   readonly server?: string;
+  /** The oldest version of this project it works with, like ">=0.2". */
+  readonly forge?: string;
   /** Keys of USES, or "network:<host>". */
   readonly uses: readonly string[];
   /** The names of mods that can't be on together with this one, where nobody could see it. Two with a "list" need no word here. */
@@ -61,9 +65,17 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 export const isInnerPath = (value: unknown): value is string =>
   typeof value === "string" && /^[\w@][\w@./-]*$/.test(value) && !value.split("/").some((part) => part === ".." || part === "." || part === "");
 
-export function parseManifest(raw: unknown): { manifest: Manifest } | { problems: string[] } {
+export const NEEDS_NEWER = /it needs .+ or newer/;
+/** `ours`: the version that reads it, to say so when the mod needs a newer one. */
+export function parseManifest(raw: unknown, ours?: string): { manifest: Manifest } | { problems: string[] } {
   if (!isRecord(raw)) return { problems: ["mod.json must hold an object"] };
   const problems: string[] = [];
+  if (raw.forge !== undefined) {
+    const oldest = typeof raw.forge === "string" ? /^>=(\d+\.\d+(?:\.\d+)?)$/.exec(raw.forge)?.[1] : undefined;
+    if (oldest === undefined) problems.push('"forge" must be the oldest version it works with, like ">=0.2"');
+    // Alone: whatever else is odd about it may be what the newer version knows.
+    else if (ours !== undefined && compareVersions(oldest, ours) > 0) return { problems: [`it needs ${NAME} ${oldest} or newer, and this is ${ours}`] };
+  }
   const text = (key: string, limit: number, value = raw[key]) => {
     if (typeof value === "string" && value.trim() !== "" && value.length <= limit && !HIDES.test(value)) return value;
     problems.push(`"${key}" must be a text of 1 to ${limit} characters, without control characters`);
@@ -102,11 +114,11 @@ export function parseManifest(raw: unknown): { manifest: Manifest } | { problems
       else if (!isRecord(words) || Object.keys(words).some((key) => key !== "title")) problems.push(`"languages.${name}" may hold only a "title"`);
       else languages[name] = { title: text(`languages.${name}.title`, 40, words.title) };
     }
-  const known = Object.keys(raw).filter((key) => !["$schema", "api", "title", "icon", "version", "places", "server", "uses", "conflicts", "languages"].includes(key));
+  const known = Object.keys(raw).filter((key) => !["$schema", "api", "title", "icon", "version", "places", "server", "forge", "uses", "conflicts", "languages"].includes(key));
   if (known.length > 0) problems.push(`unknown: ${known.map((key) => JSON.stringify(key)).join(", ")}`);
 
   if (problems.length > 0) return { problems };
-  return { manifest: { api: API, title, icon, version, places, uses: uses as string[], ...(raw.server === undefined ? {} : { server: raw.server as string }), ...(conflicts === undefined ? {} : { conflicts: conflicts as string[] }), ...(raw.languages === undefined ? {} : { languages }) } };
+  return { manifest: { api: API, title, icon, version, places, uses: uses as string[], ...(raw.server === undefined ? {} : { server: raw.server as string }), ...(raw.forge === undefined ? {} : { forge: raw.forge as string }), ...(conflicts === undefined ? {} : { conflicts: conflicts as string[] }), ...(raw.languages === undefined ? {} : { languages }) } };
 }
 
 /** What a user agrees to, in words. The strongest rights come first. */

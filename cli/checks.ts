@@ -27,8 +27,10 @@ function program(command: string, args: string[], env: Record<string, string> = 
 const PLAYWRIGHT = path.join(ROOT, "node_modules/@playwright/test/cli.js"), BROWSERS = process.env.PLAYWRIGHT_BROWSERS_PATH ?? path.join(CACHE, "browsers");
 /** Playwright and its headless browser, kept in this folder. Nothing to do from the second time on. */
 export async function prepareBrowser(): Promise<string> {
-  if (!fs.existsSync(PLAYWRIGHT)) await step("Playwright", () => pnpm(["install", "--frozen-lockfile", "--ignore-scripts"], { cwd: ROOT }));
-  const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, "node_modules/@playwright/test/package.json"), "utf8")) as { version: string }, done = path.join(BROWSERS, `.ready-${version}`);
+  // A newer version of this project may want another one.
+  const versionIn = (file: string) => (fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, "utf8")) as { version?: string; devDependencies?: Record<string, string> }) : {}), wanted = versionIn(path.join(ROOT, "package.json")).devDependencies!["@playwright/test"];
+  if (versionIn(path.join(ROOT, "node_modules/@playwright/test/package.json")).version !== wanted) await step("Playwright", () => pnpm(["install", "--frozen-lockfile", "--ignore-scripts"], { cwd: ROOT }));
+  const done = path.join(BROWSERS, `.ready-${wanted}`);
   if (!fs.existsSync(done)) {
     await step("a headless browser", () => program(process.execPath, [PLAYWRIGHT, "install", "--only-shell", "chromium"], { PLAYWRIGHT_BROWSERS_PATH: BROWSERS }));
     fs.writeFileSync(done, "");

@@ -4,9 +4,13 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { Home } from "../../hub/home.ts";
 import { POINTS } from "../../seams/points.ts";
+import { NAME } from "../../shared/brand.ts";
+import { alone } from "../alone.ts";
 import { Drift } from "../build.ts";
 import { forgetLooks, type Group, Red, runChecks } from "../checks.ts";
 import { installPage, pageInfo, waitsUntil } from "../install-page.ts";
+import { lookForMods } from "../mod-news.ts";
+import { isOld, look, readNews } from "../news.ts";
 import { fingerprint, pageFor } from "../pages.ts";
 import { answer, CACHE, Failed, step, tell } from "../run.ts";
 import { runningT3 } from "../t3.ts";
@@ -14,13 +18,24 @@ import { changesIn, cleanUp, pinned, resolve, type Upstream } from "../upstream.
 
 export default async function update(args: string[]) {
   const { values } = parseArgs({ args, options: { t3: { type: "string" }, again: { type: "boolean" }, thorough: { type: "boolean" }, "by-timer": { type: "boolean" } } }), byTimer = values["by-timer"] === true;
-  const home = new Home(), version = values.t3 ?? (await runningT3(home))?.version;
+  const home = new Home(), version = values.t3 ?? (await runningT3(home))?.version, now = pageInfo(home);
+  // Nobody has tried ours with that version, and no page is made for it: a newer one of ours may know it.
+  const isStranger = version !== undefined && version !== pinned().tag && now?.tag !== version && !waitsUntil(now, version);
+  if ((byTimer || isStranger) && !values.again) {
+    const isDaily = byTimer && isOld(readNews(home)), news = await look(home, isStranger);
+    if (isDaily) await lookForMods(home, true);
+    if (byTimer && news && !news.failed && home.config().upgrades) return (await import("./upgrade.ts")).default();
+    // Trying it with ours would take minutes and a browser, and the answer is there already.
+    if (isStranger && news?.t3 === version && !news.failed) {
+      if (byTimer) return;
+      throw new Failed(`${NAME} ${news.version} is out and made for T3 Code ${version}, this one isn't`, "Ask the user, then: node cli/main.ts upgrade. To try it with this one all the same: node cli/main.ts update --again");
+    }
+  }
   if (version === undefined) {
     // A timer has news, or nothing to say: T3 Code is often closed.
     if (byTimer) return;
     throw new Failed("No T3 Code answers on this computer", "Open its desktop app. For another version name it: update --t3 v0.1.17");
   }
-  const now = pageInfo(home);
   // A person or an agent that asks gets it at once.
   if (byTimer && waitsUntil(now, version)) return;
   const upstream = await resolve(version), wanted = fingerprint(upstream.commit);
@@ -37,7 +52,7 @@ export default async function update(args: string[]) {
   }
   // Every check passed for the version that upstream.json names before it was written there. Doing it again would cost everybody a browser and minutes.
   const isKnown = upstream.commit === pinned().commit && !values.thorough;
-  await alone(home.make(), async () => {
+  await alone(home.make(), "update", async () => {
     try { await check(upstream, isKnown ? ["contract"] : ["contract", "behaviour", "same", "looks"]); }
     catch (error) {
       if (!(error instanceof Drift || error instanceof Red)) throw error;
@@ -50,7 +65,7 @@ export default async function update(args: string[]) {
   tell(`the page fits T3 Code ${upstream.tag}\n${home.page}`);
   answer({ ok: true, t3: upstream.tag, page: home.page, changed: true });
 }
-const REPAIR = "Get the newest version of this project and try once more: git pull --ff-only && node cli/main.ts update --again. If it fails again, the project has to adapt first; T3 Code's own page always works: View → Restore Bundled Frontend";
+const REPAIR = "The project has to adapt first. It is looked for every hour; to ask now: node cli/main.ts upgrade. T3 Code's own page always works: View → Restore Bundled Frontend";
 
 /** Other pictures alone are no reason to stay behind: T3 Code changes its colors and sizes, too. */
 async function check(upstream: Upstream, groups: readonly Group[]) {
@@ -81,20 +96,8 @@ ${error.message.trim().slice(0, 6000)}
 ${diff.trim().slice(0, 40_000) || "Nothing in the files of the attach points. Look at who uses them."}
 \`\`\`
 
-Next: get the newest version of this project, \`git pull --ff-only\` in its folder, and try once more: \`node cli/main.ts update --again\`. Whoever repairs the project itself goes on with its AGENTS.md, "When T3 Code changed". Until then the last good page stays. If it misbehaves with the new version, View → Restore Bundled Frontend.
+Next: \`node cli/main.ts upgrade\` brings a newer version of this project, if there is one. Whoever repairs the project itself goes on with its AGENTS.md, "When T3 Code changed". Until then the last good page stays. If it misbehaves with the new version, View → Restore Bundled Frontend.
 
 <!-- ${wanted} -->
 `;
-}
-
-/** A timer and a person may start this at the same moment. */
-async function alone(home: Home, work: () => Promise<void>) {
-  const file = path.join(home.root, "update.pid"), other = Number(fs.existsSync(file) ? fs.readFileSync(file, "utf8") : 0);
-  if (other > 0 && other !== process.pid) {
-    let alive = true;
-    try { process.kill(other, 0); } catch { alive = false; }
-    if (alive) throw new Failed(`Another update is running (${other})`);
-  }
-  fs.writeFileSync(file, String(process.pid));
-  try { await work(); } finally { fs.rmSync(file, { force: true }); }
 }

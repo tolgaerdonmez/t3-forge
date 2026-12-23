@@ -24,10 +24,12 @@ export interface Config {
   readonly t3: string | null;
   /** Null: only the desktop app has the page. */
   readonly web: Web | null;
+  /** The user agreed that new versions of this project come by themselves. */
+  readonly upgrades: boolean;
 }
 /** The desktop window's address. */
 export const DESKTOP = "t3code://app";
-const DEFAULTS: Config = { port: 4490, folders: [], origins: [DESKTOP], t3: null, web: null };
+const DEFAULTS: Config = { port: 4490, folders: [], origins: [DESKTOP], t3: null, web: null, upgrades: false };
 
 function webOf({ port, address, t3 }: Partial<Web>, usual: string | null): Web {
   const at = typeof address === "string" && URL.canParse(address) ? new URL(address) : null;
@@ -65,13 +67,15 @@ export class Home {
   get page() { return path.join(this.root, "page"); }
   /** What that page was built from. */
   get pageInfo() { return path.join(this.root, "page.json"); }
+  /** What is new out there. */
+  get news() { return path.join(this.root, "news.json"); }
   /** There while the last update has failed. */
   get updateFailed() { return path.join(this.root, "update-failed.md"); }
 
   config(): Config {
     if (!fs.existsSync(this.configFile)) return DEFAULTS;
     const given = JSON.parse(fs.readFileSync(this.configFile, "utf8")) as Partial<Config>;
-    return { ...DEFAULTS, ...given, web: given.web ? webOf(given.web, given.t3 ?? null) : null, origins: [DESKTOP, ...(given.origins ?? [])], folders: (given.folders ?? []).map((folder) => path.resolve(this.root, folder.replace(/^~(?=\/)/, os.homedir()))) };
+    return { ...DEFAULTS, ...given, web: given.web ? webOf(given.web, given.t3 ?? null) : null, upgrades: given.upgrades === true, origins: [DESKTOP, ...(given.origins ?? [])], folders: (given.folders ?? []).map((folder) => path.resolve(this.root, folder.replace(/^~(?=\/)/, os.homedir()))) };
   }
 
   /** Stays the same over restarts, because the built page carries it. */

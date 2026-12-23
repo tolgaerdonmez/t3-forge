@@ -5,6 +5,7 @@ import { describeRights, isModId, type Manifest, networkHosts, parseManifest, wa
 import type { Ask } from "../shared/protocol.ts";
 import type { Home } from "./home.ts";
 import { checksum, readLock, writeLock } from "./lock.ts";
+import { VERSION } from "./version.ts";
 
 type Asks = Readonly<Record<string, Ask>>;
 export const readAsks = (home: Home): Asks => { try { return JSON.parse(fs.readFileSync(home.asks, "utf8")) as Asks; } catch { return {}; } };
@@ -16,7 +17,7 @@ function writeAsks(home: Home, asks: Asks) {
 export function readManifest(folder: string): Manifest {
   let raw: unknown;
   try { raw = JSON.parse(fs.readFileSync(path.join(folder, "mod.json"), "utf8")); } catch (error) { throw new Error(`mod.json: ${error instanceof Error ? error.message : error}`); }
-  const parsed = parseManifest(raw);
+  const parsed = parseManifest(raw, VERSION);
   if ("problems" in parsed) throw new Error(`mod.json: ${parsed.problems.join("; ")}`);
   return parsed.manifest;
 }
@@ -37,6 +38,9 @@ export function ask(home: Home, id: string, from: string, source: string, isOurs
   } finally { fs.rmSync(fresh, { recursive: true, force: true }); }
 }
 
+/** What only matters to updates. */
+export function mark(home: Home, id: string, more: Pick<Ask, "quiet" | "files" | "ref">) { const asks = readAsks(home), asked = asks[id]; if (asked) writeAsks(home, { ...asks, [id]: { ...asked, ...more } }); }
+
 export function decline(home: Home, id: string) {
   const { [id]: known, ...rest } = readAsks(home);
   // Only a name that was asked for: this deletes a folder.
@@ -56,7 +60,7 @@ export function agree(home: Home, id: string, code: string): Ask {
     fs.rmSync(target, { recursive: true, force: true });
     fs.renameSync(fresh, target);
   } finally { fs.rmSync(fresh, { recursive: true, force: true }); }
-  writeLock(home.lockFile, { ...readLock(home.lockFile), [id]: { source: asked.source, version: asked.version, rights: asked.rights, checksum: code } });
+  writeLock(home.lockFile, { ...readLock(home.lockFile), [id]: { source: asked.source, version: asked.version, rights: asked.rights, checksum: code, ...(asked.ref ? { ref: asked.ref } : {}) } });
   decline(home, id);
   return asked;
 }

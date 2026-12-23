@@ -1,6 +1,17 @@
 /** What the hub, the host in T3 Code's page, and a mod's own page tell each other. */
 import type { Manifest, Place } from "./manifest.ts";
 
+/** A newer version of this project. */
+export interface ForgeNews {
+  readonly version: string;
+  /** The version of T3 Code it was made for, like "v0.1.18". */
+  readonly t3: string;
+  /** From its list of changes. */
+  readonly changes: string;
+  /** It was tried here and taken back. */
+  readonly failed?: true;
+}
+
 /** A short state a mod shows without being open: a number in the sidebar, a line above the writing box. */
 export interface Status extends Line {
   readonly count?: number;
@@ -62,6 +73,12 @@ export interface Ask {
   readonly places?: Manifest["places"];
   readonly conflicts?: readonly string[];
   readonly checksum: string;
+  /** For an update: found by itself, so it doesn't stand in the sidebar. */
+  readonly quiet?: boolean;
+  /** For an update: what differs from the installed files. */
+  readonly files?: readonly string[];
+  /** The branch or tag it came from. */
+  readonly ref?: string;
 }
 
 export interface ModInfo extends Pick<Manifest, "title" | "icon" | "version" | "places" | "uses" | "languages"> {
@@ -79,6 +96,8 @@ export interface ModInfo extends Pick<Manifest, "title" | "icon" | "version" | "
   readonly behind?: string;
   readonly status?: Status;
   readonly error?: string;
+  /** No mod: a newer version of this project. */
+  readonly news?: ForgeNews;
   /** Not a mod yet. */
   readonly asks?: Ask;
   /** Switched off: nothing of it runs or shows. `asks`: it couldn't be on, and the reader hasn't answered yet. */

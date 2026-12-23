@@ -18,8 +18,8 @@ export interface JobState { readonly name: Job["name"]; readonly known: boolean;
 export interface Manager {
   /** Every file it writes, by path. */
   readonly files: ReadonlyMap<string, string>;
-  /** Also when an older one runs: that one ends first. */
-  start(): Promise<void>;
+  /** Also when an older one runs: that one ends first. `only`: for the update that brings a new hub, which must not end itself. */
+  start(only?: Job["name"]): Promise<void>;
   stop(): Promise<void>;
   states(): Promise<readonly JobState[]>;
 }

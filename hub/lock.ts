@@ -8,6 +8,8 @@ export interface Locked {
   readonly version: string;
   readonly rights: readonly string[];
   readonly checksum: string;
+  /** The branch or tag it follows; without one, what its address shows first. */
+  readonly ref?: string;
 }
 export type Lock = Record<string, Locked>;
 

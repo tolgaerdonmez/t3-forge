@@ -30,14 +30,15 @@ export function launchd(name: string, jobs: readonly Job[], folder = path.join(o
   const print = async (job: Job) => { const { code, output } = await launchctl("print", `${domain}/${labelOf(job)}`); return code === 0 ? output : null; };
 
   /** launchctl answers before the job has ended, and refuses a new one of that name until then. */
-  async function stop() {
-    for (const job of jobs) if ((await print(job)) !== null) await launchctl("bootout", `${domain}/${labelOf(job)}`);
-    for (const job of jobs) for (let tries = 0; (await print(job)) !== null; tries++) { if (tries > 250) throw new Failed(`${labelOf(job)} doesn't end`); await sleep(100); }
+  async function stop(some = jobs) {
+    for (const job of some) if ((await print(job)) !== null) await launchctl("bootout", `${domain}/${labelOf(job)}`);
+    for (const job of some) for (let tries = 0; (await print(job)) !== null; tries++) { if (tries > 250) throw new Failed(`${labelOf(job)} doesn't end`); await sleep(100); }
   }
-  async function start() {
-    await stop();
+  async function start(only?: Job["name"]) {
+    const some = jobs.filter(({ name }) => only === undefined || name === only);
+    await stop(some);
     const { output: switches } = await launchctl("print-disabled", domain);
-    for (const job of jobs) {
+    for (const job of some) {
       // Switched off by hand earlier, it would never start. macOS keeps a line about every job this is called for, so only then.
       if (new RegExp(`"${labelOf(job)}" => (disabled|true)`).test(switches)) await launchctl("enable", `${domain}/${labelOf(job)}`);
       for (let tries = 0; ; tries++) {
@@ -49,7 +50,7 @@ export function launchd(name: string, jobs: readonly Job[], folder = path.join(o
     }
   }
   return {
-    files: new Map(jobs.map((job) => [fileOf(job), plist(labelOf(job), job)])), start, stop,
+    files: new Map(jobs.map((job) => [fileOf(job), plist(labelOf(job), job)])), start, stop: () => stop(),
     states: () => Promise.all(jobs.map(async (job) => {
       const output = await print(job), pid = /^\tpid = (\d+)/m.exec(output ?? "")?.[1], code = /^\tlast exit code = (\d+)/m.exec(output ?? "")?.[1];
       return { name: job.name, known: output !== null, pid: pid ? Number(pid) : null, note: code && code !== "0" ? `ended with ${code} the last time` : "" };
