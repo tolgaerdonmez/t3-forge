@@ -51,7 +51,9 @@ export type Footer = ComponentProps<typeof SidebarChromeFooter>;
 
 // @point controls
 // With recent searches in the count, or the top of the sidebar would stand above them.
-holds<Gives<ComponentProps<typeof SidebarThreadHeader>, { isSearching: boolean; searchResultCount: number }>>();
+holds<Gives<ComponentProps<typeof SidebarThreadHeader>, { isSearching: boolean }>>();
+// The number until 0.1.17, the results themselves since.
+holds<ComponentProps<typeof SidebarThreadHeader> extends { searchResultCount: number } | { searchResultKeys: readonly string[] } ? true : { missing: "searchResultCount or searchResultKeys" }>();
 
 // Our settings button is one of its own.
 export const opener: ComponentProps<typeof SidebarHeaderIconButton> = { label: "", onClick: () => {} };
