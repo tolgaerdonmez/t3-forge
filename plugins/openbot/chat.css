@@ -2,7 +2,7 @@ html, body { height: 100%; }
 body { display: grid; padding: 0; }
 main, #agents { min-height: 0; min-width: 0; }
 main { display: flex; flex-direction: column; }
-#agents { overflow: auto; padding: .5rem; }
+#agents { display: grid; align-content: start; gap: .25rem; overflow: auto; padding: .5rem; }
 #agents button { gap: .75rem; height: 3rem; }
 #agents .name { font-weight: 500; }
 #agents .face { flex: none; overflow: visible; }

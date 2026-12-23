@@ -28,5 +28,13 @@ export const OURS: Readonly<Record<string, string>> = {
   notice: `<div class="notice"><i class="icon-info"></i><p>Something to know</p></div>`,
   "notice warning": `<div class="notice warning"><i class="icon-triangle-alert"></i><p>Look at this</p></div>`,
   "notice error": `<div class="notice error"><i class="icon-triangle-alert"></i><p>It failed</p></div>`,
+  "row, two lines": `<button class="row"><i class="icon-circle"></i><span>A question<small>January 5</small></span></button>`,
+  "row, two lines, chosen": `<button class="row" aria-current="true"><i class="icon-circle"></i><span>A question<small>January 5</small></span></button>`,
+  "row, two lines, another icon": `<button class="row"><i class="icon-check"></i><span>A question<small>January 5</small></span></button>`,
+  rows: `<ul class="rows"><li><button class="row" aria-current="true"><i class="icon-circle"></i><span>A question<small>January 5</small></span></button></li><li><button class="row"><i class="icon-circle"></i><span>A question<small>January 5</small></span></button></li></ul>`,
+  choice: `<button class="choice" aria-pressed="false"><span><kbd>1</kbd>Blue</span><small>Calm</small></button>`,
+  "choice, chosen": `<button class="choice" aria-pressed="true"><span><kbd>1</kbd>Blue</span><small>Calm</small></button>`,
+  progress: `<div class="progress" style="width: 200px"><i style="width: 40%"></i></div>`,
+  keys: `<footer class="keys"><span><kbd>Esc</kbd>Close</span><span><kbd>↵</kbd>Send</span></footer>`,
   skeleton: `<div class="skeleton" style="width: 120px; height: 12px"></div>`,
 };

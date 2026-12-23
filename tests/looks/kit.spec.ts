@@ -17,6 +17,8 @@ test.use({ plugins: [], deviceScaleFactor: 2, contextOptions: { reducedMotion: "
 const APART: Record<string, readonly string[]> = {
   // T3 Code's field is a frame around a field.
   input: ["height", "padding-left", "padding-top", "line-height"], "input small": ["height", "padding-left", "padding-top", "line-height"], textarea: ["height", "padding-left", "padding-top"],
+  // Its keys stand in a box of their own.
+  keys: ["gap"],
   // And its mark lies over the box.
   "checkbox on": ["background-color", "border-top-color"], "radio on": ["background-color", "border-top-color"],
 };

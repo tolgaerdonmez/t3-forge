@@ -42,7 +42,7 @@ for (const scheme of ["light", "dark"] as const) test.describe(scheme, () => {
   });
   test(`hover and focus look like T3 Code's own, ${scheme}`, async ({ desk, t3, page }) => {
     test.setTimeout(60_000);
-    const NAMES = ["button small", "primary", "ghost", "danger", "input", "select", "checkbox", "switch on"], wrap = (parts: Readonly<Record<string, string>>) => NAMES.map((name) => `<div data-part="${name}" style="width: 240px; height: 48px; padding: 6px; font-size: .875rem; line-height: 1.25rem; display: flex; align-items: start">${parts[name]}</div>`).join("");
+    const NAMES = ["button small", "primary", "ghost", "danger", "input", "select", "checkbox", "switch on", "row, two lines", "row, two lines, chosen", "choice", "choice, chosen"], wrap = (parts: Readonly<Record<string, string>>) => NAMES.map((name) => `<div data-part="${name}" style="width: 240px; height: 64px; padding: 6px; font-size: .875rem; line-height: 1.25rem; display: flex; align-items: start">${parts[name]}</div>`).join("");
     desk.write("states", "index.html", `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="@base.css"><script src="@page.js"></script><body style="padding: 0">${wrap(OURS)}</body>`);
     desk.write("states", "plugin.json", JSON.stringify({ api: 1, title: "States", icon: "layers", version: "1", places: { page: "index.html" } }));
     await t3.entry("states").click({ modifiers: ["ControlOrMeta"] });

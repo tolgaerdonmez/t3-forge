@@ -53,6 +53,16 @@ test("a server part that follows the threads gets sample ones", async () => {
 
 const page = (body: string, css = "") => ({ "index.html": `<!doctype html><link rel="stylesheet" href="@base.css"><script src="@page.js"></script><style>${css}</style>${body}` });
 for (const [what, files, warning] of [
+  // The two a reader found, as they were.
+  ["a ring around the whole page", page(`<main tabindex="-1"><button>A</button></main>`, "main:focus-visible { box-shadow: var(--focus) }"), /a ring around a whole box.*\(<main>\)/],
+  ["a chosen row that touches the next", page(`<ul style="margin: 0; padding: 0; list-style: none"><li><button class="row" aria-current="true">One</button></li><li><button class="row">Two</button></li></ul>`), /run together: 0px between them, T3 Code has 4/],
+  ["a color of its own under the pointer", page(`<button class="ghost">A</button>`, "button:hover { background: var(--info) }"), /under the pointer it takes a color .*<button class="ghost"> A/],
+  ["nothing under the pointer", page(`<button class="ghost">A</button>`, "button.ghost:hover { background: none; color: var(--muted-foreground) }"), /nothing changes under the pointer/],
+  ["a color of its own for what is chosen", page(`<button class="row" aria-current="true">A</button>`, "[aria-current] { background: color-mix(in srgb, var(--primary) 14%, transparent) !important }"), /what is chosen has a color/],
+  ["a ring of its own", page(`<button>A</button>`, "button:focus-visible { box-shadow: 0 0 0 5px var(--ring) }"), /a focus ring of its own/],
+  ["a corner between T3 Code's", page(`<button style="border-radius: 3px">A</button>`), /a corner of 3px/],
+  ["an arrow on a button", page(`<button style="cursor: default">A</button>`), /the pointer stays "default"/],
+  ["a scroll bar of its own", page(`<div style="height: 40px; overflow: auto; scrollbar-width: thin"><p style="height: 90px">A</p></div>`), /a scroll bar of its own/],
   ["a fixed color", page(`<p class="a">hello</p>`, ".a { color: #ff0000 }"), /a fixed color, color: rgb\(255, 0, 0\).*\(\.a\)/],
   ["a font of its own", page(`<p>hello</p>`, "p { font-family: Georgia }"), /a font of its own: Georgia/],
   ["text between the sizes", page(`<p style="font-size: 13px">hello</p>`), /text of 13px/],
