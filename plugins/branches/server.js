@@ -43,12 +43,20 @@ export default ({ dataDir, send, status, threads: follow }) => {
             // Not the index: every git status of anybody writes it.
             if (inner === "" && !/^(HEAD|packed-refs|refs|worktrees|MERGE_HEAD)$/.test(name ?? "HEAD")) return;
             if (/(\.lock|[/\\]index)$/.test(name ?? "")) return;
-            this.soon();
+            this.soon(this.placeOf(inner, name));
           });
           watcher.on("error", () => { watcher.close(); this.watchers.delete(inner); });
           this.watchers.set(inner, watcher);
         } catch { /* gone again */ }
       }
+    }
+    /** The folder whose files may be others now, by what git wrote; "" for none, null for all. */
+    placeOf(inner, name) {
+      const trees = this.facts?.trees;
+      if (!trees || name === null) return null;
+      if (inner === "refs/heads") return trees.find(({ branch }) => branch === name.split(path.sep).join("/"))?.folder ?? "";
+      if (inner === "worktrees") { try { return real(path.dirname(fs.readFileSync(path.join(this.common, inner, name.split(path.sep)[0], "gitdir"), "utf8").trim())); } catch { return ""; } }
+      return inner === "" && /HEAD$/.test(name) ? (trees.find(({ main }) => main)?.folder ?? "") : "";
     }
     /** `folder`: only there. */
     soon(folder = null, least = 300) {

@@ -17,7 +17,7 @@ const shop = await openShop({ answer: "The dark theme is ready on its own branch
 const rest = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms)), SOON = { timeout: 25_000 };
 try {
   if (only !== "film")
-    for (const [name, options] of [["dark", { dark: true }], ["light", { dark: false }], ["phone", { dark: true, phone: true, width: 390, height: 844 }], ["narrow", { dark: false, width: 960, height: 760 }]] as const) {
+    for (const [name, options] of [["dark", { dark: true }], ["light", { dark: false }], ["phone", { dark: true, phone: true, width: 390, height: 844 }]] as const) {
       const { page, t3, show } = await shop.open(options), phone = name === "phone";
       const shot = async (what: string) => { await rest(350); await page.screenshot({ path: path.join(out, `${what}-${name}.png`) }); };
       await show("dark-mode");
@@ -30,7 +30,7 @@ try {
       await frame.locator("[data-row=dark-mode] .text").click(); await shot("details"); await frame.locator("[data-row=dark-mode] .text").click();
       await frame.getByRole("button", { name: "Tell agents" }).click(); await shot("tell"); await frame.getByRole("button", { name: "Cancel" }).click();
       await frame.getByRole("button", { name: "Delete", exact: true }).click(); await frame.getByText("notes.local").waitFor(SOON); await shot("delete"); await frame.getByRole("button", { name: "Cancel" }).click();
-      if (!phone && name !== "narrow") { await t3.entry("branches").click({ modifiers: ["ControlOrMeta"] }); await t3.frame("page", "branches").locator("[data-row=old-search]").waitFor(SOON); await shot("page"); }
+      if (!phone) { await t3.entry("branches").click({ modifiers: ["ControlOrMeta"] }); await t3.frame("page", "branches").locator("[data-row=old-search]").waitFor(SOON); await shot("page"); }
       await page.context().close();
     }
   if (only !== "stills") await record();

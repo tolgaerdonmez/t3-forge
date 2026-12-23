@@ -37,6 +37,21 @@ function run(folder, args, { env = {}, input, ok = [0], limit = LIMIT_MS } = {})
     child.stdin.end(input);
   }));
 }
+/** What each of these commits changes, as git's patch ids: two commits with the same one make the same change. @returns [id, commit] pairs */
+export function patchIds(folder, commits, { env = {} } = {}) {
+  return turn(() => new Promise((resolve, reject) => {
+    const settings = { env: { ...process.env, ...ENV, ...env }, timeout: LIMIT_MS };
+    const changes = spawn("git", [...CALM, "-C", folder, "diff-tree", "--stdin", "-p", "-r", "--root", "--no-ext-diff", "--no-textconv", "--no-renames", "--full-index"], { ...settings, stdio: ["pipe", "pipe", "ignore"] });
+    const ids = spawn("git", [...CALM, "patch-id", "--stable"], { ...settings, stdio: ["pipe", "pipe", "ignore"] });
+    let said = "", failed = null;
+    for (const child of [changes, ids]) { child.on("error", reject); child.stdin.on("error", () => {}); }
+    changes.on("close", (code) => { failed ??= code; });
+    changes.stdout.pipe(ids.stdin);
+    ids.stdout.on("data", (piece) => { said += piece; });
+    ids.on("close", (code) => (code === 0 && failed === 0 ? resolve(said.split("\n").filter(Boolean).map((line) => line.split(" "))) : reject(new GitError("Git couldn't tell what some commits change", code))));
+    changes.stdin.end(`${commits.join("\n")}\n`);
+  }));
+}
 export const look = run;
 export const change = (folder, args) => run(folder, args, { limit: 600_000 });
 

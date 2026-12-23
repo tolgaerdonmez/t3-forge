@@ -149,7 +149,7 @@ test("a second look asks git only for what is new", async () => {
   const calls = async () => { fs.rmSync(log, { force: true }); process.env.GIT_TRACE2_EVENT = log; try { await see(folder, [], undefined, memory); } finally { delete process.env.GIT_TRACE2_EVENT; } return fs.readFileSync(log, "utf8").split("\n").filter((line) => line.includes('"event":"start"')).map((line) => (JSON.parse(line) as { argv: string[] }).argv.join(" ")); };
   assert.ok((await calls()).some((line) => line.includes("merge-tree")));
   const second = await calls();
-  for (const word of ["merge-tree", "merge-base", "rev-list", "reflog", "cherry", "--name-only"]) assert.ok(!second.some((line) => line.includes(word)), word);
+  for (const word of ["merge-tree", "merge-base", "rev-list", "reflog", "patch-id", "--name-only"]) assert.ok(!second.some((line) => line.includes(word)), word);
   repo.commit("one more", { "src/theme.ts": "export const dark = 1;\n" }, { at: trees.dark! });
   assert.equal((await calls()).filter((line) => line.includes("merge-tree")).length, 2);
 });

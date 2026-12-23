@@ -1,7 +1,7 @@
 // What git knows about one repository, without an opinion. judge.js makes words of it.
 import fs from "node:fs";
 import path from "node:path";
-import { GitError, look, scratch } from "./git.js";
+import { GitError, look, patchIds, scratch } from "./git.js";
 
 /** Newest first; what is older than these isn't looked at. */
 const MOST_BRANCHES = 300;
@@ -81,6 +81,8 @@ export class Memory {
   /** After a whole look: what nobody asked for is over. */
   tidy() { for (const key of this.#kept.keys()) if (!this.#used.has(key)) this.#kept.delete(key); this.#used.clear(); this.looks++; }
   looks = 0;
+  /** What a commit changes, by commit. */
+  patches = new Map();
   /** What git made while comparing goes on being of use, for as long as this memory. */
   scratch(common) { return (this.own ??= scratch(common)); }
   close() { this.own?.close(); this.own = null; this.#kept.clear(); }
@@ -214,16 +216,24 @@ async function isMerged(common, memory, own, trunk, work) {
   if (work.ahead === 0) return "yes";
   // Merging it would change nothing: a squash, a rebase or a copy by hand brought it in.
   if (work.intoTrunk?.clean && work.intoTrunk.tree === await treeOf(common, memory, trunk)) return "yes";
-  if (work.intoTrunk && !work.intoTrunk.clean && await memory.of(`same ${trunk} ${work.tip}`, () => sameChange(common, own, trunk, work.tip))) return "maybe";
+  if (work.intoTrunk && !work.intoTrunk.clean && await memory.of(`same ${trunk} ${work.tip}`, () => sameChange(common, memory, own, trunk, work.tip))) return "maybe";
   return work.left ? "maybe" : "no";
 }
+/** Further back in main nobody looks for a branch's change. */
+const MOST_BACK = 5000;
 /** Is the branch's whole change, or each of its commits, in main as a commit of its own? */
-async function sameChange(common, own, trunk, tip) {
+async function sameChange(common, memory, own, trunk, tip) {
   try {
-    const all = async (commit) => { const marks = lines(await look(common, ["cherry", trunk, commit], { env: own.env, limit: 10_000 }), "\n"); return marks.length > 0 && marks.every((line) => line.startsWith("-")); };
-    if (await all(tip)) return true;
-    const start = (await look(common, ["merge-base", trunk, tip])).trim();
-    return await all((await look(common, ["commit-tree", `${tip}^{tree}`, "-p", start, "-m", "x"], { env: own.env })).trim());
+    const start = (await look(common, ["merge-base", trunk, tip])).trim(), list = async (to) => lines(await look(common, ["rev-list", "--no-merges", `--max-count=${MOST_BACK}`, to, `^${start}`]), "\n");
+    const whole = (await look(common, ["commit-tree", `${tip}^{tree}`, "-p", start, "-m", "x"], { env: own.env })).trim(), [theirs, ours] = [await list(trunk), await list(tip)];
+    // A commit never changes what it changed, so each of them is read once.
+    const fresh = [whole, ...ours, ...theirs].filter((commit) => !memory.patches.has(commit));
+    if (fresh.length > 0) {
+      for (const commit of fresh) memory.patches.set(commit, null);
+      for (const [id, commit] of await patchIds(common, fresh, own)) memory.patches.set(commit, id);
+    }
+    const inMain = new Set(theirs.map((commit) => memory.patches.get(commit))), has = (commit) => { const id = memory.patches.get(commit); return id !== null && inMain.has(id); };
+    return has(whole) || (ours.length > 0 && ours.every(has));
   } catch (error) { if (error instanceof GitError) return false; throw error; }
 }
 
