@@ -1,4 +1,5 @@
 // Turns what git knows and what T3 Code knows into rows a reader understands. Pure: the same facts give the same rows.
+import os from "node:os";
 import { FORGOTTEN_MS } from "./look.js";
 
 const DAY = 86_400_000;
@@ -7,6 +8,8 @@ const ORDER = ["collides", "open", "forgotten", "unsure", "merged", "old"];
 
 /** Names come from strangers: no signs that turn the text around them. */
 export const clean = (text, most = 120) => String(text ?? "").replace(/[\p{Cc}\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/gu, " ").trim().slice(0, most);
+/** For reading only. */
+export const short = (folder) => clean(within(os.homedir(), folder) ? `~${folder.slice(os.homedir().length)}` : folder, 1000);
 const within = (folder, inner) => inner === folder || inner.startsWith(`${folder}/`) || inner.startsWith(`${folder}\\`);
 
 /**
@@ -41,7 +44,7 @@ export function judge(facts, threads, now = Date.now()) {
     return {
       key: work.key, kind, title: clean(shown), branch: work.branch === null ? null : clean(work.branch, 250), inTrunk: work.inTrunk === true, commits: work.ahead, files, days, at, busy,
       waits: all.some(({ status }) => status === "waiting-for-you"), empty: work.ahead === 0 && work.used === false, unread: work.unread ? clean(work.unread, 200) : null, blocked: work.blocked !== null, partly: work.partly === true, gone: work.tree?.gone === true,
-      folder: work.tree && !work.tree.main ? work.tree.folder : null, partOf: (work.partOf ?? []).slice(0, 3).map((name) => clean(name)), left: work.left,
+      folder: work.tree && !work.tree.main ? short(work.tree.folder) : null, partOf: (work.partOf ?? []).slice(0, 3).map((name) => clean(name)), left: work.left,
       names: (work.shown ?? []).slice(0, 50).map(({ name }) => clean(name, 300)), touched: work.touched.slice(0, 50).map((name) => clean(name, 300)),
       threads: mine.slice(0, 10).map(({ environmentId, threadId, title, link, status, parent, section }) => ({ environmentId, threadId, title: clean(title), link: clean(link, 500), status, child: parent !== null, settled: section === "settled" })),
       withTrunk: work.merged !== "no" ? [] : ((work.withFiles ?? work.intoTrunk)?.clean === false ? (work.withFiles ?? work.intoTrunk).files.slice(0, 50).map((name) => clean(name, 300)) : []),

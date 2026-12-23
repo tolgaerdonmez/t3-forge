@@ -111,8 +111,8 @@ export async function lookAt(common, memory, wanted, { only = null, now = Date.n
   await merges(common, memory, own, kept.flatMap((work) => (work.inTrunk ? [] : [...(work.ahead > 0 ? [[work, trunk.tip, work.tip, "intoTrunk"]] : []), ...(work.now === work.tip ? [] : [[work, trunk.tip, work.now, "withFiles"]])])));
   for (const work of kept) work.merged = await isMerged(common, memory, own, trunk.tip, work);
   // Already part of another branch, like one where everything is gathered before it goes to main.
-  for (const work of kept) if (work.merged !== "yes" && work.ahead > 0) work.partOf = kept.filter((other) => other.branch && other.tip !== work.tip && graph.get(other.tip).has(work.tip)).map(({ branch }) => branch);
-  const collisions = await collide(common, memory, own, kept, now);
+  for (const work of kept) if (work.merged !== "yes" && work.ahead > 0) work.partOf = kept.filter((other) => other.branch && other.tip !== work.tip && graph.get(other.tip).has(work.tip)).sort((a, b) => a.ahead - b.ahead).map(({ branch }) => branch);
+  const collisions = once(await collide(common, memory, own, kept, now), kept, graph);
   memory.tidy();
   return { ...base, works: kept, collisions };
 }
@@ -231,6 +231,24 @@ async function collide(common, memory, own, works, now) {
   }
   await merges(common, memory, own, pairs);
   return pairs.filter(([{ result }]) => result && !result.clean).map(([{ one, other, result }]) => ({ one: one.key, other: other.key, files: result.files }));
+}
+/**
+ * What was built on a branch collides wherever that branch does. That is one disagreement, so it is told once: with the
+ * branch it comes from. With the main branch before all others.
+ */
+function once(collisions, works, graph) {
+  const byKey = new Map(works.map((work) => [work.key, work])), same = (files, others) => files.every((name) => others.includes(name));
+  const holds = (work, inner) => work.tip !== inner.tip && graph.get(work.tip).has(inner.tip);
+  const told = (key, other, files) => {
+    const work = byKey.get(key), against = byKey.get(other);
+    // Somebody has brought the two together already.
+    if (work.files.length + against.files.length === 0 && works.some((both) => holds(both, work) && holds(both, against))) return true;
+    const trunk = work.withFiles ?? work.intoTrunk;
+    // Whoever has main in it, or stands on it, brings main's side along.
+    if (trunk?.clean === false && same(files, trunk.files) && (against.withFiles ?? against.intoTrunk)?.clean !== false) return true;
+    return collisions.some(({ one, other: two, files: theirs }) => { const first = one === key ? two : two === key ? one : null; return first !== null && first !== other && holds(against, byKey.get(first)) && same(files, theirs); });
+  };
+  return collisions.filter(({ one, other, files }) => !told(one, other, files) && !told(other, one, files));
 }
 /** The same file, or a file where the other has a folder. Files git moved along with their folder are found by the trial of the merge only if they meet here. */
 function meet(one, other) {

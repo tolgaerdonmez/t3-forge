@@ -66,6 +66,7 @@ t3.on("questions", (questions) => { title.textContent = `${questions.length} ope
 | `t3.onContext(watch)` | runs now and when colors, input, language or the open thread change |
 | `t3.threads.list()` | all threads. Uses `threads` |
 | `t3.threads.open(thread)` | opens one. Uses `open-thread` |
+| `t3.threads.send(thread, text)` | writes to its agent as the reader would; an agent that works reads it afterwards. Only right after the reader pressed something, so show the text first. Uses `send-messages` |
 | `t3.open("panel")`, `t3.open("page")` | opens this plugin there |
 | `t3.status({ count, line, action })` | see below, for a plugin without `server.js` |
 
@@ -100,6 +101,7 @@ export default ({ dataDir, send, status, watch }) => {
 
 - `dataDir` is the plugin's own folder, `~/.t3-plugins/data/<id>/`. It outlives updates. Files there are the simplest way for agents to talk to a plugin: the agent writes one, `watch` brings it on screen.
 - `status`: `count` is the number in the sidebar, `line` a line above the writing box with a button named `action` that opens the panel. Leave a part out to clear it.
+- `threads((list) => …)`, with `threads` in `uses`: T3 Code's threads, now and after every change, at most once a second. Of the settled ones it holds the last 200, and besides the listed ones those that agents started under them. It stays quiet until T3 Code's window is open. Use it instead of asking by the clock: a thread that began, ended or wrote has a new `status` or `activeAt`.
 - Throw an `Error` in a function and the page gets its message. A call has 30 seconds.
 - Check what comes in: a card's input was written by an agent.
 - It starts again when its file, or one it imports, changes. Data belongs into `dataDir`; `watch` tells you about that.
@@ -126,6 +128,8 @@ export default {
 | `link` | a Markdown link to the thread, as T3 Code writes it: for a message to an agent |
 | `status` | `working`, `waiting-for-you`, `failed`, `idle` |
 | `section` | `pinned`, `active`, `working`, `snoozed`, `settled` |
+| `folder`, `projectFolder` | where its agent works, a worktree or the project's own folder, and the project's. Null for a thread on another computer |
+| `parent` | the `id` of the thread whose agent started it, or null |
 | `createdAt`, `askedAt`, `activeAt`, `pinned` | |
 
 | An answer may have | |
@@ -149,7 +153,7 @@ export default {
 
 A plugin with a mistake shows ⚠ in the sidebar; the message is in its tooltip, in `list` and in the log. T3 Code and the other plugins go on.
 
-Every type is in [api/types.d.ts](../api/types.d.ts). Samples to copy from: [inbox](../plugins/inbox) (card, panel, number, line), [plan](../plugins/plan) (a page an agent edits while you comment), [families](../plugins/families) (thread list), [openbot](../plugins/openbot) (top of the sidebar, another program on the computer).
+Every type is in [api/types.d.ts](../api/types.d.ts). Samples to copy from: [inbox](../plugins/inbox) (card, panel, number, line), [plan](../plugins/plan) (a page an agent edits while you comment), [families](../plugins/families) (thread list), [openbot](../plugins/openbot) (top of the sidebar, another program on the computer), [branches](../plugins/branches) (follows threads, runs a program, writes to agents after a press).
 
 ## Somebody else's plugin
 

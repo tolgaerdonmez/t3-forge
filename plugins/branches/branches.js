@@ -11,15 +11,14 @@ function make(tag, more = {}, ...inside) {
     else if (name === "style") for (const [one, given] of Object.entries(value)) element.style.setProperty(one, given);
     else element.setAttribute(name, value === true ? "" : value);
   }
-  element.append(...inside.flat().filter((one) => one !== null && one !== undefined && one !== false));
+  element.append(...inside.flat(Infinity).filter((one) => one !== null && one !== undefined && one !== false));
   return element;
 }
 const say = (text) => { $("note").hidden = !text; $("note").replaceChildren(...(text ? [text].flat() : [])); };
 
 let projects = [], shown = null, view = null, problem = null, thread = undefined, stop = () => {}, folds = new Set(), finding = 0;
-const OWN = ["#3b82f6", "#a855f7", "#06b6d4", "#ec4899", "#f97316"];
-/** A branch keeps its color while others come and go. */
-const color = (row) => ({ forgotten: "var(--destructive)", merged: "var(--success)", unsure: "var(--muted-foreground)" })[row.kind] ?? OWN[[...row.key].reduce((sum, char) => (sum * 31 + char.codePointAt(0)) >>> 0, 7) % OWN.length];
+/** Two that stand together never look the same, and neither looks forgotten, merged or like a warning. */
+const color = (row, at) => ({ forgotten: "var(--destructive)", merged: "var(--success)", unsure: "var(--muted-foreground)" })[row.kind] ?? `var(--chart-${at % 2 === 0 ? 1 : 4})`;
 
 function drawing(row) {
   const back = row.kind === "merged", svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -53,13 +52,14 @@ function button(row, first) {
   const lead = row.threads[0];
   if (row.can === "delete") return make("button", { class: "act", onclick: () => askDelete([row]) }, "Delete");
   if (first && row.threads.length + row.collisions.flatMap(({ with: key }) => find(key).threads).length > 0) return make("button", { class: "act", onclick: () => askTell(row) }, "Tell agents");
+  if (lead && lead.threadId === t3.thread?.threadId) return make("small", { class: "act here" }, "This thread");
   return lead ? make("button", { class: "act", "aria-label": `Open ${lead.title}`, onclick: () => open(lead) }, "Open") : null;
 }
 const find = (key) => view.rows.find((row) => row.key === key);
 
 function item(row, at, rows) {
   const isOpen = folds.has(row.key), told = row.kind === "collides" && (row.withTrunk.length > 0 || row.collisions.some(({ with: key }) => rows.findIndex((one) => one.key === key) > at));
-  return make("li", { class: "row", "data-row": row.branch ?? row.title, "data-kind": row.kind, style: { "--own": color(row) } },
+  return make("li", { class: "row", "data-row": row.branch ?? row.title, "data-kind": row.kind, style: { "--own": color(row, at) } },
     drawing(row), row.linked ? make("i", { class: "link", "aria-hidden": "true" }) : null,
     make("button", { class: "text", "aria-expanded": String(isOpen), "data-key": row.key, onclick: () => { if (!folds.delete(row.key)) folds.add(row.key); draw(); } },
       make("b", {}, row.title), sentences(row, view.trunk).map(([tone, text]) => make("span", { class: tone }, text))),
@@ -103,7 +103,7 @@ const oldOnes = (rows) => make("details", { open: oldOpen, ontoggle: (event) => 
 /** Closes with Escape and Cancel; what is drawn behind it goes on. */
 function ask(...inside) {
   const box = $("ask");
-  box.replaceChildren(...inside);
+  box.replaceChildren(...inside.flat(Infinity).filter(Boolean));
   if (!box.open) box.showModal();
 }
 const cancel = (word = "Cancel") => make("button", { type: "button", onclick: () => $("ask").close() }, word);
@@ -114,18 +114,19 @@ function askTell(row) {
   const threads = all.length > 0 ? all : [row, ...others].flatMap((one) => one.threads.slice(0, 1));
   const text = make("textarea", { id: "message", "aria-label": "Message", maxlength: 20000 });
   text.value = message(row, view.rows, view.trunk);
+  text.setSelectionRange(0, 0);
   const ticks = threads.map((one) => [one, make("input", { type: "checkbox", checked: true })]), failed = make("p", { class: "bad", role: "alert" });
   const send = make("button", { type: "button", class: "strong" }, "Send");
   const ready = () => { send.disabled = text.value.trim() === "" || !ticks.some(([, tick]) => tick.checked); };
   text.addEventListener("input", ready); for (const [, tick] of ticks) tick.addEventListener("change", ready);
+  const sent = [];
   send.addEventListener("click", async () => {
     send.disabled = true; failed.textContent = "";
-    const sent = [];
-    for (const [one, tick] of ticks) {
-      if (!tick.checked) continue;
+    // At once: they belong to this one press.
+    await Promise.all(ticks.filter(([, tick]) => tick.checked).map(async ([one, tick]) => {
       try { await t3.threads.send({ environmentId: one.environmentId, threadId: one.threadId }, text.value); sent.push(one.title); tick.checked = false; tick.disabled = true; }
-      catch (error) { failed.textContent = `${one.title}: ${error.message}`; }
-    }
+      catch (error) { failed.textContent = `Not sent to ${one.title}: ${error.message}`; }
+    }));
     if (failed.textContent) return ready();
     $("ask").close(); say(`Sent to ${sent.join(" and ")}.`);
   });
@@ -160,7 +161,7 @@ async function askDelete(rows) {
       const threads = rows.find(({ key }) => key === plan.key).threads;
       return make("div", { class: "goes" }, make("dl", {},
         plan.branch ? [make("dt", {}, "Branch"), make("dd", {}, make("code", {}, plan.shown))] : null,
-        plan.folder ? [make("dt", {}, "Folder"), make("dd", {}, make("code", {}, plan.folder), plan.gone ? " (gone already)" : "")] : null,
+        plan.folder ? [make("dt", {}, "Folder"), make("dd", {}, make("code", {}, plan.at), plan.gone ? " (gone already)" : "")] : null,
         plan.ignored.length > 0 ? [make("dt", {}, "In it"), make("dd", { class: "files" }, "Files git was told to ignore, which are nowhere else:", plan.ignored.map((name) => make("code", {}, name)))] : null,
         threads.length > 0 && plan.folder ? [make("dt", {}, "Stays"), make("dd", {}, `${threads.map(({ title }) => title).join(", ")}: the thread stays, without its folder.`)] : null));
     }), why, make("div", { class: "end" }, cancel(), yes));
@@ -196,5 +197,5 @@ async function follow() {
   } catch (error) { problem = error.message; draw(); }
 }
 t3.on("projects", (next) => { projects = next; if (shown !== null && !next.some(({ id }) => id === shown)) { shown = null; thread = undefined; } void follow(); draw(); });
-t3.onContext(() => void follow());
+t3.onContext(() => { draw(); void follow(); });
 draw();

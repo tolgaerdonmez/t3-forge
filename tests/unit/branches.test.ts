@@ -163,3 +163,21 @@ test("when one agent wrote something, only its folder is asked for changed files
   assert.equal((await files(null)).checkout, 1);
   memory.close();
 });
+
+test("one disagreement is told once, with the branch it comes from", async () => {
+  const repo = repository(path.join(place(), "one"));
+  repo.commit("start", { "a.txt": "1\n", "b.txt": "1\n" });
+  repo.branch("next"); repo.on("next", "n", { "a.txt": "next\n" });
+  for (const name of ["one", "two"]) { repo.branch(name, { from: "next" }); repo.on(name, name, { [`${name}.txt`]: "1\n" }); }
+  repo.branch("mine"); repo.on("mine", "m", { "a.txt": "mine\n" });
+  repo.on("two", "own", { "b.txt": "two\n" });
+  const pairs = async (wanted?: string) => { const { view } = await see(repo.folder, [], wanted); return [view.pairs, view.rows.flatMap((row: any) => [...row.collisions.map(({ title }: any) => title), ...(row.kind === "collides" && row.withTrunk.length > 0 ? ["trunk"] : [])].map((title) => `${row.title}+${title}`)).sort()]; };
+  assert.deepEqual(await pairs(), [1, ["Mine+Next", "Next+Mine"]]);
+  assert.deepEqual(await pairs("next"), [1, ["Mine+trunk"]]);
+  // Something of its own is another disagreement.
+  repo.on("mine", "more", { "b.txt": "mine\n" });
+  assert.deepEqual(await pairs(), [2, ["Mine+Next", "Mine+Two", "Next+Mine", "Two+Mine"]]);
+  // Brought together in a third branch, the two are done with each other.
+  repo.branch("both", { from: "two" }); repo.git(["switch", "-q", "both"]); repo.git(["merge", "-q", "-X", "ours", "-m", "both", "mine"]); repo.git(["switch", "-q", "main"]);
+  assert.deepEqual(await pairs(), [0, []]);
+});

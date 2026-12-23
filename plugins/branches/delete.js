@@ -1,7 +1,7 @@
 // The only file that changes anything: it takes away a branch that is in main, and its worktree. Everything is asked again
 // right before, since agents go on while a window is open, and git itself is never told to use force.
 import fs from "node:fs";
-import { BUSY, clean, threadsOf } from "./judge.js";
+import { BUSY, clean, short, threadsOf } from "./judge.js";
 import { blockedBy, lookAt, Memory, uncommitted, worktrees } from "./look.js";
 import { change, look } from "./git.js";
 
@@ -29,7 +29,7 @@ export async function plan(common, key, wanted, threads) {
       if (trees.some((other) => other.folder !== tree.folder && other.folder.startsWith(`${tree.folder}/`))) throw new Error("Another worktree lies inside its folder");
     }
   }
-  return { key, branch: work.branch, shown: clean(work.branch, 250), tip: work.tip, folder: tree ? tree.listed : null, gone: tree?.gone ?? false, ignored, trunk: facts.trunk };
+  return { key, branch: work.branch, shown: clean(work.branch, 250), tip: work.tip, folder: tree ? tree.listed : null, at: tree ? short(tree.listed) : null, gone: tree?.gone ?? false, ignored, trunk: facts.trunk };
 }
 
 /** `agreed`: what the reader saw and said yes to. */

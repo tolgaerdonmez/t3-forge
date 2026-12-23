@@ -143,3 +143,24 @@ test("one that writes and then stops gets its three tries, no more, until somebo
   await until(async () => (await ask(`${(await plugin("crash")).base}/@call/fine`, {}, "POST", "")).text === "1");
   assert.equal((await plugin("crash")).error, undefined);
 });
+test("server parts hear T3 Code's threads if they may, also one that starts later", async () => {
+  const hears = "export default ({ threads }) => { let all = null; threads((list) => { all = list; }); return { all: () => all }; };";
+  put(path.join(home.own, "hears"), { "index.html": "<p>hears", "server.js": hears, "plugin.json": manifest({ title: "Hears", server: "server.js", uses: ["threads"] }) });
+  put(path.join(home.own, "deaf"), { "index.html": "<p>deaf", "server.js": hears, "plugin.json": manifest({ title: "Deaf", server: "server.js" }) });
+  await until(async () => (await plugin("deaf"))?.title === "Deaf" && (await plugin("hears"))?.title === "Hears");
+  const all = async (id: string) => (await ask(`${(await plugin(id)).base}/@call/all`, {}, "POST", "")).text;
+  assert.equal((await plugin("hears")).follows, true);
+  assert.equal((await plugin("deaf")).follows, undefined);
+  assert.equal(await all("hears"), "null");
+  const threads = JSON.stringify([{ id: "e:1", title: "Grün 🌱" }]);
+  assert.equal((await ask("/threads", { origin: PAGE }, "POST", threads)).status, 401);
+  assert.equal((await ask("/threads", { ...mine(), origin: "https://evil.example" }, "POST", threads)).status, 403);
+  assert.equal((await ask("/threads", mine(), "POST", "{}")).status, 400);
+  assert.equal((await ask("/threads", mine(), "POST", threads)).status, 204);
+  await until(async () => (await all("hears")) === threads);
+  assert.equal(await all("deaf"), "null");
+  // Started again: it hears them at once.
+  put(path.join(home.own, "hears"), { "server.js": hears.replace("all: ()", "again: () => 1, all: ()") });
+  await until(async () => (await ask(`${(await plugin("hears")).base}/@call/again`, {}, "POST", "")).text === "1");
+  await until(async () => (await all("hears")) === threads);
+});

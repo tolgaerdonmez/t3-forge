@@ -18,8 +18,9 @@ export function sentences(row, trunk) {
     if (row.waits) also.push("Agent waits for you."); else if (row.busy) also.push("Agent is still working.");
     said.push(["plain", also.join(" ")]);
   }
-  for (const { title, files } of row.collisions) said.push(["warn", `Will collide with ${title}${files.length > 0 ? `: ${some(files)}` : ""}`]);
-  if (row.withTrunk.length > 0 && row.kind === "collides") said.push(["warn", `Will collide with ${trunk}: ${some(row.withTrunk)}`]);
+  const with_ = [...(row.withTrunk.length > 0 && row.kind === "collides" ? [{ title: trunk, files: row.withTrunk }] : []), ...row.collisions];
+  for (const { title, files } of with_.slice(0, with_.length === 3 ? 3 : 2)) said.push(["warn", `Will collide with ${title}${files.length > 0 ? `: ${some(files)}` : ""}`]);
+  if (with_.length > 3) said.push(["warn", `and with ${with_.length - 2} more`]);
   if (row.gone) said.push(["plain", "Its folder is gone."]);
   if (row.unread) said.push(["bad", `Its files can't be read: ${row.unread}`]);
   if (row.blocked) said.push(["plain", "A merge or rebase is unfinished there."]);
@@ -39,10 +40,10 @@ export function summary(view) {
 const files = (names) => names.map((name) => `- ${name}`).join("\n");
 /** The text for the agents. The reader can change all of it. */
 export function message(row, rows, trunk) {
-  const name = (one) => `"${one.title}"${one.branch ? ` (branch ${one.branch})` : ""}${one.threads.length > 0 ? `, thread ${one.threads[0].link}` : ""}`;
-  const parts = row.collisions.map(({ with: key, files: names }) => { const other = rows.find((one) => one.key === key); return `${name(row)} and ${name(other)} changed the same lines in:\n${files(names)}`; });
-  if (row.withTrunk.length > 0) parts.push(`${name(row)} and ${trunk} changed the same lines in:\n${files(row.withTrunk)}`);
-  return `Heads-up: these will collide when they are merged.\n\n${parts.join("\n\n")}\n\nPlease look at both sides and suggest who goes first and how the other one adapts. Don't merge or push because of this message.`;
+  const others = row.collisions.map(({ with: key, files }) => ({ ...rows.find((one) => one.key === key), files }));
+  const both = [...others.map((other) => [other.title, other.files]), ...(row.withTrunk.length > 0 ? [[trunk, row.withTrunk]] : [])];
+  const branches = [row, ...others].map((one) => `- ${one.title}: ${one.branch ? `branch ${one.branch}` : "no branch"}${one.threads.length > 0 ? `, thread ${one.threads[0].link}` : ""}`);
+  return `${both.map(([title, names]) => `${row.title} and ${title} will collide when they are merged. Both changed the same lines in:\n${files(names)}`).join("\n\n")}\n\nPlease look at both sides and suggest who goes first and how the other one adapts. Don't merge or push because of this message.\n\n${branches.join("\n")}`;
 }
 /** For a shell, whatever the name holds. One with signs nobody sees gets another name. */
 export const quoted = (text) => (/[\p{Cc}\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/u.test(text) ? "brought-back" : /^[\w./-]+$/.test(text) && !text.startsWith("-") ? text : `'${text.replaceAll("'", "'\\''")}'`);

@@ -1,16 +1,18 @@
-:root { --rail: color-mix(in srgb, var(--foreground) 34%, var(--background)); --soft: color-mix(in srgb, var(--foreground) 6%, transparent); --warn: color-mix(in srgb, var(--warning) 78%, var(--foreground)); --bad: color-mix(in srgb, var(--destructive) 78%, var(--foreground)); }
+:root { --rail: color-mix(in srgb, var(--foreground) 34%, var(--background)); --soft: color-mix(in srgb, var(--foreground) 6%, transparent); --soft-line: color-mix(in srgb, var(--foreground) 10%, transparent); }
 body { padding: 12px 14px 32px; max-width: 860px; margin: 0 auto; line-height: 1.4; overflow-wrap: anywhere; }
 header { display: flex; align-items: center; gap: 8px; min-height: 28px; }
 #project { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; }
-select { appearance: none; max-width: 100%; border: 0; border-radius: 6px; margin-left: -6px; padding: 2px 20px 2px 6px; font-weight: inherit; text-overflow: ellipsis; cursor: pointer; background: linear-gradient(45deg, transparent 50%, var(--muted-foreground) 50%) right 9px center / 4px 4px no-repeat, linear-gradient(-45deg, transparent 50%, var(--muted-foreground) 50%) right 5px center / 4px 4px no-repeat; }
+/* As high and as round as T3 Code's small buttons. */
+button { min-height: 28px; padding: 2px 9px; border-radius: 8px; font-size: 14px; font-weight: 500; }
+select { appearance: none; field-sizing: content; max-width: 100%; border: 0; border-radius: 6px; margin-left: -6px; padding: 2px 20px 2px 6px; font-weight: inherit; text-overflow: ellipsis; cursor: pointer; background: linear-gradient(45deg, transparent 50%, var(--muted-foreground) 50%) right 9px center / 4px 4px no-repeat, linear-gradient(-45deg, transparent 50%, var(--muted-foreground) 50%) right 5px center / 4px 4px no-repeat; }
 select:hover { background-color: var(--soft); }
 option { color: var(--foreground); background: var(--background); }
-.quiet { border: 0; color: var(--muted-foreground); padding: 2px 8px; }
+.quiet { min-width: 28px; border: 0; color: var(--muted-foreground); padding: 2px 8px; }
 #again.turns { animation: turn .8s linear infinite; }
 @keyframes turn { to { transform: rotate(1turn); } }
 #sum { margin: 2px 0 14px; color: var(--muted-foreground); }
-#sum .warn, .warn { color: var(--warn); }
-.bad { color: var(--bad); }
+#sum .warn, .warn { color: var(--warning-foreground); }
+.bad { color: var(--destructive-foreground); }
 #note { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin: 0 0 14px; }
 #note code { user-select: all; }
 
@@ -23,21 +25,23 @@ ul { list-style: none; margin: 0; padding: 0; }
 .row svg { position: absolute; left: 0; top: 0; overflow: visible; color: var(--own); }
 .row .link { position: absolute; left: 33px; top: 27px; bottom: -13px; border-left: 2px dashed var(--warning); }
 .row .link::after { content: "✕"; position: absolute; left: -9px; top: 50%; translate: 0 -50%; width: 16px; height: 16px; font-size: 10px; line-height: 16px; text-align: center; border-radius: 50%; background: var(--warning); color: var(--background); font-weight: 700; }
-.text { grid-column: 2; min-width: 0; text-align: start; border: 0; padding: 0; border-radius: 4px; }
+.text { grid-column: 2; min-width: 0; min-height: 0; font-weight: 400; text-align: start; border: 0; padding: 0; border-radius: 4px; }
 .text:hover { background: none; }
 .text b { display: block; font-weight: 600; }
 .text span { display: block; font-size: 13px; }
 .text .plain { color: var(--muted-foreground); }
-.act { align-self: center; white-space: nowrap; font-size: 13px; background: var(--soft); }
+.act { align-self: center; white-space: nowrap; background: var(--soft); border-color: var(--soft-line); }
+.here { background: none; }
 .more { grid-column: 2 / -1; margin-top: 8px; padding: 10px 12px; border-radius: 8px; background: var(--soft); font-size: 13px; }
 .more p:last-child, .more dl:last-child { margin-bottom: 0; }
-dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 0; }
+dl { margin: 0; }
 dt { color: var(--muted-foreground); }
-dd { margin: 0; }
+dd { margin: 0 0 8px; }
+dd:last-child { margin-bottom: 0; }
 code { font-size: 12px; }
 .files { max-height: 160px; overflow: auto; }
 .files code { display: block; }
-.link-button { border: 0; padding: 0; text-align: start; text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
+.link-button { min-height: 0; font: inherit; border: 0; padding: 0; text-align: start; text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
 .link-button:hover { background: none; text-decoration-color: currentColor; }
 h2 { display: flex; align-items: center; justify-content: space-between; gap: 8px; position: relative; padding: 12px 0 4px 52px; margin: 0; font-size: 12px; font-weight: 500; color: var(--muted-foreground); }
 h2::before { content: ""; position: absolute; left: 8px; top: 0; bottom: 0; width: 3px; background: var(--rail); }
