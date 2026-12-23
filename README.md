@@ -27,7 +27,7 @@ node cli/main.ts service install   # shows what it sets up, asks, builds the pag
 The first time, the page and its checks take some minutes and 3 GB in this folder. Then, in T3 Code:
 
 1. Send any half-written message: the window reloads once.
-2. **View → Use Custom Frontend…**, paste the folder that `service install` printed last, **Trust and Use**.
+2. **View → Use Custom Frontend…**, paste the folder that `service install` named at the end, **Trust and Use**.
 
 "Hello" now stands in the sidebar; click it. Change a file in `~/.t3-plugins/own/hello` and save: it is on screen. Your agent can do that, too, tell it to read [the guide](docs/plugins.md). More to look at is in [plugins/](plugins).
 

@@ -61,7 +61,7 @@ ${[...manager.files].map(([file, text]) => `\n${file}\n${text.trimEnd().replace(
     if (tries > 100) throw new Failed(`The hub doesn't answer. It said:\n${tail(jobs[0]!.log)}\n\n\`service remove\` takes it away again.`);
     await sleep(100);
   }
-  console.log(`ok    the hub runs, also after a restart\n\nIn T3 Code, once: View → Use Custom Frontend… → ${home.page}\nBack at any time: View → Restore Bundled Frontend\nA first plugin:   node cli/main.ts new hello`);
+  console.log(`ok    the hub runs, also after a restart\n\nIn T3 Code, once: View → Use Custom Frontend… → ${home.page}\nBack at any time: View → Restore Bundled Frontend${fs.readdirSync(home.own).length > 0 ? "" : "\nA first plugin:   node cli/main.ts new hello"}`);
 }
 
 async function remove(home: Home, manager: Manager) {
