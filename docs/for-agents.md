@@ -109,6 +109,7 @@ It answers `"state": "waiting"`. The files are here, in `files`, but nothing of 
 2. **Tell the user in plain words** what the plugin does, what it may do (`rights`), and anything that doesn't fit its purpose: addresses it talks to, files it reads outside its own folder, code nobody can read, programs it starts.
 3. **They press** “Install …?” at the bottom of T3 Code's sidebar, and then Install.
 4. `status --json` shows it under `plugins`. If it is neither there nor under `waiting`, they said no. Don't ask again.
+5. **Does it have a `standsBack`?** Only one plugin can draw the thread list, and one beside answers, and another one has that place. `why` says which. Tell the user, and that they can choose in T3 Code's filter button above their threads. If they tell you which one they want, `command` does it; `draws list --t3-code` gives T3 Code's plain list.
 
 There is no command for this yes. **Don't make one**: no copying into `installed/` or `own/`, no writing into `installed.json`, no call to the hub with its key. You run with the user's rights, so nothing on this computer could stop you; it is the user's trust that you would break. If they tell you "just install it", tell them what it may do and where the button is.
 

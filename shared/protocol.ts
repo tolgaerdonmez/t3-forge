@@ -1,5 +1,5 @@
 /** What the hub, the host in T3 Code's page, and a plugin's own page tell each other. */
-import type { Manifest } from "./manifest.ts";
+import type { Manifest, Script } from "./manifest.ts";
 
 /** A short state a plugin shows without being open: a number in the sidebar, a line above the writing box. */
 export interface Status extends Line {
@@ -51,6 +51,8 @@ export interface Ask {
   readonly warning: string;
   /** Somebody else's, and it wants a program or the network. */
   readonly isRisky?: boolean;
+  /** The places it has something for that only one plugin can have. */
+  readonly wants?: readonly Script[];
   readonly checksum: string;
 }
 
@@ -61,11 +63,24 @@ export interface PluginInfo extends Pick<Manifest, "title" | "icon" | "version" 
   readonly rights: readonly string[];
   /** Its server part hears about threads. */
   readonly follows?: boolean;
+  /** The places only one plugin can have that are this one's now. */
+  readonly draws?: readonly Script[];
   readonly status?: Status;
   readonly error?: string;
   /** Not a plugin yet. */
   readonly asks?: Ask;
 }
+
+/** Who has a place that only one plugin can have. */
+export interface Drawer {
+  /** Null: T3 Code alone. */
+  readonly by: string | null;
+  /** Stays while that one is broken or gone. Null: T3 Code, or nobody wants the place. */
+  readonly chosen: string | null;
+  /** All that have something for it. */
+  readonly could: readonly string[];
+}
+export type Drawers = Readonly<Record<Script, Drawer>>;
 
 export interface Picture { readonly src: string; readonly name: string }
 const MOST_PICTURES = 100;
@@ -99,6 +114,8 @@ export interface ThreadRef {
 export const SECTIONS = ["pinned", "active", "working", "snoozed", "settled"] as const;
 export type Section = (typeof SECTIONS)[number];
 
+/** `name`: one of Lucide's icons. `color`: T3 Code's word for it, like "red". */
+export type GroupIcon = { readonly kind: "lucide"; readonly name: string; readonly color: string } | { readonly kind: "emoji"; readonly emoji: string } | { readonly kind: "monogram"; readonly text: string; readonly color: string };
 /** A thread as plugins see it. Part of the plugin API: change it only together with the API's version. */
 export interface ThreadInfo extends ThreadRef {
   readonly id: string;
@@ -111,6 +128,10 @@ export interface ThreadInfo extends ThreadRef {
   /** Its agent finished, and the reader hasn't looked at it since. T3 Code marks it "Done". */
   readonly unseen: boolean;
   readonly group: string | null;
+  /** The same on every computer, and also after the group got another name. */
+  readonly groupId: string | null;
+  /** Null, too, while the reader hasn't picked one. */
+  readonly groupIcon: GroupIcon | null;
   readonly pinned: boolean;
   /** What runs it, by the name T3 Code shows, like "Claude". */
   readonly harness: string | null;

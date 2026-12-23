@@ -5,7 +5,7 @@ import type { AssistantTimelineRow } from "~/components/chat/TimelineAssistantRo
 import type { WorkingTimelineRow } from "~/components/chat/TimelineWorkGroupRows";
 import { useQuietThreadShell, useTimelineVisibleTurnItems } from "~/state/entities";
 import { BESIDE, type PluginInfo, type ThreadInfo } from "../shared/protocol.ts";
-import { address, getState, useHub } from "./hub.ts";
+import { address, drawerOf, getState, useHub } from "./hub.ts";
 import { useLanguage } from "./language.ts";
 import { readAnswer } from "./list/arrange.ts";
 import { Markup } from "./list/Markup.tsx";
@@ -21,13 +21,13 @@ const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => void listeners.delete(listener); };
 const tell = () => { for (const listener of listeners) listener(); };
 
-/** Which plugin stands in this thread: the first by name that has something to draw. */
-const artistOf = (thread: string | null) => (thread === null ? undefined : getState().plugins.find(({ id, places }) => places.beside !== undefined && drawn.get(id)?.has(thread))?.id);
+/** The plugin that draws, where it has something for this thread. */
+const artistOf = (thread: string | null) => { const id = drawerOf(getState().plugins, "beside")?.id; return id !== undefined && thread !== null && drawn.get(id)?.has(thread) ? id : undefined; };
 const useArtist = (thread: string | null) => useSyncExternalStore(subscribe, () => artistOf(thread));
 
-export function BesidePlugins() {
-  const { plugins, revision } = useHub();
-  return plugins.filter((plugin) => plugin.places.beside !== undefined).map((plugin) => <Runner key={`${plugin.id}:${revision[plugin.id] ?? 0}`} plugin={plugin} />);
+export function BesidePlugin() {
+  const { plugins, revision } = useHub(), plugin = drawerOf(plugins, "beside");
+  return plugin ? <Runner key={`${plugin.id}:${revision[plugin.id] ?? 0}`} plugin={plugin} /> : null;
 }
 function Runner({ plugin }: { plugin: PluginInfo }) {
   const language = useLanguage(), { id } = plugin;
@@ -57,7 +57,7 @@ function Runner({ plugin }: { plugin: PluginInfo }) {
 const Thread = createContext<string | null>(null);
 type ChatProps = ComponentProps<typeof ThreadTimeline>;
 export function Chat({ T3, props }: { T3: ComponentType<ChatProps>; props: ChatProps }) {
-  const { plugins } = useHub(), asked = plugins.some((plugin) => plugin.places.beside !== undefined), id = props.activeThreadKey, artist = useArtist(id);
+  const { plugins } = useHub(), asked = drawerOf(plugins, "beside") !== undefined, id = props.activeThreadKey, artist = useArtist(id);
   return (
     <Thread value={id}>
       {asked && props.threadDetailRef ? <Watch thread={props.threadDetailRef} /> : null}

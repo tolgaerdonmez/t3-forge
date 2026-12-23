@@ -37,7 +37,7 @@ function threadInfo(thread: EnvironmentThreadShell, section: Section, { projects
     title: thread.title, link: formatThreadLink({ environmentId: thread.environmentId, threadId: thread.id }, thread.title), section, status: STATUS[resolveThreadListStatus(thread)],
     // The visit is the server's word; an older server leaves it to this window.
     unseen: hasUnseenCompletion({ ...thread, lastVisitedAt: resolveThreadLastVisitedAt(thread.lastVisitedAt, useUiStateStore.getState().threadLastVisitedAtById[scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))]) }),
-    project: project?.title ?? null, group: thread.group?.name ?? null, pinned: thread.pinnedAt != null,
+    project: project?.title ?? null, group: thread.group?.name ?? null, groupId: thread.group?.id ?? null, groupIcon: thread.group?.icon ?? null, pinned: thread.pinnedAt != null,
     harness: harnesses.get(thread.environmentId)?.get(resolveThreadProviderStack(thread).at(-1)!)?.displayName ?? null, model: thread.modelSelection.model,
     device: devices.get(thread.environmentId) ?? null, branch: thread.branch, folder: here ? (thread.worktreePath ?? project?.workspaceRoot ?? null) : null, projectFolder: here ? (project?.workspaceRoot ?? null) : null,
     parent: thread.lineage.parentThreadId === null ? null : threadKey({ environmentId: thread.environmentId, id: thread.lineage.parentThreadId }), createdAt: thread.createdAt, askedAt: thread.latestUserMessageAt ?? null, activeAt: resolveThreadActivityTimestamp(thread),

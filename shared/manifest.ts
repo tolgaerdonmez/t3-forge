@@ -15,9 +15,10 @@ export const PLACES = {
   settings: "settings, beside the thread list",
 } as const;
 export type Place = keyof typeof PLACES;
-/** Places whose file only answers what to draw. The others are pages. */
+/** Places whose file only answers what to draw, and only one plugin at a time is asked: see hub/draws.ts. The others are pages. */
 export const SCRIPTS = ["list", "beside"] as const;
-const isScript = (place: string) => (SCRIPTS as readonly string[]).includes(place);
+export type Script = (typeof SCRIPTS)[number];
+export const isScript = (place: unknown): place is Script => (SCRIPTS as readonly unknown[]).includes(place);
 
 const USES = {
   threads: "reads your threads' names, states and folders",
@@ -117,4 +118,10 @@ export function warning(manifest: Pick<Manifest, "uses" | "places" | "server">):
   if (manifest.server) return "Its program can do everything you can do on this computer. Have all of it read first.";
   if (manifest.uses.includes("threads") || manifest.places.list || manifest.places.beside) return "It sees your threads' names, and can get them out to others whatever it asks for here. Have its files read first.";
   return "It sees which thread is open, what an agent hands a card, and what you type into it, and can get that out to others.";
+}
+
+/** Why a plugin shows nothing in a place that only one can have. `by`: what the one that has it is called; null: nobody has it, by choice or because the chosen one is gone. */
+export function whyItWaits(place: Script, by: string | null): string {
+  if (by !== null) return place === "list" ? `“${by}” draws the thread list now, and keeps it.` : `“${by}” draws beside answers now, and keeps the place.`;
+  return place === "list" ? "T3 Code draws the thread list itself now, and that stays." : "Nothing is drawn beside answers now, and that stays.";
 }

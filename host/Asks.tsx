@@ -2,8 +2,11 @@
 import { useState } from "react";
 import { AlertDialog, AlertDialogClose, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogPopup, AlertDialogTitle } from "~/components/ui/alert-dialog";
 import { Button } from "~/components/ui/button";
+import { whyItWaits } from "../shared/manifest.ts";
 import type { Ask } from "../shared/protocol.ts";
-import { tellHub, useHub } from "./hub.ts";
+import { drawerOf, tellHub, useHub } from "./hub.ts";
+import { useLanguage } from "./language.ts";
+import { wordsIn } from "./words.ts";
 
 const filesOf = ({ id, checksum }: Ask) => `${id} ${checksum}`;
 export function Asks() {
@@ -17,6 +20,16 @@ export function Asks() {
       {asks.map((ask) => <Question key={ask.id} ask={ask} open={open === filesOf(ask)} onClose={() => setOpen(null)} />)}
     </div>
   );
+}
+
+/** Said before the yes, or the reader would look for the new one in vain. */
+function StandsBack({ ask }: { ask: Ask }) {
+  const { plugins } = useHub(), { draws } = wordsIn(useLanguage());
+  return (ask.wants ?? []).map((place) => {
+    const by = drawerOf(plugins, place), others = plugins.some((plugin) => plugin.id !== ask.id && plugin.places[place] !== undefined);
+    if (by?.id === ask.id || (!by && !others)) return null;
+    return <p key={place} data-plugin-stands-back={place} style={{ marginTop: 12 }}>{whyItWaits(place, by?.title ?? null)} You can choose this one in the filter button above your threads, under “{draws[place]}”.</p>;
+  });
 }
 
 function Question({ ask, open, onClose }: { ask: Ask; open: boolean; onClose: () => void }) {
@@ -34,6 +47,7 @@ function Question({ ask, open, onClose }: { ask: Ask; open: boolean; onClose: ()
             )}
             <p style={{ marginTop: 12 }}>{ask.before ? `Version ${ask.before.version} is installed, this is ${ask.version}` : `Version ${ask.version}`}, from {ask.source}</p>
             <p style={{ marginTop: 12 }}>{ask.warning} Your agent can read its files for you and tell you what it does.</p>
+            <StandsBack ask={ask} />
             {failed ? <p role="alert" style={{ marginTop: 12, color: "var(--destructive)" }}>That didn't work. Its files may have changed since; let your agent ask again.</p> : null}
           </AlertDialogDescription>
         </AlertDialogHeader>
