@@ -231,7 +231,7 @@ export interface Opened {
   readonly action: boolean;
   /** It showed itself, for what came just now: the `id` of `show` in the status. The reader has pressed nothing. */
   readonly show?: string;
-  /** The entry in the menu of a row that opened the settings. */
+  /** The entry in the menu of a row that opened the settings, or what was pressed in the mod that opened this one. */
   readonly entry?: string;
 }
 

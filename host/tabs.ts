@@ -132,11 +132,11 @@ export const isNarrow = () => narrow().matches;
 /** The mod whose tab was seen before this one's: closing one gives the other back. */
 const coveredBy = new Map<string, string | null>();
 
-/** Shows a mod in a place, or in the nearest one it has and the window has room for. `from`: the thread whose line the reader pressed, null for the entry; left out, the mod opened itself. `action`: they pressed the button at its right. */
-export function openMod(id: string, place: OpenPlace, from?: ThreadRef | null, action = false) {
+/** Shows a mod in a place, or in the nearest one it has and the window has room for. `from`: the thread whose line the reader pressed, null for the entry; left out, the mod opened itself. `action`: they pressed the button at its right. `entry`: what they pressed in the mod that opens this one. */
+export function openMod(id: string, place: OpenPlace, from?: ThreadRef | null, action = false, entry?: string) {
   const places = getState().mods.find((mod) => mod.id === id)?.places, { tabs } = getState();
   if (!places || !(places.panel ?? places.page ?? places.start ?? places.modal)) return;
-  if (from !== undefined) { const { openedFrom } = getState(); update({ openedFrom: { ...openedFrom, [id]: { thread: from, action, count: (openedFrom[id]?.count ?? 0) + 1 } } }); }
+  if (from !== undefined) { const { openedFrom } = getState(); update({ openedFrom: { ...openedFrom, [id]: { thread: from, action, ...(entry === undefined ? {} : { entry }), count: (openedFrom[id]?.count ?? 0) + 1 } } }); }
   const inTab = place !== "modal" && places.panel !== undefined && !isNarrow() && (place === "panel" || places.page === undefined);
   const hasPage = (places.page ?? places.start ?? places.panel) !== undefined;
   if (inTab && current && getState().front !== id) coveredBy.set(id, getState().front);

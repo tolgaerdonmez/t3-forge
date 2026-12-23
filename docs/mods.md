@@ -81,10 +81,10 @@ t3.on("questions", (questions) => { title.textContent = `${questions.length} ope
 | `t3.threads.send(thread, text)` | writes to its agent as the reader would; an agent that works reads it afterwards. Only right after the reader pressed something in your page, one message for each thread and press, so show the text first. Uses `send-messages` |
 | `t3.openLink(url)` | opens a web address in T3 Code's browser, or in the system's where it has none. Only right after a press in your page. Uses `open-link` |
 | `t3.open("panel")`, `"modal"`, `"page"` | opens this mod there |
-| `t3.open("page", { mod: "inbox", thread })` | opens another mod, which hears `thread` in `t3.onOpen` as if its line there had been pressed. Only right after a press in your page. Uses `open-mods` |
+| `t3.open("page", { mod: "inbox", thread, entry })` | opens another mod, which hears `thread` in `t3.onOpen` as if its line there had been pressed, and `entry`, if you give one: a short text that says what was pressed, like the id of a question. Only right after a press in your page. Uses `open-mods` |
 | `t3.close()` | closes the window, tab, page or line this runs in |
 | `t3.pictures([{ src, name }], index)` | shows pictures large over the whole window, with zoom and the next one. `src` is a `data:image/…` address |
-| `t3.onOpen(({ thread, action, entry }) => …)` | runs when the reader opens the mod, also when it is open already. `thread` is the one whose line was pressed, or null from the sidebar; `action` is true if they pressed the button at the line's right. In `settings`, `entry` is the entry of the row's menu that opened them, and `thread` that row's |
+| `t3.onOpen(({ thread, action, entry }) => …)` | runs when the reader opens the mod, also when it is open already. `thread` is the one whose line was pressed, or null from the sidebar; `action` is true if they pressed the button at the line's right. In `settings`, `entry` is the entry of the row's menu that opened them, and `thread` that row's; opened by another mod, it is what that one names |
 | `t3.status({ count, line, action })` | see below, for a mod without `server.js` |
 
 - A call that isn't taken within 6 seconds is never run, so no press works minutes later. It fails with an error whose `name` is `NotSentError`. Catch it and say so in your page; if you don't, T3 Code writes "Not sent" at the page's end. A call that was taken has 30 seconds.
@@ -195,7 +195,7 @@ export default ({ threads, status }) => {
 With a `start` file a mod is what a phone shows when T3 Code opens there: in a window up to 767 pixels wide, or on a phone that lies on its side. In T3 Code's bar, beside its button for the sidebar, stands a button with the mod's icon and the number from `status`; it leads there from every thread and page, and a second press leads back.
 
 - **On a computer nothing of it shows.** Add a `page` as well if it should open there, too.
-- Whoever follows a link to a thread gets that thread. And a phone throws away what isn't seen for a while: who is back within ten minutes goes on where they were.
+- It comes on every opening: when the page loads, and when somebody is back in a chat after more than a minute. What they were writing stays in that chat, one step back. Who was in a mod's page goes on there, and whoever follows a link to a thread gets that thread.
 - The page starts over each time it opens. Keep it quick, and stop what moves while `document.hidden`.
 - Several mods may have one. The first one is it until [the user says otherwise](#on-off-and-two-that-dont-fit-together).
 
