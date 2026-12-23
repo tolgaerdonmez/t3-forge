@@ -22,9 +22,12 @@ interface Plugin {
   readonly asked: Set<string>;
   server: ServerPart | null;
   serverError: string | null;
-  pageError: string | null;
+  /** `topic`: what the page was told when it made the mistake. */
+  pageError: { readonly message: string; readonly topic: string | null } | null;
   status: Status | null;
   watcher: fs.FSWatcher | null;
+  /** Of its data, once its server part has given up. */
+  dataWatcher: fs.FSWatcher | null;
   changedAt: number;
 }
 export type HubEvent = { readonly kind: "changed" | "status" | /** What its server part told so far counts no more. */ "forget"; readonly id: string } | { readonly kind: "topic"; readonly id: string; readonly topic: string; readonly value: unknown };
@@ -81,14 +84,14 @@ export class Plugins {
     for (const [id, { folder, installed }] of found) if (!this.#plugins.has(id) || (installed && recheckInstalled)) this.#load(id, folder, installed);
   }
 
-  #close(plugin: Plugin) { plugin.server?.stop(); plugin.watcher?.close(); }
+  #close(plugin: Plugin) { plugin.server?.stop(); plugin.watcher?.close(); plugin.dataWatcher?.close(); }
 
   #load(id: string, folder: string, installed: boolean) {
     const old = this.#plugins.get(id);
     if (old) this.#close(old);
     // Before reading: what changes from here on is found by the recheck.
     const stamp = stampOf(folder), { manifest, refused } = this.#read(id, folder, installed);
-    const plugin: Plugin = { id, stamp, asked: new Set(), folder, installed, manifest, refused, server: null, serverError: null, pageError: null, status: null, watcher: null, changedAt: Date.now() };
+    const plugin: Plugin = { id, stamp, asked: new Set(), folder, installed, manifest, refused, server: null, serverError: null, pageError: null, status: null, watcher: null, dataWatcher: null, changedAt: Date.now() };
     this.#plugins.set(id, plugin);
     try { plugin.watcher = fs.watch(fs.realpathSync(folder), { recursive: true }, (_event, name) => this.#changed(plugin, String(name ?? ""))); } catch { /* gone again; the scan of its parent follows */ }
     this.#startServer(plugin);
@@ -126,19 +129,41 @@ export class Plugins {
 
   #startServer(plugin: Plugin) {
     plugin.server?.stop();
+    plugin.dataWatcher?.close();
+    plugin.dataWatcher = null;
     plugin.server = null; plugin.serverError = null; plugin.status = null;
     this.#tell({ kind: "forget", id: plugin.id });
     if (!plugin.manifest?.server) return;
     const data = path.join(this.#home.data, plugin.id);
     fs.mkdirSync(data, { recursive: true, mode: 0o700 });
     const server: ServerPart = new ServerPart(path.join(fs.realpathSync(plugin.folder), plugin.manifest.server), data, {
-      topic: (topic, value) => this.#tell({ kind: "topic", id: plugin.id, topic, value }),
+      topic: (topic, value) => {
+        // The mistake was about the last value. If this one is no better, the page says so again.
+        if (plugin.pageError?.topic === topic) { plugin.pageError = null; this.#tell({ kind: "status", id: plugin.id }); }
+        this.#tell({ kind: "topic", id: plugin.id, topic, value });
+      },
       status: (status) => { plugin.status = cleanStatus(status); this.#tell({ kind: "status", id: plugin.id }); },
-      failed: (message) => { if (plugin.server !== server && message === null) return; plugin.serverError = message; if (message) this.log(plugin.id, message); this.#tell({ kind: "changed", id: plugin.id }); },
+      failed: (message, isOver = false) => {
+        if (plugin.server !== server && message === null) return;
+        plugin.serverError = message;
+        if (message) this.log(plugin.id, message);
+        this.#tell({ kind: "changed", id: plugin.id });
+        if (isOver) this.#awaitRepair(plugin, data);
+      },
       log: (text) => this.log(plugin.id, text),
     });
     plugin.server = server;
     if (this.#threads && follows(plugin.manifest)) server.hear(this.#threads);
+  }
+
+  /** A damaged file among its data is a common reason to stop, and its own code doesn't change when somebody repairs that. */
+  #awaitRepair(plugin: Plugin, data: string) {
+    const isDamaged = JSON.stringify([...stampOf(data)]);
+    plugin.dataWatcher = fs.watch(data, { recursive: true }, () => this.#soon(`@data ${plugin.id}`, () => {
+      // What it wrote itself before it stopped can be told late.
+      if (plugin.dataWatcher === null || this.#plugins.get(plugin.id) !== plugin || JSON.stringify([...stampOf(data)]) === isDamaged) return;
+      this.#startServer(plugin);
+    }));
   }
 
   /** From T3 Code's page. */
@@ -182,7 +207,7 @@ export class Plugins {
     const note: PluginInfo[] = failed === null ? [] : [{ id: UPDATE, base: "", title: "Plugins need an update", icon: "⚠", version: "", places: {}, uses: [], rights: [], error: `${failed}. Your agent finds the details in ${this.#home.updateFailed}` }];
     const asks = Object.values(readAsks(this.#home)).map((ask): PluginInfo => ({ id: `${ASKS}/${ask.id}`, base: "", title: ask.title, icon: "", version: ask.version, places: {}, uses: [], rights: [], asks: ask }));
     return [...note, ...asks, ...[...this.#plugins.values()].sort((a, b) => (a.id < b.id ? -1 : 1)).map((plugin) => {
-      const error = plugin.refused ?? plugin.serverError ?? plugin.pageError, { manifest } = plugin;
+      const error = plugin.refused ?? plugin.serverError ?? plugin.pageError?.message, { manifest } = plugin;
       return {
         id: plugin.id, base: `/p/${this.token(plugin.id)}/${plugin.id}`, title: manifest?.title ?? plugin.id, icon: manifest?.icon ?? "⚠", version: manifest?.version ?? "",
         places: manifest?.places ?? {}, uses: manifest?.uses ?? [], rights: manifest ? describeRights(manifest) : [], ...(manifest?.languages ? { languages: manifest.languages } : {}),
@@ -210,10 +235,10 @@ export class Plugins {
   }
 
   /** `since`: when that page was loaded. One from before the last edit speaks of what is already changed. */
-  pageFailed(id: string, message: string, since: number) {
+  pageFailed(id: string, message: string, since: number, topic: string | null) {
     const plugin = this.#plugins.get(id);
-    if (!plugin || plugin.pageError === message || !(since >= plugin.changedAt)) return;
-    plugin.pageError = message;
+    if (!plugin || plugin.pageError?.message === message || !(since >= plugin.changedAt)) return;
+    plugin.pageError = { message, topic };
     this.log(id, message);
     this.#tell({ kind: "status", id });
   }

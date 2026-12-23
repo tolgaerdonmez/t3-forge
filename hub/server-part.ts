@@ -6,8 +6,8 @@ import type { Status } from "../shared/protocol.ts";
 export interface ServerPartEvents {
   readonly topic: (name: string, value: unknown) => void;
   readonly status: (status: Status) => void;
-  /** null: it runs again. */
-  readonly failed: (message: string | null) => void;
+  /** null: it runs again. `isOver`: it won't start again by itself. */
+  readonly failed: (message: string | null, isOver?: boolean) => void;
   readonly log: (text: string) => void;
 }
 const CALL_LIMIT_MS = 30_000;
@@ -72,7 +72,7 @@ export class ServerPart {
       if (this.#tries++ < RETRIES) this.#timer = setTimeout(() => this.#start(), 500 * 2 ** this.#tries);
       else this.#over = message;
       this.#fail(message);
-      this.#on.failed(message);
+      this.#on.failed(message, this.#over !== null);
     });
   }
   #fail(message: string) {

@@ -40,7 +40,7 @@ test("a title can come in other languages", () => {
   assert.equal(spoken(status, "ja").line, "New");
 });
 test("the strongest right comes first", () => {
-  assert.match(describeRights({ ...good, uses: ["threads"], server: "s.js" })[0]!, /all your rights/);
+  assert.deepEqual(describeRights({ ...good, uses: ["threads", "network:a.example.org"], server: "s.js" }).map((right) => right.split(" ")[0]), ["runs", "talks", "reads"]);
   assert.match(describeRights({ ...good, uses: [], places: { beside: "a.js" } }).join(), /threads you open/);
 });
 test("the project's name is written in one place", () => {
