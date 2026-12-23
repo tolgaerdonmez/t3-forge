@@ -129,6 +129,15 @@ describe("this project", { concurrency: true }, () => {
     assert.match(said.next, /upgrade/);
     assert.equal(fs.existsSync(home.updateFailed), false);
   });
+  test("whoever couldn't be asked isn't called the newest", async () => {
+    const { root, origin } = project(), home = homeOf(), { env, root: theirs } = repository(), { checksum } = await json(root, home, ["install", ADDRESS, "--folder", "counter"], env);
+    agree(home, "counter", checksum);
+    for (const away of [origin, theirs]) { fs.renameSync(away, `${away}-away`); made.push(`${away}-away`); }
+    const { status, problem } = await json(root, home, ["upgrade"]), mods = await json(root, home, ["outdated"], env);
+    assert.deepEqual([status, /couldn't be asked/.test(problem)], [1, true]);
+    assert.deepEqual(mods.unreachable, ["counter"]);
+    assert.doesNotMatch(mods.stderr, /is the newest/);
+  });
   test("the very first command may be the one that finds it", async () => {
     const { root, release } = project(), home = new Home(path.join(temp(), "not there yet"));
     release("0.2.0");

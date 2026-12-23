@@ -44,13 +44,13 @@ export function changesSince(changelog: string, version: string): string {
 
 /** What was found before. One that was brought since is no news. */
 export const knownForge = (home: Home): ForgeNews | null => { const forge = readNews(home)?.forge; return forge && compareVersions(forge.version, ownVersion()) > 0 ? forge : null; };
-/** Asks if a day has passed, or at once with `isDue`. Offline it stays quiet and tries again the next time. */
-export async function look(home: Home, isDue = false): Promise<ForgeNews | null> {
+/** Asks if a day has passed, or at once with `isDue`. Offline it stays quiet and tries again the next time. `isSure`: it was asked. */
+export async function look(home: Home, isDue = false): Promise<{ readonly isSure: boolean; readonly news: ForgeNews | null }> {
   const forge = knownForge(home);
-  if (!isDue && !isOld(readNews(home)?.lookedAt)) return forge;
+  if (!isDue && !isOld(readNews(home)?.lookedAt)) return { isSure: true, news: forge };
   const { isSure, found } = await newerForge();
-  if (!isSure) return forge;
+  if (!isSure) return { isSure, news: forge };
   const news = found && forge?.failed && forge.version === found.version ? { ...found, failed: true as const } : found;
   writeNews(home, { lookedAt: new Date().toISOString(), forge: news });
-  return news;
+  return { isSure, news };
 }

@@ -14,7 +14,8 @@ const git = (...args: string[]) => run("git", ["-C", ROOT, ...args], { env: { GI
 const now = (...args: string[]) => run(process.execPath, [path.join(ROOT, "cli/main.ts"), ...args]);
 
 export default async function upgrade() {
-  const home = new Home(), old = ownVersion(), found = await look(home, true);
+  const home = new Home(), old = ownVersion(), { isSure, news: found } = await look(home, true);
+  if (!isSure && !found) throw new Failed(`The address of ${NAME} couldn't be asked for a newer version`, `Is there a network, and an address in ${ROOT}? git remote get-url origin`);
   if (!found) { tell(`${NAME} ${old} is the newest`); return answer({ ok: true, version: old, changed: false }); }
   if ((await git("status", "--porcelain", "--untracked-files=no")).output.trim() !== "") throw new Failed(`Files of this project were changed here, in ${ROOT}`, "Ask the user whether those changes may go. If so: git checkout -- . and repeat this");
   const before = (await git("rev-parse", "HEAD")).output.trim();
