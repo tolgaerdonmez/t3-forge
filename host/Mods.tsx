@@ -1,6 +1,6 @@
 /** Every mod there is, on or off: a section of T3 Code's own settings. And the question that comes when two can't be on together. */
 import { Blocks } from "lucide-react";
-import { Children, type ComponentProps, type ComponentType, createContext, isValidElement, type MouseEvent, type ReactNode, use, useState } from "react";
+import { Children, type ComponentProps, type ComponentType, createContext, isValidElement, type MouseEvent, type ReactNode, use, useRef, useState } from "react";
 import { AppRouteModalClose } from "~/components/AppRouteModal";
 import type { SettingsSidebarNav } from "~/components/settings/SettingsSidebarNav";
 import { SettingsRow, SettingsSection } from "~/components/settings/settingsLayout";
@@ -68,6 +68,7 @@ function AllMods() {
   /** The same rights as before: one press may stand for all of them. */
   const alike = [...updates.values()].filter(({ ask, clashes }) => clashes.length === 0 && ask.rights.every((right) => ask.before!.rights.includes(right)));
   const updateAll = async () => { let heard = true; for (const { ask } of alike) heard = (await agree(ask)) && heard; return heard; };
+  const page = useRef<HTMLDivElement>(null);
   const tell = (sent: Promise<boolean>) => void sent.then((heard) => setIsLost(!heard));
   const section = (title: string, mods: readonly ModInfo[], action?: ReactNode) => mods.length === 0 ? null : (
     <SettingsSection title={title} headerAction={action}>
@@ -88,17 +89,17 @@ function AllMods() {
   const update = ({ id, source, error }: ModInfo) => { const found = source === undefined ? undefined : updates.get(id); return found && <>{error ? <span className="block">{error}</span> : null}{words.newer(found.ask.version)} <Button size="xs" variant="outline" className="ms-1" data-mod-update={id} onClick={() => setUpdating(id)}>{words.look}</Button></>; };
   const isInstalled = ({ source }: ModInfo) => source !== undefined;
   return (
-    <div data-mods-page="" className="flex min-h-0 min-w-0 flex-1 flex-col">
+    <div ref={page} tabIndex={-1} data-mods-page="" className="outline-none flex min-h-0 min-w-0 flex-1 flex-col">
       <header className="flex h-12 shrink-0 items-center gap-3 border-b ps-5 pe-2"><h1 className="font-medium text-sm">{words.all}</h1><div className="ms-auto"><AppRouteModalClose /></div></header>
       <div className="topbar-scroll-fade min-h-0 flex-1 overflow-y-auto">
       <WorkspacePageContainer width="readable" className="gap-8">
         {isLost ? <p role="alert" className="px-4 text-destructive-foreground text-sm">{words.lost}</p> : null}
         {news ? <News news={news} /> : null}
         {section(words.yours, all.filter((one) => !isInstalled(one)))}
-        {section(words.installed, all.filter(isInstalled), alike.length > 1 ? <Button size="xs" variant="outline" data-mods-update-all="" onClick={() => tell(updateAll())}>{words.updateAll(alike.length)}</Button> : undefined)}
+        {section(words.installed, all.filter(isInstalled), alike.length > 1 ? <Button size="xs" variant="outline" data-mods-update-all="" onClick={() => { page.current?.focus(); tell(updateAll()); }}>{words.updateAll(alike.length)}</Button> : undefined)}
       </WorkspacePageContainer>
       </div>
-      {[...updates.values()].map(({ ask, clashes }) => <Question key={`${ask.id} ${ask.checksum}`} ask={ask} clashes={clashes} open={updating === ask.id} onClose={() => setUpdating(null)} />)}
+      {[...updates.values()].map(({ ask, clashes }) => <Question key={`${ask.id} ${ask.checksum}`} ask={ask} clashes={clashes} open={updating === ask.id} onClose={() => setUpdating(null)} after={page} />)}
       {all.map((mod) => <Instead key={mod.key} mod={mod} open={asked === mod.id} onClose={() => setAsked(null)} />)}
     </div>
   );

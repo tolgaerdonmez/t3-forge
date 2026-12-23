@@ -255,6 +255,17 @@ test("a mod that waits for a newer version leads to upgrade, a broken one of som
   assert.match(nextFor(state(broken), home)!.what, /To have it again/);
   assert.equal(nextFor(state({}, [{ id: "counter", version: "2" }]), home), null, "an update alone is no hurry");
 });
+test("new code of this project is the user's yes, or the agent's turn if they gave it once; never a pull", () => {
+  const home = homeOf(), news = { version: "0.2.0", t3: "v0.1.18", changes: "- More." }, next = (upgrades: boolean, found: object | null, failed: string | null = null) => nextFor({ project: { news: found, upgrades }, computer: { supported: true, git: true, freeGB: 50 }, t3: { version: "v0.1.18", isDesktopApp: true }, page: { fits: false, madeFor: "v0.1.17", failed, renewal: null }, hub: { runs: true, isSetUp: true, byItself: true, canLast: true, problems: [], freePort: null }, window: true, mods: [], waiting: [], updates: [] } as unknown as Parameters<typeof nextFor>[0], home)!;
+  for (const [upgrades, who] of [[false, "user"], [true, "agent"]] as const) {
+    const { what, ...said } = next(upgrades, news);
+    assert.deepEqual(said, { who, command: "node cli/main.ts upgrade" });
+    assert.match(what, /0\.2\.0 is out, made for T3 Code v0\.1\.18/);
+  }
+  assert.doesNotMatch(JSON.stringify([next(true, { ...news, failed: true }, "/x"), next(true, null, "/x")]), /upgrade/, "one that didn't work here is no advice");
+  const said = ["cli", "hub", "host", "docs", "README.md", "templates"].flatMap((part) => { const at = path.join(ROOT, part); return fs.statSync(at).isFile() ? [at] : fs.readdirSync(at, { recursive: true, encoding: "utf8" }).map((file) => path.join(at, file)); }).filter((file) => /\.(tsx?|js|md|ya?ml)$/.test(file) && /git pull|pull --ff/.test(fs.readFileSync(file, "utf8")));
+  assert.deepEqual(said, []);
+});
 test("a service that upgrades by itself is asked for in words of its own", async () => {
   const home = homeOf(), shown = await json(ROOT, home, ["service", "install"]);
   if (shown.wantsYes !== true) return; // Nothing here can keep a program running.

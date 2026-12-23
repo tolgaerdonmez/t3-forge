@@ -28,7 +28,7 @@ export default async function update(args: string[]) {
     // Trying it with ours would take minutes and a browser, and the answer is there already.
     if (isStranger && news?.t3 === version && !news.failed) {
       if (byTimer) return;
-      throw new Failed(`${NAME} ${news.version} is out and made for T3 Code ${version}, this one isn't`, "Ask the user, then: node cli/main.ts upgrade. To try it with this one all the same: node cli/main.ts update --again");
+      throw new Failed(`${NAME} ${news.version} is out and made for T3 Code ${version}, this one isn't`, `${home.config().upgrades ? "" : "It is new code of this project. Ask the user, then: "}node cli/main.ts upgrade. To try it with this one all the same: node cli/main.ts update --again`);
     }
   }
   if (version === undefined) {
@@ -65,7 +65,7 @@ export default async function update(args: string[]) {
   tell(`the page fits T3 Code ${upstream.tag}\n${home.page}`);
   answer({ ok: true, t3: upstream.tag, page: home.page, changed: true });
 }
-const REPAIR = "The project has to adapt first. It is looked for every hour; to ask now: node cli/main.ts upgrade. T3 Code's own page always works: View → Restore Bundled Frontend";
+const REPAIR = "The project has to adapt first. A newer version is looked for every hour, and `node cli/main.ts status` says when there is one. T3 Code's own page always works: View → Restore Bundled Frontend";
 
 /** Other pictures alone are no reason to stay behind: T3 Code changes its colors and sizes, too. */
 async function check(upstream: Upstream, groups: readonly Group[]) {
@@ -96,7 +96,7 @@ ${error.message.trim().slice(0, 6000)}
 ${diff.trim().slice(0, 40_000) || "Nothing in the files of the attach points. Look at who uses them."}
 \`\`\`
 
-Next: \`node cli/main.ts upgrade\` brings a newer version of this project, if there is one. Whoever repairs the project itself goes on with its AGENTS.md, "When T3 Code changed". Until then the last good page stays. If it misbehaves with the new version, View → Restore Bundled Frontend.
+Next: \`node cli/main.ts status\` says whether there is a newer version of this project, and whose turn it is. Whoever repairs the project itself goes on with its AGENTS.md, "When T3 Code changed". Until then the last good page stays. If it misbehaves with the new version, View → Restore Bundled Frontend.
 
 <!-- ${wanted} -->
 `;

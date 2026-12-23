@@ -1,5 +1,5 @@
 /** The question before a mod is installed or updated. */
-import { useState } from "react";
+import { type RefObject, useRef, useState } from "react";
 import { AlertDialog, AlertDialogClose, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogPopup, AlertDialogTitle } from "~/components/ui/alert-dialog";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
@@ -18,11 +18,11 @@ export function Against({ clashes, language }: { clashes: readonly Clash[]; lang
 
 
 /** What the reader agrees to, or not. Also for a newer version of a mod they have. */
-export function Question({ ask, clashes, open, onClose }: { ask: Ask; clashes: readonly Clash[]; open: boolean; onClose: () => void }) {
-  const [failed, setFailed] = useState(false), [instead, setInstead] = useState(false), answer = async (route: string) => { const heard = await tellHub(route, JSON.stringify({ id: ask.id, checksum: ask.checksum, instead })); setFailed(!heard); if (heard) onClose(); };
+export function Question({ ask, clashes, open, onClose, after }: { ask: Ask; clashes: readonly Clash[]; open: boolean; onClose: () => void; /** Gets the keys once it is answered: the button that opened it goes away then. */ after?: RefObject<HTMLElement | null> }) {
+  const isAnswered = useRef(false), [failed, setFailed] = useState(false), [instead, setInstead] = useState(false), answer = async (route: string) => { const heard = await tellHub(route, JSON.stringify({ id: ask.id, checksum: ask.checksum, instead })); setFailed(!heard); isAnswered.current = heard; if (heard) onClose(); };
   return (
     <AlertDialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
-      <AlertDialogPopup data-mod-question={ask.id}>
+      <AlertDialogPopup data-mod-question={ask.id} finalFocus={() => (isAnswered.current && after?.current) || true}>
         <AlertDialogHeader>
           <AlertDialogTitle>{ask.before ? "Update" : "Install"} “{ask.title}”?</AlertDialogTitle>
           <AlertDialogDescription render={<div />}>
@@ -44,7 +44,7 @@ export function Question({ ask, clashes, open, onClose }: { ask: Ask; clashes: r
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <Button variant="ghost" onClick={() => void answer("/decline")}>Don't install</Button>
+          <Button variant="ghost" onClick={() => void answer("/decline")}>Don't {ask.before ? "update" : "install"}</Button>
           <AlertDialogClose render={<Button variant="outline" />}>Later</AlertDialogClose>
           <Button variant={ask.isRisky ? "outline" : "default"} onClick={() => void answer("/install")}>{ask.before ? "Update" : "Install"}</Button>
         </AlertDialogFooter>

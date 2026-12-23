@@ -202,6 +202,8 @@ test.describe("newer versions", () => {
     await all(t3).getByRole("button", { name: "Update all 2" }).click();
     for (const id of ["one", "two"]) { await expect(row(id)).toContainText("Version 2 · https"); await expect(row(id)).not.toContainText("is there"); }
     await expect(row("three")).toContainText("Version 1");
+    await closeAll(t3);
+    await openAll(t3);
     await row("three").getByRole("button", { name: "What is new…" }).click();
     await expect(question).toContainText("Version 1 is installed, this is 2");
     await expect(question).toContainText("2 files differ: index.html, mod.json");

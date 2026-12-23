@@ -41,7 +41,7 @@ test("a mod an agent brings runs only after the user's press", async ({ t3, desk
     await expect(waits).toHaveText("Update “Plan”?");
     await waits.click();
     await expect(question.getByRole("listitem").filter({ hasText: "(new)" })).toHaveCount(1);
-    await question.getByRole("button", { name: "Don't install" }).click();
+    await question.getByRole("button", { name: "Don't update" }).click();
     await expect(waits).toHaveCount(0);
     expect((await desk.mod("plan"))?.version).toBe("1.0.0");
     expect(readAsks(home)).toEqual({});
