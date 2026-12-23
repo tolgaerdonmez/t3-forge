@@ -4,7 +4,7 @@
 
 The name is a nod to Forge, which brings mods to Minecraft. There is no connection to it, to Mojang or to Microsoft.
 
-T3 Code has no way to add something to its interface. This project builds T3 Code's own page with a few places added where plugins can appear. T3 Code's app, its server and your threads stay as they are, and one menu item takes you back.
+The released T3 Code has no plugins for its interface. This project builds T3 Code's own page with a few places added where plugins can appear. T3 Code's app, its server and your threads stay as they are, and one menu item takes you back.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/overview-dark.png">
@@ -84,6 +84,14 @@ More in [SECURITY.md](SECURITY.md).
 - It doesn't change T3 Code's server, or the menus of the app.
 - One plugin at a time arranges the thread list. A second one asks first, and one of them is off. While a plugin does it, T3 Code's own order can't be changed by dragging, only the plugin's, if it has one. While somebody edits that plugin, the list jumps for a moment.
 - An update of T3 Code can break an attach point. Then the checks fail, the last good page stays, and a report says where to look.
+
+## Alternatives
+
+- **[T3 Code Extensions](https://github.com/ZiHao256/t3code-extensions)** has a lot that is missing here: a store inside T3 Code, Windows, tray icons and notifications, and extensions that work with T3 Code's own parts and data. It changes a copy of the app, each version of it for one release of T3 Code, and its extensions run with full permissions. Here the official app stays as it is, signed and with its own updates, a plugin's page is shut in, and T3 Code's nightlies are followed.
+- **[SwapUI](https://github.com/AlexDemzz/swapui)** and **[t3-extensions](https://github.com/decocereus/t3-extensions)** bring whole frontends, themes and layouts. They can change far more of T3 Code's look than the places here allow.
+- **[T3 Code Enhancer](https://github.com/Barometer-2002/t3code-enhancer)** repacks the installed app with a theme, a tray icon, diffs in the chat and more.
+
+T3 Code itself has an open pull request for plugins of its own, [#40222](https://github.com/pingdotgg/t3code/pull/40222).
 
 ## Taking part
 
