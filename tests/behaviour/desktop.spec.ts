@@ -50,4 +50,18 @@ test.describe("a thread's own window", () => {
       await expect.poll(() => page.evaluate(() => (window as any).cameToFront === true)).toBe(true);
     });
   });
+  // T3 Code's server keeps a thread's browser tabs, and all checks share it. This is the thread they may stay in, see safety.spec.
+  test("a press there opens an address", async ({ t3, desk, page }) => {
+    const opened = page.context().waitForEvent("page");
+    await t3.row("libraries").locator("[data-sidebar-row]").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "window" }).click();
+    const apart = new T3Page(await opened, t3.url), card = apart.frame("card", "inbox");
+    desk.edit("inbox", "plugin.json", (text) => JSON.stringify({ ...JSON.parse(text), uses: [...(JSON.parse(text).uses ?? []), "open-link"] }));
+    desk.write("inbox", "card.html", '<!doctype html><script src="@page.js"></script><button id="go">Open</button><p id="out"></p><script type="module">go.onclick = () => t3.openLink("http://127.0.0.1:9/apart").then(() => "opened", (error) => error.message).then((text) => { out.textContent = text; });</script>');
+    await expect(card.getByRole("button", { name: "Open" })).toBeVisible();
+    // The press in the main window counts for 5 seconds.
+    await new Promise((resolve) => setTimeout(resolve, 5500));
+    await card.getByRole("button", { name: "Open" }).click();
+    await expect(card.locator("#out")).toHaveText("opened");
+  });
 });
