@@ -170,6 +170,49 @@ describe("this project", { concurrency: true }, () => {
     await json(root, home, ["upgrade"]);
     assert.equal(version(), "0.1.0");
   });
+  /** Cut off at a certain place: the note is there, and the folder is as the check says. */
+  const cutOff = (home: Home, from: string, page: object | null = null) => fs.writeFileSync(home.upgrading, JSON.stringify({ from, version: "0.1.0", page, to: { version: "0.2.0", t3: "v0.1.18", changes: "" } }));
+  test("what somebody committed after the cut is never thrown away by the way back", async () => {
+    const { root, release, at } = project(), home = homeOf(), from = at();
+    release("0.2.0", "v0.1.18", { "cli/commands/service.ts": 'export default async () => { throw new Error("no hub"); };' });
+    git(root, "fetch", "-q", "origin", "refs/tags/v0.2.0:refs/tags/v0.2.0"); git(root, "merge", "-q", "--ff-only", "v0.2.0"); cutOff(home, from);
+    put(root, { "docs/mine.md": "mine" }); git(root, "add", "-A"); git(root, "commit", "-qm", "mine");
+    const mine = at(), said = await json(root, home, ["upgrade"]);
+    assert.deepEqual([at(), fs.existsSync(home.upgrading)], [mine, false], said.problem);
+  });
+  test("cut off while the code itself was changing, the old one is whole again, and what somebody else wrote is kept", async () => {
+    const { root, release, at } = project(), home = homeOf(), from = at();
+    release("0.2.0", "v0.1.18", { "cli/new.ts": "" });
+    git(root, "fetch", "-q", "origin", "refs/tags/v0.2.0:refs/tags/v0.2.0"); cutOff(home, from);
+    // Some files are the new ones, git knows nothing of it yet, and its lock from before the computer started lies there.
+    for (const file of ["package.json", "cli/new.ts"]) put(root, { [file]: git(root, "show", `v0.2.0:${file}`) });
+    fs.appendFileSync(path.join(root, "CHANGELOG.md"), "mine, too"); fs.appendFileSync(path.join(root, "hub/hub.ts"), "// mine");
+    const lock = path.join(root, ".git/index.lock"); fs.writeFileSync(lock, "");
+    assert.equal((await json(root, home, ["upgrade"])).status, 1, "a lock of a git that may be running is left alone");
+    assert.deepEqual([fs.existsSync(lock), fs.existsSync(home.upgrading)], [true, true]);
+    fs.utimesSync(lock, 1, 1);
+    const said = await json(root, home, ["upgrade"]);
+    assert.deepEqual([git(root, "status", "--porcelain").trim(), at(), fs.existsSync(home.upgrading)], ["M hub/hub.ts", from, false], said.problem);
+    assert.match(git(root, "stash", "show", "-p", "stash@{0}"), /mine, too/);
+    git(root, "checkout", "--", ".");
+    assert.equal((await json(root, home, ["upgrade", "0.2.0"])).version, "0.2.0");
+  });
+  test("work that began while the new version was tried is kept on the way back", async () => {
+    const { root, release, at } = project(), home = homeOf(), from = at();
+    release("0.2.0", "v0.1.18", { "cli/commands/service.ts": 'import fs from "node:fs"; export default async () => { fs.appendFileSync("hub/hub.ts", "// mine"); throw new Error("no hub"); };' });
+    await new Promise<void>((resolve) => { execFile(process.execPath, ["cli/main.ts", "upgrade", "0.2.0", "--json"], { cwd: root, env: { ...process.env, [envName("HOME")]: home.root } }, () => resolve()); });
+    assert.equal(at(), from);
+    assert.match(fs.readFileSync(path.join(root, "hub/hub.ts"), "utf8"), /\/\/ mine/);
+  });
+  test("a way back whose page can't be built says so", async () => {
+    const { root, release, at } = project({ "cli/commands/update.ts": PAGE.replace("BROKEN", 'if (args.includes("v0.1.17") && fs.existsSync(home.root + "/gone")) throw new Error("no network");') }), home = homeOf();
+    await json(root, home, ["update", "--t3", "v0.1.17"]);
+    release("0.2.0");
+    cutOff(home, at(), { ...(JSON.parse(fs.readFileSync(home.pageInfo, "utf8")) as object), builtAt: "earlier" }); put(home.root, { gone: "" });
+    const said = await json(root, home, ["upgrade"]);
+    assert.match(JSON.stringify(said), /update --again/);
+    assert.doesNotMatch(said.stderr, /0\.1\.0 is as it was/);
+  });
   test("work of the user's own in the folder is never lost", async () => {
     const { root, release, at } = project(), home = homeOf({ upgrades: true });
     release("0.2.0");

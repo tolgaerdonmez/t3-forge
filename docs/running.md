@@ -27,7 +27,7 @@ Once a day the hourly look asks this project's address for a release. `status` a
 
 `service install` also asks whether new releases may come by themselves (`--upgrades`, or `"upgrades": true` in the settings). They run new code of this project without another question, so without your yes they don't. One that didn't work here isn't tried again; the next one is.
 
-Your own changes in the folder are never overwritten: `upgrade` then stops and says so. A fork looks at its own address, and a folder without one, like a downloaded archive, looks nowhere.
+Your own changes in the folder are never overwritten: `upgrade` then stops and says so. What you change while one is being tried stays, too: if the old one has to come back, your changes in files that the new one brought lie in `git stash`, all others where they were, and a commit of yours is left alone. A fork looks at its own address, and a folder without one, like a downloaded archive, looks nowhere.
 
 ## Newer versions of mods
 

@@ -1,5 +1,6 @@
 /** Brings the newest release of this project: its code, then the page and the hub made with it. If one of them doesn't work, everything is as before. */
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { Home } from "../../hub/home.ts";
@@ -26,9 +27,18 @@ export default async function upgrade(args: string[]) {
   const home = new Home(), cut = readCut<Cut>(home);
   if (cut) {
     // Nobody is asked again: this one had its yes. When its code isn't here yet, or not anymore, only the rest of the way back is left.
-    let isDone = false;
-    await alone(home, "upgrade", async () => { if ((await head()) !== cut.from) { await isClean(); await bring(home, cut); isDone = true; } else await goBack(home, cut); });
+    let isDone = false, isPageBack = true;
+    await alone(home, "upgrade", async () => {
+      if (await isAt(cut.from)) { await codeBack(cut); isPageBack = await goBack(home, cut); return; }
+      if (!(await isAt(tagOf(cut)))) throw moved(home, cut);
+      await isClean(); await bring(home, cut); isDone = true;
+    });
     if (isDone) return done(cut.to);
+    if (!isPageBack) {
+      const what = `An earlier upgrade was cut off. The code of ${NAME} ${cut.version} is back, but its page couldn't be built`, command = "node cli/main.ts update --again";
+      tell(`${what}: ${command}`);
+      return answer({ ok: true, version: cut.version, changed: false, next: { who: "agent", what, command } });
+    }
     const again = knownForge(home)?.failed ? undefined : `node cli/main.ts upgrade ${cut.to.version}`;
     tell(`An earlier upgrade was cut off. ${NAME} ${cut.version} is as it was${again ? `. To bring ${cut.to.version} after all: ${again}` : ""}`);
     return answer({ ok: true, version: cut.version, changed: false, ...(again ? { next: { who: "agent", what: "The user agreed to it already", command: again } } : {}) });
@@ -70,7 +80,8 @@ async function bring(home: Home, cut: Cut) {
     await step("hub", () => now("service", "renew"));
     fs.rmSync(home.upgrading);
   } catch (error) {
-    await git("reset", "--quiet", "--hard", cut.from);
+    if (!(await isAt(tagOf(cut)))) throw moved(home, cut, error);
+    await codeBack(cut);
     // Before the rest: this version is known not to work, whatever comes now.
     writeNews(home, { lookedAt: new Date().toISOString(), forge: { ...cut.to, failed: true } });
     const isPageBack = await goBack(home, cut);
@@ -78,6 +89,25 @@ async function bring(home: Home, cut: Cut) {
     if (!hadFailed) fs.rmSync(home.updateFailed, { force: true });
     throw new Failed(`${NAME} ${cut.to.version} doesn't work here, so ${cut.version} is back.\n${error instanceof Error ? error.message : String(error)}`, `${isPageBack ? "Everything is as before." : "Only the page couldn't be built as before: node cli/main.ts update --again."} Look whether the project has an issue about it, and tell the user`);
   }
+}
+const tagOf = ({ to }: Pick<Cut, "to">) => `refs/tags/v${to.version}`;
+const isAt = async (commit: string) => (await head()) === (await git("rev-parse", `${commit}^{commit}`).catch(() => null))?.output.trim();
+/** Somebody committed here since, or went to another commit. Neither way may throw that away. */
+function moved(home: Home, { to }: Cut, error?: unknown) {
+  fs.rmSync(home.upgrading, { force: true });
+  return new Failed(`Bringing ${NAME} ${to.version} stopped: this copy is at another commit since, and that was left alone${error instanceof Error ? `.\n${error.message}` : ""}`, "For a page and a hub made with what lies there: node cli/main.ts update --again, then node cli/main.ts service renew");
+}
+/** The old code. Changes in files of the new version, half written ones too, go to git's stash first; all others stay where they are. */
+async function codeBack({ from, to }: Cut) {
+  // A git that the power took leaves its lock. One from before the computer started belongs to nobody.
+  const lock = path.resolve(ROOT, (await git("rev-parse", "--git-path", "index.lock")).output.trim());
+  if ((fs.statSync(lock, { throwIfNoEntry: false })?.mtimeMs ?? Infinity) < Date.now() - os.uptime() * 1000) fs.rmSync(lock);
+  // Without its tag nothing of it can lie here.
+  if ((await git("tag", "--list", `v${to.version}`)).output.trim() === "") return;
+  const ofNew = new Set((await git("diff", "--name-only", "--no-renames", "-z", from, tagOf({ to }))).output.split("\0"));
+  const changed = (await git("status", "--porcelain", "-z", "--no-renames", "--untracked-files=all")).output.split("\0").map((line) => line.slice(3)).filter((file) => file !== "" && ofNew.has(file));
+  if (changed.length > 0) await git("--literal-pathspecs", "stash", "push", "--quiet", "--include-untracked", "--message", `${NAME}: before the way back from ${to.version}`, "--", ...changed);
+  if (!(await isAt(from))) await git("reset", "--quiet", "--keep", from);
 }
 /** The old code is back; the page and the hub follow. Whatever fails on the way, the rest of it goes on. */
 async function goBack(home: Home, { page }: Cut): Promise<boolean> {
