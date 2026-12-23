@@ -21,15 +21,23 @@ const until = async <T>(what: string, find: () => Promise<T | null | undefined |
 
 export interface Shop { readonly folder: string; readonly trees: Record<string, string>; readonly repo: ReturnType<typeof start>; readonly threads: Record<string, string>; readonly heard: ThreadInfo[]; readonly desk: Desk; open(options?: { width?: number; height?: number; dark?: boolean; phone?: boolean; video?: string }): Promise<{ page: Page; t3: T3Page; show(branch: string): Promise<void> }>; ask(...args: string[]): Promise<string>; close(): Promise<void> }
 
-export async function openShop(): Promise<Shop> {
+const ASKED: Record<string, string> = { "fix/login-bug": "Names with a space at the end can't log in", "dark-mode": "Add a dark theme that follows the system", checkout: "Let people pay by card", "old-search": "Try a better search" };
+/** `answer`: what the agents say, for pictures. */
+export async function openShop({ answer }: { answer?: string } = {}): Promise<Shop> {
   const { commit } = pinned(), checkout = checkoutOf(commit), ours = await pageFor(commit), plain = await pageFor(commit, { plain: true });
   const t3 = await startT3(checkout, (fresh, home) => signIn(checkout, plain, fresh, home), { first: ["Ideas for spring", "showcase"] });
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "shop-"))), repo = start(root), desk = new Desk(), ask = (...args: string[]) => t3Command(checkout, t3.home, args);
+  if (answer) {
+    // The next run of the checks puts its own back.
+    const file = path.join(CACHE, "test/stage/agent/scripts/dev-replay/showcase_transcript.ndjson"), lines = fs.readFileSync(file, "utf8").trim().split("\n").map((line) => JSON.parse(line));
+    for (const line of lines) if (line.frame?.params?.update?.content?.text) line.frame.params.update.content.text = answer;
+    fs.writeFileSync(file, `${lines.map((line) => JSON.stringify(line)).join("\n")}\n`);
+  }
   await ask("project", "remove", path.join(CACHE, "test/stage/project"), "--force");
   await ask("project", "add", repo.folder);
   const threads: Record<string, string> = {}, trees: Record<string, string> = {};
   for (const [branch, [name]] of Object.entries(WORK)) {
-    const { threadId } = JSON.parse(await ask("thread", "start", repo.folder, TITLES[branch]!, "--title", TITLES[branch]!, "--provider", "replay", "--model", "showcase", "--worktree", "main", "--branch", branch, "--json")) as { threadId: string };
+    const { threadId } = JSON.parse(await ask("thread", "start", repo.folder, ASKED[branch]!, "--title", TITLES[branch]!, "--provider", "replay", "--model", "showcase", "--worktree", "main", "--branch", branch, "--json")) as { threadId: string };
     threads[branch] = threadId;
     trees[name as string] = await until(`the worktree of ${branch}`, async () => repo.git(["worktree", "list", "--porcelain"]).split("\n\n").find((block: string) => block.includes(`branch refs/heads/${branch}`))?.split("\n")[0]?.slice("worktree ".length));
   }
