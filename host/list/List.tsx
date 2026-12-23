@@ -14,7 +14,7 @@ import { useProjects } from "~/state/entities";
 import { useEnvironmentIdentities } from "~/state/environments";
 import type { FromPlugin, ListItem, PluginInfo, ToPlugin } from "../../shared/protocol.ts";
 import { address, useHub } from "../hub.ts";
-import { listedThreads } from "../threads.ts";
+import { drawnThreads } from "../threads.ts";
 import { readAnswer, threadKey } from "./arrange.ts";
 import { asksFor, Markup, type Part } from "./Markup.tsx";
 import { SettingsButton } from "./Settings.tsx";
@@ -46,7 +46,7 @@ function Runner({ plugin }: { plugin: PluginInfo }) {
     };
     const send = () => {
       if (!ready) return;
-      const threads = listedThreads(), value = JSON.stringify({ threads, ...now.current });
+      const threads = drawnThreads(), value = JSON.stringify({ threads, ...now.current });
       if (value === sent) return;
       sent = value;
       known = new Set(threads.map((thread) => thread.id));

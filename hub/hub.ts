@@ -98,6 +98,12 @@ export async function startHub(home: Home, options: { port?: number } = {}): Pro
       try { if (url.pathname === "/install") agree(home, String(id), String(checksum)); else decline(home, String(id)); } catch (error) { return end(409, error instanceof Error ? error.message : String(error)); }
       return end(204);
     }
+    if (url.pathname === "/threads" && request.method === "POST") {
+      const threads: unknown = JSON.parse(await bodyOf(request));
+      if (!Array.isArray(threads)) return end(400, "Threads are a list");
+      plugins.hearThreads(threads);
+      return end(204);
+    }
     return end(404);
   };
 

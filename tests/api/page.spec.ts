@@ -26,12 +26,13 @@ test("call and on reach the server part, and a late page gets the last value", a
 });
 
 test("host calls carry the answer or the refusal back", async ({ desk, stand, page }) => {
-  await page.evaluate(() => { (window as any).answers = { "threads.list": { value: [1, 2] } }; });
-  desk.write("one", "index.html", page_(`out.textContent = [await t3.threads.list(), await t3.threads.open({}).catch((error) => error.message)].join(" ");`));
+  await page.evaluate(() => { (window as any).answers = { "threads.list": { value: [1, 2] }, "threads.send": { value: null } }; });
+  desk.write("one", "index.html", page_(`out.textContent = [await t3.threads.list(), await t3.threads.open({}).catch((error) => error.message), await t3.threads.send({ environmentId: "e", threadId: "t" }, "Hello")].join(" ");`));
   desk.write("one", "plugin.json", plugin({ server: undefined }));
   await expect.poll(() => desk.plugin("one")).toBeTruthy();
   await stand.show("one", "index.html");
   await expect(stand.frame.locator("#out")).toHaveText("1,2 refused");
+  expect(await stand.heard()).toContainEqual(expect.objectContaining({ method: "threads.send", input: { thread: { environmentId: "e", threadId: "t" }, text: "Hello" } }));
 });
 
 test("typed text comes back after an edit, a password doesn't", async ({ desk, stand }) => {

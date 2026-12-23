@@ -36,6 +36,8 @@ const UPDATE = "@update", ASKS = "@asks";
 export class Plugins {
   #plugins = new Map<string, Plugin>();
   #watchers: fs.FSWatcher[] = [];
+  /** What T3 Code's page told last, for parts that start later. */
+  #threads: unknown[] | null = null;
   #timers = new Map<string, NodeJS.Timeout>();
   readonly #home: Home;
   readonly #tell: (event: HubEvent) => void;
@@ -133,6 +135,13 @@ export class Plugins {
       log: (text) => this.log(plugin.id, text),
     });
     plugin.server = server;
+    if (this.#threads && follows(plugin.manifest)) server.hear(this.#threads);
+  }
+
+  /** From T3 Code's page. */
+  hearThreads(threads: unknown[]) {
+    this.#threads = threads;
+    for (const { manifest, server } of this.#plugins.values()) if (follows(manifest)) server?.hear(threads);
   }
 
   /** Several files written at once count as one change. */
@@ -174,7 +183,7 @@ export class Plugins {
       return {
         id: plugin.id, base: `/p/${this.token(plugin.id)}/${plugin.id}`, title: manifest?.title ?? plugin.id, icon: manifest?.icon ?? "⚠", version: manifest?.version ?? "",
         places: manifest?.places ?? {}, uses: manifest?.uses ?? [], rights: manifest ? describeRights(manifest) : [], ...(manifest?.languages ? { languages: manifest.languages } : {}),
-        ...(plugin.status ? { status: plugin.status } : {}), ...(error ? { error } : {}),
+        ...(follows(manifest) ? { follows: true } : {}), ...(plugin.status ? { status: plugin.status } : {}), ...(error ? { error } : {}),
       };
     })];
   }
@@ -216,6 +225,8 @@ export class Plugins {
     for (const plugin of this.#plugins.values()) this.#close(plugin);
   }
 }
+
+const follows = (manifest: Manifest | null) => manifest?.server !== undefined && manifest.uses.includes("threads");
 
 /** Sizes and times of a plugin's files. Hidden ones and packages don't count, as for the watcher. */
 function stampOf(folder: string): Map<string, string> {

@@ -16,8 +16,9 @@ export const PLACES = {
 export type Place = keyof typeof PLACES;
 
 const USES = {
-  threads: "reads your threads' names and states",
+  threads: "reads your threads' names, states and folders",
   "open-thread": "opens threads",
+  "send-messages": "sends messages to your agents, as if you had written them",
   "open-link": "opens web addresses you press on, which can carry data away",
 } as const;
 

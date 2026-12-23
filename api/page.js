@@ -124,7 +124,7 @@ function start(base) {
       }
       return () => void set.delete(watch);
     },
-    threads: { list: () => ask("threads.list"), open: (thread) => ask("threads.open", thread) },
+    threads: { list: () => ask("threads.list"), open: (thread) => ask("threads.open", thread), send: (thread, text) => ask("threads.send", { thread, text }) },
     openLink: (url) => ask("openLink", String(url)),
     open: (place) => ask("open", place),
     close: () => ask("close"),

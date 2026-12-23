@@ -9,6 +9,7 @@ import type { AppRouter } from "~/router";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import type { PluginInfo } from "../shared/protocol.ts";
 import { type Fit, Frame, setRouter } from "./Frame.tsx";
+import { followThreads } from "./follow.ts";
 import { followHistory } from "./history.ts";
 import { follow, showMain, update, useHub, usePlugin } from "./hub.ts";
 import { Icon, PluginIcon } from "./Icon.tsx";
@@ -26,7 +27,7 @@ export class Boundary extends Component<{ children: ReactNode; fallback?: ReactN
 }
 
 export function Services({ router }: { router: AppRouter }) {
-  useEffect(() => { setRouter(router); const stop = [followHistory(router), follow()]; return () => { for (const one of stop) one(); }; }, [router]);
+  useEffect(() => { setRouter(router); const stop = [followHistory(router), follow(), followThreads()]; return () => { for (const one of stop) one(); }; }, [router]);
   return null;
 }
 

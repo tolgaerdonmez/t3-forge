@@ -11,13 +11,13 @@ import { closePlugin, openPlugin } from "./tabs.ts";
 import { useOpenLink } from "./links.ts";
 import { usePalette } from "./palette.ts";
 import { useApartThread } from "./windows.tsx";
-import { isThread, listedThreads } from "./threads.ts";
+import { isThread, listedThreads, sendTo } from "./threads.ts";
 
 let router: AppRouter | null = null;
 export const setRouter = (next: AppRouter) => { router = next; };
 
 /** One entry per call in api/types.d.ts. `use`: what the plugin must have named in "uses". */
-const CALLS: Record<string, { readonly use?: string; readonly run: (plugin: PluginInfo, input: never, place: { readonly close?: (() => void) | undefined; readonly focus: () => void; readonly from?: ThreadRef | null | undefined; readonly openLink: (url: unknown) => Promise<void> }) => unknown }> = {
+const CALLS: Record<string, { readonly use?: string; readonly run: (plugin: PluginInfo, input: never, place: { /** Where the plugin stands: a thread can have a window of its own. */ readonly window: Window; readonly close?: (() => void) | undefined; readonly focus: () => void; readonly from?: ThreadRef | null | undefined; readonly openLink: (url: unknown) => Promise<void> }) => unknown }> = {
   "threads.list": { use: "threads", run: () => listedThreads() },
   "threads.open": {
     use: "open-thread",
@@ -30,6 +30,7 @@ const CALLS: Record<string, { readonly use?: string; readonly run: (plugin: Plug
       await router?.navigate({ to: "/$environmentId/$threadId", params: { environmentId: environmentId as never, threadId: threadId as never } });
     },
   },
+  "threads.send": { use: "send-messages", run: (_plugin, { thread, text }: { thread: ThreadRef; text: unknown }, { window }) => sendTo(thread, text, window) },
   openLink: { use: "open-link", run: (_plugin, url: unknown, { openLink }) => openLink(url) },
   // From a line above a writing box it opens for that thread.
   open: { run: (plugin, place: OpenPlace, { from }) => openPlugin(plugin.id, OPEN_PLACES.includes(place) ? place : "panel", from) },
@@ -112,7 +113,7 @@ export function Frame({ plugin, file, input = null, fit, blend = false, from, on
         if (!call) throw new Error(`There is no "${message.method}"`);
         if (call.use && !latest.current.plugin.uses.includes(call.use)) throw new Error(`"${message.method}" needs "${call.use}" in the "uses" of plugin.json`);
         if (IN_MAIN.includes(message.method)) showMain(view);
-        answer({ t3: "result", id: message.id, value: await call.run(latest.current.plugin, message.input as never, { close: latest.current.onEscape ?? (fit ? () => {} : undefined), focus: () => answer({ t3: "focus", back: true }), from: latest.current.from, openLink: latest.current.openLink }) });
+        answer({ t3: "result", id: message.id, value: await call.run(latest.current.plugin, message.input as never, { window: view, close: latest.current.onEscape ?? (fit ? () => {} : undefined), focus: () => answer({ t3: "focus", back: true }), from: latest.current.from, openLink: latest.current.openLink }) });
       } catch (error) {
         answer({ t3: "result", id: message.id, error: error instanceof Error ? error.message : String(error) });
       }

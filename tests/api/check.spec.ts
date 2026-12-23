@@ -7,13 +7,13 @@ import { ROOT } from "../../cli/run.ts";
 
 const pictures = () => test.info().outputPath("pictures");
 
-for (const sample of ["plugins/inbox", "plugins/plan", "plugins/families", "plugins/openbot", "templates/plugin"])
+for (const sample of ["plugins/inbox", "plugins/plan", "plugins/families", "plugins/openbot", "plugins/branches", "templates/plugin"])
   test(`${sample} is good, in every place and size`, async () => {
     const { problems, warnings, pictures: taken } = await checkPlugin(path.join(ROOT, sample), pictures());
     expect(problems).toEqual([]);
     // What others copy from looks like T3 Code.
     expect(warnings).toEqual([]);
-    expect(taken.length).toBe({ "plugins/inbox": 12, "plugins/plan": 8, "plugins/families": 0, "plugins/openbot": 12, "templates/plugin": 12 }[sample]);
+    expect(taken.length).toBe({ "plugins/inbox": 12, "plugins/plan": 8, "plugins/families": 0, "plugins/openbot": 12, "plugins/branches": 8, "templates/plugin": 12 }[sample]);
   });
 
 const LIST = { places: { list: "list.js" } };
@@ -38,6 +38,16 @@ for (const [what, more, files, problem] of [
     for (const [file, text] of Object.entries({ "plugin.json": JSON.stringify({ api: 1, title: "One", icon: "1", version: "1", places: { panel: "index.html" }, ...more }), ...files })) fs.writeFileSync(path.join(plugin, file), text);
     expect((await checkPlugin(plugin, pictures())).problems.join("\n")).toMatch(problem);
   });
+
+test("a server part that follows the threads gets sample ones", async () => {
+  const plugin = test.info().outputPath("plugin");
+  fs.mkdirSync(plugin);
+  fs.writeFileSync(path.join(plugin, "plugin.json"), JSON.stringify({ api: 1, title: "One", icon: "1", version: "1", places: { panel: "index.html" }, server: "server.js", uses: ["threads"] }));
+  fs.writeFileSync(path.join(plugin, "index.html"), `<script src="@page.js"></script><p id="out"></p><script type="module">t3.on("titles", (titles) => { out.textContent = titles; if (!titles.includes("Plan the release")) throw new Error("no threads"); });</script>`);
+  fs.writeFileSync(path.join(plugin, "server.js"), `export default ({ threads, send }) => { threads((list) => send("titles", list.map((thread) => thread.title).join())); };`);
+  // Without threads the page would stay empty, which is a problem of its own.
+  expect((await checkPlugin(plugin, pictures())).problems).toEqual([]);
+});
 
 const page = (body: string, css = "") => ({ "index.html": `<!doctype html><link rel="stylesheet" href="@base.css"><script src="@page.js"></script><style>${css}</style>${body}` });
 for (const [what, files, warning] of [
