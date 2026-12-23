@@ -4,7 +4,7 @@ import { AlertDialog, AlertDialogClose, AlertDialogDescription, AlertDialogFoote
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import { Label } from "~/components/ui/label";
-import type { Ask, Clash } from "../shared/protocol.ts";
+import { type Ask, type Clash, shortSource } from "../shared/protocol.ts";
 import { hasDraft } from "./Frame.tsx";
 import { tellHub } from "./hub.ts";
 import { wordsIn } from "./words.ts";
@@ -30,7 +30,7 @@ export function Question({ ask, clashes, open, onClose, after }: { ask: Ask; cla
                 {ask.rights.map((right) => <li key={right}>{right}{ask.before && !ask.before.rights.includes(right) ? <strong> (new)</strong> : null}</li>)}
               </ul>
             )}
-            <p style={{ marginTop: 12 }}>{ask.before ? `Version ${ask.before.version} is installed, this is ${ask.version}` : `Version ${ask.version}`}, from {ask.source}</p>
+            <p style={{ marginTop: 12 }}>{ask.before ? `Version ${ask.before.version} is installed, this is ${ask.version}` : `Version ${ask.version}`}, from {shortSource(ask.source)}</p>
             {ask.before && ask.files ? <p style={{ marginTop: 12 }}>{ask.files.length} {ask.files.length === 1 ? "file differs" : "files differ"}: {ask.files.slice(0, FILES).join(", ")}{ask.files.length > FILES ? " and more" : ""}</p> : null}
             <p style={{ marginTop: 12 }}>{ask.warning} Your agent can read its files for you and tell you what it does.</p>
             {clashes.length > 0 ? (

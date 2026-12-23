@@ -193,14 +193,15 @@ test.describe("newer versions", () => {
       fs.mkdirSync(from, { recursive: true });
       fs.writeFileSync(path.join(from, "index.html"), version);
       fs.writeFileSync(path.join(from, "mod.json"), JSON.stringify({ api: 1, title: id, icon: "list", version, places: { settings: "index.html" }, uses }));
-      return ask(home, id, from, `https://example.org/${id}#${version}`);
+      return ask(home, id, from, `https://example.org/${id}#${version.repeat(40)}`);
     };
     for (const id of ["one", "two", "three"]) agree(home, id, bring(id, "1").checksum);
     await openAll(t3);
     await expect(row("three")).toContainText("Version 1");
     for (const id of ["one", "two", "three"]) { bring(id, "2", id === "three" ? ["threads"] : []); mark(home, id, { quiet: true, files: ["index.html", "mod.json"] }); }
-    fs.writeFileSync(home.news, JSON.stringify({ lookedAt: new Date().toISOString(), forge: { version: "99.1.0", t3: "v0.1.18", changes: "- A new place." } }));
+    fs.writeFileSync(home.news, JSON.stringify({ lookedAt: new Date().toISOString(), forge: { version: "99.1.0", t3: "v0.1.18", changes: "## 99.1.0\n\nFor T3 Code 0.1.18.\n\n- A new place.\n\n## 99.0.0\n\n- Older." } }));
     await expect(all(t3).locator("[data-mods-news]")).toContainText("99.1.0 is outMade for T3 Code 0.1.18.");
+    await expect(all(t3).locator("[data-mods-news]")).toContainText("here.- A new place. 99.0.0 - Older.");
     for (const id of ["one", "two", "three"]) await expect(row(id)).toContainText("Version 2 is there.");
     await all(t3).getByRole("button", { name: "Update all 2" }).click();
     for (const id of ["one", "two"]) { await expect(row(id)).toContainText("Version 2 · https"); await expect(row(id)).not.toContainText("is there"); }
@@ -208,11 +209,11 @@ test.describe("newer versions", () => {
     await closeAll(t3);
     await openAll(t3);
     await row("three").getByRole("button", { name: "What is new…" }).click();
-    await expect(question).toContainText("Version 1 is installed, this is 2");
+    await expect(question).toContainText(/Version 1 is installed, this is 2, from \S+#2{7}(?!2)/);
     await expect(question).toContainText("2 files differ: index.html, mod.json");
     await expect(question.getByText("(new)")).toHaveCount(1);
     await question.getByRole("button", { name: "Update", exact: true }).click();
-    await expect(row("three")).toContainText("Version 2 · https");
+    await expect(row("three")).toContainText(/Version 2 · https\S+#2{7}(?!2)/);
     await closeAll(t3);
     await expect(page.locator("[data-mod-ask]")).toHaveCount(0);
   });

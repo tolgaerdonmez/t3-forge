@@ -81,6 +81,8 @@ export interface Ask {
   readonly ref?: string;
 }
 
+/** Where one came from, for people: the commit in seven letters. */
+export const shortSource = (source: string) => source.replace(/#([0-9a-f]{7})[0-9a-f]{33}\b/, "#$1");
 export interface ModInfo extends Pick<Manifest, "title" | "icon" | "version" | "places" | "uses" | "languages"> {
   readonly id: string;
   /** Path of the mod's files on the hub. It holds a secret of this mod alone. */

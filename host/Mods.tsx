@@ -13,7 +13,7 @@ import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem, WorkspaceBreadcrumbSepara
 import { WorkspacePageContainer } from "~/components/WorkspacePageContainer";
 import { NAME } from "../shared/brand.ts";
 import { SHARED, type SharedPlace } from "../shared/manifest.ts";
-import type { Ask, ForgeNews, ModInfo } from "../shared/protocol.ts";
+import { type Ask, type ForgeNews, type ModInfo, shortSource } from "../shared/protocol.ts";
 import { hasDraft } from "./Frame.tsx";
 import { projectFolder, tellHub, useHub } from "./hub.ts";
 import { ModIcon } from "./Icon.tsx";
@@ -57,7 +57,7 @@ function News({ news }: { news: ForgeNews }) {
     <SettingsSection title={NAME}>
       <SettingsRow
         data-mods-news={news.version} title={words.isOut(`${NAME} ${news.version}`)} description={words.madeFor(news.t3.replace(/^v/, ""))}
-        status={<span className="block max-h-40 overflow-y-auto whitespace-pre-wrap">{news.changes}</span>}
+        status={<span className="block max-h-40 overflow-y-auto whitespace-pre-wrap">{news.changes.replace(/^## \S+\n+(For T3 Code .*\n+)?/, "").replace(/^## /gm, "")}</span>}
         control={<Button size="sm" variant="outline" onClick={() => void view.navigator.clipboard.writeText(forAgent).then(() => setIsCopied(true), () => {})}>{isCopied ? words.copied : words.copy}</Button>}
       />
     </SettingsSection>
@@ -78,7 +78,7 @@ function AllMods() {
         <SettingsRow
           key={mod.key} data-mod-switch={mod.key}
           title={<span className="inline-flex items-center gap-2"><ModIcon mod={mod} />{mod.title}</span>}
-          description={[words.version(mod.version), mod.source].filter(Boolean).join(" · ")}
+          description={[words.version(mod.version), mod.source && shortSource(mod.source)].filter(Boolean).join(" · ")}
           status={update(mod) ?? mod.error ?? (mod.behind
             ? SHARED.map((place) => { const other = mod.behind![place]; return other === undefined ? null : <span key={place} className="block">{words.behind[place](other)} <Button size="xs" variant="outline" className="ms-1" onClick={() => tell(turn(mod, true, { draws: [place] }))}>{words.takeOver}</Button></span>; })
             : mod.off ? [...(mod.clashes ?? []).map(({ over, title: other }) => words.over[over](other)), hasDraft(mod.off.id) ? words.written : ""].filter(Boolean).join(" ") : undefined)}
