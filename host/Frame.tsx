@@ -22,7 +22,10 @@ const CALLS: Record<string, { readonly use?: string; readonly run: (plugin: Plug
     use: "open-thread",
     run: async (_plugin, { environmentId, threadId }: ThreadRef) => {
       if (!isThread(environmentId, threadId)) throw new Error("There is no such thread");
-      update({ page: null, modal: null });
+      // Another thread closes the page by itself. Closed before, it would be one more step back.
+      const [, environment, thread] = /^\/([^/]+)\/([^/]+)$/.exec(router?.history.location.pathname ?? "") ?? [];
+      if (environment === environmentId && thread !== undefined && decodeURIComponent(thread) === threadId) return update({ page: null, modal: null });
+      update({ modal: null });
       await router?.navigate({ to: "/$environmentId/$threadId", params: { environmentId: environmentId as never, threadId: threadId as never } });
     },
   },
@@ -54,7 +57,8 @@ function press(next: boolean) {
   isPressed = next;
   for (const frame of document.querySelectorAll<HTMLElement>("[data-plugin-frame]")) frame.style.pointerEvents = next ? "none" : "";
 }
-window.addEventListener("pointerdown", (event) => press(event.button === 0), true);
+// A press on a page itself can show up here, too, but its end doesn't.
+window.addEventListener("pointerdown", (event) => press(event.button === 0 && !(event.target instanceof HTMLIFrameElement)), true);
 // An end nobody told of, outside the window, shows in the next move.
 window.addEventListener("pointermove", (event) => { if (event.buttons === 0) press(false); }, true);
 for (const type of ["pointerup", "pointercancel", "blur"]) window.addEventListener(type, () => press(false), type !== "blur");

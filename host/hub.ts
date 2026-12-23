@@ -37,7 +37,7 @@ const saved = stored<Pick<State, "page" | "tabs" | "front">>(VIEW, { page: null,
 let state: State = { plugins: [], page: saved.page, modal: null, tabs: saved.tabs, front: saved.front, hasPanel: false, unfolded: null, pictures: null, openedFrom: {}, opened: 0, revision: {}, statuses: {} };
 
 const listeners = new Set<() => void>();
-const subscribe = (listener: () => void) => { listeners.add(listener); return () => void listeners.delete(listener); };
+export const subscribe = (listener: () => void) => { listeners.add(listener); return () => void listeners.delete(listener); };
 export const getState = () => state;
 const inLanguage = (status: Status, language: string): Status => ({ ...spoken(status, language), ...(status.threads ? { threads: Object.fromEntries(Object.entries(status.threads).map(([id, line]) => [id, spoken(line, language)])) } : {}) });
 /** With titles and lines in T3 Code's language. */
