@@ -96,11 +96,44 @@ export class Desk {
   }
 }
 
+/**
+ * A plugin's page has its content a moment before the browser has drawn it, and until then a press on it reaches only
+ * T3 Code's page. Nobody presses what isn't to be seen yet, but Playwright does. So a press in a frame waits until the
+ * pointer is felt in there. Where that never happens, the press goes its usual way and the check says what it says.
+ */
+async function drawn(locator: Locator, timeout: number) {
+  const isFelt = () => locator.evaluate(() => {
+    const view = window as Window & { isFelt?: boolean };
+    if (view.isFelt === undefined) { view.isFelt = window === top; for (const type of ["pointermove", "pointerdown"]) addEventListener(type, () => { view.isFelt = true; }, true); }
+    return view.isFelt;
+  }, undefined, { timeout });
+  if (await isFelt()) return;
+  await locator.scrollIntoViewIfNeeded({ timeout });
+  for (const end = Date.now() + Math.min(timeout, 4000); Date.now() < end; await locator.page().waitForTimeout(30)) {
+    const box = await locator.boundingBox({ timeout });
+    // Back and forth: a pointer that stands still tells nobody.
+    if (box) for (const step of [0, 1]) await locator.page().mouse.move(box.x + box.width / 2 + step, box.y + box.height / 2);
+    if (await isFelt()) return;
+  }
+}
+const press = <Options extends { timeout?: number }>(own: (options?: Options) => Promise<void>) => async function (this: Locator, options?: Options) {
+  // Its page may load again meanwhile. The press itself knows how to deal with that.
+  await drawn(this, options?.timeout ?? 6000).catch(() => {});
+  return own.call(this, options);
+};
+let isPatched = false;
+function pressLikeReaders(page: Page) {
+  if (isPatched) return;
+  isPatched = true;
+  const all = Object.getPrototypeOf(page.locator("html")) as Locator;
+  all.click = press(all.click); all.dblclick = press(all.dblclick); all.tap = press(all.tap);
+}
+
 /** T3 Code's page with the desk's plugins in it. */
 export class T3Page {
   readonly page: Page;
   readonly url: string;
-  constructor(page: Page, url: string) { this.page = page; this.url = url; }
+  constructor(page: Page, url: string) { this.page = page; this.url = url; pressLikeReaders(page); }
   /** The desktop app keeps its routes behind a "#". */
   at = (route: string) => `${this.url}${this.url.startsWith("http") ? "" : "/#"}${route}`;
   address = (thread: ThreadName) => this.at(`/${world().environmentId}/${encodeURIComponent(world().threads[thread])}`);
