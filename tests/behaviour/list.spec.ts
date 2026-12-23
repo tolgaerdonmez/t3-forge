@@ -60,6 +60,8 @@ test.describe("renaming", () => {
     await field(t3).press("Escape");
     await expect(field(t3)).toHaveCount(0);
     await expect(row(t3)).toContainText("Research");
+    // Under the mouse T3 Code's buttons stand beside the title again.
+    await page.mouse.move(900, 300);
     expect(await place(t3)).toEqual(before);
   });
   // Every check sees the same threads, so this one renames a thread the others don't read.
@@ -208,12 +210,17 @@ test("its menus filter and sort", async ({ t3, page }) => {
 });
 
 test("T3 Code's order isn't touched by dragging while a plugin orders the list", async ({ t3, page }) => {
-  const before = await t3.order(), from = (await t3.row("login").boundingBox())!;
-  await page.mouse.move(from.x + 60, from.y + 20);
+  await t3.rowsRest();
+  const before = await t3.order(), own = before.filter((name) => OTHERS.includes(name)) as "card"[], [first, moved] = [own[0]!, own.at(-1)!], place = async (name: "card") => (await t3.row(name).locator("[data-sidebar-row]").boundingBox())!;
+  await t3.row(moved).locator("[data-sidebar-row]").evaluate((one) => one.scrollIntoView({ block: "center" }));
+  const from = await place(moved), to = await place(first);
+  await page.mouse.move(from.x + 90, from.y + 12);
   await page.mouse.down();
-  await page.mouse.move(from.x + 60, from.y - 150, { steps: 8 });
+  await page.mouse.move(from.x + 90, from.y, { steps: 3 });
+  await page.mouse.move(from.x + 90, to.y + to.height / 2, { steps: 12 });
   await page.mouse.up();
-  expect(await t3.order()).toEqual(before);
+  // T3 Code would show a new order at once, and its server a moment later.
+  for (let look = 0; look < 8; look++) { expect(await t3.order()).toEqual(before); await page.waitForTimeout(150); }
 });
 
 test("a plugin can add a color and a line to T3 Code's own row", async ({ t3, desk }) => {

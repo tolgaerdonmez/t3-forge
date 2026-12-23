@@ -167,7 +167,9 @@ test.describe("an order of the reader's", () => {
     await expect(t3.menu("Sort")).toHaveAccessibleName("Sort: My order");
     await page.keyboard.press("Escape");
   });
-  test("a row that is let go never jumps back, not for a moment", async ({ t3, page }) => {
+  for (const slow of [false, true]) test(`a row that is let go never jumps back, not for a moment${slow ? ", also when the plugin is slow and answers late" : ""}`, async ({ t3, desk, page }) => {
+    // Then one of its answers is always on its way, and knows nothing of the move.
+    if (slow) { desk.edit("families", "threads.js", (code) => `${code.replace("  list(threads, view) {", "  list(threads, view) {\n    for (const end = Date.now() + 150; Date.now() < end; );")}\nsetInterval(() => t3.refresh(), 160);\n`); await page.waitForTimeout(600); await expect(drawn(t3)).toHaveCount(7); await t3.rowsRest(); }
     await lift(t3, "beta", "alpha");
     await page.evaluate(([alpha, beta]) => {
       const seen: boolean[] = ((window as any).seen = []);
