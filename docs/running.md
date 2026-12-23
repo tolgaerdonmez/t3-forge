@@ -12,6 +12,8 @@ It uses launchd on macOS and systemd on Linux, for your user only and while you 
 
 The hourly look is quick when there is nothing to do, says nothing while T3 Code is closed, and never tries the same failure twice. A new page takes the old one's place only when it fits. The version this project was made for has passed every check already, so building it takes about a minute; for any other one the checks run here, too, and the first time they fetch a browser. It then reloads T3 Code's window once: agents go on, but a text you are typing at that moment may be lost.
 
+On T3 Code's nightlies the page renews itself at most once in 24 hours. The last one goes on working until then; `status` says when it is time, and `node cli/main.ts update` does it at once.
+
 When an update fails, the last good page stays and T3 Code's sidebar says "⚠ Plugins need an update". Give your agent `~/.t3-plugins/update-failed.md`.
 
 ## By hand

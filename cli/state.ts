@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Home } from "../hub/home.ts";
 import type { Ask, PluginInfo } from "../shared/protocol.ts";
-import { pageInfo } from "./install-page.ts";
+import { type PageInfo, pageInfo, waitsUntil } from "./install-page.ts";
 import { fingerprint } from "./pages.ts";
 import { ROOT, run } from "./run.ts";
 import { askHub, canKeepRunning, isSupported, serviceState } from "./service/service.ts";
@@ -23,12 +23,19 @@ export interface State {
   readonly project: { readonly version: string; readonly folder: string };
   readonly computer: { readonly system: string; readonly supported: boolean; readonly git: boolean; readonly freeGB: number };
   readonly t3: { readonly version: string; readonly address: string; readonly isDesktopApp: boolean; readonly isChecked: boolean } | null;
-  readonly page: { readonly folder: string; readonly madeFor: string | null; readonly fits: boolean; readonly failed: string | null };
+  readonly page: { readonly folder: string; readonly madeFor: string | null; readonly fits: boolean; /** It doesn't fit exactly, and that is no fault. */ readonly renewal: Renewal | null; readonly failed: string | null };
   readonly hub: { readonly runs: boolean; /** The service was installed. */ readonly isSetUp: boolean; readonly byItself: boolean; /** Is there something that can keep it running? */ readonly canLast: boolean; readonly problems: readonly string[] };
   /** Does an open window of T3 Code show the page with the plugins? */
   readonly window: boolean;
   readonly plugins: readonly PluginState[];
   readonly waiting: readonly Ask[];
+}
+
+export interface Renewal { readonly what: string; /** Then, in the hour after it. */ readonly at: string; /** Does it now. */ readonly command: string }
+/** Only what will really happen: without the service nobody renews it, and a version that failed isn't tried again. */
+export function renewalOf(made: PageInfo | null, version: string, byItself: boolean, hasFailed: boolean): Renewal | null {
+  const until = byItself && !hasFailed ? waitsUntil(made, version) : null;
+  return until && { what: `Made for ${made!.tag}, an earlier ${made!.tag.includes("-nightly.") ? "nightly" : "version"} than the ${version} that runs. That is no fault: it goes on working and renews itself, on a nightly at most once a day`, at: until.toISOString(), command: "node cli/main.ts update" };
 }
 
 const NEEDED_GB = 5;
@@ -39,12 +46,13 @@ export async function stateOf(home: Home): Promise<State> {
   ]);
   const made = pageInfo(home), stat = fs.statfsSync(ROOT), listed = Array.isArray(plugins) ? plugins : [], where = typeof folders === "object" && folders !== null ? folders : {};
   const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")) as { version: string };
+  const byItself = service.isInstalled && service.problems.length === 0, hasFailed = fs.existsSync(home.updateFailed);
   const state: Omit<State, "ok" | "next"> = {
     project: { version, folder: ROOT },
     computer: { system: { darwin: "macOS", linux: "Linux", win32: "Windows" }[process.platform as string] ?? process.platform, supported: isSupported, git, freeGB: Math.floor((stat.bavail * stat.bsize) / 1e9) },
     t3: t3 && { version: t3.version, address: t3.address, isDesktopApp: t3.isApp, isChecked: t3.version === pinned().tag },
-    page: { folder: home.page, madeFor: made?.tag ?? null, fits: made !== null && made.fingerprint === fingerprint(made.commit) && (t3 === null || t3.version === made.tag), failed: fs.existsSync(home.updateFailed) ? home.updateFailed : null },
-    hub: { runs: Array.isArray(plugins), isSetUp: service.isInstalled, byItself: service.isInstalled && service.problems.length === 0, canLast, problems: plugins === "another program" ? [`Another program answers on port ${home.config().port}`, ...service.problems] : service.problems },
+    page: { folder: home.page, madeFor: made?.tag ?? null, fits: made !== null && made.fingerprint === fingerprint(made.commit) && (t3 === null || t3.version === made.tag), renewal: t3 && renewalOf(made, t3.version, byItself, hasFailed), failed: hasFailed ? home.updateFailed : null },
+    hub: { runs: Array.isArray(plugins), isSetUp: service.isInstalled, byItself, canLast, problems: plugins === "another program" ? [`Another program answers on port ${home.config().port}`, ...service.problems] : service.problems },
     window: typeof windows === "number" && windows > 0,
     plugins: listed.flatMap(({ id, title, version, error, asks }) => (asks || id.startsWith("@") ? [] : [{ id, title, version, folder: where[id]?.folder ?? null, installed: where[id]?.installed ?? false, problem: error ?? null }])),
     waiting: listed.flatMap(({ asks }) => (asks ? [asks] : [])),
@@ -67,7 +75,7 @@ export function nextFor({ computer, t3, page, hub, window, plugins, waiting }: O
   if (page.madeFor !== null && !hub.runs && hub.isSetUp) return agent(`The hub is off, so T3 Code shows no plugins. Everything else is set up. This starts it again, which takes a moment${hub.problems.length > 0 ? `. ${hub.problems.join("\n")}` : ""}`, "node cli/main.ts service install --yes");
   if (page.madeFor !== null && !hub.runs && hub.problems.length === 0) return agent("The hub is off, so T3 Code shows no plugins. The page is built. This keeps the hub running from now on; without --yes it only shows what it would do. Tell the user and ask before you repeat it with --yes. Or start it by hand, until its terminal closes: node cli/main.ts hub", "node cli/main.ts service install");
   if (hub.problems.length > 0 || !hub.runs || page.madeFor === null) return agent("Set it up. Without --yes this only shows what it would do; tell the user and ask before you repeat it with --yes. It needs up to 10 minutes the first time and goes on where it stopped", "node cli/main.ts service install");
-  if (!page.fits) return agent("Build the page for this version. Afterwards T3 Code's window reloads once, so the user should send half-written text first", "node cli/main.ts update");
+  if (!page.fits && page.renewal === null) return agent("Build the page for this version. Afterwards T3 Code's window reloads once, so the user should send half-written text first", "node cli/main.ts update");
   if (!window) return user(`In T3 Code's menu: View → Use Custom Frontend…, paste ${page.folder}, then "Trust and Use". The window reloads once, agents go on working. (On Linux the Alt key shows the menu.) Back at any time: View → Restore Bundled Frontend`);
   const broken = plugins.find(({ problem }) => problem !== null);
   if (broken) return agent(`"${broken.title}" has a problem: ${broken.problem}. If it is the user's own, repair it in ${broken.folder ?? home.own}; if it is installed, tell the user`, `node cli/main.ts check ${broken.id}`);

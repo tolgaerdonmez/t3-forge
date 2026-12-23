@@ -6,7 +6,7 @@ import { Home } from "../../hub/home.ts";
 import { POINTS } from "../../seams/points.ts";
 import { Drift } from "../build.ts";
 import { forgetLooks, type Group, Red, runChecks } from "../checks.ts";
-import { installPage, pageInfo } from "../install-page.ts";
+import { installPage, pageInfo, waitsUntil } from "../install-page.ts";
 import { fingerprint, pageFor } from "../pages.ts";
 import { answer, CACHE, Failed, step, tell } from "../run.ts";
 import { runningT3 } from "../t3.ts";
@@ -20,7 +20,10 @@ export default async function update(args: string[]) {
     if (byTimer) return;
     throw new Failed("No T3 Code answers on this computer", "Open its desktop app. For another version name it: update --t3 v0.1.17");
   }
-  const upstream = await resolve(version), wanted = fingerprint(upstream.commit), now = pageInfo(home);
+  const now = pageInfo(home);
+  // A person or an agent that asks gets it at once.
+  if (byTimer && waitsUntil(now, version)) return;
+  const upstream = await resolve(version), wanted = fingerprint(upstream.commit);
   await cleanUp([upstream, pinned()]);
   if (now?.fingerprint === wanted && !values.again) {
     fs.rmSync(home.updateFailed, { force: true });

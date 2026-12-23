@@ -7,9 +7,11 @@ import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
-import { installPage, pageInfo } from "../../cli/install-page.ts";
+import { build, Drift } from "../../cli/build.ts";
+import { installPage, pageInfo, waitsUntil } from "../../cli/install-page.ts";
+import { fingerprint } from "../../cli/pages.ts";
 import { CACHE, ROOT } from "../../cli/run.ts";
-import { nextFor, stateOf } from "../../cli/state.ts";
+import { nextFor, renewalOf, stateOf } from "../../cli/state.ts";
 import { runningT3 } from "../../cli/t3.ts";
 import { cleanUp } from "../../cli/upstream.ts";
 import { agree, decline, readAsks } from "../../hub/asks.ts";
@@ -198,6 +200,48 @@ test("status tells a hub that is off from a setup that never was", async (t) => 
   const state = await stateOf(home), stopped = nextFor({ ...state, hub: { ...state.hub, isSetUp: true, problems: ["hub is off. Its log, x:\n"] } }, home)!;
   assert.match(stopped.what, /^The hub is off.*starts it again/s);
   assert.equal(stopped.command, "node cli/main.ts service install --yes");
+});
+const HOUR = 3_600_000, A = "v0.1.18-nightly.20300101.1", B = "v0.1.18-nightly.20300101.2";
+/** A user folder with a page that was made some hours ago. */
+const withPage = (tag: string, hours: number, made = fingerprint("c")) => {
+  const home = new Home(temp()), from = temp();
+  fs.writeFileSync(path.join(from, "index.html"), "a page");
+  installPage(home, from, { repository: "", tag, commit: "c" }, made);
+  fs.writeFileSync(home.pageInfo, JSON.stringify({ ...pageInfo(home), builtAt: new Date(Date.now() - hours * HOUR).toISOString() }));
+  return home;
+};
+test("on a nightly the page renews itself once a day at most, and at once for whoever asks", () => {
+  // Nothing is reached there, so a run that goes on says so.
+  const nowhere = { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.${path.join(temp(), "nothing")}/.insteadOf`, GIT_CONFIG_VALUE_0: "https://" };
+  const goesOn = (home: Home, version: string, ...more: string[]) => { const { status, said } = command(home.root, "update", "--t3", version, ...more, nowhere); assert.equal(status === 0, said === "", said); return status !== 0; };
+  assert.equal(goesOn(withPage(A, 23), B, "--by-timer"), false);
+  assert.equal(goesOn(withPage(A, 25), B, "--by-timer"), true);
+  assert.equal(goesOn(withPage(A, 1), B), true);
+  // A release comes at once, and so does the page of a repaired project.
+  assert.equal(goesOn(withPage(A, 1), "v0.1.18", "--by-timer"), true);
+  assert.equal(goesOn(withPage(A, 1, "an older state of this project"), B, "--by-timer"), true);
+});
+test("status calls a page that waits for its day no fault, and names the time and the command", async () => {
+  const home = withPage(A, 1), made = pageInfo(home), renewal = renewalOf(made, B, true, false)!;
+  assert.match(renewal.what, new RegExp(`Made for ${A}, an earlier nightly than the ${B} that runs. That is no fault`));
+  assert.equal(Date.parse(renewal.at), Date.parse(made!.builtAt) + 24 * HOUR);
+  assert.equal(renewal.command, "node cli/main.ts update");
+  // Nobody renews it by itself, or not anymore: then it is a task.
+  assert.equal(renewalOf(made, B, false, false), null);
+  assert.equal(renewalOf(made, B, true, true), null);
+  assert.equal(renewalOf(made, A, true, false), null);
+  assert.equal(waitsUntil(null, B), null);
+  const state = await stateOf(home), ready = { ...state, computer: { ...state.computer, supported: true, git: true }, t3: { version: B, address: "", isDesktopApp: true, isChecked: false }, hub: { runs: true, isSetUp: true, byItself: true, canLast: true, problems: [] }, window: true, plugins: [], waiting: [] };
+  const next = (page: Partial<typeof state.page>) => nextFor({ ...ready, page: { ...state.page, fits: false, failed: null, renewal, ...page } }, home);
+  assert.equal(next({}), null);
+  assert.match(next({ renewal: null })!.what, /^Build the page for this version/);
+  assert.match(next({ renewal: null, failed: "update-failed.md" })!.what, /doesn't fit.*stays/);
+});
+test("a build that fails is a reason to keep, so the next hour doesn't try the same again", async () => {
+  const checkout = temp(), bin = path.join(checkout, "apps/web/node_modules/.bin");
+  fs.mkdirSync(bin, { recursive: true });
+  fs.writeFileSync(path.join(bin, "vp"), "#!/bin/sh\necho boom; exit 1\n", { mode: 0o755 });
+  await assert.rejects(build(checkout, path.join(temp(), "page"), { plain: true }), (error) => error instanceof Drift && /boom/.test(error.message));
 });
 test("the page changes in one move and carries the key for the user alone", () => {
   const home = new Home(temp()), from = temp(), upstream = { repository: "", tag: "v1.2.3", commit: "c" };

@@ -72,7 +72,7 @@ export async function changesIn(files: readonly string[], from: string, to: stri
   return (await git("diff", from, to, "--", ...files)).output;
 }
 
-const DAY = 86_400_000;
+export const DAY = 86_400_000;
 /** A checkout is about 2 GB, so the ones nobody used for a day go. Where that fails, it is said, and the work goes on. */
 export async function cleanUp(keep: readonly Upstream[], folder = path.join(CACHE, "t3")) {
   const kept = keep.map(({ commit }) => path.basename(checkoutOf(commit)));

@@ -80,7 +80,7 @@ More in [SECURITY.md](SECURITY.md).
 
 - T3 Code's phone app can't load it.
 - It doesn't change T3 Code's server, or the menus of the app.
-- One plugin arranges the thread list. While it does, threads can't be dragged, and rows it draws itself lack the hover card and the quick settle and snooze buttons.
+- One plugin arranges the thread list. While it does, threads can't be dragged, and rows it draws itself lack the hover card and the quick settle and snooze buttons. While somebody edits that plugin, the list jumps for a moment.
 - An update of T3 Code can break an attach point. Then the checks fail, the last good page stays, and a report says where to look.
 
 ## Taking part

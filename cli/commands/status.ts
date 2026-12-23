@@ -10,7 +10,8 @@ export default async function status() {
   say(`${NAME} ${project.version} in ${project.folder}\n`);
   line(computer.supported && computer.git, "computer", `${computer.system}${computer.git ? "" : ", no git"}, ${computer.freeGB} GB free`);
   line(t3?.isDesktopApp === true, "T3 Code", t3 ? `${t3.version}${t3.isDesktopApp ? "" : ", not the desktop app's own"}` : "doesn't answer");
-  line(page.fits, "page", page.madeFor ? `for ${page.madeFor}, ${page.folder}` : "not built");
+  line(page.fits || page.renewal !== null, "page", page.madeFor ? `for ${page.madeFor}, ${page.folder}` : "not built");
+  if (page.renewal) say(`      ${page.renewal.what}.\n      Next time in the hour after ${new Date(page.renewal.at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}. Now: ${page.renewal.command}`);
   line(hub.runs && hub.problems.length === 0, "hub", `${hub.runs ? "runs" : "is off"}${hub.byItself ? ", by itself" : hub.runs ? ", started by hand" : ""}`);
   for (const problem of hub.problems) say(`      ${problem.replace(/\n/g, "\n      ")}`);
   line(window, "window", window ? "shows the plugins" : "doesn't show them");
