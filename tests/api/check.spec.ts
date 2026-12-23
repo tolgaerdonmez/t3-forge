@@ -13,7 +13,7 @@ for (const sample of ["plugins/inbox", "plugins/plan", "plugins/families", "plug
     expect(problems).toEqual([]);
     // What others copy from looks like T3 Code.
     expect(warnings).toEqual([]);
-    expect(taken.length).toBe({ "plugins/inbox": 12, "plugins/plan": 8, "plugins/families": 0, "plugins/openbot": 12, "plugins/branches": 8, "templates/plugin": 12 }[sample]);
+    expect(taken.length).toBe({ "plugins/inbox": 16, "plugins/plan": 8, "plugins/families": 0, "plugins/openbot": 12, "plugins/branches": 8, "templates/plugin": 12 }[sample]);
   });
 
 const LIST = { places: { list: "list.js" } }, BESIDE = { places: { beside: "beside.js" } };
