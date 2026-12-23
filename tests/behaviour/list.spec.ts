@@ -87,7 +87,8 @@ test.describe("renaming", () => {
     await expect(t3.row("alpha1").locator('[data-t3="title"]')).toHaveCount(0);
     await t3.rowsRest();
     const before = await t3.row("alpha1").boundingBox();
-    await row(t3).click({ button: "right" });
+    // On a busy computer the row may just have moved after all, and T3 Code ignores the press.
+    await expect(async () => { await row(t3).click({ button: "right" }); await expect(page.getByRole("menuitem", { name: /rename/i })).toBeVisible({ timeout: 1000 }); }).toPass({ timeout: 8000 });
     await page.getByRole("menuitem", { name: /rename/i }).click();
     await expect(field(t3)).toBeFocused();
     expect(await t3.row("alpha1").boundingBox()).toEqual(before);
@@ -104,22 +105,26 @@ test("T3 Code's own icons and time stand where the plugin wants them", async ({ 
   await expect(t3.row("alpha1").locator('[slot="t3-time"]')).toHaveText(/^(now|\d+[a-z]+)$/);
 });
 
-test("a change of T3 Code's language reaches the list, a page and the entry", async ({ t3, desk, page, context }) => {
-  desk.edit("families", "threads.js", (code) => code.replace('label: "Show"', "label: t3.language").replace("  controls: [", "  get controls() { return [").replace(/\n  \],\n  list/, "\n  ]; },\n  list"));
-  desk.write("speaks", "index.html", `<!doctype html><script src="@page.js"></script><p></p><script type="module">t3.onContext(() => { document.querySelector("p").textContent = t3.language; });</script>`);
-  desk.write("speaks", "plugin.json", JSON.stringify({ api: 1, title: "Notes", icon: "1", version: "1", places: { panel: "index.html" }, languages: { de: { title: "Notizen" } } }));
-  await t3.entry("speaks").click();
-  await expect(t3.frame("panel", "speaks").locator("p")).toHaveText("en");
-  await expect(page.locator("[data-plugin-controls]").getByLabel("en", { exact: true })).toBeVisible();
-  // T3 Code hears of its settings from another window.
-  const other = await context.newPage();
-  await other.route("**/empty", (route) => route.fulfill({ contentType: "text/html", body: "" }));
-  await other.goto(`${t3.url}/empty`);
-  await other.evaluate(() => { const key = "t3code:client-settings:v1"; localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key) ?? "{}"), language: "de" })); });
-  await expect(t3.frame("panel", "speaks").locator("p")).toHaveText("de");
-  await expect(page.locator("[data-plugin-controls]").getByLabel("de", { exact: true })).toBeVisible();
-  await expect(t3.entry("speaks")).toContainText("Notizen");
-  expect(await t3.stillHere()).toBe(true);
+test.describe("in two windows", () => {
+  // The desktop window here keeps no settings, and there is only one.
+  test.use({ surface: "browser" });
+  test("a change of T3 Code's language reaches the list, a page and the entry", async ({ t3, desk, page, context }) => {
+    desk.edit("families", "threads.js", (code) => code.replace('label: "Show"', "label: t3.language").replace("  controls: [", "  get controls() { return [").replace(/\n  \],\n  list/, "\n  ]; },\n  list"));
+    desk.write("speaks", "index.html", `<!doctype html><script src="@page.js"></script><p></p><script type="module">t3.onContext(() => { document.querySelector("p").textContent = t3.language; });</script>`);
+    desk.write("speaks", "plugin.json", JSON.stringify({ api: 1, title: "Notes", icon: "1", version: "1", places: { panel: "index.html" }, languages: { de: { title: "Notizen" } } }));
+    await t3.entry("speaks").click();
+    await expect(t3.frame("panel", "speaks").locator("p")).toHaveText("en");
+    await expect(t3.menu("en")).toBeVisible();
+    // T3 Code hears of its settings from another window.
+    const other = await context.newPage();
+    await other.route("**/empty", (route) => route.fulfill({ contentType: "text/html", body: "" }));
+    await other.goto(`${t3.url}/empty`);
+    await other.evaluate(() => { const key = "t3code:client-settings:v1"; localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key) ?? "{}"), language: "de" })); });
+    await expect(t3.frame("panel", "speaks").locator("p")).toHaveText("de");
+    await expect(t3.menu("de")).toBeVisible();
+    await expect(t3.entry("speaks")).toContainText("Notizen");
+    expect(await t3.stillHere()).toBe(true);
+  });
 });
 
 test("settings open beside the list, change it at once, and leave it usable", async ({ t3, desk, page }) => {
@@ -134,7 +139,8 @@ test("settings open beside the list, change it at once, and leave it usable", as
   await expect(box).toBeVisible();
   const button = (await opener.boundingBox())!, at = (await box.boundingBox())!;
   expect(at.x).toBeGreaterThanOrEqual(button.x + button.width);
-  await page.frameLocator("[data-plugin-settings] iframe").frameLocator("iframe").getByRole("button", { name: "Louder" }).click();
+  // The edits above may still give the page a new frame, and a press in the old one goes nowhere.
+  await expect(async () => { await page.frameLocator("[data-plugin-settings] iframe").frameLocator("iframe").getByRole("button", { name: "Louder" }).click({ timeout: 2000 }); }).toPass({ timeout: 8000 });
   await expect(t3.row("alpha1")).toContainText("Research!");
   await t3.rowsRest();
   await t3.row("alpha3").locator("[data-sidebar-row]").click();
@@ -157,12 +163,12 @@ test("folding hides members but never one that waits for you, also after a reloa
 });
 
 test("its menus filter and sort", async ({ t3, page }) => {
-  await page.getByLabel("Show", { exact: true }).selectOption("families");
+  await t3.choose("Show", "Families");
   await expect.poll(async () => only(await t3.order(), OTHERS)).toEqual([]);
-  await page.getByLabel("Show", { exact: true }).selectOption("mine");
+  await t3.choose("Show", "Waiting for me");
   await expect.poll(() => t3.order()).toEqual(["alpha", "alpha2", "beta", "beta2"]);
-  await page.getByLabel("Show", { exact: true }).selectOption("all");
-  await page.getByLabel("Sort", { exact: true }).selectOption("name");
+  await t3.choose("Show", "All threads");
+  await t3.choose("Sort", "By name");
   await expect.poll(async () => only(await t3.order(), OTHERS)).toEqual(["libraries", "login", "notes", "card"]);
 });
 

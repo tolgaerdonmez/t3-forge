@@ -16,7 +16,7 @@ test("each mistake is named", () => {
   assert.match(problems([]), /object/);
   assert.match(problems({ ...good, api: 2 }), /"api" must be 1/);
   assert.match(problems({ ...good, title: "" }), /"title"/);
-  assert.match(problems({ ...good, places: { window: "a.html" } }), /no "window"; it knows card, panel, page, top, list, settings/);
+  assert.match(problems({ ...good, places: { window: "a.html" } }), /no "window"; it knows card, panel, modal, line, page, top, list, settings/);
   assert.match(problems({ ...good, places: { list: "a.html" } }), /\.js file/);
   assert.match(problems({ ...good, uses: ["everything"] }), /no "everything"/);
   assert.match(problems({ ...good, permissions: [] }), /unknown: "permissions"/);
@@ -46,4 +46,9 @@ test("the project's name is written in one place", () => {
   for (const folder of ["api", "cli", "host", "hub", "seams", "shared", "plugins", "template"])
     for (const file of fs.existsSync(path.join(root, folder)) ? fs.readdirSync(path.join(root, folder), { recursive: true, encoding: "utf8" }) : [])
       if (fs.statSync(path.join(root, folder, file)).isFile() && file !== "brand.ts") assert.doesNotMatch(fs.readFileSync(path.join(root, folder, file), "utf8"), new RegExp(NAME), `${folder}/${file}`);
+});
+test("a line for one thread is cleaned like the one for all, and an empty one stays", () => {
+  assert.deepEqual(cleanStatus({ line: "All", threads: { a: { line: "Two", action: "Show", html: "<b>", languages: { tr: { line: "İki" } } }, b: {}, c: "x" } }), { line: "All", threads: { a: { line: "Two", action: "Show", languages: { tr: { line: "İki" } } }, b: {}, c: {} } });
+  assert.deepEqual(cleanStatus({ threads: 5 }), {});
+  assert.equal(cleanStatus({ threads: { a: { line: "x".repeat(500) } } }).threads!.a!.line!.length, 200);
 });

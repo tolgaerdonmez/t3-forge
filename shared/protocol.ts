@@ -2,24 +2,36 @@
 import type { Manifest } from "./manifest.ts";
 
 /** A short state a plugin shows without being open: a number in the sidebar, a line above the writing box. */
-export interface Status {
+export interface Status extends Line {
   readonly count?: number;
+  /** By a thread's id: what stands above that thread's writing box instead of `line`. An empty one shows nothing there. */
+  readonly threads?: Readonly<Record<string, Line>>;
+}
+export interface Line {
   readonly line?: string;
   readonly action?: string;
   /** The same words in other languages of T3 Code: { de: { line: "…", action: "…" } }. */
   readonly languages?: Readonly<Record<string, { readonly line?: string; readonly action?: string }>>;
 }
+const MOST_LINES = 1000;
 
 /** From whatever a plugin sent. It is drawn in T3 Code's own page, where a wrong shape would take our part of it down. */
 export function cleanStatus(raw: unknown): Status {
   const given = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
   const text = (value: unknown, limit: number) => (typeof value === "string" && value !== "" ? value.slice(0, limit) : undefined);
-  const count = typeof given.count === "number" || typeof given.count === "string" ? Number(given.count) : 0, line = text(given.line, 200), action = text(given.action, 30);
-  const languages = Object.entries((typeof given.languages === "object" && given.languages) || {}).slice(0, 50).flatMap(([name, raw]) => {
-    const words = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>, line = text(words.line, 200), action = text(words.action, 30);
-    return line || action ? [[name, { ...(line ? { line } : {}), ...(action ? { action } : {}) }] as const] : [];
-  });
-  return { ...(Number.isFinite(count) && count > 0 ? { count: Math.floor(count) } : {}), ...(line ? { line } : {}), ...(action ? { action } : {}), ...(languages.length > 0 ? { languages: Object.fromEntries(languages) } : {}) };
+  const lineOf = (raw: unknown): Line => {
+    const from = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>, line = text(from.line, 200), action = text(from.action, 30);
+    return { ...(line ? { line } : {}), ...(action ? { action } : {}) };
+  };
+  const entries = (from: unknown, most: number) => (typeof from === "object" && from !== null ? Object.entries(from).slice(0, most) : []);
+  /** With its other languages. */
+  const spokenLine = (raw: unknown): Line => {
+    const languages = entries((raw as { languages?: unknown } | null)?.languages, 50).map(([name, words]) => [name, lineOf(words)] as const).filter(([, words]) => Object.keys(words).length > 0);
+    return { ...lineOf(raw), ...(languages.length > 0 ? { languages: Object.fromEntries(languages) } : {}) };
+  };
+  const count = typeof given.count === "number" || typeof given.count === "string" ? Number(given.count) : 0;
+  const threads = entries(given.threads, MOST_LINES).map(([id, line]) => [id, spokenLine(line)] as const);
+  return { ...(Number.isFinite(count) && count > 0 ? { count: Math.floor(count) } : {}), ...spokenLine(given), ...(threads.length > 0 ? { threads: Object.fromEntries(threads) } : {}) };
 }
 /** Something with its words in the reader's language, as far as it brings them: "pt-BR", then "pt", then what it says itself. */
 export function spoken<T extends { readonly languages?: Readonly<Record<string, object>> }>(thing: T, language: string): T {
@@ -37,6 +49,23 @@ export interface PluginInfo extends Pick<Manifest, "title" | "icon" | "version" 
   readonly status?: Status;
   readonly error?: string;
 }
+
+export interface Picture { readonly src: string; readonly name: string }
+const MOST_PICTURES = 100;
+/** From whatever a page sent. Only pictures it brings itself: an address elsewhere would tell somebody that it was looked at. */
+export function cleanPictures(raw: unknown): { pictures: Picture[]; index: number } {
+  const given = (typeof raw === "object" && raw !== null ? raw : {}) as { pictures?: unknown; index?: unknown };
+  const pictures = (Array.isArray(given.pictures) ? given.pictures.slice(0, MOST_PICTURES) : []).map((one: { src?: unknown; name?: unknown } | null) => {
+    if (typeof one?.src !== "string" || !/^data:image\/(png|jpeg|gif|webp|avif|svg\+xml)[;,]/.test(one.src)) throw new Error("A picture needs a src that starts with data:image/");
+    return { src: one.src, name: typeof one.name === "string" ? one.name.slice(0, 200) : "" };
+  });
+  if (pictures.length === 0) throw new Error("There is no picture to show");
+  return { pictures, index: Math.min(pictures.length - 1, Math.max(0, Math.floor(Number(given.index) || 0))) };
+}
+
+/** Where a plugin's page may open its plugin. */
+export const OPEN_PLACES = ["panel", "page", "modal"] as const;
+export type OpenPlace = (typeof OPEN_PLACES)[number];
 
 export interface Connection {
   readonly hub: string;
@@ -86,6 +115,14 @@ export interface Context {
   readonly thread: ThreadRef | null;
   /** T3 Code's own language, like "en", "de" or "pt-BR". */
   readonly language: string;
+  /** T3 Code's narrow layout, where its own parts are a step larger. */
+  readonly phone?: boolean;
+  /** How the reader opened this plugin last. `count` tells one time from the next. Null in a card. */
+  readonly opened: (Opened & { readonly count: number }) | null;
+}
+export interface Opened {
+  /** The thread whose line above the writing box was pressed; null from the sidebar. */
+  readonly thread: ThreadRef | null;
 }
 
 /** What T3 Code draws inside a plugin's row, where the markup says data-t3="…". */
@@ -112,10 +149,12 @@ export type FromPlugin =
   | { readonly t3: "ready" }
   | { readonly t3: "height"; readonly value: number }
   | { readonly t3: "draft"; readonly value: unknown }
+  | { readonly t3: "escape" }
   | { readonly t3: "call"; readonly id: number; readonly method: string; readonly input: unknown }
   | { readonly t3: "list"; readonly value?: unknown; readonly error?: string };
 /** From the host to a plugin's page or worker. */
 export type ToPlugin =
-  | { readonly t3: "context"; readonly value: Context; readonly draft?: unknown }
+  | { readonly t3: "context"; readonly value: Context; readonly draft?: unknown; readonly focus?: boolean; /** What is behind the page shows through it. */ readonly through?: boolean }
+  | { readonly t3: "focus"; /** To where they were, not to the beginning. */ readonly back?: true }
   | { readonly t3: "result"; readonly id: number; readonly value?: unknown; readonly error?: string }
   | { readonly t3: "threads"; readonly value: { readonly threads: readonly ThreadInfo[]; readonly view: Readonly<Record<string, unknown>>; readonly language: string } };

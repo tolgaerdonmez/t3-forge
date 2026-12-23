@@ -9,7 +9,7 @@ import { draw } from "./question.js";
 let questions = [];
 const show = () => {
   const mine = questions.find((one) => one.id === t3.input?.id);
-  document.body.replaceChildren(mine ? draw(mine) : "This question is gone.");
+  document.body.replaceChildren(mine ? draw(mine) : Object.assign(document.createElement("p"), { className: "quiet", textContent: "This question is gone." }));
 };
 t3.onContext(show);
 t3.on("questions", (all) => { questions = all; show(); });

@@ -8,22 +8,23 @@ import { type Hub, startHub } from "../hub/hub.ts";
 import { checksum } from "../hub/lock.ts";
 import { describeRights, isPluginId, type Manifest, parseManifest, type Place } from "../shared/manifest.ts";
 import type { FromPlugin, ThreadInfo } from "../shared/protocol.ts";
+import { lookAt, lookAtStyles } from "./design-check.ts";
 import { prepareBrowser } from "./checks.ts";
 import { pluginAddress, startStand, THEMES, thread } from "./stand/stand.ts";
 
 /** Sizes a place has in T3 Code: on a desktop, and the narrowest one. */
 const SIZES: Record<Exclude<Place, "list">, readonly (readonly [string, number, number])[]> = {
-  card: [["wide", 640, 400], ["narrow", 320, 400]], panel: [["wide", 380, 760]], top: [["wide", 370, 240], ["narrow", 190, 240]], page: [["wide", 1000, 760], ["narrow", 390, 760]], settings: [["wide", 440, 600], ["narrow", 320, 600]],
+  card: [["wide", 640, 400], ["narrow", 320, 400]], panel: [["wide", 540, 760], ["narrow", 340, 760]], line: [["wide", 640, 400], ["narrow", 320, 400]], modal: [["wide", 1240, 780], ["narrow", 390, 760]], top: [["wide", 370, 240], ["narrow", 190, 240]], page: [["wide", 1000, 760], ["narrow", 390, 760]], settings: [["wide", 440, 600], ["narrow", 320, 600]],
 };
 const THREADS: ThreadInfo[] = [
   thread("Plan the release", { status: "working", pinned: true, section: "pinned", branch: "release" }), thread("Research"), thread("Tidy the docs", { status: "waiting-for-you" }),
   thread("Fix the <login> page", { status: "failed", project: "other", askedAt: "2030-01-02T00:00:00Z" }), thread("An old one", { section: "settled" }),
 ];
 
-export interface Checked { readonly problems: string[]; readonly notes: string[]; readonly pictures: string[] }
+export interface Checked { readonly problems: string[]; /** Where it leaves T3 Code's look. */ readonly warnings: string[]; readonly notes: string[]; readonly pictures: string[] }
 /** `before`: hears what the plugin may do before any of it runs. */
 export async function checkPlugin(folder: string, pictures: string, before: (right: string) => void = () => {}): Promise<Checked> {
-  const id = path.basename(path.resolve(folder)), problems: string[] = [], notes: string[] = [], taken: string[] = [], done = { problems, notes, pictures: taken };
+  const id = path.basename(path.resolve(folder)), problems: string[] = [], looks = new Map<string, string[]>(), notes: string[] = [], taken: string[] = [], done = { problems, warnings: [] as string[], notes, pictures: taken };
   if (!isPluginId(id)) problems.push(`the folder's name "${id}" may hold only small letters, digits and dashes`);
   let raw: unknown;
   try { raw = JSON.parse(fs.readFileSync(path.join(folder, "plugin.json"), "utf8")); }
@@ -60,7 +61,7 @@ export async function checkPlugin(folder: string, pictures: string, before: (rig
           // Also what the page catches: a call that never works is a mistake.
           page.on("response", (response) => { if (/\/@call\//.test(response.url()) && !response.ok()) void response.text().then((text) => { if (/^(The server part has no|This plugin has no)/.test(text)) said.add(text); }).catch(() => {}); });
           await page.goto(stand.url);
-          await page.evaluate(([context, answers]) => { Object.assign(window, { context, answers }); }, [{ theme: THEMES[theme], input: sampleInput(folder), thread: null, language: "en" }, answersFor(manifest)] as const);
+          await page.evaluate(([context, answers]) => { Object.assign(window, { context, answers }); }, [{ theme: THEMES[theme], phone: width < 640 && (place === "page"), input: sampleInput(folder), thread: null, language: "en" }, answersFor(manifest)] as const);
           await page.evaluate((src) => (window as any).show(src), pluginAddress(hub.port, base(hub, id), `@frame?file=${encodeURIComponent(file)}`));
           const frame = page.frameLocator("iframe").frameLocator("iframe");
           const answered = await page.waitForFunction(() => (window as any).heard.some((one: FromPlugin) => one.t3 === "height"), null, { timeout: 5000 }).then(() => true, () => false);
@@ -74,6 +75,7 @@ export async function checkPlugin(folder: string, pictures: string, before: (rig
           const height_ = place === "card" || place === "top" ? await page.evaluate(() => (window as any).heard.findLast((one: any) => one.t3 === "height").value as number) : height;
           await page.screenshot({ path: file_, clip: { x: 0, y: 0, width, height: Math.max(40, Math.min(height, height_)) } });
           taken.push(file_);
+          for (const warning of await frame.locator("html").evaluate(lookAt)) looks.set(warning, [...(looks.get(warning) ?? []), name]);
           await page.close();
         }))),
         manifest.places.list !== undefined && (async () => {
@@ -95,6 +97,10 @@ export async function checkPlugin(folder: string, pictures: string, before: (rig
       ]);
     } finally { await browser.close(); }
     problems.push(...said);
+    done.warnings.push(...[...looks].map(([warning, [first]]) => `${first}: ${warning}`));
+    const styles = manifest.places.list && path.join(folder, manifest.places.list.replace(/\.js$/, ".css"));
+    if (styles && fs.existsSync(styles)) done.warnings.push(...lookAtStyles(fs.readFileSync(styles, "utf8")).map((warning) => `list: ${warning}`));
+    if (/[^\p{L}\p{N}-]/u.test(manifest.icon)) done.warnings.push(`plugin.json: the character ${manifest.icon} as "icon". Take a name from shared/icons.json, like "inbox"`);
   } finally { await hub.close(); await stand.close(); fs.rmSync(root, { recursive: true, force: true }); }
   taken.sort();
   return done;
@@ -112,6 +118,7 @@ const answersFor = ({ uses }: Manifest) => ({
   "threads.list": uses.includes("threads") ? { value: THREADS } : { error: '"threads.list" needs "threads" in the "uses" of plugin.json' },
   "threads.open": uses.includes("open-thread") ? { value: null } : { error: '"threads.open" needs "open-thread" in the "uses" of plugin.json' },
   "threads.send": uses.includes("send-messages") ? { value: null } : { error: '"threads.send" needs "send-messages" in the "uses" of plugin.json' },
+  openLink: uses.includes("open-link") ? { value: null } : { error: '"openLink" needs "open-link" in the "uses" of plugin.json' },
   open: { value: null }, status: { value: null },
 });
 /** The hub may start it a second time: macOS reports the copied files a little late. */

@@ -9,6 +9,7 @@ import net from "node:net";
 import path from "node:path";
 import { promisify } from "node:util";
 import { CACHE, ROOT } from "../../cli/run.ts";
+import { NO_OPEN } from "./no-open.ts";
 
 const THREADS = {
   card: ["Pick a name", "showcase"], notes: ["Notes for Monday", "showcase"], libraries: ["Compare two libraries", "showcase"], login: ["Fix the login page", "showcase"],
@@ -24,7 +25,7 @@ const PROJECT = path.join(CACHE, "test/stage/project"), TRANSCRIPT = path.join(R
 const clean = (home: string): NodeJS.ProcessEnv => ({
   HOME: path.join(home, "home"), T3CODE_HOME: path.join(home, "t3"), T3CODE_TELEMETRY_ENABLED: "false", T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: "0", TZ: "UTC", LANG: "en_US.UTF-8",
   // Only node and the system's own tools: a real agent on this computer can't be found.
-  PATH: `${path.dirname(process.execPath)}:/usr/bin:/bin:/usr/sbin:/sbin`,
+  PATH: `${NO_OPEN}:${path.dirname(process.execPath)}:/usr/bin:/bin:/usr/sbin:/sbin`,
 });
 /** For `node --import`. */
 export const WITH_PARENT = path.join(import.meta.dirname, "with-parent.ts");

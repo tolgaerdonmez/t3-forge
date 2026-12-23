@@ -72,3 +72,22 @@ test("a mistake is told with its file and line, and forgotten after the next edi
   desk.write("one", "code.js", "");
   await expect.poll(async () => (await desk.plugin("one"))?.error).toBeUndefined();
 });
+
+test("a page hears from where it was opened, once each time, and passes on an Escape it didn't use", async ({ desk, stand }) => {
+  desk.write("one", "plugin.json", JSON.stringify({ api: 1, title: "One", icon: "1", version: "1", places: { modal: "a.html" } }));
+  desk.write("one", "a.html", `<script src="@page.js"></script><input id="field"><p id="out"></p><script type="module">t3.onOpen(({ thread }) => { out.textContent += (thread?.threadId ?? "all") + " "; }); field.onkeydown = (event) => { if (event.key === "Escape") event.preventDefault(); };</script>`);
+  await expect.poll(async () => (await desk.plugin("one"))?.version).toBe("1");
+  await stand.show("one", "a.html");
+  const out = stand.frame.locator("#out"), context = (opened: object | null) => stand.tell({ t3: "context", value: { theme: { appearance: "light", variables: {} }, input: null, thread: null, language: "en", opened } });
+  await expect(stand.frame.locator("#field")).toBeVisible();
+  await context({ thread: null, count: 1 });
+  await context({ thread: null, count: 1 });
+  await context({ thread: { environmentId: "e", threadId: "a" }, count: 2 });
+  await context({ thread: { environmentId: "e", threadId: "a" }, count: 3 });
+  await expect(out).toHaveText("all a a");
+  const escapes = async () => (await stand.heard()).filter((one) => one.t3 === "escape").length;
+  await stand.frame.locator("#field").press("Escape");
+  await stand.frame.locator("body").evaluate((body) => { body.tabIndex = -1; body.focus(); });
+  await stand.page.keyboard.press("Escape");
+  await expect.poll(escapes).toBe(1);
+});

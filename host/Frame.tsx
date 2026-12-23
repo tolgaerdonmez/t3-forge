@@ -2,33 +2,59 @@
 import { useLocation } from "@tanstack/react-router";
 import { useLanguage } from "./language.ts";
 import { useEffect, useRef, useState } from "react";
-import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
+import { useMediaQuery } from "~/hooks/useMediaQuery";
 import type { AppRouter } from "~/router";
-import { cleanStatus, type Context, type FromPlugin, type PluginInfo, type ThreadRef, type ToPlugin } from "../shared/protocol.ts";
-import { address, getState, openPlugin, update, useHub } from "./hub.ts";
+import { cleanPictures, cleanStatus, type Context, type FromPlugin, OPEN_PLACES, type OpenPlace, type PluginInfo, type ThreadRef, type ToPlugin } from "../shared/protocol.ts";
+import { address, getState, update, useHub } from "./hub.ts";
+import { closePlugin, openPlugin } from "./tabs.ts";
+import { useOpenLink } from "./links.ts";
+import { usePalette } from "./palette.ts";
 import { isThread, listedThreads, sendTo } from "./threads.ts";
 
 let router: AppRouter | null = null;
 export const setRouter = (next: AppRouter) => { router = next; };
 
 /** One entry per call in api/types.d.ts. `use`: what the plugin must have named in "uses". */
-const CALLS: Record<string, { readonly use?: string; readonly run: (plugin: PluginInfo, input: never) => unknown }> = {
+const CALLS: Record<string, { readonly use?: string; readonly run: (plugin: PluginInfo, input: never, place: { readonly close?: (() => void) | undefined; readonly focus: () => void; readonly from?: ThreadRef | null | undefined; readonly openLink: (url: unknown) => Promise<void> }) => unknown }> = {
   "threads.list": { use: "threads", run: () => listedThreads() },
   "threads.open": {
     use: "open-thread",
     run: async (_plugin, { environmentId, threadId }: ThreadRef) => {
       if (!isThread(environmentId, threadId)) throw new Error("There is no such thread");
-      update({ page: null });
+      update({ page: null, modal: null });
       await router?.navigate({ to: "/$environmentId/$threadId", params: { environmentId: environmentId as never, threadId: threadId as never } });
     },
   },
   "threads.send": { use: "send-messages", run: (_plugin, { thread, text }: { thread: ThreadRef; text: unknown }) => sendTo(thread, text) },
-  open: { run: (plugin, place: "panel" | "page") => openPlugin(plugin.id, place === "page" ? "page" : "panel") },
+  openLink: { use: "open-link", run: (_plugin, url: unknown, { openLink }) => openLink(url) },
+  // From a line above a writing box it opens for that thread.
+  open: { run: (plugin, place: OpenPlace, { from }) => openPlugin(plugin.id, OPEN_PLACES.includes(place) ? place : "panel", from) },
+  // From the window in the middle, that one; what is behind it stays.
+  close: { run: (plugin, _input, { close }) => (close ? close() : closePlugin(plugin.id)) },
+  pictures: { run: (_plugin, input: unknown, { focus }) => { const { pictures, index } = cleanPictures(input); update({ pictures: { images: pictures, index, back: focus } }); } },
   status: { run: (plugin, status: unknown) => update({ statuses: { ...getState().statuses, [plugin.id]: cleanStatus(status) } }) },
 };
 
 /** The plugin's page stands inside a page of the hub, which keeps it from going anywhere else. */
 const pageIn = (frame: HTMLIFrameElement | null): Window | undefined => (frame?.contentWindow?.length ? frame.contentWindow[0] : undefined);
+
+/** Hands the keys to the plugin's page in there. */
+export const focusPage = (inside: Element | null) => pageIn(inside?.querySelector<HTMLIFrameElement>("[data-plugin-frame]") ?? null)?.postMessage({ t3: "focus" } satisfies ToPlugin, "*");
+
+/*
+ * A press that began outside a plugin's page belongs to T3 Code until it ends, like a drag at the panel's edge. T3 Code's
+ * desktop window gives the pointer to a page as soon as it is over it, and the drag would stop there.
+ */
+let isPressed = false;
+function press(next: boolean) {
+  if (isPressed === next) return;
+  isPressed = next;
+  for (const frame of document.querySelectorAll<HTMLElement>("[data-plugin-frame]")) frame.style.pointerEvents = next ? "none" : "";
+}
+window.addEventListener("pointerdown", (event) => press(event.button === 0), true);
+// An end nobody told of, outside the window, shows in the next move.
+window.addEventListener("pointermove", (event) => { if (event.buttons === 0) press(false); }, true);
+for (const type of ["pointerup", "pointercancel", "blur"]) window.addEventListener(type, () => press(false), type !== "blur");
 
 /** What was typed into a plugin's page outlives an edit of that page. */
 const drafts = new Map<string, unknown>();
@@ -44,19 +70,21 @@ function colorBehind(element: Element | null): string | null {
 /** For a place as high as its content: the height it starts with, and the borders. Never 0: a browser stops drawing a frame without a height, and it would never grow again. */
 export interface Fit { readonly first: number; readonly least: number; readonly most: number }
 
-export function Frame({ plugin, file, input = null, fit, blend = false }: { plugin: PluginInfo; file: string; input?: unknown; fit?: Fit; blend?: boolean }) {
-  const { revision } = useHub(), theme = useHtmlRenderTheme(), pathname = useLocation({ select: (location) => location.pathname });
+export function Frame({ plugin, file, input = null, fit, blend = false, from, onEscape }: { plugin: PluginInfo; file: string; input?: unknown; fit?: Fit; blend?: boolean; from?: ThreadRef | null; onEscape?: () => void }) {
+  const { revision, openedFrom } = useHub(), paletteAt = usePalette(), phone = useMediaQuery("max-sm"), pathname = useLocation({ select: (location) => location.pathname });
   const frame = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(fit?.first ?? 0);
   const [, environmentId, threadId] = /^\/([^/]+)\/([^/]+)$/.exec(pathname) ?? [];
   const isOpen = environmentId !== undefined && threadId !== undefined && !["settings", "draft"].includes(environmentId);
-  const context: { -readonly [Key in keyof Context]: Context[Key] } = { theme, input, thread: isOpen ? { environmentId, threadId: decodeURIComponent(threadId) } : null, language: useLanguage() };
-  const latest = useRef({ plugin, context });
+  const context: { -readonly [Key in keyof Context]: Context[Key] } = { theme: paletteAt(null), input, thread: isOpen ? { environmentId, threadId: decodeURIComponent(threadId) } : null, opened: from !== undefined ? { thread: from, count: 1 } : fit ? null : (openedFrom[plugin.id] ?? null), language: useLanguage(), phone };
+  const openLink = useOpenLink(context.thread), latest = useRef({ plugin, context, openLink, onEscape, from });
   useEffect(() => {
     const behind = blend && colorBehind(frame.current);
-    if (behind) context.theme = { ...theme, variables: { ...theme.variables, "--background": behind } };
-    latest.current = { plugin, context };
-    pageIn(frame.current)?.postMessage({ t3: "context", value: context } satisfies ToPlugin, "*");
+    // The sidebar has colors of its own, so the palette is read where the page stands.
+    const theme = paletteAt(frame.current);
+    context.theme = behind ? { ...theme, variables: { ...theme.variables, "--background": behind } } : theme;
+    latest.current = { plugin, context, openLink, onEscape, from };
+    pageIn(frame.current)?.postMessage({ t3: "context", value: context, through: blend } satisfies ToPlugin, "*");
   });
   const draftKey = JSON.stringify([plugin.id, file, input]);
   useEffect(() => {
@@ -64,7 +92,8 @@ export function Frame({ plugin, file, input = null, fit, blend = false }: { plug
       const source = pageIn(frame.current);
       if (!source || event.source !== source || typeof event.data !== "object" || event.data === null) return;
       const message = event.data, answer = (reply: ToPlugin) => source.postMessage(reply, "*");
-      if (message.t3 === "ready") answer({ t3: "context", value: latest.current.context, draft: drafts.get(draftKey) });
+      if (message.t3 === "ready") answer({ t3: "context", value: latest.current.context, through: blend, draft: drafts.get(draftKey), focus: latest.current.onEscape !== undefined });
+      if (message.t3 === "escape") latest.current.onEscape?.();
       if (message.t3 === "draft") drafts.set(draftKey, message.value);
       if (message.t3 === "height" && fit) setHeight(Math.min(fit.most, Math.max(fit.least, Number(message.value) || 0)));
       if (message.t3 !== "call") return;
@@ -72,7 +101,7 @@ export function Frame({ plugin, file, input = null, fit, blend = false }: { plug
         const call = Object.hasOwn(CALLS, message.method) ? CALLS[message.method] : undefined;
         if (!call) throw new Error(`There is no "${message.method}"`);
         if (call.use && !latest.current.plugin.uses.includes(call.use)) throw new Error(`"${message.method}" needs "${call.use}" in the "uses" of plugin.json`);
-        answer({ t3: "result", id: message.id, value: await call.run(latest.current.plugin, message.input as never) });
+        answer({ t3: "result", id: message.id, value: await call.run(latest.current.plugin, message.input as never, { close: latest.current.onEscape ?? (fit ? () => {} : undefined), focus: () => answer({ t3: "focus", back: true }), from: latest.current.from, openLink: latest.current.openLink }) });
       } catch (error) {
         answer({ t3: "result", id: message.id, error: error instanceof Error ? error.message : String(error) });
       }

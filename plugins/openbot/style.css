@@ -1,7 +1,6 @@
-.face { position: relative; display: inline-grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; border-radius: 10px; font-size: 12px; font-weight: 600; color: var(--foreground); background: color-mix(in srgb, var(--own) 38%, var(--background)); }
-.face b { position: absolute; top: -7px; right: -9px; min-width: 8px; height: 14px; padding: 0 3px; border-radius: 9px; border: 2px solid var(--background); box-sizing: content-box; font-size: 10px; line-height: 14px; text-align: center; font-variant-numeric: tabular-nums; }
+/* An agent's sign. Its color is its own. */
+.face { position: relative; display: inline-grid; place-items: center; flex-shrink: 0; width: 2rem; height: 2rem; border-radius: var(--radius); font-size: .75rem; line-height: 1rem; font-weight: 600; color: var(--foreground); background: color-mix(in srgb, var(--own) 38%, var(--background)); }
+.face b { position: absolute; top: -.375rem; right: -.5rem; display: grid; place-items: center; min-width: 1rem; height: 1rem; padding: 0 .1875rem; border-radius: 99px; box-shadow: 0 0 0 2px var(--background); font-size: .625rem; line-height: 1rem; font-variant-numeric: tabular-nums; }
 .face .waits { background: var(--warning); color: var(--background); }
 .face .fresh { background: var(--primary); color: var(--primary-foreground); }
-.face .works { min-width: 8px; border-radius: 50%; height: 8px; padding: 0; top: -3px; right: -3px; background: var(--success); animation: breathe 1.6s ease-in-out infinite; }
-@keyframes breathe { 50% { opacity: .35; } }
-@media (prefers-reduced-motion: reduce) { .face .works { animation: none; } }
+.face .works { top: -.125rem; right: -.125rem; min-width: 0; width: .5rem; height: .5rem; padding: 0; background: var(--info); }

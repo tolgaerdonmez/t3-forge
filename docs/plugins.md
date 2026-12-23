@@ -18,7 +18,7 @@ node cli/main.ts list              # what the running hub says about every plugi
 {
   "api": 1,
   "title": "Questions",
-  "icon": "◆",
+  "icon": "inbox",
   "version": "1.0.0",
   "places": { "card": "card.html", "panel": "inbox.html", "page": "inbox.html", "list": "threads.js" },
   "server": "server.js",
@@ -26,13 +26,15 @@ node cli/main.ts list              # what the running hub says about every plugi
 }
 ```
 
-All but `server`, `uses` and `languages` is needed, with at least one place. The folder's name is the plugin's id: small letters, digits, dashes.
+All but `server`, `uses` and `languages` is needed, with at least one place. `icon` is [a name](../shared/icons.json). The folder's name is the plugin's id: small letters, digits, dashes.
 
 | Place | Where | Size |
 |---|---|---|
 | `card` | in a message, where an agent writes a `plugin` code block | the width of the chat, as high as its content |
-| `panel` | beside the chat, from the entry in the sidebar | 380 wide |
-| `page` | instead of the chat, by ⌘ or Ctrl and a click on the entry, or ⤢ in the panel; on a phone always | the rest of the window |
+| `panel` | a tab in T3 Code's right panel, beside browser, terminal and files. A click on the entry in the sidebar opens it, another closes it | as wide as the reader makes the panel, from about 320 |
+| `modal` | a large window in the middle, from the small button in the entry | up to 1400 × 940; on a phone the whole width |
+| `line` | unfolds above the writing box, from the button of the line there | the width of the box, as high as its content up to half the window |
+| `page` | instead of the chat, by ⌘ or Ctrl and a click on the entry; in a narrow window always | the rest of the window |
 | `top` | at the top of the sidebar, above the threads; it steps aside while the reader searches | 240 wide, 190 at the narrowest, as high as its content, 240 at most |
 | `list` | arranges and draws the thread list | see below |
 | `settings` | beside the thread list, from a button above it; for a plugin with a `list` | up to 440 wide, as high as its content |
@@ -41,7 +43,11 @@ All but `server`, `uses` and `languages` is needed, with at least one place. The
 
 `uses` names what the plugin asks T3 Code for. Anything else is refused, and the refusal says what to add.
 
-## Pages: card, panel, page, top
+- **The tab** belongs to no thread. In front it stays in front when the reader opens another thread, behind other tabs it waits there. It is the same page all the time: nothing in it starts over, `t3.thread` changes.
+- **The window** closes with Escape, ✕ and a click beside it. Its page has the keys from the start. Call `preventDefault()` on an Escape you use yourself, and leave the 44 pixels in the top right corner free for ✕. Text in fields with an `id` or `name` is there again next time.
+- A place you have no file for shows the nearest one: without `modal` the window shows `page` or `panel`. Where T3 Code has no right panel, as in its settings, the entry opens the window.
+
+## Pages: card, panel, modal, line, page, top
 
 ```html
 <!doctype html>
@@ -54,7 +60,7 @@ t3.on("questions", (questions) => { title.textContent = `${questions.length} ope
 </script>
 ```
 
-`@page.js` gives you `t3`. Load it before your own code, and your own code as `type="module"`, or the browser hides its mistakes. `@base.css` is a plain start in T3 Code's colors.
+`@page.js` gives you `t3`. Load it before your own code, and your own code as `type="module"`, or the browser hides its mistakes. `@base.css` gives you T3 Code's own buttons, fields, cards and icons: [how a plugin looks like T3 Code](design.md).
 
 | | |
 |---|---|
@@ -67,11 +73,15 @@ t3.on("questions", (questions) => { title.textContent = `${questions.length} ope
 | `t3.threads.list()` | the threads of every project, in T3 Code's order; of the settled ones those it has loaded. Uses `threads` |
 | `t3.threads.open(thread)` | opens one. Uses `open-thread` |
 | `t3.threads.send(thread, text)` | writes to its agent as the reader would; an agent that works reads it afterwards. Only right after the reader pressed something, so show the text first. Uses `send-messages` |
-| `t3.open("panel")`, `t3.open("page")` | opens this plugin there |
+| `t3.openLink(url)` | opens a web address in T3 Code's browser, or in the system's where it has none. Only right after a press. Uses `open-link` |
+| `t3.open("panel")`, `"modal"`, `"page"` | opens this plugin there |
+| `t3.close()` | closes the window, tab, page or line this runs in |
+| `t3.pictures([{ src, name }], index)` | shows pictures large over the whole window, with zoom and the next one. `src` is a `data:image/…` address |
+| `t3.onOpen(({ thread }) => …)` | runs when the reader opens the plugin, also when it is open already. `thread` is the one whose line was pressed, or null from the sidebar |
 | `t3.status({ count, line, action })` | see below, for a plugin without `server.js` |
 
 - `t3.input` and `t3.thread` are null until T3 Code has answered. Read them inside `onContext`, which runs as soon as they are there.
-- Colors are CSS variables: `--background`, `--foreground`, `--muted-foreground`, `--card`, `--border`, `--primary`, `--primary-foreground`, `--accent-surface`, `--destructive`, `--warning`, `--success`, `--radius`, `--font-sans`, `--font-mono`. [All of them](../cli/stand/themes.json). Use them, and light and dark both work.
+- Colors, sizes and fonts are CSS variables: `--foreground`, `--muted-foreground`, `--border`, `--primary` and [the others](design.md#variables). Use them, and every theme, light and dark work.
 - Give fields an `id` or `name`. Then typed text outlives your edits, and the reader goes on typing.
 - The page is shut in: no storage, no links or forms to other addresses, no access to T3 Code's window. It loads its own files and the hosts in `uses`. Keep state in `server.js`.
 
@@ -101,12 +111,13 @@ export default ({ dataDir, send, status, watch }) => {
 
 - `dataDir` is the plugin's own folder, `~/.t3-plugins/data/<id>/`. It outlives updates. Files there are the simplest way for agents to talk to a plugin: the agent writes one, `watch` brings it on screen.
 - `status`: `count` is the number in the sidebar, `line` a line above the writing box with a button named `action` that opens the panel. Leave a part out to clear it.
+- **A line for one thread:** `status({ count: 3, threads: { [threadId]: { line: "2 wait here", action: "Show" } } })`. Above that thread's writing box it stands instead of `line`; `{}` shows nothing there. Its button unfolds your `line` file, or opens the panel without one, and `t3.onOpen` says for which thread, so you can show that part. Leave the reader a way to all of it: `t3.open("panel")` from a `line` file opens the tab for the same thread.
 - `threads((list) => …)`: T3 Code's threads, see [below](#follow-the-threads).
 - Throw an `Error` in a function and the page gets its message. A call has 30 seconds.
 - Check what comes in: a card's input was written by an agent.
 - It starts again when its file, or one it imports, changes. Data belongs into `dataDir`; `watch` tells you about that.
 - Bring what you need as plain files. `check` and `install` refuse links, and npm puts some into `node_modules/.bin`.
-- If it stops, it starts again up to three times, and ⚠ says why, with file and line. What it prints goes to `~/.t3-plugins/log/<id>.log`.
+- If it stops, it starts again up to three times, and a warning in the sidebar says why, with file and line. What it prints goes to `~/.t3-plugins/log/<id>.log`.
 
 ### Follow the threads
 
@@ -167,7 +178,7 @@ export default {
 
 ## When something is wrong
 
-A plugin with a mistake shows ⚠ in the sidebar; the message is in its tooltip, in `list` and in the log. T3 Code and the other plugins go on.
+A plugin with a mistake shows a warning in the sidebar; the message is in its tooltip, in `list` and in the log. T3 Code and the other plugins go on.
 
 Every type is in [api/types.d.ts](../api/types.d.ts). Samples to copy from: [inbox](../plugins/inbox) (card, panel, number, line), [plan](../plugins/plan) (a page an agent edits while you comment), [families](../plugins/families) (thread list), [openbot](../plugins/openbot) (top of the sidebar, another program on the computer), [branches](../plugins/branches) (follows threads, runs a program, writes to agents after a press).
 

@@ -1,7 +1,7 @@
 /** What a plugin can't do in T3 Code's page. */
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import { expect, test, world } from "../support/desk.ts";
+import { expect, test, triedToOpen, world } from "../support/desk.ts";
 
 const page_ = (code: string) => `<!doctype html><script src="@page.js"></script><pre id="out"></pre><script type="module">const out = document.querySelector("#out"); const attempt = async (work) => { try { return String(await work()); } catch (error) { return "refused: " + error.message; } };\n${code}</script>`;
 const plugin = (uses: string[]) => JSON.stringify({ api: 1, title: "Edge", icon: "x", version: "0", places: { panel: "index.html" }, uses });
@@ -24,6 +24,30 @@ test("what a plugin didn't name in its manifest is refused, what it named works"
   await expect(out).toHaveText(/refused: "threads.list" needs "threads".*\nrefused: "threads.open" needs "open-thread"/);
   desk.write("edge", "plugin.json", plugin(["threads", "open-thread"]));
   await expect(out).toHaveText("11\nundefined");
+});
+
+// T3 Code's server keeps a thread's browser tabs, and all checks share it. So this thread is nobody else's.
+test.describe("beside a thread of its own", () => {
+  test.use({ thread: "libraries" });
+  test("a web address opens in T3 Code's browser, only with the right and only after a press", async ({ t3, desk, page }) => {
+    test.slow();
+    desk.write("edge", "index.html", page_(`out.textContent = await attempt(() => t3.openLink("about:blank")); const button = document.createElement("button"), bad = document.createElement("button");
+      button.textContent = "Open"; button.onclick = async () => { out.textContent = await attempt(() => t3.openLink("http://127.0.0.1:9/b")); }; bad.textContent = "Bad"; bad.onclick = async () => { out.textContent = await attempt(() => t3.openLink("javascript:alert(1)")); }; document.body.append(button, bad);`));
+    desk.write("edge", "plugin.json", plugin([]));
+    await t3.entry("edge").click();
+    const frame = t3.frame("panel", "edge"), out = frame.locator("#out");
+    await expect(out).toHaveText(/needs "open-link"/);
+    desk.write("edge", "plugin.json", plugin(["open-link"]));
+    await expect(out).toHaveText(/start with http/);
+    // A press counts for 5 seconds, and so does every look Playwright takes into the page. So the page asks while nobody looks.
+    await frame.locator("html").evaluate(() => { setTimeout(() => (window as any).t3.openLink("http://127.0.0.1:9/c").then(() => "opened", (error: Error) => error.message).then((text: string) => { document.querySelector("#out")!.textContent = text; }), 5500); });
+    await new Promise((resolve) => setTimeout(resolve, 7600));
+    await expect(out).toHaveText(/only after the reader pressed/);
+    await frame.getByRole("button", { name: "Bad" }).click();
+    await expect(out).toHaveText(/start with http/);
+    await frame.getByRole("button", { name: "Open" }).click();
+    await expect(page.locator('input[value*="127.0.0.1:9/b"]').first()).toBeVisible();
+  });
 });
 
 test("a plugin opens a thread and knows which one is open", async ({ t3, desk }) => {
@@ -109,4 +133,14 @@ test.describe("markup in the thread list", () => {
     expect(await page.evaluate(() => (window as any).hacked)).toBeUndefined();
     await new Promise((resolve) => spy.close(resolve));
   });
+});
+
+test("a server part under check can't reach the reader's own browser", async ({ t3, desk }) => {
+  desk.write("edge", "index.html", page_(`out.textContent = await attempt(() => t3.call("go"));`));
+  desk.write("edge", "server.js", `import { execFile } from "node:child_process"; export default () => ({ go: () => new Promise((done, failed) => execFile("open", ["http://127.0.0.1:9/outside"], (error) => error ? failed(new Error("nothing opened")) : done("opened"))) });`);
+  desk.write("edge", "plugin.json", JSON.stringify({ ...JSON.parse(plugin([])), server: "server.js" }));
+  await t3.entry("edge").click();
+  await expect(t3.frame("panel", "edge").locator("#out")).toHaveText("refused: nothing opened");
+  // Once for every time the page was loaded: it was written in two steps.
+  expect(new Set(triedToOpen())).toEqual(new Set(["http://127.0.0.1:9/outside"]));
 });

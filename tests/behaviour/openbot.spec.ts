@@ -31,7 +31,7 @@ test("agents stand above the threads, and one opens in the panel or as a page", 
   await tiles.getByRole("button", { name: "Wren" }).click({ modifiers: ["ControlOrMeta"] });
   await expect(t3.frame("page", "openbot").locator("header")).toContainText("Wren");
   await expect(page.locator("[data-plugin-line=openbot]")).toHaveCount(0);
-  await expect(t3.entry("openbot")).not.toContainText("⚠");
+  await expect(t3.entry("openbot").locator("[data-plugin-error]")).toHaveCount(0);
   // Looking starts nothing.
   expect(openbot.heard).toEqual([]);
 });
@@ -186,10 +186,10 @@ test("files that name another computer get no token", async ({ desk, folder, t3,
 });
 
 test.describe("on a phone's width", () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test.use({ surface: "browser", viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   test("a tap on an agent opens the page and folds the sidebar away, also for the next agent", async ({ openbot, desk, front, plugins, page }) => {
     desk.add(...plugins);
-    await desk.startHub([front.url]);
+    await desk.startHub(front.origins);
     front.connect({ hub: desk.hubUrl, key: desk.key });
     const t3 = new T3Page(page, front.url), tiles = t3.frame("top", "openbot"), chat = t3.frame("page", "openbot"), sidebar = page.locator("[data-sidebar=sidebar][data-mobile=true]");
     await page.goto(t3.address("notes"));
@@ -212,6 +212,6 @@ test("before the first agent it says how to connect", async ({ desk, t3 }) => {
   desk.data("openbot", "chats.json", {});
   desk.edit("openbot", "plugin.json", (text) => text.replace("0.1.0", "0.1.1"));
   desk.edit("openbot", "server.js", (text) => `${text}\n`);
-  await t3.frame("top", "openbot").getByRole("button", { name: "Connect OpenBot…" }).click();
+  await t3.frame("top", "openbot").getByRole("button", { name: "Connect OpenBot" }).click();
   await expect(t3.frame("panel", "openbot").getByText("turn on Local scripts")).toBeVisible();
 });

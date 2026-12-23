@@ -9,6 +9,10 @@ function start(base) {
   const watchers = new Set();
   /** @type {any} */
   let context = null;
+  /** @type {Set<(opened: any) => void>} */
+  const openers = new Set();
+  let timesOpened = 0;
+  const opened = () => ({ thread: context.opened.thread });
   // The page around this one belongs to the hub; T3 Code is above it.
   const host = parent.parent;
   let calls = 0;
@@ -21,16 +25,41 @@ function start(base) {
       context = data.value;
       const root = document.documentElement;
       for (const [name, value] of Object.entries(context.theme.variables)) root.style.setProperty(name, value);
-      root.style.colorScheme = context.theme.appearance;
+      // A frame whose root names another color scheme than its surroundings is filled with a color. So only what is on the page names it.
+      root.style.colorScheme = data.through ? "normal" : context.theme.appearance;
+      if (data.through) root.style.background = "transparent";
+      if (document.body) document.body.style.colorScheme = context.theme.appearance;
+      // On a phone T3 Code's own parts are a step larger, and so are those of @base.css.
+      root.toggleAttribute("data-phone", context.phone === true);
       for (const watch of watchers) watch(context);
+      if (context.opened && context.opened.count !== timesOpened) { timesOpened = context.opened.count; for (const watch of openers) watch(opened()); }
       if (data.draft) keepDraft(data.draft);
+      // The window in the middle takes the keys as soon as it is there.
+      if (data.focus) takeKeys();
     }
+    if (data.t3 === "focus") takeKeys(data.back);
     if (data.t3 === "result") {
       const call = waiting.get(data.id);
       waiting.delete(data.id);
       if (data.error) call?.reject(new Error(data.error)); else call?.resolve(data.value);
     }
   });
+  // Keys pressed in here never reach T3 Code. Escape closes the window in the middle, unless the page used it itself.
+  addEventListener("keydown", (event) => { if (event.key === "Escape" && !event.isComposing) setTimeout(() => { if (!event.defaultPrevented) post({ t3: "escape" }); }); });
+  /** The browser forgets who had the keys as soon as they leave the page. @type {EventTarget | null} */
+  let hadKeys = null;
+  addEventListener("focusin", ({ target }) => { hadKeys = target; });
+  /** The next Tab goes to the first thing on the page; `back`: to what had the keys last. @param {boolean} [back] */
+  function takeKeys(back = false) {
+    if (document.hasFocus()) return;
+    window.focus();
+    if (document.activeElement !== document.body) return;
+    if (back && hadKeys instanceof HTMLElement && hadKeys.isConnected) return hadKeys.focus({ preventScroll: true });
+    const root = document.documentElement;
+    root.tabIndex = -1;
+    root.focus({ preventScroll: true });
+    root.removeAttribute("tabindex");
+  }
   /** @param {string} method @param {unknown} [input] @returns {Promise<any>} */
   const ask = (method, input) => new Promise((resolve, reject) => { waiting.set(++calls, { resolve, reject }); post({ t3: "call", id: calls, method, input }); });
 
@@ -72,6 +101,7 @@ function start(base) {
     get thread() { return context?.thread ?? null; },
     get language() { return context?.language ?? "en"; },
     onContext(watch) { watchers.add(watch); if (context) watch(context); return () => void watchers.delete(watch); },
+    onOpen(watch) { openers.add(watch); if (context?.opened) watch(opened()); return () => void openers.delete(watch); },
     async call(name, input) {
       const response = await fetch(`${base}@call/${name}`, { method: "POST", body: input === undefined ? "" : JSON.stringify(input) });
       if (!response.ok) throw new Error(await response.text());
@@ -92,7 +122,10 @@ function start(base) {
       return () => void set.delete(watch);
     },
     threads: { list: () => ask("threads.list"), open: (thread) => ask("threads.open", thread), send: (thread, text) => ask("threads.send", { thread, text }) },
+    openLink: (url) => ask("openLink", String(url)),
     open: (place) => ask("open", place),
+    close: () => ask("close"),
+    pictures: (pictures, index = 0) => ask("pictures", { pictures, index }),
     status: (status) => ask("status", status),
   };
 
