@@ -136,13 +136,14 @@ export async function startWeb(home: Home, web: Web, key: string, routes: Routes
   };
 
   const server = http.createServer((request, response) => {
-    handle(request, response).catch((error) => { if (!response.headersSent) response.writeHead(error instanceof Unknown ? 503 : ((error as { status?: number }).status ?? 500)); response.end(String(error instanceof Error ? error.message : error)); });
+    handle(request, response).catch((error) => { if (!response.headersSent) response.writeHead(error instanceof Unknown ? 503 : ((error as { status?: number }).status ?? 500), { "content-type": "text/plain; charset=utf-8" }); response.end(String(error instanceof Error ? error.message : error)); });
   });
   const open = new Set<net.Socket>();
   server.on("connection", (socket) => { open.add(socket); socket.once("close", () => open.delete(socket)); });
   server.on("upgrade", (request, socket, head) => {
     socket.on("error", () => socket.destroy());
-    if (request.headers.host !== address.host || !isT3(new URL(request.url ?? "/", address.origin).pathname)) return void socket.end("HTTP/1.1 403 Forbidden\r\nconnection: close\r\n\r\n");
+    // Nobody catches what is thrown in here: it would end the hub.
+    if (request.headers.host !== address.host || !isT3(URL.parse(request.url ?? "/", address.origin)?.pathname ?? "")) return void socket.end("HTTP/1.1 403 Forbidden\r\nconnection: close\r\n\r\n");
     const up = net.connect(Number(t3.port), t3.hostname, () => {
       const lines = request.rawHeaders.flatMap((value, index, all) => (index % 2 === 0 ? [`${value}: ${all[index + 1]}`] : []));
       up.write(`${request.method} ${request.url} HTTP/1.1\r\n${lines.join("\r\n")}\r\n\r\n`);

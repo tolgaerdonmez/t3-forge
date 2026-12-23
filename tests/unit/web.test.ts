@@ -126,7 +126,8 @@ test("T3 Code's own requests and its socket go through as they came", async () =
     wire.on("data", (piece) => (said += piece)).on("close", () => resolve(said)).on("end", () => wire.end());
   });
   assert.match(await socket(HOST, "/ws?a"), new RegExp(`101[^]*${ADDRESS} ${GOOD}[^]*hello$`));
-  for (const [host, route] of [["evil.example", "/ws"], [HOST, "/.hub/x/events"]] as const) assert.match(await socket(host, route), /^HTTP\/1.1 403/);
+  // Any page a browser shows can ask for a socket here. An address that is none must not end the hub.
+  for (const [host, route] of [["evil.example", "/ws"], [HOST, "/.hub/x/events"], [HOST, "//"], [HOST, "http://["]] as const) assert.match(await socket(host, route), /^HTTP\/1.1 403/);
 });
 
 test("it listens on this computer only, follows a new page by itself, and says no to an address in the clear", async () => {
