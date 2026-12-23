@@ -20,6 +20,7 @@ import { wordsIn } from "./words.ts";
 import { type Writer, writerFor } from "./writing.tsx";
 import { isThread, listedThreads, sendTo } from "./threads.ts";
 import { hearTopics } from "./topics.ts";
+import { usage } from "./usage.ts";
 
 let router: AppRouter | null = null;
 export const setRouter = (next: AppRouter) => { router = next; };
@@ -42,6 +43,7 @@ const CALLS: Record<string, { readonly use?: string; readonly run: (mod: ModInfo
   writingBox: { use: "writing-box", run: (_mod, question: unknown, { writer }) => { if (!writer) throw new Error("Only a line above the writing box can have it"); writer.take(question === null ? null : cleanQuestion(question)); } },
   "writingBox.focus": { use: "writing-box", run: (_mod, _input, { writer, isActive }) => { if (isActive) writer?.focus(); } },
   "writingBox.send": { use: "writing-box", run: (_mod, _input, { writer, isActive }) => { if (isActive) writer?.send(); } },
+  usage: { use: "usage", run: () => usage() },
   openLink: { use: "open-link", run: (_mod, url: unknown, { openLink, isPressed }) => openLink(url, isPressed) },
   // From a line above a writing box it opens for that thread.
   open: {

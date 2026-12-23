@@ -33,6 +33,7 @@ const USES = {
   "show-itself": "unfolds its line above the writing box for a moment when it has something new; it gets no keys by that",
   "writing-box": "takes the writing box while its line above it is open: what you send then goes to it instead of your agent",
   "open-mods": "opens the pages of your other mods you press on",
+  usage: "reads what your agents cost and how much of your limits is left",
   "open-link": "opens web addresses you press on, which can carry data away",
 } as const;
 
@@ -141,6 +142,7 @@ export function describeRights(manifest: Pick<Manifest, "uses" | "places" | "ser
 export function warning(manifest: Pick<Manifest, "uses" | "places" | "server">): string {
   if (manifest.server) return "Its program can do everything you can do on this computer. Have all of it read first.";
   if (manifest.uses.includes("threads") || manifest.places.list || manifest.places.beside) return "It sees your threads' names, and can get them out to others whatever it asks for here. Have its files read first.";
+  if (manifest.uses.includes("usage")) return "It sees what your agents cost and how much of your limits is left, and can get that out to others whatever it asks for here. Have its files read first.";
   return "It sees which thread is open, what an agent hands a card, and what you type into it, and can get that out to others.";
 }
 

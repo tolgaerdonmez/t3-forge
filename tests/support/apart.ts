@@ -20,7 +20,7 @@ import { startT3, t3Command } from "./t3.ts";
 const TITLES = { "dark-mode": "Dark mode", checkout: "Checkout" };
 const until = async <T>(what: string, find: () => Promise<T | null | undefined | false>): Promise<T> => { for (const end = Date.now() + 40_000; Date.now() < end; await new Promise((resolve) => setTimeout(resolve, 200))) { const found = await find().catch(() => null); if (found) return found; } throw new Error(`${what} never came`); };
 
-export interface Apart { readonly folder: string; readonly trees: Record<string, string>; readonly threads: Record<string, string>; readonly heard: ThreadInfo[]; readonly desk: Desk; open(): Promise<{ page: Page; t3: T3Page; show(branch: keyof typeof TITLES): Promise<void> }>; ask(...args: string[]): Promise<string>; close(): Promise<void> }
+export interface Apart { /** The server's own, with its settings and what its agents keep. */ readonly home: string; readonly folder: string; readonly trees: Record<string, string>; readonly threads: Record<string, string>; readonly heard: ThreadInfo[]; readonly desk: Desk; open(): Promise<{ page: Page; t3: T3Page; show(branch: keyof typeof TITLES): Promise<void> }>; ask(...args: string[]): Promise<string>; close(): Promise<void> }
 
 export async function startApart(): Promise<Apart> {
   // In a run of the checks, the version under check: building another one here would push its page out of the cache.
@@ -49,7 +49,7 @@ export async function startApart(): Promise<Apart> {
   /** What T3 Code's page told the hub last. */
   const heard: ThreadInfo[] = [];
   return {
-    folder, trees, threads, heard, desk, ask,
+    home: t3.home, folder, trees, threads, heard, desk, ask,
     async open() {
       browser ??= await chromium.launch();
       const context = await browser.newContext({ storageState: state as never, viewport: { width: 1280, height: 800 } }), page = await context.newPage(), view = new T3Page(page, front.url);
