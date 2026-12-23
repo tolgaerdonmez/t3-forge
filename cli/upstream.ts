@@ -75,11 +75,14 @@ export async function changesIn(files: readonly string[], from: string, to: stri
 const DAY = 86_400_000;
 /** A checkout is about 2 GB, so the ones nobody used for a day go. */
 export async function cleanUp(keep: readonly Upstream[]) {
+  let isLess = false;
   const folder = path.join(CACHE, "t3"), kept = keep.map(({ commit }) => path.basename(checkoutOf(commit)));
   for (const name of fs.existsSync(folder) ? fs.readdirSync(folder) : []) {
     const ready = path.join(folder, `${name}.ready`), used = fs.statSync(ready, { throwIfNoEntry: false })?.mtimeMs;
     if (name.endsWith(".ready") || kept.includes(name) || used === undefined || Date.now() - used < DAY) continue;
     fs.rmSync(ready);
     await git("worktree", "remove", "--force", path.join(folder, name));
+    isLess = true;
   }
+  if (isLess) await pnpm(["store", "prune"]);
 }

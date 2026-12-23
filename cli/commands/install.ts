@@ -9,7 +9,7 @@ import type { Ask } from "../../shared/protocol.ts";
 import { answer, Failed, pluginsOf, ROOT, run, say } from "../run.ts";
 import { askHub } from "../service/service.ts";
 
-const USAGE = "install <name | ./folder | git address> [--folder <folder in the repository>] [--as <name>]";
+const USAGE = "install <name | ./folder | git address>. More: node cli/main.ts install --help";
 export default async function install(args: string[]) {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { folder: { type: "string" }, as: { type: "string" } } }), [given] = positionals;
   if (given === undefined) throw new Failed(USAGE, `From this project there are: ${pluginsOf(ROOT).map((one) => path.basename(one)).join(", ")}`);
@@ -17,7 +17,7 @@ export default async function install(args: string[]) {
   try {
     if (!isPluginId(id)) throw new Failed(`"${id}" can't be a plugin's name`, `Give it one of small letters, digits and dashes: install ${given} --as <name>`);
     let asked: Ask;
-    try { asked = ask(home, id, found.folder, found.source); } catch (error) { throw new Failed(error instanceof Error ? error.message : String(error), "Only whoever wrote the plugin can repair this"); }
+    try { asked = ask(home, id, found.folder, found.source, found.isOurs); } catch (error) { throw new Failed(error instanceof Error ? error.message : String(error), "Only whoever wrote the plugin can repair this"); }
     await question(home, asked);
   } finally { found.clear(); }
 }
@@ -35,13 +35,13 @@ async function question(home: Home, asked: Ask) {
   answer({ ok: true, state: "waiting", files, ...asked, next });
 }
 
-interface Found { readonly folder: string; readonly source: string; readonly id: string; readonly clear: () => void }
+interface Found { readonly folder: string; readonly source: string; readonly isOurs?: boolean; readonly id: string; readonly clear: () => void }
 async function find(given: string, inner: string | undefined, home: Home): Promise<Found> {
   // One of this project's own, by its name.
   if (isPluginId(given)) {
     const folder = path.join(ROOT, "plugins", given);
     if (!fs.existsSync(folder)) throw new Failed(`This project has no plugin "${given}"`, `It has ${pluginsOf(ROOT).map((one) => path.basename(one)).join(", ")}. A folder needs a slash: ./${given}`);
-    return { folder, source: `this project, plugins/${given}`, id: given, clear: () => {} };
+    return { folder, source: `this project, plugins/${given}`, isOurs: true, id: given, clear: () => {} };
   }
   if (inner !== undefined && !isInnerPath(inner)) throw new Failed(`"${inner}" is no folder inside a repository`);
   if (fs.existsSync(given)) {

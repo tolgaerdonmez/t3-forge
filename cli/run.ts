@@ -66,11 +66,13 @@ export function run(command: string, args: readonly string[], options: { cwd?: s
 }
 
 const PNPM = "12.9.0";
+/** pnpm and npm keep what they fetch in the user's home, 4 GB for us. Kept in here, it goes when this folder does. */
+const DOWNLOADS = path.join(CACHE, "downloads"), IN_HERE = { npm_config_cache: path.join(DOWNLOADS, "npm"), PNPM_HOME: path.join(DOWNLOADS, "pnpm"), XDG_DATA_HOME: path.join(DOWNLOADS, "data"), XDG_CACHE_HOME: path.join(DOWNLOADS, "cache"), XDG_STATE_HOME: path.join(DOWNLOADS, "state") };
 /** The installed pnpm, or `version` through npx, so nothing has to be installed for good. */
 export async function pnpm(args: readonly string[], options: { cwd?: string; version?: string } = {}) {
-  const own = await run("pnpm", ["--version"], { allowFail: true }).catch(() => null);
+  const own = await run("pnpm", ["--version"], { allowFail: true, env: IN_HERE }).catch(() => null);
   const [command, first] = own?.code === 0 ? ["pnpm", []] : ["npx", ["--yes", `pnpm@${options.version ?? PNPM}`]];
-  return run(command as string, [...(first as string[]), ...args], { ...(options.cwd ? { cwd: options.cwd } : {}), env: { CI: "1" } });
+  return run(command as string, [...(first as string[]), `--config.store-dir=${path.join(DOWNLOADS, "store")}`, ...args], { ...(options.cwd ? { cwd: options.cwd } : {}), env: { ...IN_HERE, CI: "1" } });
 }
 
 /** Says what happens, with how long it took. */

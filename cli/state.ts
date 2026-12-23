@@ -24,7 +24,7 @@ export interface State {
   readonly computer: { readonly system: string; readonly supported: boolean; readonly git: boolean; readonly freeGB: number };
   readonly t3: { readonly version: string; readonly address: string; readonly isDesktopApp: boolean; readonly isChecked: boolean } | null;
   readonly page: { readonly folder: string; readonly madeFor: string | null; readonly fits: boolean; readonly failed: string | null };
-  readonly hub: { readonly runs: boolean; readonly byItself: boolean; /** Is there something that can keep it running? */ readonly canLast: boolean; readonly problems: readonly string[] };
+  readonly hub: { readonly runs: boolean; /** The service was installed. */ readonly isSetUp: boolean; readonly byItself: boolean; /** Is there something that can keep it running? */ readonly canLast: boolean; readonly problems: readonly string[] };
   /** Does an open window of T3 Code show the page with the plugins? */
   readonly window: boolean;
   readonly plugins: readonly PluginState[];
@@ -44,7 +44,7 @@ export async function stateOf(home: Home): Promise<State> {
     computer: { system: { darwin: "macOS", linux: "Linux", win32: "Windows" }[process.platform as string] ?? process.platform, supported: isSupported, git, freeGB: Math.floor((stat.bavail * stat.bsize) / 1e9) },
     t3: t3 && { version: t3.version, address: t3.address, isDesktopApp: t3.isApp, isChecked: t3.version === pinned().tag },
     page: { folder: home.page, madeFor: made?.tag ?? null, fits: made !== null && made.fingerprint === fingerprint(made.commit) && (t3 === null || t3.version === made.tag), failed: fs.existsSync(home.updateFailed) ? home.updateFailed : null },
-    hub: { runs: Array.isArray(plugins), byItself: service.isInstalled && service.problems.length === 0, canLast, problems: plugins === "another program" ? [`Another program answers on port ${home.config().port}`, ...service.problems] : service.problems },
+    hub: { runs: Array.isArray(plugins), isSetUp: service.isInstalled, byItself: service.isInstalled && service.problems.length === 0, canLast, problems: plugins === "another program" ? [`Another program answers on port ${home.config().port}`, ...service.problems] : service.problems },
     window: typeof windows === "number" && windows > 0,
     plugins: listed.flatMap(({ id, title, version, error, asks }) => (asks || id.startsWith("@") ? [] : [{ id, title, version, folder: where[id]?.folder ?? null, installed: where[id]?.installed ?? false, problem: error ?? null }])),
     waiting: listed.flatMap(({ asks }) => (asks ? [asks] : [])),
@@ -53,7 +53,7 @@ export async function stateOf(home: Home): Promise<State> {
   return { ok: next === null, next, ...state };
 }
 
-function nextFor({ computer, t3, page, hub, window, plugins, waiting }: Omit<State, "ok" | "next">, home: Home): Next | null {
+export function nextFor({ computer, t3, page, hub, window, plugins, waiting }: Omit<State, "ok" | "next">, home: Home): Next | null {
   const user = (what: string): Next => ({ who: "user", what }), agent = (what: string, command: string): Next => ({ who: "agent", what, command });
   if (!computer.supported) return user(`This works on macOS and Linux. On ${computer.system} nobody has tried it yet. Stop here; nothing was changed`);
   if (!computer.git) return user("git is missing. It has to be installed first");
@@ -63,6 +63,9 @@ function nextFor({ computer, t3, page, hub, window, plugins, waiting }: Omit<Sta
   if (page.madeFor === null && computer.freeGB < NEEDED_GB && !fs.existsSync(`${checkoutOf(pinned().commit)}.ready`)) return user(`Building the page needs about ${NEEDED_GB} GB, and ${computer.freeGB} are free`);
   if (!hub.canLast && page.madeFor === null) return agent("Build the page. It fetches T3 Code's source, about 2 GB with what it needs, and takes up to 10 minutes, so tell the user first", "node cli/main.ts update");
   if (!hub.canLast && !hub.runs) return agent("Nothing here can keep a program running for the user (no systemd session). Ask them whether you may start the hub in the background, and tell them that it ends with the computer and has to be started again", "node cli/main.ts hub");
+  // Everything was agreed to and built before.
+  if (page.madeFor !== null && !hub.runs && hub.isSetUp) return agent(`The hub is off, so T3 Code shows no plugins. Everything else is set up. This starts it again, which takes a moment${hub.problems.length > 0 ? `. ${hub.problems.join("\n")}` : ""}`, "node cli/main.ts service install --yes");
+  if (page.madeFor !== null && !hub.runs && hub.problems.length === 0) return agent("The hub is off, so T3 Code shows no plugins. The page is built. This keeps the hub running from now on; without --yes it only shows what it would do. Tell the user and ask before you repeat it with --yes. Or start it by hand, until its terminal closes: node cli/main.ts hub", "node cli/main.ts service install");
   if (hub.problems.length > 0 || !hub.runs || page.madeFor === null) return agent("Set it up. Without --yes this only shows what it would do; tell the user and ask before you repeat it with --yes. It needs up to 10 minutes the first time and goes on where it stopped", "node cli/main.ts service install");
   if (!page.fits) return agent("Build the page for this version. Afterwards T3 Code's window reloads once, so the user should send half-written text first", "node cli/main.ts update");
   if (!window) return user(`In T3 Code's menu: View → Use Custom Frontend…, paste ${page.folder}, then "Trust and Use". The window reloads once, agents go on working. (On Linux the Alt key shows the menu.) Back at any time: View → Restore Bundled Frontend`);

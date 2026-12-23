@@ -27,13 +27,13 @@ Agents write and change plugins while T3 Code is open: a save is on screen in a 
 
 Paste this to your agent in T3 Code, on the computer with T3 Code's desktop app:
 
-> Set up https://github.com/tolgaerdonmez/t3-plugins for me. Read docs/for-agents.md there and follow it.
+> Set up https://github.com/tolgaerdonmez/t3-plugins for me: clone it to ~/.t3-plugins/t3-plugins and follow docs/for-agents.md in there.
 
-It fetches the project, shows you what will run in the background, builds the page, and tells you the one menu item to choose. You are asked before anything starts. The same way you get a plugin, or a new one:
+It fetches the project, shows you what will run in the background, builds the page, and tells you the one menu item to choose. You are asked before anything starts. Afterwards you get a plugin the same way, or a new one:
 
-> Install the plugin "inbox" from https://github.com/tolgaerdonmez/t3-plugins as docs/for-agents.md there says.
+> Install the plugin "inbox" as docs/for-agents.md in ~/.t3-plugins/t3-plugins says.
 
-> Make me a T3 Code plugin that shows what I still have to review today. Read docs/for-agents.md in https://github.com/tolgaerdonmez/t3-plugins first.
+> Make me a T3 Code plugin that shows what I still have to review today. Read docs/for-agents.md in ~/.t3-plugins/t3-plugins first.
 
 A plugin somebody else wrote waits at the bottom of T3 Code's sidebar until **you** press Install. Your agent brings it and tells you what it may do.
 
@@ -62,7 +62,7 @@ The first time, the page takes some minutes. Then, in T3 Code:
 
 `node cli/main.ts status` says at any time what works and what to do next.
 
-**Back:** **View → Restore Bundled Frontend** at any time, and `node cli/main.ts service remove` stops what runs in the background. Your plugins stay in `~/.t3-plugins`, which holds everything this project ever writes, but for the two files that `service install` shows you.
+**Back:** **View → Restore Bundled Frontend** at any time, and `node cli/main.ts service remove` stops what runs in the background. Your plugins stay in `~/.t3-plugins`. That folder holds everything this project writes, its downloads of about 4 GB included, but for the two files that `service install` shows you and `service remove` deletes. So when you delete it, too, nothing is left.
 
 `service install` keeps two things going: the hub, which hands your plugins to the page, and an hourly look whether T3 Code got a new version that needs a new page. [docs/running.md](docs/running.md) tells how to do both by hand or with Nix, and what can be set.
 
