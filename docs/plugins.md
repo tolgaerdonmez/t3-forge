@@ -154,6 +154,7 @@ export default {
 | A thread has | |
 |---|---|
 | `id`, `threadId`, `environmentId`, `title`, `project`, `group`, `model`, `branch` | |
+| `groupId`, `groupIcon` | with `group`, its name: what stays the same when it gets another name, and its picture, `{ kind: "lucide", name, color }`, `{ kind: "emoji", emoji }` or `{ kind: "monogram", text, color }`. Null without one, and while **Thread groups** are off in T3 Code's settings, under Labs |
 | `harness`, `device` | what runs it and on which computer, by the names T3 Code shows |
 | `link` | a Markdown link to the thread, as T3 Code writes it: for a message to an agent |
 | `status` | `working`, `waiting-for-you`, `failed`, `idle` |

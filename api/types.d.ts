@@ -91,3 +91,4 @@ export type ServerPart = (t3: ServerApi) => Record<string, (input: any) => unkno
 declare global {
   interface Window { t3: PageApi }
 }
+export type { GroupIcon } from "../shared/protocol.ts";

@@ -99,6 +99,8 @@ export interface ThreadRef {
 export const SECTIONS = ["pinned", "active", "working", "snoozed", "settled"] as const;
 export type Section = (typeof SECTIONS)[number];
 
+/** `name`: one of Lucide's icons. `color`: T3 Code's word for it, like "red". */
+export type GroupIcon = { readonly kind: "lucide"; readonly name: string; readonly color: string } | { readonly kind: "emoji"; readonly emoji: string } | { readonly kind: "monogram"; readonly text: string; readonly color: string };
 /** A thread as plugins see it. Part of the plugin API: change it only together with the API's version. */
 export interface ThreadInfo extends ThreadRef {
   readonly id: string;
@@ -111,6 +113,10 @@ export interface ThreadInfo extends ThreadRef {
   /** Its agent finished, and the reader hasn't looked at it since. T3 Code marks it "Done". */
   readonly unseen: boolean;
   readonly group: string | null;
+  /** The same on every computer, and also after the group got another name. */
+  readonly groupId: string | null;
+  /** Null, too, while the reader hasn't picked one. */
+  readonly groupIcon: GroupIcon | null;
   readonly pinned: boolean;
   /** What runs it, by the name T3 Code shows, like "Claude". */
   readonly harness: string | null;
