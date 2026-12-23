@@ -185,7 +185,7 @@ export default {
 - `data-toggle="closed:x"` on an element flips `view["closed:x"]` on a click. Both this and the choices in `controls` are kept.
 - `controls` are menus in T3 Code's filter button, beside the search; the choice is `view[id]`, the first option is where it starts. While another is chosen the button has T3 Code's mark, so nobody wonders where threads went. Say `marks: false` for a menu that hides none, like an order.
 - `t3.on`, `t3.call` and `t3.language` work here, too. For a `settings` page, save in `server.js` and `send` the result: the list follows at once. After new data, call `t3.refresh()`.
-- One plugin arranges the list, the first by name. When it fails, a line above the list says so.
+- One plugin arranges the list: [the one that is there first](#two-plugins-for-one-place). When it fails, a line above the list says so.
 
 ### Menu and order of the rows
 
@@ -219,7 +219,15 @@ export default {
 - The whole chat of such a thread makes room for it, 43 pixels, so text never jumps. A drawing for some moments only would move everything each time: return something quiet instead of null.
 - It is 43 pixels wide and 34 high at most, as high as an answer of one line; the rest is cut. Leave a few pixels at the edges for what moves, and move it in `steps()`: a flowing animation draws with every frame of the screen, in the list as well.
 - Markup is cleaned as in the list, and its styles come from `beside.css` in the same way. `t3.on`, `t3.call`, `t3.language` and `t3.refresh()` work here, too. Nothing in it can be clicked, and screen readers skip it: it may only repeat what stands elsewhere.
-- One plugin draws beside a thread, the first by name that returns something.
+- One plugin draws beside answers: [the one that is there first](#two-plugins-for-one-place).
+
+## Two plugins for one place
+
+Only one plugin can have `list`, and only one `beside`. Whoever has the place keeps it, also when others come. Another one shows nothing there until the user chooses it in T3 Code's filter button, under **List drawn by** or **Beside answers**. The lines are there as soon as there is something to choose. “T3 Code” gives the plain list, and nothing has to be removed for it.
+
+- `status` and `list` name a plugin that stands back, and why; `check` can't know it. Your new `list` doesn't show up? Look there first, then ask the user which one they want: `node cli/main.ts draws list <name>` does the same as the menu.
+- When the chosen one breaks or goes, T3 Code draws the list itself. No other plugin takes over by surprise, and the chosen one has its place again when it is back.
+- What the user chose in `controls` and folded is kept for each plugin apart.
 
 ## When something is wrong
 

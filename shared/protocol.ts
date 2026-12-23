@@ -1,5 +1,5 @@
 /** What the hub, the host in T3 Code's page, and a plugin's own page tell each other. */
-import type { Manifest } from "./manifest.ts";
+import type { Manifest, Script } from "./manifest.ts";
 
 /** A short state a plugin shows without being open: a number in the sidebar, a line above the writing box. */
 export interface Status extends Line {
@@ -51,6 +51,8 @@ export interface Ask {
   readonly warning: string;
   /** Somebody else's, and it wants a program or the network. */
   readonly isRisky?: boolean;
+  /** The places it has something for that only one plugin can have. */
+  readonly wants?: readonly Script[];
   readonly checksum: string;
 }
 
@@ -61,11 +63,24 @@ export interface PluginInfo extends Pick<Manifest, "title" | "icon" | "version" 
   readonly rights: readonly string[];
   /** Its server part hears about threads. */
   readonly follows?: boolean;
+  /** The places only one plugin can have that are this one's now. */
+  readonly draws?: readonly Script[];
   readonly status?: Status;
   readonly error?: string;
   /** Not a plugin yet. */
   readonly asks?: Ask;
 }
+
+/** Who has a place that only one plugin can have. */
+export interface Drawer {
+  /** Null: T3 Code alone. */
+  readonly by: string | null;
+  /** Stays while that one is broken or gone. Null: T3 Code, or nobody wants the place. */
+  readonly chosen: string | null;
+  /** All that have something for it. */
+  readonly could: readonly string[];
+}
+export type Drawers = Readonly<Record<Script, Drawer>>;
 
 export interface Picture { readonly src: string; readonly name: string }
 const MOST_PICTURES = 100;

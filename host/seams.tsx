@@ -16,7 +16,7 @@ import type { VirtualizedComboboxList } from "~/components/VirtualizedComboboxLi
 import type { RightPanelSurfaceContent } from "~/components/chat/RightPanelSurfaceContent";
 import type { PanelTabCloseButton } from "~/components/ui/panel-tab-close-button";
 import { Asks } from "./Asks.tsx";
-import { Answer, BesidePlugins, Chat, Working } from "./beside.tsx";
+import { Answer, BesidePlugin, Chat, Working } from "./beside.tsx";
 import { FilterButton, FilterList } from "./list/Filter.tsx";
 import { ListControls, ListPlugin, PluginRow, Surface } from "./list/List.tsx";
 import { Boundary, Card, Entries, Lines, Page, Services, Top } from "./places.tsx";
@@ -25,7 +25,7 @@ import { Modal, PicturesAlone, SideThread, TabContent, TabFrames, TabIcon } from
 
 const safe = (node: ReactNode) => <Boundary>{node}</Boundary>;
 
-export const root = (T3: typeof AppRoot, props: ComponentProps<typeof AppRoot>) => <><T3 {...props} />{safe(<Services router={props.router} />)}{safe(<ListPlugin />)}{safe(<BesidePlugins />)}</>;
+export const root = (T3: typeof AppRoot, props: ComponentProps<typeof AppRoot>) => <><T3 {...props} />{safe(<Services router={props.router} />)}{safe(<ListPlugin />)}{safe(<BesidePlugin />)}</>;
 
 export const layout = (T3: typeof AppSidebarLayout, props: ComponentProps<typeof AppSidebarLayout>) => <T3 {...props}><Page>{props.children}</Page>{safe(<TabFrames />)}{safe(<Modal />)}{safe(<PicturesAlone />)}</T3>;
 

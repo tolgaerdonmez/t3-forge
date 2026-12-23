@@ -84,16 +84,25 @@ export function useSignal(useT3: () => ReadonlySet<string>): ReadonlySet<string>
   return useMemo(() => new Set(own), [own, items]);
 }
 
-// What the user chose in the plugin's menus and folds. It stays on this device.
+// What the user chose in a plugin's menus and folds. It stays on this device, for each plugin apart: another one gives the same words other meanings.
 const VIEW = storageKey("list");
 type View = Readonly<Record<string, unknown>>;
-let view: View = (() => { try { return JSON.parse(localStorage.getItem(VIEW) ?? "{}") as View; } catch { return {}; } })();
+let views: Readonly<Record<string, View>> = (() => { try { return JSON.parse(localStorage.getItem(VIEW) ?? "{}") as Record<string, View>; } catch { return {}; } })();
+let owner = "", view: View = {};
 const viewListeners = new Set<() => void>();
+export function showViewOf(plugin: string) {
+  if (owner === plugin) return;
+  const known = Object.hasOwn(views, plugin) ? views[plugin] : undefined;
+  owner = plugin;
+  view = typeof known === "object" && known !== null ? known : {};
+  for (const listener of viewListeners) listener();
+}
 export const useView = () => useSyncExternalStore((listener) => { viewListeners.add(listener); return () => void viewListeners.delete(listener); }, () => view);
 export function setView(name: string, value: string | boolean) {
   const { [name]: _old, ...rest } = view;
   view = value === false ? rest : { ...rest, [name]: value };
-  localStorage.setItem(VIEW, JSON.stringify(view));
+  views = { ...views, [owner]: view };
+  localStorage.setItem(VIEW, JSON.stringify(views));
   for (const listener of viewListeners) listener();
 }
 export const flipView = (name: string) => setView(name, !view[name]);
