@@ -226,7 +226,7 @@ test.describe("a low window", () => {
     await expect(t3.row("card")).toBeInViewport({ ratio: 0.9 });
     const list = page.locator("[data-slot=scroll-area-viewport]", { has: page.locator("li[data-thread-item]") });
     await list.evaluate((one) => one.scrollTo({ top: 300 }));
-    const turn = async () => Number(/(\d+)$/.exec((await t3.row("notes").locator("[data-plugin-markup]").innerText()).trim())![1]), now = await turn();
+    const turn = () => t3.row("notes").locator("[data-plugin-markup]").evaluate((one) => Number(/(\d+)\s*$/.exec(one.shadowRoot!.textContent!)![1])), now = await turn();
     // New answers of the plugin, several of them.
     await expect.poll(turn).toBeGreaterThan(now + 2);
     expect(await list.evaluate((one) => one.scrollTop)).toBe(300);
