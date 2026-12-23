@@ -78,7 +78,7 @@ export interface Ask {
   /** Installed now. */
   readonly before?: { readonly version: string; readonly rights: readonly string[] };
   readonly warning: string;
-  /** Somebody else's, and it wants a program or the network. */
+  /** Somebody else's, and it wants a program, the network, or full access. */
   readonly isRisky?: boolean;
   /** What others may want, too, see hub/switches.ts. */
   readonly places?: Manifest["places"];
@@ -101,6 +101,8 @@ export interface ModInfo extends Pick<Manifest, "title" | "icon" | "version" | "
   /** Path of the mod's files on the hub. It holds a secret of this mod alone. */
   readonly base: string;
   readonly rights: readonly string[];
+  /** Its script runs in T3 Code's own page. */
+  readonly access?: "full";
   /** Its server part hears about threads. */
   readonly follows?: boolean;
   /** Which folder it is, for the hub. */
@@ -175,6 +177,8 @@ export interface Connection {
   readonly hub: string;
   /** Empty in a browser: there the session in T3 Code opens the hub. */
   readonly key: string;
+  /** Never sent to anybody: scripts for T3 Code's own page are signed with it. A browser gets them from where the page itself came. */
+  readonly proof?: string;
   /** Where the project lies, for what the reader hands their agent. */
   readonly project?: string;
 }
@@ -322,3 +326,14 @@ export type ToMod =
   | { readonly t3: "picked"; readonly entry: string; readonly thread: string }
   | { readonly t3: "result"; readonly id: number; readonly value?: unknown; readonly error?: string }
   | { readonly t3: "threads"; readonly value: { readonly threads: readonly ThreadInfo[]; readonly view: Readonly<Record<string, unknown>>; readonly language: string } };
+
+/** The script of a mod with full access, made by the hub. */
+export interface FullScript {
+  /** T3 Code's modules it imports, and which names of each. What it takes as a whole stands there without names. */
+  readonly needs: Readonly<Record<string, readonly string[]>>;
+  /** Those it imports only when it needs them, with import(). */
+  readonly later: readonly string[];
+  /** T3 Code's calls to its server that it names. */
+  readonly calls: readonly string[];
+  readonly code: string;
+}

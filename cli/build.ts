@@ -3,13 +3,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { NAME } from "../shared/brand.ts";
 import { POINTS } from "../seams/points.ts";
+import { type Extras, NOTHING, t3Modules } from "../seams/t3-modules.ts";
 import { Failed, ROOT, run } from "./run.ts";
 
 /** Our folder inside the checkout while something works on it. T3 Code's own files stay as they are. Each work has its own, so they can run side by side. */
-async function withHost<T>(checkout: string, name: string, work: (host: string) => Promise<T>): Promise<T> {
+async function withHost<T>(checkout: string, name: string, work: (host: string) => Promise<T>, extras = NOTHING): Promise<T> {
   const folder = path.join(checkout, "apps/web/src", name);
   fs.rmSync(folder, { recursive: true, force: true });
   for (const part of ["host", "shared"]) fs.cpSync(path.join(ROOT, part), path.join(folder, part), { recursive: true });
+  fs.writeFileSync(path.join(folder, "host/t3-modules.ts"), t3Modules(fs.realpathSync(checkout), extras));
   try { return await work(folder); } finally { fs.rmSync(folder, { recursive: true, force: true }); }
 }
 
@@ -20,15 +22,17 @@ export class Drift extends Failed {
 }
 
 const MISTAKE = "mistake-on-purpose";
-/** Types only, no build: does T3 Code still have everything the host uses, in the same shape? */
-export async function checkContract(checkout: string): Promise<void> {
-  const name = `${NAME}-types`;
-  await withHost(checkout, name, async (folder) => {
-    fs.copyFileSync(path.join(ROOT, "tests/contract.ts"), path.join(folder, "contract.ts"));
+/** T3 Code's own type check over our folder and what `add` puts beside it. Gives back every error in there, with the file as seen from our folder. */
+export async function typeErrors(checkout: string, what: string, add: (folder: string) => void): Promise<string[]> {
+  const name = `${NAME}-${what}`;
+  return withHost(checkout, name, async (folder) => {
+    add(folder);
     // A mistake on purpose. If nobody finds it, nobody looked.
     fs.writeFileSync(path.join(folder, `${MISTAKE}.ts`), "export const wrong: string = 1;\n");
+    // A mod gets the types of what we hand it under this project's name.
+    fs.writeFileSync(path.join(folder, "types.d.ts"), `declare module ${JSON.stringify(NAME)} { export * from "~/${name}/host/full.tsx"; }\n`);
     // Behind a link the compiler would name the files another way.
-    const web = fs.realpathSync(path.join(checkout, "apps/web")), config = path.join(web, `.${NAME}.tsconfig.json`);
+    const web = fs.realpathSync(path.join(checkout, "apps/web")), config = path.join(web, `.${name}.tsconfig.json`);
     fs.writeFileSync(config, JSON.stringify({ extends: "./tsconfig.json", include: ["src/vite-env.d.ts", `src/${name}/**/*`] }));
     try {
       const { output } = await run(path.join(checkout, "node_modules/.bin/effect-tsgo"), ["tsc", "-p", config, "--noEmit", "--pretty", "false"], { cwd: web, allowFail: true });
@@ -37,14 +41,19 @@ export async function checkContract(checkout: string): Promise<void> {
       for (const line of lines) {
         // Lines that start with a space go on with the error above them.
         if (!line.startsWith(" ")) inOurs = line.startsWith(`src/${name}/`);
-        if (inOurs) { if (line.startsWith(" ")) ours[ours.length - 1] += `\n${line}`; else ours.push(line); }
+        if (inOurs) { if (line.startsWith(" ")) ours[ours.length - 1] += `\n${line}`; else ours.push(line.slice(`src/${name}/`.length)); }
       }
-      const planted = ours.findIndex((error) => error.startsWith(`src/${name}/${MISTAKE}.ts(`));
+      const planted = ours.findIndex((error) => error.startsWith(`${MISTAKE}.ts(`));
       if (planted < 0) throw new Failed(`The type check itself failed, it didn't see a mistake made on purpose:\n${output.slice(-2000)}`);
       ours.splice(planted, 1);
-      if (ours.length > 0) throw new Drift(`${ours.length} places where T3 Code no longer fits:\n${ours.join("\n").replaceAll(`src/${name}/`, "")}`, pointsIn(ours.join("\n")));
+      return ours.map((error) => error.replaceAll(`src/${name}/`, ""));
     } finally { fs.rmSync(config, { force: true }); }
   });
+}
+/** Types only, no build: does T3 Code still have everything the host uses, in the same shape? */
+export async function checkContract(checkout: string): Promise<void> {
+  const errors = await typeErrors(checkout, "types", (folder) => fs.copyFileSync(path.join(ROOT, "tests/contract.ts"), path.join(folder, "contract.ts")));
+  if (errors.length > 0) throw new Drift(`${errors.length} places where T3 Code no longer fits:\n${errors.join("\n")}`, pointsIn(errors.join("\n")));
 }
 /** The sections of tests/contract.ts and the wrappers in host/seams.tsx carry the names of attach points. */
 function pointsIn(errors: string): string[] {
@@ -60,8 +69,9 @@ function pointsIn(errors: string): string[] {
 }
 
 /** `plain`: T3 Code's page without the host, to compare with. */
-export async function build(checkout: string, out: string, { plain = false } = {}): Promise<void> {
-  const web = path.join(checkout, "apps/web"), target = path.resolve(out), fresh = `${target}.building`;
+export async function build(given: string, out: string, { plain = false, extras = NOTHING }: { plain?: boolean; extras?: Extras } = {}): Promise<void> {
+  // By two ways to the same file the page would hold it twice, and what a mod says to one the other never hears.
+  const checkout = fs.realpathSync(given), web = path.join(checkout, "apps/web"), target = path.resolve(out), fresh = `${target}.building`;
   fs.rmSync(fresh, { recursive: true, force: true });
   const vite = (...args: string[]) => run(path.join(web, "node_modules/.bin/vp"), ["build", "--outDir", fresh, "--emptyOutDir", ...args], { cwd: web, allowFail: true, env: { T3CODE_WEB_SOURCEMAP: "0" } });
   const work = async (folder?: string) => {
@@ -69,11 +79,11 @@ export async function build(checkout: string, out: string, { plain = false } = {
     const config = path.join(web, `.${NAME}.config.ts`);
     fs.writeFileSync(config, `import upstream from "./vite.config.ts";
 import { seams } from ${JSON.stringify(path.join(ROOT, "seams/vite.ts"))};
-export default async (env) => { const base = await upstream(env); return { ...base, plugins: [seams(${JSON.stringify(checkout)}, ${JSON.stringify(path.join(folder, "host"))}), ...base.plugins] }; };
+export default async (env) => { const base = await upstream(env); return { ...base, plugins: [seams(${JSON.stringify(checkout)}, ${JSON.stringify(path.join(folder, "host"))}, ${JSON.stringify(extras.wraps)}), ...base.plugins] }; };
 `);
     try { return await vite("--config", path.basename(config)); } finally { fs.rmSync(config, { force: true }); }
   };
-  const { code, output } = await (plain ? work() : withPatches(checkout, () => withHost(checkout, NAME, work)));
+  const { code, output } = await (plain ? work() : withPatches(checkout, () => withHost(checkout, NAME, work, extras)));
   if (code !== 0) {
     fs.rmSync(fresh, { recursive: true, force: true });
     const drift = output.split("\n").find((line) => line.includes("Attach point"));

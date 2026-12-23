@@ -21,10 +21,10 @@ import { useLanguage } from "./language.ts";
 import { wordsIn } from "./words.ts";
 
 /** A mistake of ours or of a mod never takes T3 Code with it. */
-export class Boundary extends Component<{ children: ReactNode; fallback?: ReactNode }, { failed: boolean }> {
+export class Boundary extends Component<{ children: ReactNode; fallback?: ReactNode; onFail?: (error: unknown) => void }, { failed: boolean }> {
   override state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
-  override componentDidCatch(error: unknown) { console.error("[mods] the host failed", error); }
+  override componentDidCatch(error: unknown) { if (this.props.onFail) this.props.onFail(error); else console.error("[mods] the host failed", error); }
   override render() { return this.state.failed ? (this.props.fallback ?? null) : this.props.children; }
 }
 

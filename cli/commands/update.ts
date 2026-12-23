@@ -11,7 +11,9 @@ import { forgetLooks, type Group, Red, runChecks } from "../checks.ts";
 import { installPage, pageInfo, waitsUntil } from "../install-page.ts";
 import { lookForMods } from "../mod-news.ts";
 import { isOld, look, readNews } from "../news.ts";
+import { extrasOf, isSame, pageWith } from "../full.ts";
 import { fingerprint, pageFor } from "../pages.ts";
+import { NOTHING } from "../../seams/t3-modules.ts";
 import { answer, CACHE, Failed, step, tell } from "../run.ts";
 import { runningT3 } from "../t3.ts";
 import { changesIn, cleanUp, pinned, resolve, type Upstream } from "../upstream.ts";
@@ -40,7 +42,9 @@ export default async function update(args: string[]) {
   }
   // A person or an agent that asks gets it at once.
   if (byTimer && waitsUntil(now, version)) return;
-  const upstream = await resolve(version), wanted = fingerprint(upstream.commit);
+  const upstream = await resolve(version), asked = await extrasOf(home, upstream);
+  // What no page could be built with isn't tried every hour. A change of any mod that uses it asks anew.
+  const isRefused = isSame(asked, now?.refused) && now?.commit === upstream.commit && !values.again, extras = isRefused ? (now?.extras ?? NOTHING) : asked, wanted = fingerprint(upstream.commit, extras);
   await cleanUp([upstream, pinned()]);
   if (now?.fingerprint === wanted && !values.again) {
     fs.rmSync(home.updateFailed, { force: true });
@@ -61,7 +65,8 @@ export default async function update(args: string[]) {
       fs.writeFileSync(home.updateFailed, await report(error, upstream, now?.commit ?? pinned().commit, now?.tag ?? pinned().tag, wanted));
       throw new Failed(`T3 Code ${upstream.tag} doesn't fit yet. ${now ? `The page for ${now.tag} stays` : "There is no page yet"}.\nWhat broke: ${home.updateFailed}`, REPAIR);
     }
-    installPage(home, await step(`page for T3 Code ${upstream.tag}`, () => pageFor(upstream.commit)), upstream, wanted);
+    const page = await pageWith(extras, (more) => step(`page for T3 Code ${upstream.tag}`, () => pageFor(upstream.commit, { extras: more }))), refused = page.refused ?? (isRefused ? now?.refused : undefined);
+    installPage(home, page.folder, upstream, { fingerprint: fingerprint(upstream.commit, page.extras), extras: page.extras, ...(refused ? { refused } : {}) });
     fs.rmSync(home.updateFailed, { force: true });
   });
   tell(`the page fits T3 Code ${upstream.tag}\n${home.page}`);

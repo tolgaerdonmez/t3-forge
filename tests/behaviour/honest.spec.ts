@@ -89,7 +89,7 @@ test("the hub starts again while the reader writes, and nobody is closed", async
   await desk.stopHub();
   await page.keyboard.type("one two ", { delay: 80 });
   await desk.startHub(front.origins);
-  front.connect({ hub: desk.hubUrl, key: desk.key });
+  front.connect({ hub: desk.hubUrl, key: desk.key, proof: desk.proof });
   await page.keyboard.type("three four five six seven eight nine ten", { delay: 120 });
   await page.waitForTimeout(3000);
   await none(page, "after the restart");

@@ -1,7 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { Home } from "../../hub/home.ts";
+import { pageInfo } from "../install-page.ts";
 import { checkMod } from "../mod-check.ts";
+import { pinned } from "../upstream.ts";
 import { answer, CACHE, Failed, modsOf, ROOT, say } from "../run.ts";
 
 /** A folder, or the name of a mod of the user's own. */
@@ -22,7 +24,7 @@ export default async function check([name]: string[]) {
   // It starts what lies there now, outside of what the user said yes to. No word changes that: an agent could say it, too.
   if (isIn(home.installed, folder) || isIn(home.incoming, folder)) throw new Failed(`"${path.basename(folder)}" is somebody else's mod, and \`check\` would start its files`, "Nothing of it was started. If something is wrong with it: node cli/main.ts status. Read its files, and tell the user");
   fs.rmSync(pictures, { recursive: true, force: true });
-  const checked = await checkMod(folder, pictures, { before: (right) => say(`note  it ${right}`) });
+  const checked = await checkMod(folder, pictures, { before: (right) => say(`note  it ${right}`), t3: { ...pinned(), ...pageInfo(home) } });
   for (const note of checked.notes) say(`note  ${note}`);
   if (checked.pictures.length > 0) say(`look  ${checked.pictures.length} pictures in ${pictures}\n      ${checked.pictures.map((file) => path.basename(file)).join("  ")}`);
   for (const warning of checked.warnings) say(`warn  ${warning}`);

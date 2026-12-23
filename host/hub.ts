@@ -3,7 +3,7 @@ import { useLanguage } from "./language.ts";
 import { useMemo, useSyncExternalStore } from "react";
 import { CONNECTION_FILE, storageKey } from "../shared/brand.ts";
 import type { SharedPlace } from "../shared/manifest.ts";
-import { type Connection, type Context, type Picture, type ModInfo, spoken, type Status } from "../shared/protocol.ts";
+import { type Connection, type Context, type FullScript, type Picture, type ModInfo, spoken, type Status } from "../shared/protocol.ts";
 import { followTopics } from "./topics.ts";
 
 export interface Tabs { readonly tabs: readonly string[]; readonly front: string | null }
@@ -24,6 +24,8 @@ interface State {
   readonly mods: readonly ModInfo[];
   /** While the hub gives no answer: what was there before. */
   readonly off: readonly ModInfo[] | null;
+  /** The hub has said which mods there are, or there is none. */
+  readonly isAnswered: boolean;
   /** The mod that covers the main area, and the one in the window in the middle. */
   readonly page: string | null;
   /** The window has just opened on a phone, and the mod whose page comes first isn't here yet. */
@@ -84,9 +86,9 @@ function start(mods: readonly ModInfo[]): Partial<State> {
 let isBeginning = false;
 export const beginsNow = () => isBeginning;
 /** It takes too long, or nobody is signed in: T3 Code's own page is what there is. */
-const goWithout = () => { if (state.isStarting) update({ isStarting: false }); };
+const goWithout = () => { if (state.isStarting || !state.isAnswered) update({ isStarting: false, isAnswered: true }); };
 const MOST_THREADS = 100;
-let state: State = { mods: [], off: null, // The page saved last may be another window's.
+let state: State = { mods: [], off: null, isAnswered: false, // The page saved last may be another window's.
   page: beginning === "link" ? null : (lastStart ?? saved.page), isStarting: lastStart !== null, modal: null, tabs: [], front: null, byThread: saved.byThread, threadKey: null, hasPanel: false, unfolded: null, pictures: null, openedFrom: {}, opened: 0, revision: {}, statuses: {} };
 
 const listeners = new Set<() => void>();
@@ -145,6 +147,21 @@ export async function tellHub(route: string, body: string): Promise<boolean> {
   return answer?.ok === true;
 }
 
+const encoder = new TextEncoder();
+/** The script of a mod with full access. Another program may answer at the hub's address while it is off, so it has to be signed; in a browser it comes from where this page came. */
+export async function scriptOf(id: string): Promise<FullScript & { readonly wraps: readonly string[] }> {
+  if (!connection) throw new Error("The hub is off");
+  const { hub, key, proof } = connection, answer = await fetch(`${hub}/full?id=${encodeURIComponent(id)}`, { headers: { authorization: `Bearer ${key}` } });
+  if (!answer.ok) throw new Error(await answer.text());
+  const script = (await answer.json()) as FullScript & { wraps: string[]; proof: string };
+  if (!hub.startsWith("/")) {
+    const mine = await crypto.subtle.importKey("raw", encoder.encode(proof ?? ""), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]).catch(() => null);
+    const given = Uint8Array.from(atob(script.proof.replaceAll("-", "+").replaceAll("_", "/")), (char) => char.charCodeAt(0));
+    if (!mine || !proof || !(await crypto.subtle.verify("HMAC", mine, given, encoder.encode(`${id}\0${script.code}`)))) throw new Error("Its script isn't from this computer's hub, so it doesn't run");
+  }
+  return script;
+}
+
 /** A phone changes its network or sleeps for a moment, and what is open in a mod should stay then. */
 const PATIENCE_MS = 3000;
 /** Asked again after this, when there was no answer or nobody is signed in to T3 Code yet. */
@@ -164,7 +181,7 @@ export function follow(): () => void {
       const mods = (await response.json()) as ModInfo[];
       isOn();
       isBeginning = startDue;
-      try { update({ mods, off: null, ...start(mods), ...(changed === undefined ? {} : { revision: { ...state.revision, [changed]: (state.revision[changed] ?? 0) + 1 } }) }); } finally { isBeginning = false; }
+      try { update({ mods, off: null, isAnswered: true, ...start(mods), ...(changed === undefined ? {} : { revision: { ...state.revision, [changed]: (state.revision[changed] ?? 0) + 1 } }) }); } finally { isBeginning = false; }
     } catch { isOff(); }
   };
   const later = () => { clearTimeout(again); again = window.setTimeout(() => void connect(), AGAIN_MS); };

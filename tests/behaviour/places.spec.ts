@@ -83,7 +83,7 @@ test.describe("on a phone's width", () => {
     const { T3Page } = await import("../support/desk.ts");
     desk.add(...mods);
     await desk.startHub(front.origins);
-    front.connect({ hub: desk.hubUrl, key: desk.key });
+    front.connect({ hub: desk.hubUrl, key: desk.key, proof: desk.proof });
     const t3 = new T3Page(page, front.url);
     await page.goto(t3.address("card"));
     await expect(t3.frame("card", "inbox").getByRole("button", { name: "First" })).toBeVisible();

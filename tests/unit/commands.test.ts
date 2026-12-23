@@ -195,7 +195,7 @@ test("status tells a hub that is off from a setup that never was", async (t) => 
   if (!canLast) return t.skip("nothing here can keep a hub running");
   assert.match((await next()).what, /^Set it up/);
   fs.writeFileSync(path.join(from, "index.html"), "a page");
-  installPage(home, from, { repository: "", tag: "v1.2.3", commit: "c" }, "x");
+  installPage(home, from, { repository: "", tag: "v1.2.3", commit: "c" }, { fingerprint: "x" });
   assert.match((await next()).what, /^The hub is off/);
   assert.equal((await next()).command, "node cli/main.ts service install");
   // Its files are there, nothing runs. (Writing real ones would leave this computer with a login item if this stopped here.)
@@ -226,7 +226,7 @@ test("a port that is taken comes first, with one that is free", async (t) => {
   // A page that is built has the old port in it.
   const from = temp();
   fs.writeFileSync(path.join(from, "index.html"), "a page");
-  installPage(home, from, { repository: "", tag: "v1.2.3", commit: "c" }, "x");
+  installPage(home, from, { repository: "", tag: "v1.2.3", commit: "c" }, { fingerprint: "x" });
   assert.match((await stateOf(home)).next!.what, /Then tell the page with node cli\/main\.ts update --again, and ask/);
 });
 test("the port that the docs give to a phone's page is never given to the hub", async () => {
@@ -238,7 +238,7 @@ const HOUR = 3_600_000, A = "v0.1.18-nightly.20300101.1", B = "v0.1.18-nightly.2
 const withPage = (tag: string, hours: number, made = fingerprint("c")) => {
   const home = new Home(temp()), from = temp();
   fs.writeFileSync(path.join(from, "index.html"), "a page");
-  installPage(home, from, { repository: "", tag, commit: "c" }, made);
+  installPage(home, from, { repository: "", tag, commit: "c" }, { fingerprint: made });
   fs.writeFileSync(home.pageInfo, JSON.stringify({ ...pageInfo(home), builtAt: new Date(Date.now() - hours * HOUR).toISOString() }));
   return home;
 };
@@ -280,7 +280,7 @@ test("the page changes in one move and carries the key for the user alone", () =
   assert.equal(pageInfo(home), null);
   for (const text of ["one", "two"]) {
     fs.writeFileSync(path.join(from, "index.html"), text);
-    installPage(home, from, upstream, text);
+    installPage(home, from, upstream, { fingerprint: text });
     assert.equal(fs.readFileSync(path.join(home.page, "index.html"), "utf8"), text);
     assert.equal(pageInfo(home)?.fingerprint, text);
   }

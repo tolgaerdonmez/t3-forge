@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { _electron, expect as baseExpect, test as base, type FrameLocator, type Locator, type Page } from "@playwright/test";
 import { ROOT } from "../../cli/run.ts";
+import { Home } from "../../hub/home.ts";
 import { envName } from "../../shared/brand.ts";
 import type { DesktopApp } from "./desktop/app.ts";
 import { type Front, openFolder, startFront } from "./front.ts";
@@ -38,6 +39,7 @@ export class Desk {
   readonly own = path.join(this.home, "own");
   hubUrl = "";
   key = "";
+  proof = "";
   #hub: ChildProcess | null = null;
 
   /** Puts samples into the user's folder, with their sample data unless there is other. */
@@ -79,6 +81,7 @@ export class Desk {
     });
     this.hubUrl = `http://127.0.0.1:${at}`;
     this.key = fs.readFileSync(path.join(this.home, "key"), "utf8");
+    this.proof = new Home(this.home).proof();
   }
   ask = (route: string, init: RequestInit = {}) => fetch(`${this.hubUrl}${route}`, { ...init, headers: { authorization: `Bearer ${this.key}`, ...init.headers } });
   mod = async (id: string) => ((await (await this.ask("/mods")).json()) as import("../../shared/protocol.ts").ModInfo[]).find((one) => one.id === id);
@@ -254,7 +257,7 @@ export const test = base.extend<{ desk: Desk; front: Front; t3: T3Page; mods: st
     }
     desk.add(...mods);
     await desk.startHub(front.origins);
-    front.connect({ hub: desk.hubUrl, key: desk.key });
+    front.connect({ hub: desk.hubUrl, key: desk.key, proof: desk.proof });
     const t3 = new T3Page(page, front.url);
     await t3.open(thread);
     await use(t3);

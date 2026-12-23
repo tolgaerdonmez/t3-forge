@@ -2,6 +2,8 @@
 
 A mod is a folder with a `mod.json` and a few web files. No build, no dependencies. Save a file and it is on screen; what the reader was typing stays.
 
+This page is about mods whose pages are shut in. One that has to work inside T3 Code itself, to start threads or change its parts, is written as in [full-access.md](full-access.md).
+
 You need Node 26. Mods and their data live in `~/.t3-forge`, or in the folder that `T3_FORGE_HOME` names; then every command and the hub need to see it.
 
 ```sh

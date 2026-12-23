@@ -17,7 +17,7 @@ export function writeNotes(home: Home) {
 Commands, run in ${ROOT}:
 
     node cli/main.ts status --json          what works, and what to do next
-    node cli/main.ts new <name>             start a mod
+    node cli/main.ts new <name>             start a mod; with --full one inside T3 Code itself (docs/full-access.md)
     node cli/main.ts check <name>           find its mistakes, take pictures; only for \`own/\`
     node cli/main.ts install <mod>       bring somebody else's; the user says yes in T3 Code
     node cli/main.ts service remove         stop what runs in the background
