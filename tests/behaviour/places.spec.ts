@@ -21,7 +21,7 @@ test("the sidebar entry shows a number and opens the panel, and an answer reache
   await t3.entry("inbox").click();
   const panel = t3.frame("panel", "inbox"), card = t3.frame("card", "inbox");
   await expect(panel.getByText("Release today or on Monday?")).toBeVisible();
-  await expect(t3.entry("inbox")).not.toContainText("⚠");
+  await expect(t3.entry("inbox").locator("[data-plugin-error]")).toHaveCount(0);
   await card.getByRole("button", { name: "Second" }).click();
   await expect(panel.locator("[data-question=name] [aria-pressed=true]")).toHaveText("Second");
   await expect(t3.entry("inbox")).toContainText("1");

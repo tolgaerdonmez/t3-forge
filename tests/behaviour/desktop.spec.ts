@@ -33,7 +33,8 @@ test.describe("a thread's own window", () => {
     const apart = new T3Page(await opened, t3.url), card = apart.frame("card", "inbox"), line = apart.page.locator("[data-plugin-line=inbox]");
     await test.step("a card answers, as high as its content", async () => {
       await expect(card.getByRole("button", { name: "Second" })).toBeVisible();
-      await expect.poll(async () => (await apart.page.locator("[data-plugin-card=inbox]").boundingBox())!.height).toBeLessThan(118);
+      const content = () => card.locator("body").evaluate((body) => Math.ceil(body.getBoundingClientRect().height));
+      await expect.poll(async () => Math.abs((await apart.page.locator("[data-plugin-card=inbox] iframe").boundingBox())!.height - (await content()))).toBeLessThanOrEqual(1);
       await expect(line).toHaveText("2 questions wait for you");
       await card.getByRole("button", { name: "Second" }).click();
       await expect(line).toHaveText("1 question waits for you");

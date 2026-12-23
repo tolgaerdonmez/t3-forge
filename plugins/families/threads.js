@@ -1,5 +1,6 @@
 // Draws a lead thread as a card with its members under it. T3 Code draws every other thread as always.
 const COLORS = ["#7c5cff", "#0ea5a4", "#e0762f", "#d0488f"];
+const CHEVRON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
 const WORDS = { working: "working", "waiting-for-you": "waits for you", failed: "failed", idle: "" };
 const esc = (text) => String(text).replace(/[&<>"]/g, (char) => `&#${char.charCodeAt(0)};`);
 const dot = (thread) => `<i class="dot ${thread.status}"></i>`;
@@ -11,7 +12,7 @@ function lead(name, thread, members, color, closed) {
   return `<div class="lead" style="--color: ${color}">
     <b>${esc(name[0].toUpperCase())}</b>
     <span><strong><em data-t3="title">${esc(name)}</em>${dot(thread)}</strong><small>${parts.join(" · ") || `${members.length} threads`}</small></span>
-    ${members.length > 0 ? `<button data-toggle="closed:${esc(name)}" aria-label="Threads of ${esc(name)}">${closed ? "▸" : "▾"}</button>` : ""}
+    ${members.length > 0 ? `<button data-toggle="closed:${esc(name)}" aria-expanded="${!closed}" aria-label="Threads of ${esc(name)}">${CHEVRON}</button>` : ""}
   </div>`;
 }
 const member = (thread) => `<div class="member">${dot(thread)}<span data-t3="title">${esc(thread.title)}</span><small>${WORDS[thread.status]}</small><u data-t3="harness"></u></div>`;

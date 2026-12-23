@@ -2,13 +2,14 @@
 import { useLocation } from "@tanstack/react-router";
 import { useLanguage } from "./language.ts";
 import { useEffect, useRef, useState } from "react";
-import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
+import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import type { AppRouter } from "~/router";
 import { cleanPictures, cleanStatus, type Context, type FromPlugin, OPEN_PLACES, type OpenPlace, type PluginInfo, type ThreadRef, type ToPlugin } from "../shared/protocol.ts";
 import { address, getState, showMain, update, useHub } from "./hub.ts";
 import { closePlugin, openPlugin } from "./tabs.ts";
 import { useOpenLink } from "./links.ts";
+import { usePalette } from "./palette.ts";
 import { useApartThread } from "./windows.tsx";
 import { isThread, listedThreads } from "./threads.ts";
 
@@ -78,18 +79,20 @@ function colorBehind(element: Element | null): string | null {
 export interface Fit { readonly first: number; readonly least: number; readonly most: number }
 
 export function Frame({ plugin, file, input = null, fit, blend = false, from, onEscape }: { plugin: PluginInfo; file: string; input?: unknown; fit?: Fit; blend?: boolean; from?: ThreadRef | null; onEscape?: () => void }) {
-  const { revision, openedFrom } = useHub(), theme = useHtmlRenderTheme(), pathname = useLocation({ select: (location) => location.pathname });
+  const { revision, openedFrom } = useHub(), paletteAt = usePalette(), phone = useMediaQuery("max-sm"), pathname = useLocation({ select: (location) => location.pathname });
   const frame = useRef<HTMLIFrameElement>(null), view = useOwnerWindow();
   const [height, setHeight] = useState(fit?.first ?? 0);
   const [, environmentId, threadId] = /^\/([^/]+)\/([^/]+)$/.exec(pathname) ?? [];
   const isOpen = environmentId !== undefined && threadId !== undefined && !["settings", "draft"].includes(environmentId);
   // The address is the main window's. A thread's own window shows another one.
   const apart = useApartThread();
-  const context: { -readonly [Key in keyof Context]: Context[Key] } = { theme, input, thread: apart ?? (isOpen ? { environmentId, threadId: decodeURIComponent(threadId) } : null), opened: from !== undefined ? { thread: from, count: 1 } : fit ? null : (openedFrom[plugin.id] ?? null), language: useLanguage() };
+  const context: { -readonly [Key in keyof Context]: Context[Key] } = { theme: paletteAt(null), input, thread: apart ?? (isOpen ? { environmentId, threadId: decodeURIComponent(threadId) } : null), opened: from !== undefined ? { thread: from, count: 1 } : fit ? null : (openedFrom[plugin.id] ?? null), language: useLanguage(), phone };
   const openLink = useOpenLink(context.thread), latest = useRef({ plugin, context, openLink, onEscape, from });
   useEffect(() => {
     const behind = blend && colorBehind(frame.current);
-    if (behind) context.theme = { ...theme, variables: { ...theme.variables, "--background": behind } };
+    // The sidebar has colors of its own, so the palette is read where the page stands.
+    const theme = paletteAt(frame.current);
+    context.theme = behind ? { ...theme, variables: { ...theme.variables, "--background": behind } } : theme;
     latest.current = { plugin, context, openLink, onEscape, from };
     pageIn(frame.current)?.postMessage({ t3: "context", value: context, through: blend } satisfies ToPlugin, "*");
   });

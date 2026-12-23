@@ -11,6 +11,7 @@ import { resolveThreadRouteTarget } from "~/threadRoutes";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import type { PluginInfo } from "../shared/protocol.ts";
 import { focusPage, Frame } from "./Frame.tsx";
+import { PluginIcon } from "./Icon.tsx";
 import { getState, update, useHub, usePlugin } from "./hub.ts";
 import { type OpenTab, placeTabs } from "./tabs.ts";
 import { useLanguage } from "./language.ts";
@@ -82,7 +83,7 @@ export function TabContent({ id }: { id: string }) {
 }
 export function TabIcon({ id }: { id: string }) {
   const plugin = usePlugin(id);
-  return <span aria-hidden title={plugin?.error} style={{ fontSize: 11, lineHeight: 1 }}>{plugin?.error ? "⚠" : plugin?.icon}</span>;
+  return (plugin ? <PluginIcon plugin={plugin} className="size-3" /> : null);
 }
 
 // T3 Code's dialog holds the focus among what it can see, and doesn't see into a plugin's page. So whatever leaves goes back in.
@@ -121,7 +122,7 @@ export function Modal() {
         {plugin && file ? (
           <>
             {/* A page that isn't made for this place doesn't know of the button in the corner. */}
-            {plugin.places.modal ? null : <header title={plugin.error} style={{ height: 44, flexShrink: 0, display: "flex", alignItems: "center", padding: "0 16px", fontSize: 13, fontWeight: 500 }}>{plugin.error ? "⚠ " : ""}{plugin.title}</header>}
+            {plugin.places.modal ? null : <header title={plugin.error} style={{ height: 44, flexShrink: 0, display: "flex", alignItems: "center", gap: 6, padding: "0 16px", fontSize: "var(--text-sm)", fontWeight: 500 }}>{plugin.error ? <PluginIcon plugin={plugin} /> : null}{plugin.title}</header>}
             <div style={{ flex: 1, minHeight: 0 }}><Frame plugin={plugin} file={file} onEscape={close} /></div>
             <Pictures />
           </>

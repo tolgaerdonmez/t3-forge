@@ -16,7 +16,7 @@ export default async function setup() {
   fs.writeFileSync(file, JSON.stringify({ ...kept, cookies: kept.cookies.map((cookie) => ({ ...cookie, name: auth.sessionCookieName })) }));
   const window = JSON.parse(app ?? "null") as DesktopApp | null;
   const desktop = window ? { ...window, token: await t3Command(checkout!, home, ["auth", "session", "issue", "--token-only"]) } : null;
-  process.env.CHECK_WORLD = JSON.stringify({ ...t3, state: path.join(home, SIGNED_IN), ours, plain, desktop });
+  process.env.CHECK_WORLD = JSON.stringify({ ...t3, state: path.join(home, SIGNED_IN), ours, plain, desktop, checkout: process.env.CHECK_PARTS ?? checkout });
   return close;
 }
 

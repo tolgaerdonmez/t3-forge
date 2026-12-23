@@ -29,7 +29,7 @@ const again = (name: "toHaveText" | "toContainText" | "toHaveValue" | "toBeVisib
   }
 };
 export const expect = baseExpect.extend({ toHaveText: again("toHaveText"), toContainText: again("toContainText"), toHaveValue: again("toHaveValue"), toBeVisible: again("toBeVisible"), toHaveCount: again("toHaveCount") }) as typeof baseExpect;
-export interface World extends T3 { readonly state: string; readonly ours: string; readonly plain: string; readonly desktop: (DesktopApp & { readonly token: string }) | null }
+export interface World extends T3 { readonly state: string; readonly ours: string; readonly plain: string; readonly checkout: string; readonly desktop: (DesktopApp & { readonly token: string }) | null }
 export const world = (): World => JSON.parse(process.env.CHECK_WORLD ?? "null") as World;
 
 export const SAMPLES = path.join(ROOT, "plugins");

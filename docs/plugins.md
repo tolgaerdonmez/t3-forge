@@ -18,7 +18,7 @@ node cli/main.ts list              # what the running hub says about every plugi
 {
   "api": 1,
   "title": "Questions",
-  "icon": "◆",
+  "icon": "inbox",
   "version": "1.0.0",
   "places": { "card": "card.html", "panel": "inbox.html", "page": "inbox.html", "list": "threads.js" },
   "server": "server.js",
@@ -26,7 +26,7 @@ node cli/main.ts list              # what the running hub says about every plugi
 }
 ```
 
-All but `server`, `uses` and `languages` is needed, with at least one place. The folder's name is the plugin's id: small letters, digits, dashes.
+All but `server`, `uses` and `languages` is needed, with at least one place. `icon` is [a name](../shared/icons.json). The folder's name is the plugin's id: small letters, digits, dashes.
 
 | Place | Where | Size |
 |---|---|---|
@@ -60,7 +60,7 @@ t3.on("questions", (questions) => { title.textContent = `${questions.length} ope
 </script>
 ```
 
-`@page.js` gives you `t3`. Load it before your own code, and your own code as `type="module"`, or the browser hides its mistakes. `@base.css` is a plain start in T3 Code's colors.
+`@page.js` gives you `t3`. Load it before your own code, and your own code as `type="module"`, or the browser hides its mistakes. `@base.css` gives you T3 Code's own buttons, fields, cards and icons: [how a plugin looks like T3 Code](design.md).
 
 | | |
 |---|---|
@@ -80,7 +80,7 @@ t3.on("questions", (questions) => { title.textContent = `${questions.length} ope
 | `t3.status({ count, line, action })` | see below, for a plugin without `server.js` |
 
 - `t3.input` and `t3.thread` are null until T3 Code has answered. Read them inside `onContext`, which runs as soon as they are there.
-- Colors are CSS variables: `--background`, `--foreground`, `--muted-foreground`, `--card`, `--border`, `--primary`, `--primary-foreground`, `--accent-surface`, `--destructive`, `--warning`, `--success`, `--radius`, `--font-sans`, `--font-mono`. [All of them](../cli/stand/themes.json). Use them, and light and dark both work.
+- Colors, sizes and fonts are CSS variables: `--foreground`, `--muted-foreground`, `--border`, `--primary` and [the others](design.md#variables). Use them, and every theme, light and dark work.
 - Give fields an `id` or `name`. Then typed text outlives your edits, and the reader goes on typing.
 - The page is shut in: no storage, no links or forms to other addresses, no access to T3 Code's window. It loads its own files and the hosts in `uses`. Keep state in `server.js`.
 
@@ -115,7 +115,7 @@ export default ({ dataDir, send, status, watch }) => {
 - Check what comes in: a card's input was written by an agent.
 - It starts again when its file, or one it imports, changes. Data belongs into `dataDir`; `watch` tells you about that.
 - Bring what you need as plain files. `check` and `install` refuse links, and npm puts some into `node_modules/.bin`.
-- If it stops, it starts again up to three times, and ⚠ says why, with file and line. What it prints goes to `~/.t3-plugins/log/<id>.log`.
+- If it stops, it starts again up to three times, and a warning in the sidebar says why, with file and line. What it prints goes to `~/.t3-plugins/log/<id>.log`.
 
 ## The thread list
 
@@ -158,7 +158,7 @@ export default {
 
 ## When something is wrong
 
-A plugin with a mistake shows ⚠ in the sidebar; the message is in its tooltip, in `list` and in the log. T3 Code and the other plugins go on.
+A plugin with a mistake shows a warning in the sidebar; the message is in its tooltip, in `list` and in the log. T3 Code and the other plugins go on.
 
 Every type is in [api/types.d.ts](../api/types.d.ts). Samples to copy from: [inbox](../plugins/inbox) (card, panel, number, line), [plan](../plugins/plan) (a page an agent edits while you comment), [families](../plugins/families) (thread list), [openbot](../plugins/openbot) (top of the sidebar, another program on the computer).
 

@@ -31,14 +31,14 @@ test("write, edit, break and repair a plugin without a reload", async ({ t3, des
   });
   await test.step("a broken server part is named, the rest goes on", async () => {
     write("server.js", "this is not code");
-    await expect(t3.entry("notes")).toContainText("⚠");
+    await expect(t3.entry("notes").locator("[data-plugin-error]")).toBeVisible();
     await expect(t3.entry("notes")).toHaveAttribute("title", /SyntaxError/);
     await expect(t3.entry("inbox")).toContainText("2");
   });
   await test.step("the repair brings it back", async () => {
     write("server.js", server("three"));
     await expect(panel.locator("#out")).toHaveText("three");
-    await expect(t3.entry("notes")).not.toContainText("⚠");
+    await expect(t3.entry("notes").locator("[data-plugin-error]")).toHaveCount(0);
   });
   await test.step("removing the folder removes it", async () => {
     fs.rmSync(`${desk.own}/notes`, { recursive: true });

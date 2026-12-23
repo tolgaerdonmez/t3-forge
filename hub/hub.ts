@@ -7,6 +7,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { networkHosts } from "../shared/manifest.ts";
+import { iconStyles } from "../shared/icons.ts";
 import { agree, decline } from "./asks.ts";
 import { DESKTOP, type Home } from "./home.ts";
 import { type HubEvent, Plugins } from "./plugins.ts";
@@ -17,6 +18,7 @@ const TYPES: Record<string, string> = {
 };
 const API = path.join(import.meta.dirname, "../api");
 const API_FILES: Record<string, string> = { "@page.js": "page.js", "@base.css": "base.css", "@list.html": "list.html", "@list.js": "list.js" };
+const ICONS = iconStyles(JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "../shared/icons.json"), "utf8")) as Record<string, string>);
 const BODY_LIMIT = 5_000_000;
 const same = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
 
@@ -124,6 +126,7 @@ export async function startHub(home: Home, options: { port?: number } = {}): Pro
       response.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; frame-src ${home}; base-uri 'none'; form-action 'none'; sandbox allow-scripts allow-forms` });
       return void response.end(fs.readFileSync(path.join(API, "frame.html"), "utf8").replace("{file}", file));
     }
+    if (rest === "@icons.css") return void response.writeHead(200, { "content-type": TYPES[".css"] }).end(ICONS);
     const api = API_FILES[rest], file = api ? path.join(API, api) : plugins.file(id, rest);
     if (!file) return end(404, "No such file");
     // The frame may load its own files and the hosts its manifest names, nothing else.
