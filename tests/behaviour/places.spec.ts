@@ -56,6 +56,7 @@ test("when the hub stops, the entries stay, say so, and are back with it", async
   const port = Number(new URL(desk.hubUrl).port);
   await desk.stopHub();
   await expect(note).toHaveAccessibleName(/^Mods are off/);
+  await expect(note).toHaveText("Mods are off");
   await expect(t3.entry("inbox")).toBeDisabled();
   // Also for a window that comes only now.
   await page.reload();
@@ -183,6 +184,7 @@ test("a failed update is told in the sidebar", async ({ desk, t3 }) => {
   await expect(entry).toHaveCount(0);
   fs.writeFileSync(path.join(desk.home, "update-failed.md"), "# The host doesn't fit T3 Code v9.9.9\n");
   await expect(entry).toHaveAccessibleName(/^Mods need an update: .*v9\.9\.9.*update-failed\.md/);
+  await expect(entry).toHaveText("Mods need an update");
   fs.rmSync(path.join(desk.home, "update-failed.md"));
   await expect(entry).toHaveCount(0);
 });

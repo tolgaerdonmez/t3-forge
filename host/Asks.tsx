@@ -40,7 +40,7 @@ function Question({ ask, clashes, open, onClose }: { ask: Ask; clashes: readonly
             <p style={{ marginTop: 12 }}>{ask.warning} Your agent can read its files for you and tell you what it does.</p>
             {clashes.length > 0 ? (
               <>
-                <Against clashes={clashes.map((clash) => ({ ...clash, places: instead ? clash.places : [] }))} language="en" />
+                <p><Against clashes={clashes} language="en" isChosen={instead} />{instead ? null : <> Without your tick “{ask.title}” stays switched off, until you choose it in Settings → Mods.</>}</p>
                 <Label className="mt-3 text-foreground"><Checkbox checked={instead} onCheckedChange={(on) => setInstead(on === true)} />Use it instead of {clashes.map(({ title }) => `“${title}”`).join(" and ")}</Label>
               </>
             ) : null}

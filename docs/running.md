@@ -72,6 +72,6 @@ Whoever isn't signed in gets T3 Code's sign-in and nothing of your mods; see [SE
 | `port` | the hub's, 4490. Run `update --again` after changing it |
 | `t3` | where T3 Code answers, for example `"http://127.0.0.1:3773"`. Without it the desktop app is found by itself |
 | `origins` | pages that may use the hub besides T3 Code's desktop window, none |
-| `web` | the page for a browser, see below. Without it there is none |
+| `web` | the page for a browser, see above. Without it there is none |
 
 `T3_FORGE_HOME` names another folder than `~/.t3-forge`.

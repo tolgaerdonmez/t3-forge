@@ -8,6 +8,7 @@ import { AlertDialog, AlertDialogClose, AlertDialogDescription, AlertDialogFoote
 import { Button } from "~/components/ui/button";
 import { SidebarMenuButton, SidebarMenuItem } from "~/components/ui/sidebar";
 import { Switch } from "~/components/ui/switch";
+import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem, WorkspaceBreadcrumbSeparator } from "~/components/WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "~/components/WorkspacePageContainer";
 import type { Clash, ModInfo } from "../shared/protocol.ts";
 import { hasDraft } from "./Frame.tsx";
@@ -63,7 +64,7 @@ function AllMods() {
   const isInstalled = ({ source }: ModInfo) => source !== undefined;
   return (
     <div data-mods-page="" className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <header className="flex h-12 shrink-0 items-center gap-3 border-b ps-5 pe-2"><h1 className="font-medium text-sm">{words.all}</h1><div className="ms-auto"><AppRouteModalClose /></div></header>
+      <header className="flex h-12 shrink-0 items-center gap-3 border-b ps-5 pe-2"><WorkspaceBreadcrumb ariaLabel={`${words.settings}: ${words.all}`}><WorkspaceBreadcrumbItem>{words.settings}</WorkspaceBreadcrumbItem><WorkspaceBreadcrumbSeparator /><WorkspaceBreadcrumbItem current className="truncate">{words.all}</WorkspaceBreadcrumbItem></WorkspaceBreadcrumb><div className="ms-auto"><AppRouteModalClose /></div></header>
       <div className="topbar-scroll-fade min-h-0 flex-1 overflow-y-auto">
       <WorkspacePageContainer width="readable" className="gap-8">
         {isLost ? <p role="alert" className="px-4 text-destructive-foreground text-sm">{words.lost}</p> : null}
@@ -77,9 +78,9 @@ function AllMods() {
 }
 
 /** What stands against it, and what goes when it comes. */
-export function Against({ clashes, language }: { clashes: readonly Clash[]; language: string }) {
+export function Against({ clashes, language, isChosen = true }: { clashes: readonly Clash[]; language: string; /** It comes, so they go. */ isChosen?: boolean }) {
   const words = wordsIn(language);
-  return clashes.map(({ key, title, over, places }) => <span key={key} data-mod-against={key} className="mt-3 block">{words.over[over](title)} {words.goes(title, places)} {hasDraft(key.split("/").at(-1)!) ? words.written : null}</span>);
+  return clashes.map(({ key, title, over, places }) => <span key={key} data-mod-against={key} className="mt-3 block">{words.over[over](title)} {isChosen ? words.goes(title, places) : null} {isChosen && hasDraft(key.split("/").at(-1)!) ? words.written : null}</span>);
 }
 
 /** `mayLeave`: nobody pressed its switch, so it can also be left as it is for good. */

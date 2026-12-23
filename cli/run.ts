@@ -38,9 +38,11 @@ export async function confirm(question: string): Promise<boolean> {
   return /^y(es)?$/i.test(said.trim());
 }
 
+/** `templates`: what looks like a mod in there is one to begin with, here and in others' repositories. */
+const NO_MODS = new Set(["node_modules", "templates"]);
 /** Folders with a mod.json, at most two levels down. */
 export function modsOf(root: string): string[] {
-  const at = (folder: string) => !fs.existsSync(folder) ? [] : fs.readdirSync(folder, { withFileTypes: true }).filter((entry) => entry.isDirectory() && !entry.name.startsWith(".") && entry.name !== "node_modules").map((entry) => path.join(folder, entry.name));
+  const at = (folder: string) => !fs.existsSync(folder) ? [] : fs.readdirSync(folder, { withFileTypes: true }).filter((entry) => entry.isDirectory() && !entry.name.startsWith(".") && !NO_MODS.has(entry.name)).map((entry) => path.join(folder, entry.name));
   return at(root).flatMap((one) => [one, ...at(one)]).filter((one) => fs.existsSync(path.join(one, "mod.json"))).sort();
 }
 

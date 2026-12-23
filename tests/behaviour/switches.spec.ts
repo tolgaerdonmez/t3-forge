@@ -40,6 +40,7 @@ test.describe("in two windows", () => {
     });
     await test.step("switched on, it asks before the other one goes", async () => {
       await openAll(t3);
+      await expect(all(t3).getByRole("navigation")).toHaveText(/^Settings\W*Mods$/);
       await expect(flip(t3, "Families")).toBeChecked();
       await expect(flip(t3, "Another")).not.toBeChecked();
       await flip(t3, "Another").click();
@@ -85,7 +86,8 @@ test("before installing one can choose it instead, or have it switched off", asy
   fs.mkdirSync(from);
   for (const [file, text] of Object.entries(FILES)) fs.writeFileSync(path.join(from, file), text);
   await come();
-  await expect(asked).toContainText("“Families” draws the thread list already, and only one can.");
+  await expect(asked).toContainText("“Families” draws the thread list already, and only one can. Without your tick “Another” stays switched off, until you choose it in Settings → Mods.");
+  await expect(asked).not.toContainText("goes off");
   await asked.getByRole("button", { name: "Install", exact: true }).click();
   await openAll(t3);
   await expect(flip(t3, "Another")).not.toBeChecked();
@@ -96,6 +98,7 @@ test("before installing one can choose it instead, or have it switched off", asy
   await come();
   await asked.getByRole("checkbox", { name: "Use it instead of “Families”" }).click();
   await expect(asked).toContainText("“Families” goes off, and its list with it. Nothing is deleted.");
+  await expect(asked).not.toContainText("Without your tick");
   // It lies there already, switched off.
   await asked.getByRole("button", { name: "Update", exact: true }).click();
   await expect(theirs(t3)).toHaveCount(2);

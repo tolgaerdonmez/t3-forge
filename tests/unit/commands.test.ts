@@ -90,7 +90,8 @@ test("an update says what is new in it", () => {
 test("a mod of this project comes by its name, one in a repository by its folder", () => {
   const home = temp(), { commit } = source("mods/counter"), env = commit();
   assert.match(json(home, "install", "inbox").source, /mods\/inbox$/);
-  assert.match(json(home, "install", "nobody").next, /inbox/);
+  // The template for new ones is none.
+  assert.match(json(home, "install", "nobody").next, /^It has families, inbox, plan\./);
   const without = json(home, "install", "https://example.org/a/repo", env);
   assert.equal(without.status, 1);
   assert.match(without.next, /--folder mods\/counter/);
