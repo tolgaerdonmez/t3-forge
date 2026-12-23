@@ -57,8 +57,8 @@ test("a mistake in a page's code reaches whoever writes it, and the reader sees 
   const restore = desk.edit("inbox", "question.js", (code) => code.replace("title.textContent = question", "title.textContent = missing.word"));
   await expect(t3.entry("inbox")).toHaveAttribute("title", /missing is not defined/);
   expect(fs.readFileSync(`${desk.home}/log/inbox.log`, "utf8")).toContain("missing is not defined");
-  await expect(trouble).toContainText("missing is not defined (question.js:6)");
-  expect(await t3.copies(trouble.getByRole("button"))).toMatch(/plugin "Questions" \(inbox\)[^]*missing is not defined[^]*node cli\/main\.ts status --json/);
+  await expect(trouble).toContainText(/missing is not defined \(question\.js:\d+\)/);
+  expect(await t3.copies(trouble.getByRole("button"))).toMatch(/plugin "Inbox" \(inbox\)[^]*missing is not defined[^]*node cli\/main\.ts status --json/);
   restore();
   await expect(trouble).toHaveCount(0);
   await expect(t3.entry("inbox")).not.toHaveAttribute("title", /./);

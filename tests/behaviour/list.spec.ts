@@ -107,6 +107,14 @@ test("T3 Code's own icons and time stand where the plugin wants them", async ({ 
 
 test("a thread that finished and wasn't looked at has T3 Code's Done mark, until it is opened", async ({ t3, page }) => {
   const row = t3.row("alpha3"), press = row.locator("[data-sidebar-row]"), size = async () => { const { width, height } = (await row.boundingBox())!; return { width, height }; };
+  // In a fresh sample nobody has looked at it yet.
+  await t3.rowsRest();
+  await press.click();
+  await expect.poll(() => t3.isOpen("alpha3")).toBe(true);
+  // To T3 Code, a press on the thread that is open is no new look at it.
+  await t3.rowsRest();
+  await t3.row("card").locator("[data-sidebar-row]").click();
+  await expect.poll(() => t3.isOpen("card")).toBe(true);
   await expect(row).not.toContainText("Done");
   await t3.rowsRest();
   const before = await size();
