@@ -58,7 +58,8 @@ export function Page({ children }: { children: ReactNode }) {
       {plugin && file ? (
         <main data-plugin-page={plugin.id} style={{ flex: 1, minWidth: 0, height: "100%", display: "flex", flexDirection: "column", paddingBottom: "env(safe-area-inset-bottom)", paddingRight: "env(safe-area-inset-right)", paddingLeft: "env(safe-area-inset-left)" }}>
           <Bar plugin={plugin} atStart onClose={() => update({ page: null })} />
-          <Frame plugin={plugin} file={file} />
+          {/* Another plugin gets a frame of its own. The same one, sent elsewhere, would be one more step back. */}
+          <Frame key={plugin.id} plugin={plugin} file={file} />
         </main>
       ) : null}
       <Boundary><StartButton /></Boundary>
