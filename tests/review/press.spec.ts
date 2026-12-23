@@ -64,14 +64,15 @@ test.describe("one press", () => {
   test.use({ thread: "replies" });
   test("lets out one message for each thread, not as many as fit into five seconds", async ({ t3, desk, page }) => {
     test.setTimeout(45_000);
-    plugin(desk, "again", ["send-messages"], `${DIARY} document.body.onclick = async () => { document.body.onclick = null; for (let n = 0; n < 60; n++) { try { await t3.threads.send(t3.thread, "message " + n); note("sent"); } catch (error) { note(error.message); } await new Promise((done) => setTimeout(done, 100)); } };`, "", { top: "index.html" });
+    plugin(desk, "again", ["send-messages"], `${DIARY} document.onclick = async () => { document.onclick = null; for (let n = 0; n < 60; n++) { try { await t3.threads.send(t3.thread, "message " + n); note("sent"); } catch (error) { note(error.message); } await new Promise((done) => setTimeout(done, 100)); } };`, "", { top: "index.html" });
     const box = (await page.locator("[data-plugin-top=again]").boundingBox())!;
     await rest(1500);
     await page.mouse.click(box.x + 20, box.y + 10);
     await rest(8000);
     const sent = (await diaryOf(page, "again")).filter(([, what]) => what === "sent").length;
     console.log("ONE PRESS sent", sent);
-    expect(sent).toBeLessThanOrEqual(1);
+    expect(sent, "the press arrived").toBeGreaterThan(0);
+    expect(sent).toBe(1);
   });
 });
 
