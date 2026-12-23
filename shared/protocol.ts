@@ -187,6 +187,8 @@ export interface ListItem {
   readonly color?: string | undefined;
   /** The reader can put it elsewhere among the others that are movable, by dragging, by Alt and the arrow keys, or in its menu. The plugin hears of it in onMove. */
   readonly movable?: boolean;
+  /** The reader can't settle, snooze or archive it here, in whatever way. Deleting asks first, and stays. */
+  readonly stays?: boolean;
   /** Entries of its own in the menu of the row, after T3 Code's. */
   readonly menu?: readonly RowEntry[];
 }

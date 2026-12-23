@@ -22,6 +22,8 @@ import type { planSidebarThreadDrop } from "~/components/Sidebar.logic";
 import type { ThreadHoverCardTrigger } from "~/components/ThreadHoverCard";
 import type { VirtualizedComboboxList } from "~/components/VirtualizedComboboxList";
 import type { createLocalApi } from "~/localApi";
+import type { useThreadActions } from "~/hooks/useThreadActions";
+import type { ThreadActionMenuId } from "~/components/threadActionMenu.logic";
 import type { RelativeTimeLabel, SidebarProviderStack, SidebarThreadRow } from "~/components/sidebar/SidebarThreadRow";
 import type { ExpandedImageDialog } from "~/components/chat/ExpandedImageDialog";
 import type { RightPanelSurfaceContent } from "~/components/chat/RightPanelSurfaceContent";
@@ -134,6 +136,14 @@ holds<Same<Parameters<typeof createLocalApi>["length"], 0>>();
 type Show = ReturnType<typeof createLocalApi>["contextMenu"]["show"];
 holds<Same<Parameters<Show>["length"], 1 | 2 | 3 | 4>>();
 export const entry: Parameters<Show>[0][number] = { id: "", label: "", disabled: true, separatorBefore: true };
+
+// @point actions
+type Actions = ReturnType<typeof useThreadActions>;
+holds<Same<Parameters<typeof useThreadActions>["length"], 0>>();
+holds<Gives<Awaited<ReturnType<Actions["settleThread"]>>, { _tag: "Success" | "Failure" | "Initial" }>>();
+// What isn't one of these would take a thread away that a plugin keeps.
+export const away: ReadonlyArray<ThreadActionMenuId> = ["settle", "snooze", "archive"];
+holds<Same<Extract<keyof Actions, `settle${string}` | `snooze${string}` | `archive${string}`>, "settleThread" | "snoozeThread" | "archiveThread">>();
 
 // @point drop
 type Plan = ReturnType<typeof planSidebarThreadDrop>;
