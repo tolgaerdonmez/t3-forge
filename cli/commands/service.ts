@@ -43,6 +43,7 @@ ${notes.map((note) => `\nnote  ${note}\n`).join("")}`);
     answer({ ok: false, wantsYes: true, does: ["starts a program at login that hands plugins to T3 Code, only on this computer", "looks every hour whether T3 Code got a new version, and then builds and checks a page for it", ...(isFirst ? ["first fetches T3 Code's source and builds that page: about 2 GB and some minutes"] : [])], files, undo: UNDO, notes, next: { who: "user", what: "Tell the user what this does and ask. After their yes repeat it with --yes", command: "node cli/main.ts service install --yes" } });
     throw new Failed("Nothing was written", "Ask the user, then: node cli/main.ts service install --yes");
   }
+  home.make();
   // The page first: when that fails, nothing is left behind that runs for nothing.
   if (isFirst) await (await import("./update.ts")).default([]);
   writeNotes(home);

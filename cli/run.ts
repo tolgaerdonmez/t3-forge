@@ -13,22 +13,22 @@ export class Failed extends Error {
   constructor(message: string, next?: string) { super(message); this.next = next; }
 }
 
-let isJson = false, isAnswered = false;
+let isJson = false;
 /** For an agent: one JSON value on stdout, and what people read on stderr. */
 export const speakJson = () => { isJson = true; };
 export const tell = (text: string) => { if (isJson) console.error(text); else console.log(text); };
 /** For anything a plugin had a hand in. */
 export const say = (text: string) => tell(visible(text));
-/** What a command found, for --json. A command without one has nothing to add to "ok". */
-export function answer(value: object) {
-  isAnswered = true;
-  if (isJson) console.log(JSON.stringify(value, null, 2));
+/** What a command found, for --json. One command may use another; the last one's answer counts. */
+let found: object | null = null;
+export const answer = (value: object) => { found = value; };
+/** Called once, when the command has ended. A command without an answer has nothing to add to "ok". */
+export function finish(failed?: Error) {
+  if (!isJson) return;
+  const { ok, ...known } = (found ?? {}) as { ok?: boolean };
+  const value = failed ? { ok: false, ...known, ...(ok === false ? {} : { problem: failed.message, ...(failed instanceof Failed && failed.next ? { next: failed.next } : {}) }) } : (found ?? { ok: true });
+  console.log(JSON.stringify(value, null, 2));
 }
-export const answerRest = (failed?: Error) => {
-  if (isAnswered) return;
-  if (failed) answer({ ok: false, problem: failed.message, ...(failed instanceof Failed && failed.next ? { next: failed.next } : {}) });
-  else answer({ ok: true });
-};
 
 /** Asks whoever sits at the terminal. An agent mostly has none: there it is a no, and the caller says how the user can say yes. */
 export async function confirm(question: string): Promise<boolean> {
@@ -40,7 +40,7 @@ export async function confirm(question: string): Promise<boolean> {
 
 /** Folders with a plugin.json, at most two levels down. */
 export function pluginsOf(root: string): string[] {
-  const at = (folder: string) => fs.readdirSync(folder, { withFileTypes: true }).filter((entry) => entry.isDirectory() && !entry.name.startsWith(".") && entry.name !== "node_modules").map((entry) => path.join(folder, entry.name));
+  const at = (folder: string) => !fs.existsSync(folder) ? [] : fs.readdirSync(folder, { withFileTypes: true }).filter((entry) => entry.isDirectory() && !entry.name.startsWith(".") && entry.name !== "node_modules").map((entry) => path.join(folder, entry.name));
   return at(root).flatMap((one) => [one, ...at(one)]).filter((one) => fs.existsSync(path.join(one, "plugin.json"))).sort();
 }
 

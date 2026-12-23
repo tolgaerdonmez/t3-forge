@@ -13,7 +13,7 @@ const USAGE = "install <name | ./folder | git address> [--folder <folder in the 
 export default async function install(args: string[]) {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { folder: { type: "string" }, as: { type: "string" } } }), [given] = positionals;
   if (given === undefined) throw new Failed(USAGE, `From this project there are: ${pluginsOf(ROOT).map((one) => path.basename(one)).join(", ")}`);
-  const home = new Home(), found = await find(given, values.folder, home), id = (values.as ?? found.id).toLowerCase();
+  const home = new Home().make(), found = await find(given, values.folder, home), id = (values.as ?? found.id).toLowerCase();
   try {
     if (!isPluginId(id)) throw new Failed(`"${id}" can't be a plugin's name`, `Give it one of small letters, digits and dashes: install ${given} --as <name>`);
     let asked: Ask;

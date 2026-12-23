@@ -19,7 +19,7 @@ export const canKeepRunning = async () => isSupported && (process.platform !== "
 
 /** Asked with the key, so another program on that port isn't taken for ours. */
 export async function askHub<T>(home: Home, route: string): Promise<T | "another program" | null> {
-  const { hub, key } = connection(home), response = await fetch(`${hub}${route}`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(3000) }).catch(() => null);
+  const { hub, key } = fs.existsSync(home.root) ? connection(home) : { hub: `http://127.0.0.1:${home.config().port}`, key: "" }, response = await fetch(`${hub}${route}`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(3000) }).catch(() => null);
   if (!response) return null;
   const said = response.ok && response.headers.get("content-type")?.includes("json") ? ((await response.json().catch(() => undefined)) as T | undefined) : undefined;
   return said === undefined ? "another program" : said;

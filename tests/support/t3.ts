@@ -73,7 +73,10 @@ async function seeded(checkout: string, signIn: SignIn): Promise<string> {
   fs.rmSync(home, { recursive: true, force: true });
   for (const dir of ["home", "t3/userdata"]) fs.mkdirSync(path.join(home, dir), { recursive: true });
   const agent = path.join(stage(checkout), "agent/scripts/dev-replay-agent.ts");
-  fs.writeFileSync(path.join(home, "t3/userdata/settings.json"), JSON.stringify({ providerInstances: { replay: { driver: "acpRegistry", displayName: "Replay", enabled: true, config: { source: "local", commandPath: process.execPath, commandArgs: [agent] } } } }));
+  fs.writeFileSync(path.join(home, "t3/userdata/settings.json"), JSON.stringify({
+    // Otherwise T3 Code shows this computer's name, also in pictures that are published.
+    environmentName: "Demo",
+    providerInstances: { replay: { driver: "acpRegistry", displayName: "Replay", enabled: true, config: { source: "local", commandPath: process.execPath, commandArgs: [agent] } } } }));
   const { child, port, environmentId } = await serve(checkout, home);
   try {
     await t3Command(checkout, home, ["project", "add", PROJECT]);

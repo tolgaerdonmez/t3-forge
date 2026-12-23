@@ -32,6 +32,7 @@ class TooLong extends Error { constructor() { super("Too long"); } }
 export interface Hub { readonly port: number; readonly plugins: Plugins; readonly close: () => Promise<void> }
 
 export async function startHub(home: Home, options: { port?: number } = {}): Promise<Hub> {
+  home.make();
   const { origins, port: wanted } = home.config(), key = home.key();
   /** Open connections: the page's, and those of single plugins. */
   const streams = new Set<{ response: http.ServerResponse; plugin: string | null }>();

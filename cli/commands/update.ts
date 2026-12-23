@@ -34,7 +34,7 @@ export default async function update(args: string[]) {
   }
   // Every check passed for the version that upstream.json names before it was written there. Doing it again would cost everybody a browser and minutes.
   const isKnown = upstream.commit === pinned().commit && !values.thorough;
-  await alone(home, async () => {
+  await alone(home.make(), async () => {
     try { await check(upstream, isKnown ? ["contract"] : ["contract", "behaviour", "same", "looks"]); }
     catch (error) {
       if (!(error instanceof Drift || error instanceof Red)) throw error;

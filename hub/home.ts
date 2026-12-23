@@ -23,7 +23,11 @@ export class Home {
   static usual = () => path.join(os.homedir(), `.${NAME}`);
   constructor(root = process.env[envName("HOME")] ?? Home.usual()) {
     this.root = path.resolve(root);
+  }
+  /** Before anything is written. Whoever only looks leaves no folder behind. */
+  make(): this {
     for (const dir of [this.root, this.own, this.installed, this.data, this.logs]) fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    return this;
   }
   get own() { return path.join(this.root, "own"); }
   get installed() { return path.join(this.root, "installed"); }

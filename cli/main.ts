@@ -2,7 +2,7 @@
 /** The command line. Each command is a small function; the work is in the other files. */
 import { NAME } from "../shared/brand.ts";
 import { visible } from "../shared/manifest.ts";
-import { answerRest, Failed, requireNode, speakJson } from "./run.ts";
+import { Failed, finish, requireNode, speakJson } from "./run.ts";
 
 const COMMANDS: Record<string, { readonly help: string; readonly load: () => Promise<{ default: (args: string[]) => Promise<void> }> }> = {
   status: { help: "what is set up, what isn't, and what to do next", load: () => import("./commands/status.ts") },
@@ -27,10 +27,10 @@ if (!command) {
   console.log(`${NAME} <command> [--json]\n\n${Object.entries(COMMANDS).map(([key, { help }]) => `  ${key.padEnd(11)} ${help}`).join("\n")}\n\n--json: one JSON value on stdout, for agents. Everything else goes to stderr.`);
   process.exitCode = ["help", "--help", "-h"].includes(name) ? 0 : 2;
 } else {
-  try { requireNode(); await (await command.load()).default(args); answerRest(); }
+  try { requireNode(); await (await command.load()).default(args); finish(); }
   catch (error) {
     console.error(error instanceof Failed ? visible(`${error.message}${error.next ? `\nNext: ${error.next}` : ""}`) : error);
-    answerRest(error instanceof Error ? error : new Error(String(error)));
+    finish(error instanceof Error ? error : new Error(String(error)));
     process.exitCode = 1;
   }
 }

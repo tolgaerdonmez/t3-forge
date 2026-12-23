@@ -113,6 +113,9 @@ test("a plugin's texts can't hide what install says about it", () => {
   assert.ok(!said.includes(escape));
 });
 test("with --json stdout is one value, also when something goes wrong, and says what to do", () => {
+  const nobody = path.join(temp(), "new-here");
+  for (const look of [["status"], ["list"], ["check", "nobody"], ["remove", "nobody"], ["service", "install"]]) assert.ok("ok" in json(nobody, ...look));
+  assert.equal(fs.existsSync(nobody), false, "who only looks leaves no folder behind");
   const home = temp();
   const status = json(home, "status");
   assert.equal(status.status, 0);
@@ -125,6 +128,9 @@ test("with --json stdout is one value, also when something goes wrong, and says 
     assert.deepEqual([plan.status, plan.wantsYes, plan.next.who], [1, true, "user"]);
     for (const file of Object.keys(plan.files)) assert.equal(fs.existsSync(file), false, "nothing is written without the yes");
   } else assert.ok(plan.problem && plan.next, "a computer that can't do it hears another way");
+  // `service install` runs `update`, and both have an answer.
+  const two = `import { answer, finish, speakJson } from ${JSON.stringify(path.join(ROOT, "cli/run.ts"))}; speakJson(); answer({ ok: true, first: 1 }); answer({ ok: true, last: 2 }); finish();`;
+  assert.deepEqual(JSON.parse(spawnSync(process.execPath, ["--input-type=module", "-e", two], { encoding: "utf8" }).stdout), { ok: true, last: 2 });
   assert.match(json(home, "check", "nobody").next, /one of/);
   assert.equal(json(home, "new", "hello").status, 0);
   const notes = path.join(home, "AGENTS.md");
