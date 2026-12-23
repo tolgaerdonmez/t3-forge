@@ -106,7 +106,7 @@ function colorBehind(element: Element | null): string | null {
 /** For a place as high as its content: the height it starts with, and the borders. Never 0: a browser stops drawing a frame without a height, and it would never grow again. */
 export interface Fit { readonly first: number; readonly least: number; readonly most: number }
 
-export function Frame({ mod, file, input = null, fit, blend = false, from, opened, times = 1, isAction = false, isQuiet = false, onHeight, onPress, onMove, onEscape, writes }: { mod: ModInfo; file: string; input?: unknown; fit?: Fit; blend?: boolean; from?: ThreadRef | null; opened?: Context["opened"]; /** How often it was opened, and whether by the button at the line. */ times?: number; isAction?: boolean; /** The pointer alone opened it, so it gets no keys. */ isQuiet?: boolean; onHeight?: () => void; onPress?: () => void; /** The pointer or the wheel is used in one that showed itself. */ onMove?: () => void; onEscape?: () => void; /** The thread whose writing box this stands above. */ writes?: ThreadRef }) {
+export function Frame({ mod, file, input = null, fit, blend = false, from, opened, times = 1, isAction = false, isQuiet = false, onHeight, onPress, onMove, onEscape, writes }: { mod: ModInfo; file: string; input?: unknown; fit?: Fit; blend?: boolean; from?: ThreadRef | null; opened?: Context["opened"]; /** How often it was opened, and whether by the button at the line. */ times?: number; isAction?: boolean; /** The pointer alone opened it, so it gets no keys. */ isQuiet?: boolean; onHeight?: (height: number) => void; onPress?: () => void; /** The pointer or the wheel is used in one that showed itself. */ onMove?: () => void; onEscape?: () => void; /** The thread whose writing box this stands above. */ writes?: ThreadRef }) {
   const { revision, openedFrom } = useHub(), paletteAt = usePalette(), phone = useMediaQuery("max-sm"), pathname = useLocation({ select: (location) => location.pathname });
   const frame = useRef<HTMLIFrameElement>(null), view = useOwnerWindow();
   const [height, setHeight] = useState(fit?.first ?? 0);
@@ -166,7 +166,7 @@ export function Frame({ mod, file, input = null, fit, blend = false, from, opene
       }
       if (message.t3 === "escape") latest.current.onEscape?.();
       if (message.t3 === "draft") drafts.set(draftKey, message.value);
-      if (message.t3 === "height" && fit) { setHeight(Math.min(fit.most, Math.max(fit.least, Number(message.value) || 0))); latest.current.onHeight?.(); }
+      if (message.t3 === "height" && fit) { const height = Math.min(fit.most, Math.max(fit.least, Number(message.value) || 0)); setHeight(height); latest.current.onHeight?.(height); }
       if (message.t3 !== "call") return;
       try {
         const call = Object.hasOwn(CALLS, message.method) ? CALLS[message.method] : undefined;

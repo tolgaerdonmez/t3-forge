@@ -76,3 +76,24 @@ test("nor does it let out a message", async ({ t3, desk, page }) => {
   await expect(line).toHaveText("ready");
 });
 
+test("a press that comes just as a line shows itself stays T3 Code's", async ({ t3, desk, page }) => {
+  mod(desk, `void take();`, ["writing-box", "show-itself"]);
+  const { line } = parts(t3, page);
+  await expect(line).toHaveText("ready");
+  await t3.writingBox().click();
+  await page.waitForTimeout(800);
+  const bar = await barOf(page);
+  await page.mouse.move(bar.x + 300, bar.y - 60);
+  // When it could be seen, and when the box went to it.
+  await page.evaluate(() => {
+    const at: { seen?: number; taken?: number } = ((window as any).at = {});
+    setInterval(() => { const above = document.querySelector<HTMLElement>("[data-mod-above]"); if (above && above.style.opacity !== "0") at.seen ??= performance.now(); if (document.querySelector("[data-mod-asks]")) at.taken ??= performance.now(); }, 5);
+  });
+  await desk.call("wants", "shows");
+  // A hand that was busy there with something else.
+  const times = () => page.evaluate(() => (window as any).at as { seen?: number; taken?: number });
+  for (let n = 0; n < 120 && !(await times()).taken; n++) { await page.mouse.move(bar.x + 300 + (n % 2), bar.y - 60); await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(20); }
+  const { seen, taken } = await times();
+  // It can be pressed, but only once it has stood there for a moment.
+  expect(taken! - seen!).toBeGreaterThan(450);
+});

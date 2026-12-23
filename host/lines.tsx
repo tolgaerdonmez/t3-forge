@@ -20,7 +20,7 @@ type By = Unfolded["by"];
 /** The pointer rests this long before a line unfolds, so passing over it does nothing, and may be away this long before it folds. */
 const REST_MS = 200, AWAY_MS = 300, TYPING_MS = 1000;
 /** If a page never says how high it is. */
-const SILENT_MS = 600, SLIDE_MS = 180;
+const SILENT_MS = 600, SLIDE_MS = 180, SETTLE_MS = 500;
 
 /** The whole line is the button; T3 Code's own buttons on it stay above. Unfolded, both are one surface. */
 const LINE = "[data-slot=composer-banner]:has([data-mod-line])", OPEN = "[data-slot=composer-banner]:has([data-mod-unfolded])";
@@ -144,8 +144,17 @@ function useShows(thread: ThreadRef | null, mods: readonly ModInfo[], statuses: 
 }
 
 /** Hangs over the chat, so nothing there moves. It shows itself once the page has its height, then slides up. */
-function Above({ id, left, children }: { id: string; left: ReactNode; children: (known: () => void) => ReactNode }) {
+function Above({ id, left, isQuiet, children }: { id: string; left: ReactNode; isQuiet: boolean; children: (known: (height: number) => void) => ReactNode }) {
   const [isKnown, setIsKnown] = useState(false), box = useRef<HTMLDivElement>(null);
+  /** One that shows itself, or grows, may come under a press that was on its way to the chat. Until it has stood for a moment the chat gets it. */
+  const [isSettled, setIsSettled] = useState(!isQuiet), highest = useRef(0), [height, setHeight] = useState(0);
+  useEffect(() => {
+    if (!isQuiet) return setIsSettled(true);
+    setIsSettled(false);
+    if (!isKnown) return;
+    const timer = setTimeout(() => setIsSettled(true), SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [isKnown, height, isQuiet]);
   useEffect(() => { shown++; return () => void shown--; }, []);
   useEffect(() => { const timer = setTimeout(() => setIsKnown(true), SILENT_MS); return () => clearTimeout(timer); }, []);
   useLayoutEffect(() => {
@@ -153,9 +162,9 @@ function Above({ id, left, children }: { id: string; left: ReactNode; children: 
   }, [isKnown]);
   // Only unseen until then: a browser gives a page without any height no size either.
   return (
-    <div ref={box} data-mod-above="" className={SURFACE} style={{ position: "absolute", left: 0, right: 0, bottom: "100%", isolation: "isolate", /* Its surface lets a little through, and a notice of T3 Code's may lie behind it. */ background: "var(--chat-composer-attached-surface)", borderRadius: "1rem 1rem 0 0", display: "grid", gridTemplateRows: "1fr", ...(isKnown ? {} : { opacity: 0 }) }}>
+    <div ref={box} data-mod-above="" className={SURFACE} style={{ position: "absolute", left: 0, right: 0, bottom: "100%", isolation: "isolate", /* Its surface lets a little through, and a notice of T3 Code's may lie behind it. */ background: "var(--chat-composer-attached-surface)", borderRadius: "1rem 1rem 0 0", display: "grid", gridTemplateRows: "1fr", ...(isKnown ? {} : { opacity: 0 }), ...(isSettled ? {} : { pointerEvents: "none" }) }}>
       <div style={{ minHeight: 0, minWidth: 0, overflow: "hidden", padding: "0 1px" }}>
-        <div data-mod-unfolded={id} style={{ minWidth: 0, paddingTop: 6 }}>{children(() => setIsKnown(true))}</div>
+        <div data-mod-unfolded={id} style={{ minWidth: 0, paddingTop: 6 }}>{children((height) => { setIsKnown(true); if (height > highest.current) { highest.current = height; setHeight(height); } })}</div>
         {isKnown ? left : null}
       </div>
     </div>
@@ -205,7 +214,7 @@ export function Lines({ T3, props }: { T3: ComponentType<Props>; props: Props })
         {threadId === null ? null : <span aria-hidden className="flex size-6 items-center justify-center text-muted-foreground" style={{ pointerEvents: "none" }}>{open ? <ChevronDown className="size-3.5" /> : <ChevronUp className="size-3.5" />}</span>}
         {action === undefined || open?.isStarted ? null : <Button size="xs" variant="ghost" data-mod-action={id} onClick={() => press("action")}>{action}</Button>}
       </>,
-      ...(open && file ? { children: <><Asking mod={id} thread={thread!} /><Above id={id} left={open.show && open.show.seconds !== null ? <TimeLeft key={open.show.id} id={id} threadId={open.threadId} seconds={open.show.seconds} /> : null}>{(known) => (
+      ...(open && file ? { children: <><Asking mod={id} thread={thread!} /><Above id={id} isQuiet={open.by === "show"} left={open.show && open.show.seconds !== null ? <TimeLeft key={open.show.id} id={id} threadId={open.threadId} seconds={open.show.seconds} /> : null}>{(known) => (
         <Frame mod={mod} file={file} fit={{ first: 120, least: 40, most: Math.round(Math.min(460, view.innerHeight * 0.5)) }} blend writes={thread!} from={own ? thread : null} times={open.count} isAction={open.isStarted} {...(open.show ? { opened: { thread: own ? thread : null, action: false, show: open.show.id, count: open.count } } : {})} isQuiet={isQuiet(open)} onHeight={known} onPress={() => { meant(); const mine = isMine(id, open.threadId); if (mine && isQuiet(mine)) unfold(id, open.threadId, "press"); }} onMove={() => hold(id, open.threadId)} onEscape={fold} />
       )}</Above></> } : {}),
     }];

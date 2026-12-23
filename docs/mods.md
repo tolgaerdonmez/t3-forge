@@ -139,6 +139,7 @@ t3.onOpen(({ thread, action }) => (action ? showFirst(thread) : showList(thread)
 **Something new can show itself.** With `"show-itself"` in `uses`, add `show` to a line of `status`: `threads: { [threadId]: { line: "1 waits", show: { id: "colour", seconds: 15 } } }`. If the reader has that thread open when a new `id` comes, the line unfolds, and `t3.onOpen` hears `show: "colour"`: show that one.
 
 - It folds again after `seconds`, 3 to 300. A thin bar tells how long. The time stands still while T3 Code isn't in front, and ends for good once the reader turns to it: with the pointer, the wheel, the keys or a press.
+- For half a second after it is there, or has grown, a press goes to the chat below: the reader meant that.
 - It gets no keys, and with `writing-box` not the box either, until the reader presses something in it. What they were typing stays their message, and Enter sends it to their agent.
 - What was there when they opened the thread doesn't show itself, nor does an `id` a second time. While something is unfolded, or the window or a page is open, a new one only changes the line. So always name the newest.
 - Let the reader switch it off.
