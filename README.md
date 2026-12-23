@@ -4,6 +4,13 @@
 
 T3 Code has no plugins for its interface. This project builds T3 Code's own page with a few places added where plugins can appear. T3 Code's app, its server and your threads stay as they are, and one menu item takes you back.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/overview-dark.png">
+  <img src="docs/pictures/overview-light.png" alt="T3 Code with plugins: threads grouped in the sidebar, a question with buttons in the chat, a line above the writing box, and a plan in the side panel">
+</picture>
+
+<!-- A short film belongs here: an agent changes a plugin while T3 Code is open. docs/pictures/film.gif, under 5 MB. -->
+
 | Place | For example |
 |---|---|
 | Card in a message | a question with buttons |
@@ -27,6 +34,11 @@ It fetches the project, shows you what will run in the background, builds the pa
 > Make me a T3 Code plugin that shows what I still have to review today. Read docs/for-agents.md in https://github.com/tolgaerdonmez/t3-plugins first.
 
 A plugin somebody else wrote waits at the bottom of T3 Code's sidebar until **you** press Install. Your agent brings it and tells you what it may do.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/question-dark.png">
+  <img src="docs/pictures/question-light.png" alt="The question in T3 Code: the plugin's name, where it comes from, what it may do, and the buttons Don't install, Later and Install">
+</picture>
 
 ## By hand
 

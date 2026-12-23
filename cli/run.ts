@@ -30,7 +30,7 @@ export const answerRest = (failed?: Error) => {
   else answer({ ok: true });
 };
 
-/** Asks whoever sits at the terminal. An agent has none: there it is a no, and the caller says how the user can say yes. */
+/** Asks whoever sits at the terminal. An agent mostly has none: there it is a no, and the caller says how the user can say yes. */
 export async function confirm(question: string): Promise<boolean> {
   if (!process.stdin.isTTY || isJson) return false;
   const ask = createInterface({ input: process.stdin, output: process.stdout }), said = await ask.question(`${question} [y/N] `);
