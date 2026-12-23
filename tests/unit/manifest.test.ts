@@ -51,6 +51,7 @@ test("the project's name is written in one place", () => {
 });
 test("a line for one thread is cleaned like the one for all, and an empty one stays", () => {
   assert.deepEqual(cleanStatus({ line: "All", threads: { a: { line: "Two", action: "Show", html: "<b>", languages: { tr: { line: "İki" } } }, b: {}, c: "x" } }), { line: "All", threads: { a: { line: "Two", action: "Show", languages: { tr: { line: "İki" } } }, b: {}, c: {} } });
+  assert.deepEqual(cleanStatus({ threads: { a: { line: "x", show: { id: "n", seconds: 1 } }, b: { show: { id: "n", seconds: 9999 } }, c: { show: { id: 5, seconds: 5 } }, d: { show: { id: "n", seconds: "x" } } } }).threads, { a: { line: "x", show: { id: "n", seconds: 3 } }, b: { show: { id: "n", seconds: 300 } }, c: {}, d: {} });
   assert.deepEqual(cleanStatus({ threads: 5 }), {});
   assert.equal(cleanStatus({ threads: { a: { line: "x".repeat(500) } } }).threads!.a!.line!.length, 200);
 });

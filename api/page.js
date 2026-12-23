@@ -14,7 +14,7 @@ function start(base) {
   /** What the page does with the writing box. @type {any} */
   let writes = {};
   let timesOpened = 0;
-  const opened = () => ({ thread: context.opened.thread, action: context.opened.action === true, ...(context.opened.entry === undefined ? {} : { entry: context.opened.entry }) });
+  const opened = () => ({ thread: context.opened.thread, action: context.opened.action === true, ...(context.opened.show === undefined ? {} : { show: context.opened.show }), ...(context.opened.entry === undefined ? {} : { entry: context.opened.entry }) });
   // The page around this one belongs to the hub; T3 Code is above it.
   const host = parent.parent;
   // It draws a thread's own window from its main one, and then speaks from there.
@@ -31,6 +31,11 @@ function start(base) {
   });
   // The browser vouches for the press. Without one, T3 Code asks and then closes a page that got the keys while the reader wrote elsewhere.
   for (const type of ["pointerdown", "pointerup"]) addEventListener(type, () => post({ t3: "pressed" }), true);
+  // One that showed itself stays once the reader turns to it. T3 Code can't see the pointer in here.
+  let toldFor = 0;
+  const turned = () => { if (context?.opened?.show !== undefined && toldFor !== context.opened.count) { toldFor = context.opened.count; post({ t3: "moved" }); } };
+  addEventListener("pointermove", (event) => { if (event.movementX !== 0 || event.movementY !== 0) turned(); }, true);
+  addEventListener("wheel", turned, { capture: true, passive: true });
 
   addEventListener("message", ({ data, source }) => {
     if (!isHost(source) || typeof data !== "object" || data === null) return;
