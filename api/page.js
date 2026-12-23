@@ -20,6 +20,7 @@ function start(base) {
   let calls = 0;
   /** @param {import("../shared/protocol.ts").FromPlugin} message */
   const post = (message) => host.postMessage(message, { targetOrigin: "*", includeUserActivation: true });
+  const server = t3Link(base, post);
   // The browser vouches for the press. Without one, T3 Code asks and then closes a page that got the keys while the reader wrote elsewhere.
   for (const type of ["pointerdown", "pointerup"]) addEventListener(type, () => post({ t3: "pressed" }), true);
 
@@ -42,6 +43,7 @@ function start(base) {
       // The window in the middle takes the keys as soon as it is there.
       if (data.focus) takeKeys();
     }
+    if (data.t3 === "topic") server.hear(data);
     if (data.t3 === "focus") takeKeys(data.back);
     if (data.t3 === "keys") post({ t3: "keys" });
     if (data.t3 === "result") {
@@ -95,12 +97,6 @@ function start(base) {
     if (document.readyState === "loading") addEventListener("DOMContentLoaded", begin, { once: true }); else begin();
   }
 
-  /** @type {EventSource | null} */
-  let events = null;
-  /** @type {Map<string, Set<(value: any) => void>>} */
-  const topics = new Map();
-  /** @type {Map<string, unknown>} */
-  const last = new Map();
   window.t3 = {
     api: 1,
     get input() { return context?.input ?? null; },
@@ -108,25 +104,8 @@ function start(base) {
     get language() { return context?.language ?? "en"; },
     onContext(watch) { watchers.add(watch); if (context) watch(context); return () => void watchers.delete(watch); },
     onOpen(watch) { openers.add(watch); if (context?.opened) watch(opened()); return () => void openers.delete(watch); },
-    async call(name, input) {
-      const response = await fetch(`${base}@call/${name}`, { method: "POST", body: input === undefined ? "" : JSON.stringify(input) });
-      if (!response.ok) throw new Error(await response.text());
-      return response.json();
-    },
-    on(topic, watch) {
-      const set = topics.get(topic) ?? new Set();
-      topics.set(topic, set.add(watch));
-      if (last.has(topic)) watch(last.get(topic));
-      if (!events) {
-        events = new EventSource(`${base}@events`);
-        events.addEventListener("topic", (event) => {
-          const { topic, value } = JSON.parse(event.data);
-          last.set(topic, value);
-          for (const watch of topics.get(topic) ?? []) watch(value);
-        });
-      }
-      return () => void set.delete(watch);
-    },
+    call: server.call,
+    on: server.on,
     threads: { list: () => ask("threads.list"), open: (thread) => ask("threads.open", thread), send: (thread, text) => ask("threads.send", { thread, text }) },
     openLink: (url) => ask("openLink", String(url)),
     open: (place) => ask("open", place),
@@ -143,7 +122,8 @@ function start(base) {
     if (event.message === "Script error.") return failed('A mistake in a file the browser says nothing about. Load it with <script type="module" src="…"> to see it');
     failed(event.message ? `${event.error?.message ?? event.message} (${(event.filename ?? "").replace(base, "")}:${event.lineno})` : `Could not load ${/** @type {any} */ (event.target)?.src ?? /** @type {any} */ (event.target)?.href ?? "a file"}`.replace(base, ""));
   }, true);
-  addEventListener("unhandledrejection", (event) => failed(event.reason?.message ?? event.reason));
+  // A press the hub didn't take is no mistake of the plugin's. Where its page says nothing, T3 Code does.
+  addEventListener("unhandledrejection", (event) => { if (event.reason?.name === "NotSentError") post({ t3: "lost" }); else failed(event.reason?.message ?? event.reason); });
   addEventListener("securitypolicyviolation", (event) => failed(`Not allowed: ${event.effectiveDirective.replace("-src", "")} from ${event.blockedURI || "this page"}. Hosts belong in "uses" as network:<host>`));
 
   new ResizeObserver(() => post({ t3: "height", value: document.body?.scrollHeight ?? 0 })).observe(document.documentElement);
@@ -153,7 +133,7 @@ function start(base) {
 // a plugin that forgets a right would hear nothing.
 {
   const { src } = /** @type {HTMLScriptElement} */ (document.currentScript), inline = document.createElement("script");
-  inline.textContent = `(${start})(${JSON.stringify(new URL(".", src).href)});`;
+  inline.textContent = `${t3Link}\n(${start})(${JSON.stringify(new URL(".", src).href)});`;
   document.head.append(inline);
   inline.remove();
 }

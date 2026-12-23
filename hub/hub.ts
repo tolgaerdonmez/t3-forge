@@ -17,9 +17,11 @@ const TYPES: Record<string, string> = {
   ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".woff2": "font/woff2", ".wasm": "application/wasm", ".txt": "text/plain; charset=utf-8", ".md": "text/plain; charset=utf-8",
 };
 const API = path.join(import.meta.dirname, "../api");
-const API_FILES: Record<string, string> = { "@page.js": "page.js", "@base.css": "base.css", "@list.html": "list.html", "@list.js": "list.js" };
+const API_FILES: Record<string, readonly string[]> = { "@page.js": ["link.js", "page.js"], "@base.css": ["base.css"], "@list.html": ["list.html"], "@list.js": ["link.js", "list.js"] };
 const ICONS = iconStyles(JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "../shared/icons.json"), "utf8")) as Record<string, string>);
 const BODY_LIMIT = 5_000_000;
+/** A page gives up a call a second later, see api/link.js. */
+const TAKE_MS = 5000;
 const same = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
 
 /** As text only when it is whole: a letter can lie across two pieces. */
@@ -36,22 +38,18 @@ export interface Hub { readonly port: number; readonly plugins: Plugins; readonl
 export async function startHub(home: Home, options: { port?: number } = {}): Promise<Hub> {
   home.make();
   const { origins, port: wanted } = home.config(), key = home.key();
-  /** Open connections: the page's, and those of single plugins. */
-  const streams = new Set<{ response: http.ServerResponse; plugin: string | null }>();
-  const tell = (event: HubEvent) => {
-    for (const { response, plugin } of streams) {
-      if (event.kind === "topic" ? plugin === event.id : plugin === null)
-        response.write(`event: ${event.kind}\ndata: ${JSON.stringify(event.kind === "topic" ? { topic: event.topic, value: event.value } : { id: event.id })}\n\n`);
-    }
-  };
+  /** One for every window with our page. That page hands each plugin what is its own. */
+  const windows = new Set<http.ServerResponse>();
+  const written = (event: HubEvent) => `event: ${event.kind}\ndata: ${event.kind === "topic" ? `${JSON.stringify([event.id, event.topic])}\ndata: ${JSON.stringify(event.value) ?? ""}` : JSON.stringify({ id: event.id })}\n\n`;
+  const tell = (event: HubEvent) => { if (windows.size > 0) { const text = written(event); for (const window of windows) window.write(text); } };
   const plugins = new Plugins(home, tell);
 
-  const open = (response: http.ServerResponse, plugin: string | null) => {
+  const open = (response: http.ServerResponse) => {
     response.writeHead(200, { "content-type": "text/event-stream" });
     response.write(": open\n\n");
-    const stream = { response, plugin };
-    streams.add(stream);
-    response.on("close", () => streams.delete(stream));
+    for (const topic of plugins.topics()) response.write(written({ kind: "topic", ...topic }));
+    windows.add(response);
+    response.on("close", () => windows.delete(response));
   };
 
   const server = http.createServer((request, response) => {
@@ -90,9 +88,9 @@ export async function startHub(home: Home, options: { port?: number } = {}): Pro
     if (!same(shown, key)) return end(401, "Wrong key");
     if (url.pathname === "/plugins") return json(plugins.list());
     if (url.pathname === "/folders") return json(Object.fromEntries(plugins.folders()));
-    if (url.pathname === "/events") return open(response, null);
-    // Is anybody looking? Every window with our page keeps one of these open.
-    if (url.pathname === "/windows") return json([...streams].filter(({ plugin }) => plugin === null).length);
+    if (url.pathname === "/events") return open(response);
+    // Is anybody looking?
+    if (url.pathname === "/windows") return json(windows.size);
     if (request.method === "POST" && (url.pathname === "/install" || url.pathname === "/decline")) {
       const { id, checksum } = JSON.parse(await bodyOf(request)) as { id: unknown; checksum: unknown };
       try { if (url.pathname === "/install") agree(home, String(id), String(checksum)); else decline(home, String(id)); } catch (error) { return end(409, error instanceof Error ? error.message : String(error)); }
@@ -116,14 +114,12 @@ export async function startHub(home: Home, options: { port?: number } = {}): Pro
       if (!call) return end(404);
       const part = plugins.server(id);
       if (!part) return end(409, "This plugin has no server part");
-      try { return json(await part.call(call, input)); } catch (error) { return end(422, error instanceof Error ? error.message : String(error)); }
+      // The page has given it up by now and told the reader so.
+      if (Date.now() - Number(url.searchParams.get("at") ?? NaN) > TAKE_MS) return end(410, "Too late");
+      response.writeHead(200, { "content-type": "application/json" }).flushHeaders();
+      return void response.end(JSON.stringify(await part.call(call, input).then((value) => ({ value: value ?? null }), (error) => ({ error: error instanceof Error ? error.message : String(error) }))));
     }
     if (request.method !== "GET") return end(405);
-    if (rest === "@events") {
-      open(response, id);
-      for (const [topic, value] of plugins.server(id)?.topics ?? []) response.write(`event: topic\ndata: ${JSON.stringify({ topic, value })}\n\n`);
-      return;
-    }
     // Only this plugin's address: nothing inside can send the reader's data away by going somewhere with it.
     const home = `${url.origin}/p/${plugins.token(id)}/${id}/`;
     if (rest === "@frame") {
@@ -133,15 +129,16 @@ export async function startHub(home: Home, options: { port?: number } = {}): Pro
       return void response.end(fs.readFileSync(path.join(API, "frame.html"), "utf8").replace("{file}", file));
     }
     if (rest === "@icons.css") return void response.writeHead(200, { "content-type": TYPES[".css"] }).end(ICONS);
-    const api = API_FILES[rest], file = api ? path.join(API, api) : plugins.file(id, rest);
-    if (!file) return end(404, "No such file");
+    const api = Object.hasOwn(API_FILES, rest) ? API_FILES[rest] : undefined, file = api ? null : plugins.file(id, rest);
+    if (!api && !file) return end(404, "No such file");
     // The frame may load its own files and the hosts its manifest names, nothing else.
     const net = networkHosts(plugins.manifest(id)!).map((host) => `https://${host}`).join(" ");
     response.setHeader("content-security-policy", [
       "default-src 'none'", `script-src ${home} blob: 'unsafe-inline'`, `style-src ${home} 'unsafe-inline'`, `connect-src ${home} ${net}`, `img-src ${home} data: blob: ${net}`, `font-src ${home} data:`,
       `media-src ${home} data: blob: ${net}`, "worker-src blob:", "frame-src 'none'", "form-action 'none'", "base-uri 'none'", "sandbox allow-scripts allow-forms",
     ].join("; "));
-    response.writeHead(200, { "content-type": TYPES[path.extname(file)] ?? "application/octet-stream" });
+    response.writeHead(200, { "content-type": TYPES[path.extname(file ?? rest)] ?? "application/octet-stream" });
+    if (!file) return void response.end(api!.map((one) => fs.readFileSync(path.join(API, one), "utf8")).join("\n"));
     fs.createReadStream(file).on("error", () => response.destroy()).pipe(response);
   };
 
@@ -149,6 +146,6 @@ export async function startHub(home: Home, options: { port?: number } = {}): Pro
   return {
     port: (server.address() as { port: number }).port,
     plugins,
-    close: async () => { plugins.stop(); for (const { response } of streams) response.end(); server.closeAllConnections(); await new Promise((done) => server.close(done)); },
+    close: async () => { plugins.stop(); for (const window of windows) window.end(); server.closeAllConnections(); await new Promise((done) => server.close(done)); },
   };
 }

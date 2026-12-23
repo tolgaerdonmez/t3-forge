@@ -4,7 +4,7 @@ export type { Context, Line, ListControl, ListItem, Opened, Picture, Status, Thr
 
 /** Talks to the plugin's own server part. */
 export interface ServerLink {
-  /** Runs a function the server part returned. */
+  /** Runs a function the server part returned. One that isn't taken within 6 seconds is never run and fails with a "NotSentError". */
   call(name: string, input?: unknown): Promise<any>;
   /** Hears a topic the server part sends. The last value arrives at once. Returns a function that stops it. */
   on(topic: string, watch: (value: any) => void): () => void;

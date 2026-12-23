@@ -65,22 +65,27 @@ export class Desk {
     fs.writeFileSync(target, after);
     return () => fs.writeFileSync(target, before);
   }
-  async startHub(origins: string[] = []) {
+  /** `port`: the same as before, after a stop. */
+  async startHub(origins: string[] = [], port = 0) {
     fs.mkdirSync(this.own, { recursive: true });
-    fs.writeFileSync(path.join(this.home, "config.json"), JSON.stringify({ port: 0, origins }));
+    fs.writeFileSync(path.join(this.home, "config.json"), JSON.stringify({ port, origins }));
     const hub = spawn(process.execPath, ["--import", WITH_PARENT, path.join(ROOT, "cli/main.ts"), "hub"], { env: { ...process.env, [envName("HOME")]: this.home, NODE_OPTIONS: "" }, stdio: ["pipe", "pipe", "pipe"] });
     this.#hub = hub;
     let printed = "";
-    const port = await new Promise<string>((resolve, reject) => {
+    const at = await new Promise<string>((resolve, reject) => {
       hub.stderr.on("data", (chunk) => (printed += chunk));
       hub.stdout.on("data", (chunk) => { printed += chunk; const found = /127\.0\.0\.1:(\d+)/.exec(printed)?.[1]; if (found) resolve(found); });
       hub.on("exit", () => reject(new Error(`The hub stopped: ${printed}`)));
     });
-    this.hubUrl = `http://127.0.0.1:${port}`;
+    this.hubUrl = `http://127.0.0.1:${at}`;
     this.key = fs.readFileSync(path.join(this.home, "key"), "utf8");
   }
   ask = (route: string, init: RequestInit = {}) => fetch(`${this.hubUrl}${route}`, { ...init, headers: { authorization: `Bearer ${this.key}`, ...init.headers } });
   plugin = async (id: string) => ((await (await this.ask("/plugins")).json()) as import("../../shared/protocol.ts").PluginInfo[]).find((one) => one.id === id);
+  /** What a function of its server part gives back. */
+  async call(id: string, name: string): Promise<unknown> { return ((await (await this.ask(`${(await this.plugin(id))!.base}/@call/${name}`, { method: "POST" })).json()) as { value: unknown }).value; }
+  /** The hub stands still, as on a computer that has too much to do, until the function it gives back is called. */
+  freezeHub() { const hub = this.#hub!; hub.kill("SIGSTOP"); return () => void hub.kill("SIGCONT"); }
   async stopHub() {
     const hub = this.#hub;
     if (hub && hub.exitCode === null) await new Promise((done) => { hub.once("exit", done); hub.kill(); });

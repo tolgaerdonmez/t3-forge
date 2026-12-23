@@ -25,6 +25,26 @@ test("call and on reach the server part, and a late page gets the last value", a
   await expect.poll(async () => (await desk.plugin("one"))?.status).toEqual({ count: 2 });
 });
 
+test("an answer may take longer than the hub has to take a call", async ({ desk, stand }) => {
+  desk.write("one", "server.js", `export default () => ({ slow: () => new Promise((resolve) => setTimeout(resolve, 7000, "done")) });`);
+  desk.write("one", "index.html", page_(`out.textContent = await t3.call("slow").catch((error) => error.message);`));
+  desk.write("one", "plugin.json", plugin());
+  await expect.poll(() => desk.plugin("one")).toBeTruthy();
+  await stand.show("one", "index.html");
+  await expect(stand.frame.locator("#out")).toHaveText("done", { timeout: 12_000 });
+});
+
+test("a page that listens late, again or to nothing gets what it should", async ({ desk, stand }) => {
+  desk.write("one", "server.js", `export default ({ send }) => { send("word", "hello"); send("nothing", undefined); send("other", 1); };`);
+  desk.write("one", "index.html", page_(`const heard = [], add = (name) => (value) => { heard.push(name + ":" + value); out.textContent = heard.join(" "); };
+    const stop = t3.on("word", add("a"));
+    setTimeout(() => { stop(); t3.on("word", add("b")); t3.on("nothing", (value = "default") => add("c")(value)); }, 500);`));
+  desk.write("one", "plugin.json", plugin());
+  await expect.poll(() => desk.plugin("one")).toBeTruthy();
+  await stand.show("one", "index.html");
+  await expect(stand.frame.locator("#out")).toHaveText("a:hello b:hello c:default");
+});
+
 test("host calls carry the answer or the refusal back", async ({ desk, stand, page }) => {
   await page.evaluate(() => { (window as any).answers = { "threads.list": { value: [1, 2] }, "threads.send": { value: null } }; });
   desk.write("one", "index.html", page_(`out.textContent = [await t3.threads.list(), await t3.threads.open({}).catch((error) => error.message), await t3.threads.send({ environmentId: "e", threadId: "t" }, "Hello")].join(" ");`));

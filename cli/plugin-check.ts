@@ -60,10 +60,10 @@ export async function checkPlugin(folder: string, pictures: string, before: (rig
           const page = await browser.newPage({ viewport: { width, height }, colorScheme: theme }), name = `${place}, ${size}, ${theme}`;
           page.on("request", (request) => { if (request.url().endsWith("/@error")) said.add((request.postDataJSON() as { message: string }).message); });
           // Also what the page catches: a call that never works is a mistake.
-          page.on("response", (response) => { if (/\/@call\//.test(response.url()) && !response.ok()) void response.text().then((text) => { if (/^(The server part has no|This plugin has no)/.test(text)) said.add(text); }).catch(() => {}); });
+          page.on("response", (response) => { if (/\/@call\//.test(response.url())) void response.text().then((text) => (response.ok() ? (JSON.parse(text) as { error?: string }).error ?? "" : text)).then((error) => { if (/^(The server part has no|This plugin has no)/.test(error)) said.add(error); }).catch(() => {}); });
           await page.goto(stand.url);
           await page.evaluate(([context, answers]) => { Object.assign(window, { context, answers }); }, [{ theme: THEMES[theme], phone: width < 640 && (place === "page"), input: sampleInput(folder), thread: null, opened: place === "line" ? { thread: null, count: 1 } : null, language: "en" }, answersFor(manifest)] as const);
-          await page.evaluate((src) => (window as any).show(src), pluginAddress(hub.port, base(hub, id), `@frame?file=${encodeURIComponent(file)}`));
+          await page.evaluate(([src, key]) => (window as any).show(src, key), [pluginAddress(hub.port, base(hub, id), `@frame?file=${encodeURIComponent(file)}`), home.key()]);
           const frame = page.frameLocator("iframe").frameLocator("iframe");
           const answered = await page.waitForFunction(() => (window as any).heard.some((one: FromPlugin) => one.t3 === "height"), null, { timeout: 5000 }).then(() => true, () => false);
           if (!answered) { problems.push(`${name}: the page never answered. Does it load <script src="@page.js"></script> first?`); return page.close(); }
@@ -83,7 +83,7 @@ export async function checkPlugin(folder: string, pictures: string, before: (rig
           const page = await browser.newPage();
           await page.goto(stand.url);
           await page.evaluate((value) => { (window as any).threads = value; }, { threads: THREADS, view: {}, language: "en" });
-          await page.evaluate((src) => (window as any).show(src), pluginAddress(hub.port, base(hub, id), `@list.html?file=${encodeURIComponent(manifest.places[place]!)}&place=${place}`));
+          await page.evaluate(([src, key]) => (window as any).show(src, key), [pluginAddress(hub.port, base(hub, id), `@list.html?file=${encodeURIComponent(manifest.places[place]!)}&place=${place}`), home.key()]);
           const answer = await page.waitForFunction(() => (window as any).heard.findLast((one: FromPlugin) => one.t3 === "list"), null, { timeout: 3000 }).then((handle) => handle.jsonValue() as Promise<Extract<FromPlugin, { t3: "list" }>>, () => null);
           await page.close();
           if (!answer) return void problems.push(`${place}: no answer in 3 seconds, so T3 Code would ${place === "list" ? "take its own list back" : "draw nothing"}`);

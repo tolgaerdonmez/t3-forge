@@ -170,6 +170,10 @@ export type FromPlugin =
   | { readonly t3: "pressed" }
   /** The answer to the same question. */
   | { readonly t3: "keys" }
+  /** Wants to hear a topic of its plugin's server part from now on. */
+  | { readonly t3: "listen"; readonly topic: string }
+  /** The hub didn't take a call, and the page doesn't say so itself. */
+  | { readonly t3: "lost" }
   | { readonly t3: "call"; readonly id: number; readonly method: string; readonly input: unknown }
   | { readonly t3: "list"; readonly value?: unknown; readonly error?: string };
 /** From the host to a plugin's page or worker. */
@@ -178,5 +182,6 @@ export type ToPlugin =
   | { readonly t3: "focus"; /** To where they were, not to the beginning. */ readonly back?: true }
   /** Did a press lead the keys to you? */
   | { readonly t3: "keys" }
+  | { readonly t3: "topic"; readonly topic: string; /** JSON, or nothing. */ readonly value: string }
   | { readonly t3: "result"; readonly id: number; readonly value?: unknown; readonly error?: string }
   | { readonly t3: "threads"; readonly value: { readonly threads: readonly ThreadInfo[]; readonly view: Readonly<Record<string, unknown>>; readonly language: string } };

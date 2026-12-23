@@ -134,7 +134,7 @@ test("a plugin that answers the threads with a status hears them once, and again
   shop.desk.write("echo", "index.html", `<script src="@page.js"></script><p>echo</p>`);
   shop.desk.write("echo", "plugin.json", JSON.stringify({ api: 1, title: "Echo", icon: "!", version: "1", places: { panel: "index.html" }, server: "server.js", uses: ["threads"] }));
   await view.show("dark-mode");
-  const ask = async () => (await shop.desk.ask(`${(await shop.desk.plugin("echo"))!.base}/@call/heard`, { method: "POST" })).json() as Promise<{ heard: number; titles: string[] }>;
+  const ask = async () => shop.desk.call("echo", "heard") as Promise<{ heard: number; titles: string[] }>;
   await expect.poll(async () => (await ask()).titles, SOON).toContain("Checkout");
   // Whatever still moves comes to rest first.
   let before = -1;

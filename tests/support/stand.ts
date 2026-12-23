@@ -11,7 +11,7 @@ export class Stand {
   constructor(page: Page, desk: Desk) { this.page = page; this.desk = desk; }
   get frame(): FrameLocator { return this.page.frameLocator("iframe").frameLocator("iframe"); }
   async address(id: string, file: string) { return pluginAddress(new URL(this.desk.hubUrl).port, (await this.desk.plugin(id))!.base, file); }
-  async show(id: string, file: string) { await this.page.evaluate((src) => (window as any).show(src), await this.address(id, file.startsWith("@") ? file : `@frame?file=${file}`)); }
+  async show(id: string, file: string) { await this.page.evaluate(([src, key]) => (window as any).show(src, key), [await this.address(id, file.startsWith("@") ? file : `@frame?file=${file}`), this.desk.key]); }
   async list(id: string, file: string, threads: ThreadInfo[], view: Record<string, unknown> = {}, place = "list") {
     await this.page.evaluate((value) => { (window as any).threads = value; }, { threads, view, language: "en" });
     await this.show(id, `@list.html?file=${file}&place=${place}`);

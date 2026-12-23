@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FromPlugin, PluginInfo, ToPlugin } from "../shared/protocol.ts";
 import { address } from "./hub.ts";
+import { hearTopics } from "./topics.ts";
 
 export type Told = Extract<ToPlugin, { t3: "threads" }>["value"];
 const ANSWER_LIMIT_MS = 3000;
@@ -31,17 +32,19 @@ export function PluginWorker({ plugin, place, data, watch, pause, onAnswer, onFa
       late ??= setTimeout(() => fail(`no answer in ${ANSWER_LIMIT_MS / 1000} seconds`), ANSWER_LIMIT_MS);
     };
     ask.current = send;
+    const topics = hearTopics(plugin.id, (message) => frame.current?.contentWindow?.postMessage(message, "*"));
     const stopWatching = latest.current.watch(() => { soon ??= setTimeout(() => { soon = undefined; send(); }, pause); });
     const listen = (event: MessageEvent<FromPlugin>) => {
       if (!frame.current || event.source !== frame.current.contentWindow || typeof event.data !== "object") return;
       if (event.data.t3 === "ready") { ready = true; send(); }
+      if (event.data.t3 === "listen") topics.listen(event.data.topic);
       if (event.data.t3 !== "list") return;
       clearTimeout(late); late = undefined;
       if (event.data.error !== undefined) fail(event.data.error);
       else latest.current.onAnswer(event.data.value, known);
     };
     window.addEventListener("message", listen);
-    return () => { stopWatching(); clearTimeout(soon); clearTimeout(late); window.removeEventListener("message", listen); };
+    return () => { stopWatching(); topics.stop(); clearTimeout(soon); clearTimeout(late); window.removeEventListener("message", listen); };
   }, [plugin.id, pause]);
   return failed ? null : <iframe ref={frame} hidden {...{ [`data-plugin-${place}`]: plugin.id }} title={`${plugin.title}, ${place}`} sandbox="allow-scripts" src={address(plugin, `@list.html?file=${encodeURIComponent(plugin.places[place]!)}&place=${place}`)} />;
 }
