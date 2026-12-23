@@ -95,6 +95,13 @@ test("a release is made for what the list of changes calls released, and never t
   const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")) as { version: string };
   releaseOf(version, fs.readFileSync(path.join(ROOT, "CHANGELOG.md"), "utf8"));
 });
+test("only the public repository's own main makes releases and opens anything", () => {
+  const read = (name: string) => fs.readFileSync(path.join(ROOT, ".github/workflows", name), "utf8"), { repository } = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")) as { repository: string };
+  const [, condition = ""] = /\n  release:\n    needs: check\n(?:    #[^\n]*\n)?    if: ([^\n]+)/.exec(read("check.yml")) ?? [];
+  assert.deepEqual(condition.split(" && ").sort(), ["!github.event.repository.private", `github.repository == '${new URL(repository).pathname.slice(1)}'`, "github.event_name == 'push'", "github.ref == 'refs/heads/main'"].sort());
+  for (const name of ["t3-code.yml", "public-mods.yml"]) assert.match(read(name), /\n    if: github\.event\.repository\.fork == false\n/, name);
+  for (const name of fs.readdirSync(path.join(ROOT, ".github/workflows"))) assert.doesNotMatch(read(name), /pull_request_target|secrets\./, `${name}: a pull request from outside could use them`);
+});
 test("a published mod that fails has an issue of its own", () => {
   const { root, run } = github([], { issues: RED });
   fs.mkdirSync(path.join(root, "said/said-public mods"), { recursive: true });

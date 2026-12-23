@@ -34,7 +34,8 @@ jobs:
   # What CHANGELOG.md calls released gets its tag here, once every check has passed.
   release:
     needs: check
-    if: github.event_name == 'push' && github.event.repository.fork == false
+    # Only the public repository's own main: no pull request, no fork, no private copy.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'tolgaerdonmez/t3-forge' && !github.event.repository.private
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: { contents: write }
