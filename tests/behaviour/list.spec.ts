@@ -1,5 +1,5 @@
 /** The families sample orders, filters, nests and redraws the threads in the sidebar. */
-import { expect, test, type T3Page } from "../support/desk.ts";
+import { expect, test, type T3Page, world } from "../support/desk.ts";
 
 test.use({ plugins: ["families"], thread: "login" });
 const drawn = (t3: T3Page) => t3.page.locator("li[data-plugin-row]");
@@ -212,4 +212,20 @@ test("removing the plugin gives T3 Code's list back", async ({ t3, desk, page })
   await expect(drawn(t3)).toHaveCount(0);
   await expect(page.locator("[data-plugin-controls]")).toHaveCount(0);
   expect(await t3.order()).toHaveLength(11);
+});
+
+test.describe("a low window", () => {
+  test.use({ thread: "card", viewport: { width: 1280, height: 480 } });
+  test("the open thread is in sight where the plugin puts it, and the reader's scrolling stays", async ({ t3, desk, page }) => {
+    // T3 Code has it far down: it is the oldest one.
+    desk.write("families", "threads.js", `export default { list: (threads) => threads.toSorted((a, b) => (a.threadId === ${JSON.stringify(world().threads.card)} ? -1 : b.threadId === ${JSON.stringify(world().threads.card)} ? 1 : 0)).map(({ id, title }) => ({ id, html: "<p>" + title + "</p>" + "<br>".repeat(4) })) };`);
+    await page.reload();
+    await expect(page.locator("li[data-plugin-row]").first()).toHaveAttribute("data-thread-item", new RegExp(`${world().threads.card}$`));
+    await expect(t3.row("card")).toBeInViewport({ ratio: 0.9 });
+    const list = page.locator("[data-slot=scroll-area-viewport]", { has: page.locator("li[data-thread-item]") });
+    await list.evaluate((one) => one.scrollTo({ top: 300 }));
+    desk.edit("families", "threads.js", (code) => code.replace("<p>", "<p>New "));
+    await expect(t3.row("notes")).toContainText("New ");
+    expect(await list.evaluate((one) => one.scrollTop)).toBe(300);
+  });
 });

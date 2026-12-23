@@ -28,6 +28,14 @@ export function ListPlugin() {
   return plugin ? <Runner key={`${plugin.id}:${revision[plugin.id] ?? 0}`} plugin={plugin} /> : null;
 }
 
+let isFirst = true;
+/** When the page loads, T3 Code scrolls to the open thread before the plugin has said where it stands. Once, and never again: later the reader may have scrolled. */
+function showOpenRow() {
+  if (!isFirst) return;
+  isFirst = false;
+  // Its own look happens in the next frame, the new order is drawn by the one after it.
+  requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector('[data-thread-item] [aria-current="page"]')?.scrollIntoView({ block: "nearest" })));
+}
 function Runner({ plugin }: { plugin: PluginInfo }) {
   const view = useView(), language = useLanguage(), { id } = plugin;
   // Their names are part of what the plugin hears, so a new one asks again.
@@ -39,7 +47,7 @@ function Runner({ plugin }: { plugin: PluginInfo }) {
       // Threads change many times a second while agents work.
       plugin={plugin} place="list" pause={200} watch={watchThreads}
       data={() => ({ threads: listedThreads(), view, language })}
-      onAnswer={(value, known) => setList({ ...readAnswer(value, known), error: null })}
+      onAnswer={(value, known) => { setList({ ...readAnswer(value, known), error: null }); showOpenRow(); }}
       onFail={(error) => { setList(null); setList({ error: `${id}: ${error}` }); }}
     />
   );
