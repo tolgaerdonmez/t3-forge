@@ -8,13 +8,34 @@ node cli/main.ts service remove    # stops both and deletes those files, nothing
 node cli/main.ts status            # does everything run? If not, what to do
 ```
 
-It uses launchd on macOS and systemd on Linux, for your user only and while you are logged in. Without a page it builds one first. Run `service install` again after you pulled a newer version of this project, moved its folder, or removed that Node. `status` says when one of these is due, and T3 Code's sidebar says "Mods are off" when the hub doesn't run. Both write into `~/.t3-forge/log/`.
+It uses launchd on macOS and systemd on Linux, for your user only and while you are logged in. Without a page it builds one first. Run `service install` again after you moved this project's folder or removed that Node. `status` says when one of these is due, and T3 Code's sidebar says "Mods are off" when the hub doesn't run. Both write into `~/.t3-forge/log/`.
 
 The hourly look is quick when there is nothing to do, says nothing while T3 Code is closed, and never tries the same failure twice. A new page takes the old one's place only when it fits. The version this project was made for has passed every check already, so building it takes about a minute; for any other one the checks run here, too, and the first time they fetch a browser. It then reloads T3 Code's window once: agents go on, but a text you are typing at that moment may be lost.
 
 On T3 Code's nightlies the page renews itself at most once in 24 hours. The last one goes on working until then; `status` says when it is time, and `node cli/main.ts update` does it at once.
 
 When an update fails, the last good page stays and T3 Code's sidebar says "⚠ Mods need an update". Give your agent `~/.t3-forge/update-failed.md`.
+
+## Newer versions of this project
+
+```sh
+node cli/main.ts upgrade   # the newest release: its code, a page made with it, the hub. If one doesn't work here, the old one is back
+```
+
+Once a day the hourly look asks this project's address for a release. `status` and **Settings → Mods** then say so. When T3 Code got a version that nobody has tried with your copy, it asks at once, and doesn't start checks that a newer release has passed already.
+
+`service install` also asks whether new releases may come by themselves (`--upgrades`, or `"upgrades": true` in the settings). They run new code of this project without another question, so without your yes they don't. One that didn't work here isn't tried again; the next one is.
+
+Your own changes in the folder are never overwritten: `upgrade` then stops and says so. A fork looks at its own address, and a folder without one, like a downloaded archive, looks nowhere.
+
+## Newer versions of mods
+
+```sh
+node cli/main.ts outdated      # asks where each installed mod came from, and says what differs
+node cli/main.ts update-mods   # the same, and puts the questions into T3 Code's sidebar
+```
+
+The hourly look does the first once a day, and what it finds waits quietly in **Settings → Mods**. A mod from a folder on this computer has no address to ask.
 
 ## By hand
 
@@ -72,6 +93,7 @@ Whoever isn't signed in gets T3 Code's sign-in and nothing of your mods; see [SE
 | `port` | the hub's, 4490. Run `update --again` after changing it |
 | `t3` | where T3 Code answers, for example `"http://127.0.0.1:3773"`. Without it the desktop app is found by itself |
 | `origins` | pages that may use the hub besides T3 Code's desktop window, none |
+| `upgrades` | `true`: new releases of this project come by themselves, see above |
 | `web` | the page for a browser, see below. Without it there is none |
 
 `T3_FORGE_HOME` names another folder than `~/.t3-forge`.

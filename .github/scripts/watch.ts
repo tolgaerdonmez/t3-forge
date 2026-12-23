@@ -8,9 +8,9 @@ import { ROOT, run } from "../../cli/run.ts";
 import { pin, pinned, resolve, type Upstream } from "../../cli/upstream.ts";
 import { compareVersions } from "../../shared/versions.ts";
 
-/** "release": T3 Code's newest one, looked for every half hour. "early": what is coming, once a day. */
-export type Kind = "release" | "early";
-const TITLE: Record<Kind, string> = { release: "The host no longer fits T3 Code", early: "T3 Code's next version won't fit" };
+/** "release": T3 Code's newest one, looked for every half hour. "early": what is coming, once a day. "mods": those others published. */
+export type Kind = "release" | "early" | "mods";
+const TITLE: Record<Kind, string> = { release: "The host no longer fits T3 Code", early: "T3 Code's next version won't fit", mods: "A published mod no longer works" };
 export const branchOf = (tag: string) => `t3-code-${tag}`;
 /** In the issue: what was tried. The same again would fail the same way, until something changes here. */
 export const markOf = (tag: string, ours: string) => `<!-- tried ${tag} with ${ours} -->`;
@@ -62,7 +62,7 @@ async function tell(kind: Kind, hasFailed: boolean) {
   if (!hasFailed) { if (open) await gh("issue", "close", String(open.number), "--comment", `It fits again: ${at}`); return; }
   // Written by programs of T3 Code and of ours: it may not end the block it stands in.
   const said = fs.readdirSync("said").map((name) => `**${name.replace(/^said-/, "")}**\n\n~~~\n${fs.readFileSync(path.join("said", name, "said.txt"), "utf8").slice(-20_000).replaceAll("~~~", "~ ~ ~")}\n~~~`);
-  const body = `${at}\n\n${said.join("\n\n")}\n\nNext: AGENTS.md, "When T3 Code changed".\n\n${markOf(process.env.TAG || "main", env("GITHUB_SHA"))}\n`;
+  const body = `${at}\n\n${said.join("\n\n")}\n\n${kind === "mods" ? "Next: AGENTS.md, \"When a published mod fails\"." : "Next: AGENTS.md, \"When T3 Code changed\"."}\n\n${markOf(process.env.TAG || "main", env("GITHUB_SHA"))}\n`;
   if (open) await gh("issue", "edit", String(open.number), "--body", body); else await gh("issue", "create", "--title", TITLE[kind], "--body", body);
 }
 

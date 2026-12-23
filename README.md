@@ -62,13 +62,13 @@ The first time, the page takes some minutes. Then, in T3 Code:
 1. Send any half-written message: the window reloads once.
 2. **View → Use Custom Frontend…**, paste the folder that `service install` named at the end, **Trust and Use**.
 
-"Hello" now stands in the sidebar; click it. Change a file in `~/.t3-forge/own/hello` and save: it is on screen. [The guide](docs/mods.md) has the rest, and [mods/](mods) more to look at.
+"Hello" now stands in the sidebar; click it. Change a file in `~/.t3-forge/own/hello` and save: it is on screen. [The guide](docs/mods.md) has the rest, [mods/](mods) more to look at, and [publishing.md](docs/publishing.md) the way to others.
 
 `node cli/main.ts status` says at any time what works and what to do next.
 
 **Back:** **View → Restore Bundled Frontend** at any time, and `node cli/main.ts service remove` stops what runs in the background. Your mods stay in `~/.t3-forge`. That folder holds everything this project writes, its downloads of about 4 GB included, but for the two files that `service install` shows you and `service remove` deletes. So when you delete it, too, nothing is left.
 
-`service install` keeps two things going: the hub, which hands your mods to the page, and an hourly look whether T3 Code got a new version that needs a new page. [docs/running.md](docs/running.md) tells how to do both by hand or with Nix, and what can be set.
+`service install` keeps two things going: the hub, which hands your mods to the page, and an hourly look whether something [got a new version](#what-fits-what). [docs/running.md](docs/running.md) tells how to do both by hand or with Nix, and what can be set.
 
 ## Before you trust a mod
 
@@ -80,12 +80,32 @@ The first time, the page takes some minutes. Then, in T3 Code:
 
 More in [SECURITY.md](SECURITY.md).
 
+## Where everything lives
+
+| | |
+|---|---|
+| Your own mods | `~/.t3-forge/own/<name>/`, changed by you and your agents at any time |
+| Mods of others | `~/.t3-forge/installed/<name>/`, locked; `installed.json` says where each came from |
+| What mods wrote | `~/.t3-forge/data/<name>/`; it stays when you update, switch off or remove one |
+| The page for T3 Code | `~/.t3-forge/page/`, made on your computer |
+| This project and its downloads | `~/.t3-forge/t3-forge/` |
+| T3 Code's own data | `~/.t3`, never touched |
+
+## What fits what
+
+| When this gets a new version | then |
+|---|---|
+| T3 Code | Within an hour a page for it is built, checked and put in place. Doesn't it fit? The last good page stays, and a newer t3-forge is looked for. GitHub looks for releases of T3 Code every half hour and checks each one |
+| t3-forge | It says so in **Settings → Mods**, and your agent brings it with one command. If it doesn't work on your computer, the old one is back. It comes by itself only if you said yes to that |
+| A mod of somebody else's | Its new version waits in **Settings → Mods**, with what differs and what more it may do, until you press Update |
+| Your own mods | go on working: what a mod uses [stays](docs/publishing.md#what-stays-and-what-to-write-down) |
+
 ## What it can't do
 
 - T3 Code's phone app can't load it. [Your phone's browser can](docs/running.md#on-a-phone-in-its-browser).
 - It doesn't change T3 Code's server, or the menus of the app.
 - One mod at a time arranges the thread list. A second one asks first, and one of them is off. While a mod does it, T3 Code's own order can't be changed by dragging, only the mod's, if it has one. While somebody edits that mod, the list jumps for a moment.
-- An update of T3 Code can break an attach point. Then the checks fail, the last good page stays, and a report says where to look.
+- An update of T3 Code can break an attach point. Then the checks fail and the last good page stays until there is a repair.
 
 ## Alternatives
 

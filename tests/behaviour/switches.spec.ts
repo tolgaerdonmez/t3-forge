@@ -1,7 +1,7 @@
 /** Mods are on or off. Two that can't work together are never both on, and only the reader decides between them. */
 import fs from "node:fs";
 import path from "node:path";
-import { ask } from "../../hub/asks.ts";
+import { agree, ask, mark } from "../../hub/asks.ts";
 import { Home } from "../../hub/home.ts";
 import { type Desk, expect, test, T3Page, world } from "../support/desk.ts";
 
@@ -179,4 +179,36 @@ test("it is a section among T3 Code's own: others leave it, and T3 Code's keys l
   await section("appearance").click();
   await expect(title).toHaveCount(0);
   await expect(page.locator("[data-settings-page-scroll]")).toBeVisible();
+});
+
+test.describe("newer versions", () => {
+  test.use({ mods: ["inbox"], thread: "card" });
+  test("they stand in the settings, and one press brings all that ask for nothing new", async ({ t3, desk, page }) => {
+    const home = new Home(desk.home), row = (id: string) => all(t3).locator(`[data-mod-switch="installed/${id}"]`), question = page.locator("[data-mod-question=three]");
+    const bring = (id: string, version: string, uses: string[] = []) => {
+      const from = path.join(desk.home, "elsewhere", id);
+      fs.mkdirSync(from, { recursive: true });
+      fs.writeFileSync(path.join(from, "index.html"), version);
+      fs.writeFileSync(path.join(from, "mod.json"), JSON.stringify({ api: 1, title: id, icon: "list", version, places: { settings: "index.html" }, uses }));
+      return ask(home, id, from, `https://example.org/${id}#${version}`);
+    };
+    for (const id of ["one", "two", "three"]) agree(home, id, bring(id, "1").checksum);
+    await openAll(t3);
+    await expect(row("three")).toContainText("Version 1");
+    for (const id of ["one", "two", "three"]) { bring(id, "2", id === "three" ? ["threads"] : []); mark(home, id, { quiet: true, files: ["index.html", "mod.json"] }); }
+    fs.writeFileSync(home.news, JSON.stringify({ lookedAt: new Date().toISOString(), forge: { version: "99.1.0", t3: "v0.1.18", changes: "- A new place." } }));
+    await expect(all(t3).locator("[data-mods-news]")).toContainText("99.1.0 is outMade for T3 Code 0.1.18.");
+    for (const id of ["one", "two", "three"]) await expect(row(id)).toContainText("Version 2 is there.");
+    await all(t3).getByRole("button", { name: "Update all 2" }).click();
+    for (const id of ["one", "two"]) { await expect(row(id)).toContainText("Version 2 · https"); await expect(row(id)).not.toContainText("is there"); }
+    await expect(row("three")).toContainText("Version 1");
+    await row("three").getByRole("button", { name: "What is new…" }).click();
+    await expect(question).toContainText("Version 1 is installed, this is 2");
+    await expect(question).toContainText("2 files differ: index.html, mod.json");
+    await expect(question.getByText("(new)")).toHaveCount(1);
+    await question.getByRole("button", { name: "Update", exact: true }).click();
+    await expect(row("three")).toContainText("Version 2 · https");
+    await closeAll(t3);
+    await expect(page.locator("[data-mod-ask]")).toHaveCount(0);
+  });
 });

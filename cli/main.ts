@@ -11,7 +11,7 @@ const COMMANDS: Record<string, { readonly help: string; /** What follows its nam
   service: { help: "keep the hub running and the page up to date by themselves: install, remove", usage: "install [--yes] [--upgrades] | remove | status", load: () => import("./commands/service.ts") },
   hub: { help: "run the hub, which hands your mods to the page", usage: "[--port <number>]", load: () => import("./commands/hub.ts") },
   list: { help: "every mod and what is wrong with it", load: () => import("./commands/list.ts") },
-  new: { help: "start a mod of your own from a template", usage: "<name>", load: () => import("./commands/new.ts") },
+  new: { help: "start a mod of your own from a template", usage: "<name> [--with-workflow]", load: () => import("./commands/new.ts") },
   check: { help: "run a mod of the user's own in every place and size, find its mistakes, take pictures", usage: "<name | ./folder>", load: () => import("./commands/mod-check.ts") },
   install: { help: "bring somebody else's mod; you say yes in T3 Code", usage: "<name | ./folder | git address> [--folder <folder in the repository>] [--as <name>]", load: () => import("./commands/install.ts") },
   outdated: { help: "ask where installed mods came from whether there is a newer version", load: () => import("./commands/outdated.ts") },

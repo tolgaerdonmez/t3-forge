@@ -22,8 +22,8 @@ export default async function update(args: string[]) {
   // Nobody has tried ours with that version, and no page is made for it: a newer one of ours may know it.
   const isStranger = version !== undefined && version !== pinned().tag && now?.tag !== version && !waitsUntil(now, version);
   if ((byTimer || isStranger) && !values.again) {
-    const isDaily = byTimer && isOld(readNews(home)), news = await look(home, isStranger);
-    if (isDaily) await lookForMods(home, true);
+    const news = await look(home, isStranger);
+    if (byTimer && isOld(readNews(home)?.modsLookedAt)) await lookForMods(home, true);
     if (byTimer && news && !news.failed && home.config().upgrades) return (await import("./upgrade.ts")).default();
     // Trying it with ours would take minutes and a browser, and the answer is there already.
     if (isStranger && news?.t3 === version && !news.failed) {

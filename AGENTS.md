@@ -56,3 +56,7 @@ GitHub looks for a new release every half hour and runs every check on it (`.git
 2. Adapt `seams/`, `host/` or the contract. Keep it working for one version: the pinned one.
 3. When all checks pass, `self-check --t3 v0.1.18 --pin` writes the new version into `upstream.json`. Close the issue.
 4. Changed pictures: look at them before you approve them. The approved ones come from GitHub's Linux, as the artifact of the failed run.
+
+## When a published mod fails
+
+Once a day GitHub opens the mods in `public-mods.json` with this version (`.github/workflows/public-mods.yml`), without their server parts, and writes what is wrong into one issue. Did it work with the release before? Then it is ours: `"api": 1` promises that nothing it uses goes away. Otherwise tell its author, and take it off the list if nobody repairs it.

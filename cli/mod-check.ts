@@ -24,8 +24,8 @@ const THREADS: ThreadInfo[] = [
 ];
 
 export interface Checked { readonly problems: string[]; /** Where it leaves T3 Code's look. */ readonly warnings: string[]; readonly notes: string[]; readonly pictures: string[] }
-/** `before`: hears what the mod may do before any of it runs. */
-export async function checkMod(folder: string, pictures: string, before: (right: string) => void = () => {}): Promise<Checked> {
+/** `before`: hears what the mod may do before any of it runs. `withoutServer`: only its pages, for a stranger's. */
+export async function checkMod(folder: string, pictures: string, { before = () => {}, withoutServer = false }: { readonly before?: (right: string) => void; readonly withoutServer?: boolean } = {}): Promise<Checked> {
   const id = path.basename(path.resolve(folder)), problems: string[] = [], looks = new Map<string, string[]>(), notes: string[] = [], taken: string[] = [], done = { problems, warnings: [] as string[], notes, pictures: taken };
   if (!isModId(id)) problems.push(`the folder's name "${id}" may hold only small letters, digits and dashes`);
   let raw: unknown;
@@ -45,11 +45,13 @@ export async function checkMod(folder: string, pictures: string, before: (right:
   fs.writeFileSync(path.join(root, "config.json"), JSON.stringify({ origins: [stand.url] }));
   // Never the user's own data.
   if (fs.existsSync(path.join(folder, "sample/data"))) fs.cpSync(path.join(folder, "sample/data"), path.join(home.data, id), { recursive: true });
-  fs.cpSync(folder, path.join(home.own, id), { recursive: true, verbatimSymlinks: true });
+  const copy = path.join(home.own, id), runs = manifest.server !== undefined && !withoutServer;
+  fs.cpSync(folder, copy, { recursive: true, verbatimSymlinks: true, filter: (file) => path.basename(file) !== ".git" });
+  if (withoutServer) { const { server: _server, ...rest } = raw as Record<string, unknown>; fs.writeFileSync(path.join(copy, "mod.json"), JSON.stringify(rest)); }
   const hub = await startHub(home, { port: 0 });
   hub.mods.hearThreads(THREADS);
   try {
-    if (manifest.server) { const failed = await serverStarts(hub, id); if (failed) { problems.push(failed); return done; } }
+    if (runs) { const failed = await serverStarts(hub, id); if (failed) { problems.push(failed); return done; } }
     const { chromium } = await import("@playwright/test"), browser = await chromium.launch();
     /** What pages told the hub, once each. */
     const said = new Set<string>();
@@ -62,7 +64,7 @@ export async function checkMod(folder: string, pictures: string, before: (right:
           const page = await browser.newPage({ viewport: { width, height }, colorScheme: theme }), name = `${place}, ${size}, ${theme}`;
           page.on("request", (request) => { if (request.url().endsWith("/@error")) said.add((request.postDataJSON() as { message: string }).message); });
           // Also what the page catches: a call that never works is a mistake.
-          page.on("response", (response) => { if (/\/@call\//.test(response.url())) void response.text().then((text) => (response.ok() ? (JSON.parse(text) as { error?: string }).error ?? "" : text)).then((error) => { if (/^(The server part has no|This mod has no)/.test(error)) said.add(error); }).catch(() => {}); });
+          page.on("response", (response) => { if (/\/@call\//.test(response.url())) void response.text().then((text) => (response.ok() ? (JSON.parse(text) as { error?: string }).error ?? "" : text)).then((error) => { if (!withoutServer && /^(The server part has no|This mod has no)/.test(error)) said.add(error); }).catch(() => {}); });
           await page.goto(stand.url);
           await page.evaluate(([context, answers]) => { Object.assign(window, { context, answers }); }, [{ theme: THEMES[theme], phone: width < 640 && (place === "page"), input: sampleInput(folder), thread: null, opened: place === "line" ? { thread: null, action: false, count: 1 } : null, language: "en" }, answersFor(manifest)] as const);
           await page.evaluate(([src, key]) => (window as any).show(src, key), [modAddress(hub.port, base(hub, id), `@frame?file=${encodeURIComponent(file)}`), home.key()]);

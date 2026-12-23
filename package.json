@@ -4,6 +4,7 @@
   "private": true,
   "description": "Unofficial mod loader for T3 Code",
   "license": "MIT",
+  "repository": "https://github.com/tolgaerdonmez/t3-forge",
   "type": "module",
   "bin": {
     "t3-forge": "./cli/main.ts"

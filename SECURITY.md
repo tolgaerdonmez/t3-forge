@@ -21,10 +21,18 @@
 
 **An installed mod** is bound to a checksum over all its files. `install` only fetches it. It then waits in a folder where nothing runs, until you press Install in T3 Code's window. No command does that for you, so that an agent can't by mistake. The yes counts for exactly the files that were shown. `install` and `check` refuse a mod with links in it. One with the name of a mod you have, or had, gets that one's data. The two are never on together, and the question before Install says so, also when an update comes from another place than the mod you have.
 
+**What it asks the network for**, all of it with git or your package manager, and nothing about you goes along but your address on the network, as with every page you open:
+
+- once a day the tags of this project, at the address you cloned it from, and the newest commit of each installed mod, at the address it came from;
+- T3 Code's source and what building it needs, when a page is built; a browser, when something is checked.
+
+What it finds is only read and shown. New code of this project runs after `upgrade`, or by itself if you said yes to that; a mod's after your press.
+
 ## What doesn't
 
 - **A server part is an ordinary program with all your rights.** It could read the key, too. Nothing holds it back but your reading it first. Your own mods may be changed by any agent that can write to your files.
 - **Your agent could say yes for you.** No command does it, and the docs tell agents that the press is yours. But an agent with a shell runs as you: it could read the key and ask the hub itself, copy files into your mod folders, or press the button if it can use your screen. No program that runs as you could stop it. What helps is an agent that asks before it writes outside its project, and looking at the mods in your sidebar.
+- **A new version is as good as whoever wrote it.** An update shows which files differ and what more the mod may do, not whether it means well, and whoever takes over a repository can publish into it. With new versions of this project coming by themselves (`"upgrades": true`) you trust its repository without a look.
 - **The host is part of T3 Code's page** and can do what T3 Code can. So can whoever can write to `~/.t3-forge/page/`, or to this repository before you build.
 - **What a mod sees, it can send away**, also without a host in `uses`. Browsers offer no rule against WebRTC, which reaches any address, and there may be other small ways. The fence keeps honest mods honest and makes a hostile one work for it; it is no promise. So a mod that lists your threads, or arranges them, needs the same trust as one that names a host. That is what it gets: names, states, projects, groups, models, branches, and the folders on this computer that the agents work in. It never gets the messages themselves, but a card gets the `input` an agent wrote into one.
 - **A message makes an agent work.** A mod with `send-messages` writes to your threads in your name, with the rights those threads have. T3 Code's page lets one out only within seconds after you pressed something in that mod, and one for each thread and press, but it can't know whether the mod showed you the text before.

@@ -10,14 +10,15 @@ import { compareVersions } from "../shared/versions.ts";
 import { ROOT, run } from "./run.ts";
 import { DAY, releasesOf, type Upstream } from "./upstream.ts";
 
-export interface News { readonly lookedAt: string; readonly forge: ForgeNews | null; /** By mod: what was seen at its address. */ readonly mods?: Readonly<Record<string, string>> }
+export interface News { readonly lookedAt: string; readonly forge: ForgeNews | null; /** By mod: what was seen at its address. */ readonly mods?: Readonly<Record<string, string>>; readonly modsLookedAt?: string }
 export const readNews = (home: Home): News | null => { try { return JSON.parse(fs.readFileSync(home.news, "utf8")) as News; } catch { return null; } };
 export function writeNews(home: Home, more: Partial<News>) {
   const news: News = { lookedAt: new Date(0).toISOString(), forge: null, ...readNews(home), ...more };
+  home.make();
   fs.writeFileSync(`${home.news}.new`, `${JSON.stringify(news, null, 2)}\n`, { mode: 0o600 });
   fs.renameSync(`${home.news}.new`, home.news);
 }
-export const isOld = (news: News | null) => news === null || !(Date.now() - Date.parse(news.lookedAt) < DAY);
+export const isOld = (lookedAt: string | undefined) => !(Date.now() - Date.parse(lookedAt ?? "") < DAY);
 
 /** As it lies there now, which after an upgrade isn't what this process runs. */
 export const ownVersion = (root = ROOT) => (JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")) as { version: string }).version;
@@ -46,7 +47,7 @@ export const knownForge = (home: Home): ForgeNews | null => { const forge = read
 /** Asks if a day has passed, or at once with `isDue`. Offline it stays quiet and tries again the next time. */
 export async function look(home: Home, isDue = false): Promise<ForgeNews | null> {
   const forge = knownForge(home);
-  if (!isDue && !isOld(readNews(home))) return forge;
+  if (!isDue && !isOld(readNews(home)?.lookedAt)) return forge;
   const { isSure, found } = await newerForge();
   if (!isSure) return forge;
   const news = found && forge?.failed && forge.version === found.version ? { ...found, failed: true as const } : found;

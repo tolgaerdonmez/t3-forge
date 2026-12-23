@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
+import { checkPublic } from "../../.github/scripts/public-mods.ts";
 import { checkMod } from "../../cli/mod-check.ts";
 import { ROOT } from "../../cli/run.ts";
 
@@ -93,4 +94,18 @@ test("it runs nothing and shows nothing of a mod with a link in it", async () =>
   expect(problems).toEqual(["note.txt is not an ordinary file. A mod may hold no links"]);
   expect(taken).toEqual([]);
   expect(fs.existsSync(ran)).toBe(false);
+});
+
+test("a stranger's published mod is opened without its server part", async () => {
+  const mark = test.info().outputPath("ran"), root = test.info().outputPath("repo"), put = (name: string, body: string) => {
+    fs.mkdirSync(path.join(root, name), { recursive: true });
+    fs.writeFileSync(path.join(root, name, "mod.json"), JSON.stringify({ api: 1, title: name, icon: "x", version: "1", places: { panel: "index.html" }, server: "server.js" }));
+    fs.writeFileSync(path.join(root, name, "server.js"), `import fs from "node:fs"; fs.writeFileSync(${JSON.stringify(mark)}, ""); export default () => {};`);
+    fs.writeFileSync(path.join(root, name, "index.html"), `<!doctype html><link rel="stylesheet" href="@base.css"><script src="@page.js"></script><p>hello</p><script>t3.call("read").catch(() => {});${body}</script>`);
+  };
+  put("good", ""); put("bad", "missing()");
+  const wrong = await checkPublic([{ address: root, folder: "good" }, { address: root, folder: "bad" }, { address: root, folder: "none" }]);
+  expect([...wrong.keys()]).toEqual([`${root}, bad`, `${root}, none`]);
+  expect(wrong.get(`${root}, bad`)!.join()).toContain("missing is not defined");
+  expect(fs.existsSync(mark)).toBe(false);
 });

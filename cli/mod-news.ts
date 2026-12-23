@@ -46,6 +46,7 @@ export async function lookForMods(home: Home, quiet: boolean): Promise<string[]>
     } catch { unreachable.push(id); }
   }
   if (!quiet) for (const { id } of updatesIn(home)) mark(home, id, { quiet });
-  writeNews(home, { mods: seen });
+  // Offline isn't the day's look.
+  writeNews(home, { mods: seen, ...(unreachable.length === 0 || unreachable.length < Object.keys(readLock(home.lockFile)).length ? { modsLookedAt: new Date().toISOString() } : {}) });
   return unreachable;
 }

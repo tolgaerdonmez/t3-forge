@@ -1,0 +1,260 @@
+/** Newer versions, of this project and of installed mods. In a copy of the project that follows a repository on this computer. */
+import assert from "node:assert/strict";
+import { execFile, execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { after, describe, test } from "node:test";
+import { changesSince } from "../../cli/news.ts";
+import { nextFor } from "../../cli/state.ts";
+import { agree, decline, readAsks } from "../../hub/asks.ts";
+import { Home } from "../../hub/home.ts";
+import { readLock } from "../../hub/lock.ts";
+import { envName } from "../../shared/brand.ts";
+import { parseManifest } from "../../shared/manifest.ts";
+
+const ROOT = path.join(import.meta.dirname, "../.."), made: string[] = [];
+const temp = () => { const folder = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "updates-"))); made.push(folder); return folder; };
+after(() => { for (const folder of made) fs.rmSync(folder, { recursive: true, force: true }); });
+/** Without the settings of whoever runs this: some sign every commit and tag. */
+const git = (root: string, ...args: string[]) => execFileSync("git", ["-C", root, "-c", "user.name=a", "-c", "user.email=a@example.org", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" } }).trim();
+const put = (root: string, files: Record<string, string>) => { for (const [file, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true }); fs.writeFileSync(path.join(root, file), text); } };
+/** No T3 Code: the one of whoever runs this is left alone. */
+const homeOf = (config: object = {}) => { const home = new Home(temp()).make(); put(home.root, { "config.json": JSON.stringify({ t3: "http://127.0.0.1:9", port: 9, ...config }) }); return home; };
+const json = (root: string, home: Home, words: string[], env: NodeJS.ProcessEnv = {}) => new Promise<Record<string, any>>((resolve) => {
+  execFile(process.execPath, [path.join(root, "cli/main.ts"), ...words, "--json"], { env: { ...process.env, ...env, [envName("HOME")]: home.root } }, (error, stdout, stderr) => resolve({ ...(stdout ? (JSON.parse(stdout) as object) : {}), status: error?.code ?? 0, stderr }));
+});
+
+/** Says who made the page instead of making it for minutes. */
+const PAGE = `import fs from "node:fs"; import { Home } from "../../hub/home.ts"; import { ownVersion } from "../news.ts";
+export default async (args: string[]) => { const home = new Home().make(), tag = args[args.indexOf("--t3") + 1]; BROKEN fs.mkdirSync(home.page, { recursive: true }); fs.writeFileSync(home.page + "/index.html", ownVersion() + " for " + tag); fs.writeFileSync(home.pageInfo, JSON.stringify({ tag, commit: "c", fingerprint: "f", builtAt: new Date().toISOString() })); };`;
+function project(files: Record<string, string> = {}) {
+  const origin = temp(), root = path.join(temp(), "copy");
+  for (const part of ["cli", "hub", "host", "api", "shared", "seams", "patches", "mods", "tests/support", "package.json", "upstream.json", "CHANGELOG.md"]) fs.cpSync(path.join(ROOT, part), path.join(origin, part), { recursive: true });
+  put(origin, { ...files, ".gitignore": ".cache/\n" });
+  const own = JSON.parse(fs.readFileSync(path.join(origin, "package.json"), "utf8")) as object, commit = () => { git(origin, "add", "-A"); git(origin, "commit", "-qm", "one"); };
+  const release = (version: string, t3 = "v0.1.18", more: Record<string, string> = {}) => {
+    put(origin, { "package.json": JSON.stringify({ ...own, version }), "upstream.json": JSON.stringify({ repository: "https://example.org/t3", tag: t3, commit: "d".repeat(40) }), "CHANGELOG.md": `# Changes\n\n## ${version}\n\n- What ${version} brings.\n\n${fs.readFileSync(path.join(origin, "CHANGELOG.md"), "utf8").replace(/^# Changes\n+/, "")}`, ...more });
+    commit(); git(origin, "tag", `v${version}`);
+  };
+  git(origin, "init", "-q", "-b", "main");
+  put(origin, { "package.json": JSON.stringify({ ...own, version: "0.1.0" }) }); commit(); git(origin, "tag", "v0.1.0");
+  git(origin, "clone", "-q", origin, root);
+  return { origin, root, release, at: () => git(root, "rev-parse", "HEAD"), version: () => (JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")) as { version: string }).version };
+}
+
+describe("this project", { concurrency: true }, () => {
+  test("status tells of a newer one, and nothing brings it by itself", async () => {
+    const { root, release, at } = project(), home = homeOf(), before = at();
+    await json(root, home, ["update", "--by-timer"]);
+    assert.equal((await json(root, home, ["status"])).project.news, null);
+    release("0.2.0"); release("0.3.0-nightly.1");
+    fs.rmSync(home.news);
+    await json(root, home, ["update", "--by-timer"]);
+    const { project: own } = await json(root, home, ["status"]);
+    assert.deepEqual([own.version, own.upgrades, own.news.version, own.news.t3], ["0.1.0", false, "0.2.0", "v0.1.18"]);
+    assert.match(own.news.changes, /^## 0\.2\.0\n\n- What 0\.2\.0 brings\./);
+    assert.equal(at(), before);
+  });
+  test("it is asked for once a day, and a network that is down is no mistake", async () => {
+    const { root, origin, release } = project(), home = homeOf(), timer = () => json(root, home, ["update", "--by-timer"]), seen = async () => (await json(root, home, ["status"])).project.news?.version;
+    await timer();
+    release("0.2.0");
+    await timer();
+    assert.equal(await seen(), undefined, "looked a moment ago");
+    put(home.root, { "news.json": JSON.stringify({ lookedAt: new Date(Date.now() - 25 * 3600_000).toISOString(), forge: null }) });
+    fs.renameSync(origin, `${origin}-away`);
+    const { status, stderr } = await timer();
+    assert.deepEqual([status, stderr, await seen()], [0, "", undefined]);
+    fs.renameSync(`${origin}-away`, origin);
+    await timer();
+    assert.equal(await seen(), "0.2.0", "offline didn't count as the day's look");
+  });
+  test("upgrade brings the code, the page made with it, and says what is new", async () => {
+    const { root, release, version } = project({ "cli/commands/update.ts": PAGE.replace("BROKEN", "") }), home = homeOf();
+    await json(root, home, ["update", "--t3", "v0.1.17"]);
+    release("0.2.0"); release("0.3.0");
+    const done = await json(root, home, ["upgrade"]);
+    assert.deepEqual([done.status, done.version, done.changed, version()], [0, "0.3.0", true, "0.3.0"]);
+    assert.match(done.changes, /0\.3\.0 brings[^]*0\.2\.0 brings/);
+    assert.equal(fs.readFileSync(path.join(home.page, "index.html"), "utf8"), "0.3.0 for v0.1.17");
+    assert.equal((await json(root, home, ["upgrade"])).changed, false);
+    assert.equal((await json(root, home, ["status"])).project.news, null);
+  });
+  for (const [where, files] of Object.entries({
+    page: { "cli/commands/update.ts": PAGE.replace("BROKEN", 'throw new Error("no page");') },
+    hub: { "cli/commands/service.ts": 'export default async () => { throw new Error("no hub"); };' },
+  }))
+    test(`one whose ${where} doesn't work here is taken back, and not offered again`, async () => {
+      const { root, release, at, version } = project({ "cli/commands/update.ts": PAGE.replace("BROKEN", "") }), home = homeOf({ upgrades: true }), before = at();
+      await json(root, home, ["update", "--t3", "v0.1.17"]);
+      release("0.2.0", "v0.1.18", files);
+      const done = await json(root, home, ["upgrade"]);
+      assert.equal(done.status, 1);
+      assert.match(done.problem, new RegExp(`0\\.2\\.0 doesn't work here, so 0\\.1\\.0 is back[^]*no ${where}`));
+      assert.deepEqual([at(), version(), fs.readFileSync(path.join(home.page, "index.html"), "utf8")], [before, "0.1.0", "0.1.0 for v0.1.17"]);
+      const { project: own, next } = await json(root, home, ["status"]);
+      assert.equal(own.news.failed, true);
+      assert.doesNotMatch(JSON.stringify(next), /upgrade/);
+      release("0.2.1", "v0.1.18", { "cli/commands/update.ts": PAGE.replace("BROKEN", ""), "cli/commands/service.ts": fs.readFileSync(path.join(ROOT, "cli/commands/service.ts"), "utf8") });
+      assert.equal((await json(root, home, ["upgrade"])).version, "0.2.1");
+    });
+  test("work of the user's own in the folder is never lost", async () => {
+    const { root, release, at } = project(), home = homeOf({ upgrades: true });
+    release("0.2.0");
+    fs.appendFileSync(path.join(root, "CHANGELOG.md"), "mine");
+    assert.match((await json(root, home, ["upgrade"])).problem, /were changed here/);
+    git(root, "commit", "-qam", "mine");
+    const mine = at();
+    assert.match((await json(root, home, ["upgrade"])).problem, /changes of its own/);
+    assert.equal(at(), mine);
+  });
+  test("by itself it comes only after a yes, and one that failed isn't tried every hour", async () => {
+    const { root, release, version } = project(), home = homeOf({ upgrades: true }), timer = () => json(root, home, ["update", "--by-timer"]);
+    release("0.2.0");
+    await timer();
+    assert.equal(version(), "0.2.0");
+    release("0.3.0", "v0.1.18", { "cli/commands/service.ts": 'export default async () => { throw new Error("no hub"); };' });
+    fs.rmSync(home.news);
+    await timer();
+    assert.equal(version(), "0.2.0");
+    const tried = fs.readFileSync(home.news, "utf8");
+    assert.deepEqual([(await timer()).stderr, fs.readFileSync(home.news, "utf8")], ["", tried]);
+  });
+  test("for a new T3 Code a newer one of ours comes before a try with this one", async () => {
+    const { root, release } = project(), home = homeOf();
+    release("0.2.0");
+    const said = await json(root, home, ["update", "--t3", "v0.1.18"]);
+    assert.match(said.problem, /0\.2\.0 is out and made for T3 Code v0\.1\.18/);
+    assert.match(said.next, /upgrade/);
+    assert.equal(fs.existsSync(home.updateFailed), false);
+  });
+  test("the very first command may be the one that finds it", async () => {
+    const { root, release } = project(), home = new Home(path.join(temp(), "not there yet"));
+    release("0.2.0");
+    assert.match((await json(root, home, ["update", "--t3", "v0.1.18"])).problem, /0\.2\.0 is out/);
+  });
+  test("the list of changes is read from the newest to the one here", () => {
+    const text = "# Changes\n\n## 0.10.0\n\nc\n\n## 0.9.0\n\nb\n\n## 0.2.0\n\na\n";
+    assert.equal(changesSince(text, "0.2.0"), "## 0.10.0\n\nc\n\n## 0.9.0\n\nb");
+    assert.equal(changesSince(text, "0.9.0"), "## 0.10.0\n\nc");
+  });
+});
+
+const ADDRESS = "https://example.org/a/mods", manifest = (more: object = {}) => JSON.stringify({ api: 1, title: "Counter", icon: "list", version: "1", places: { panel: "index.html" }, ...more });
+/** A repository with a mod in a folder. Git reads it for an https address, so nothing leaves this computer. */
+function repository() {
+  const root = temp(), env = { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.${root}.insteadOf`, GIT_CONFIG_VALUE_0: ADDRESS };
+  const commit = (files: Record<string, string>, folder = "counter") => { put(path.join(root, folder), files); git(root, "add", "-A"); git(root, "commit", "-qm", "one"); };
+  git(root, "init", "-q", "-b", "main");
+  commit({ "mod.json": manifest(), "index.html": "one", "old.js": "1" });
+  return { root, env, commit };
+}
+describe("installed mods", { concurrency: true }, () => {
+  const bring = async (home: Home, env: NodeJS.ProcessEnv, address = ADDRESS) => { const { checksum } = await json(ROOT, home, ["install", address, "--folder", "counter"], env); agree(home, "counter", checksum); };
+  test("a newer one is found where the mod came from, tells what differs, and waits without a word in the sidebar", async () => {
+    const { root, env, commit } = repository(), home = homeOf(), installed = path.join(home.installed, "counter");
+    await bring(home, env);
+    assert.deepEqual((await json(ROOT, home, ["outdated"], env)).updates, []);
+    commit({ "README.md": "not the mod's" }, ".");
+    assert.deepEqual((await json(ROOT, home, ["outdated"], env)).updates, [], "the repository changed, the mod didn't");
+    fs.rmSync(path.join(root, "counter/old.js"));
+    commit({ "mod.json": manifest({ version: "2", uses: ["threads"], server: "server.js" }), "server.js": "export default () => {}" });
+    const { updates: [update], next } = await json(ROOT, home, ["outdated"], env);
+    assert.deepEqual([update.version, update.before.version, update.files, update.newRights.length, update.quiet, next.who], ["2", "1", ["mod.json", "old.js", "server.js"], 2, true, "user"]);
+    assert.deepEqual([fs.readdirSync(installed).sort(), readLock(home.lockFile).counter!.version], [["index.html", "mod.json", "old.js"], "1"]);
+    assert.equal((await json(ROOT, home, ["update-mods"], env)).updates[0].quiet, false, "asked for, so it stands in the sidebar");
+    agree(home, "counter", update.checksum);
+    assert.equal(readLock(home.lockFile).counter!.version, "2");
+    assert.deepEqual((await json(ROOT, home, ["outdated"], env)).updates, []);
+  });
+  test("a no counts until there is another version", async () => {
+    const { env, commit } = repository(), home = homeOf();
+    await bring(home, env);
+    commit({ "index.html": "two" });
+    assert.equal((await json(ROOT, home, ["outdated"], env)).updates.length, 1);
+    decline(home, "counter");
+    assert.equal((await json(ROOT, home, ["outdated"], env)).updates.length, 0);
+    commit({ "index.html": "three" });
+    assert.equal((await json(ROOT, home, ["outdated"], env)).updates.length, 1);
+  });
+  test("it follows the branch it came from, and an address that is away is only named", async () => {
+    const { root, env, commit } = repository(), home = homeOf();
+    git(root, "switch", "-qc", "steady");
+    await bring(home, env, `${ADDRESS}#steady`);
+    assert.equal(readLock(home.lockFile).counter!.ref, "steady");
+    git(root, "switch", "-q", "main"); commit({ "index.html": "wild" });
+    assert.equal((await json(ROOT, home, ["outdated"], env)).updates.length, 0);
+    git(root, "switch", "-q", "steady"); commit({ "index.html": "steady two" });
+    const { updates } = await json(ROOT, home, ["outdated"], env);
+    assert.equal(updates.length, 1);
+    agree(home, "counter", updates[0].checksum);
+    assert.equal(readLock(home.lockFile).counter!.ref, "steady", "and goes on following it");
+    fs.renameSync(root, `${root}-away`); made.push(`${root}-away`);
+    assert.deepEqual([(await json(ROOT, home, ["outdated"], env)).unreachable, Object.keys(readAsks(home))], [["counter"], []]);
+  });
+  test("the timer looks once a day", async () => {
+    const { env, commit } = repository(), home = homeOf(), { root } = project(), timer = () => json(root, home, ["update", "--by-timer"], env);
+    await bring(home, env);
+    await timer();
+    commit({ "index.html": "two" });
+    await timer();
+    assert.deepEqual(Object.keys(readAsks(home)), []);
+    fs.rmSync(home.news);
+    await timer();
+    assert.equal(readAsks(home).counter!.quiet, true);
+  });
+  test("also in a copy that has no address itself", async () => {
+    const { env, commit } = repository(), home = homeOf(), { root } = project(), timer = () => json(root, home, ["update", "--by-timer"], env);
+    git(root, "remote", "remove", "origin");
+    await bring(home, env);
+    await timer();
+    commit({ "index.html": "two" });
+    await timer();
+    assert.deepEqual(Object.keys(readAsks(home)), []);
+  });
+  test("one that comes with this project is newer once the project is", async () => {
+    const { root, release } = project(), home = homeOf(), inbox = path.join(root, "mods/inbox/mod.json"), { version } = JSON.parse(fs.readFileSync(inbox, "utf8")) as { version: string };
+    agree(home, "inbox", (await json(root, home, ["install", "inbox"])).checksum);
+    assert.deepEqual((await json(root, home, ["outdated"])).updates, []);
+    release("0.2.0", "v0.1.17", { "mods/inbox/mod.json": fs.readFileSync(inbox, "utf8").replace(`"version": "${version}"`, '"version": "99"') });
+    await json(root, home, ["upgrade"]);
+    assert.equal((await json(root, home, ["outdated"])).updates[0].version, "99");
+  });
+});
+
+test("a mod that needs a newer version of this project says so, and nothing else about it", async () => {
+  const raw = (forge: unknown, more: object = {}) => ({ ...(JSON.parse(manifest()) as object), forge, ...more }), said = (forge: unknown, more?: object) => { const parsed = parseManifest(raw(forge, more), "0.2.3"); return "problems" in parsed ? parsed.problems : []; };
+  for (const fits of [">=0.2", ">=0.2.3", ">=0.1.9"]) assert.deepEqual(said(fits), []);
+  assert.deepEqual(said(">=0.10", { places: { panel: "index.html", hologram: "x.html" }, uses: ["telepathy"] }), ["it needs t3-forge 0.10 or newer, and this is 0.2.3"]);
+  for (const odd of ["0.2", ">0.2", ">=0.2 <1", 2, ""]) assert.match(said(odd).join(), /"forge" must be/);
+  const folder = path.join(temp(), "counter");
+  put(folder, { "mod.json": JSON.stringify(raw(">=99.0")), "index.html": "" });
+  const refused = await json(ROOT, homeOf(), ["install", folder]);
+  assert.match(refused.problem, /it needs t3-forge 99\.0 or newer/);
+  assert.match(refused.next, /upgrade/);
+});
+test("a mod that waits for a newer version leads to upgrade, a broken one of somebody else's to its own update", () => {
+  const home = homeOf(), one = (more: object) => ({ id: "counter", key: "own/counter", title: "Counter", version: "1", on: true, places: [], folder: "/x", installed: false, source: null, problem: null, asks: false, note: null, command: null, ...more });
+  const state = (mod: object, updates: object[] = []) => ({ project: { news: null }, computer: { supported: true, git: true, freeGB: 50 }, t3: { version: "v0.1.17", isDesktopApp: true }, page: { fits: true, madeFor: "v0.1.17", failed: null, renewal: null }, hub: { runs: true, isSetUp: true, byItself: true, canLast: true, problems: [], freePort: null }, window: true, mods: [one(mod)], waiting: [], updates }) as unknown as Parameters<typeof nextFor>[0];
+  const older = nextFor(state({ problem: "it needs t3-forge 0.2 or newer, and this is 0.1.0" }), home)!;
+  assert.deepEqual([older.who, older.command], ["user", "node cli/main.ts upgrade"]);
+  const broken = { installed: true, source: "https://example.org/a#1", problem: "boom" };
+  assert.match(nextFor(state(broken, [{ id: "counter", version: "2" }]), home)!.what, /version 2 of it is there/i);
+  assert.match(nextFor(state(broken), home)!.what, /To have it again/);
+  assert.equal(nextFor(state({}, [{ id: "counter", version: "2" }]), home), null, "an update alone is no hurry");
+});
+test("a service that upgrades by itself is asked for in words of its own", async () => {
+  const home = homeOf(), shown = await json(ROOT, home, ["service", "install"]);
+  if (shown.wantsYes !== true) return; // Nothing here can keep a program running.
+  assert.match(shown.alsoAsk.question, /by themselves/);
+  assert.deepEqual([shown.alsoAsk.ifYes, shown.alsoAsk.now, home.config().upgrades], ["--upgrades", false, false]);
+  await json(ROOT, home, ["service", "install", "--upgrades"]);
+  assert.equal(home.config().upgrades, false, "only together with the yes");
+});
+test("new --with-workflow adds a check that GitHub can run", async () => {
+  const home = homeOf(), { folder } = await json(ROOT, home, ["new", "clock", "--with-workflow"]), text = fs.readFileSync(path.join(folder, ".github/workflows/check-mod.yml"), "utf8"), { repository } = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")) as { repository: string };
+  assert.ok(text.includes(`git clone --quiet --depth 1 ${repository} `));
+  assert.doesNotMatch(text, /\{repository\}/);
+  assert.equal(fs.existsSync(path.join((await json(ROOT, home, ["new", "other"])).folder, ".github")), false);
+});

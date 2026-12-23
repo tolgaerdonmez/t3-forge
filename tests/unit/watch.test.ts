@@ -95,3 +95,11 @@ test("a release is made for what the list of changes calls released, and never t
   const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")) as { version: string };
   releaseOf(version, fs.readFileSync(path.join(ROOT, "CHANGELOG.md"), "utf8"));
 });
+test("a published mod that fails has an issue of its own", () => {
+  const { root, run } = github([], { issues: RED });
+  fs.mkdirSync(path.join(root, "said/said-public mods"), { recursive: true });
+  fs.writeFileSync(path.join(root, "said/said-public mods/said.txt"), "https://example.org/a\n  boom");
+  const { told } = run("watch.ts", ["tell", "mods"], { RESULT: "failure" });
+  assert.match(told, /gh issue create --title A published mod no longer works[^]*boom[^]*When a published mod fails/);
+  assert.equal(run("watch.ts", ["tell", "mods"], { RESULT: "success" }).told.includes("issue close"), false, "the other issue isn't its own");
+});

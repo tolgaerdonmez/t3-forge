@@ -26,7 +26,7 @@ node cli/main.ts list           # what the running hub says about every mod
 }
 ```
 
-All but `server`, `uses`, `conflicts` and `languages` is needed, with at least one place. `icon` is [a name](../shared/icons.json). The folder's name is the mod's id: small letters, digits, dashes.
+All but `server`, `uses`, `conflicts`, `languages` and `forge` is needed, with at least one place. `icon` is [a name](../shared/icons.json). The folder's name is the mod's id: small letters, digits, dashes.
 
 | Place | Where | Size |
 |---|---|---|
@@ -43,6 +43,8 @@ All but `server`, `uses`, `conflicts` and `languages` is needed, with at least o
 **The mod's button** stands at the bottom of the sidebar, in one row with T3 Code's own: `icon` with the number from `status` on it, and `title` where the pointer rests. It is there for a mod with a `panel`, `modal` or `page`. The right mouse button, or Shift+F10, gives a menu with each place. Many mods go on in a second line.
 
 **Languages.** `"languages": { "de": { "title": "Fragen" } }` gives the title in other languages of T3 Code. `status` takes the same: `languages: { de: { line: "…", action: "…" } }`. Pages and list files read `t3.language`; it is always one of the languages T3 Code itself has.
+
+`api` stays 1 for as long as nothing breaks: see [what stays](publishing.md#what-stays-and-what-to-write-down). `"forge": ">=0.2"` is for a mod that uses something newer than that number.
 
 `uses` names what the mod asks T3 Code for. Anything else is refused, and the refusal says what to add.
 
@@ -290,7 +292,7 @@ Every type is in [api/types.d.ts](../api/types.d.ts). Samples to copy from: [inb
 
 ## Give it to others
 
-Put the folder into a public git repository, at its top or in a folder. With `node cli/main.ts install <address> --folder <folder>` it reaches others; they, or their agent, paste that. Tell in its `README.md` what it is for, what an agent has to write for its card, and why it needs each entry in `uses`. Raise `version` with every change you publish: an update shows its readers what differs.
+[publishing.md](publishing.md): any public git repository will do, and new versions reach whoever has it.
 
 An installed mod is locked: if one of its files changes later, it doesn't load. So it must keep nothing in its own folder. To change somebody else's, read all of it and copy it to `own/`: there it runs without a question, and wins over the installed one of the same name.
 
