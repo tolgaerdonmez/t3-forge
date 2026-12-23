@@ -1,8 +1,10 @@
 # t3-plugins
 
-**Unofficial.** A plugin host for [T3 Code](https://github.com/pingdotgg/t3code), made by its users. It is not affiliated with, endorsed by or supported by T3 Tools. Please report problems with it here, not there.
+**Unofficial.** A plugin loader for [T3 Code](https://github.com/pingdotgg/t3code), made by its users. It is not affiliated with, endorsed by or supported by T3 Tools. Please report problems with it here, not there.
 
-T3 Code has no plugins for its interface. This project builds T3 Code's own page with a few places added where plugins can appear. T3 Code's app, its server and your threads stay as they are, and one menu item takes you back.
+The name is a nod to Forge, which brings mods to Minecraft. There is no connection to it, to Mojang or to Microsoft.
+
+T3 Code has no way to add something to its interface. This project builds T3 Code's own page with a few places added where plugins can appear. T3 Code's app, its server and your threads stay as they are, and one menu item takes you back.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/overview-dark.png">

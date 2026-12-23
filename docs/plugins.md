@@ -86,6 +86,7 @@ t3.on("questions", (questions) => { title.textContent = `${questions.length} ope
 - Colors, sizes and fonts are CSS variables: `--foreground`, `--muted-foreground`, `--border`, `--primary` and [the others](design.md#variables). Use them, and every theme, light and dark work.
 - Give fields an `id` or `name`. Then typed text outlives your edits, and the reader goes on typing.
 - The page is shut in: no storage, no links or forms to other addresses, no access to T3 Code's window. It loads its own files and the hosts in `uses`. Keep state in `server.js`.
+- `t3.onOpen` tells about the reader, not about your own `t3.open`. A page that opens another one, like a `top` its `panel`, says what was pressed through `server.js`.
 
 **A card** appears where an agent writes this into a message:
 
@@ -205,7 +206,7 @@ A plugin with a mistake shows a warning in the sidebar. Its panel, window or pag
 
 The warning goes with the next edit. A mistake your page makes while `t3.on` hands it a value goes with the next value of that topic, so damaged data can be repaired without an edit. A server part that gave up starts again when a file in its `dataDir` changes.
 
-Every type is in [api/types.d.ts](../api/types.d.ts). Samples to copy from: [inbox](../plugins/inbox) (card, panel, number, line), [plan](../plugins/plan) (a page an agent edits while you comment), [families](../plugins/families) (thread list), [openbot](../plugins/openbot) (top of the sidebar, another program on the computer), [branches](../plugins/branches) (follows threads, runs a program, writes to agents after a press).
+Every type is in [api/types.d.ts](../api/types.d.ts). Samples to copy from: [inbox](../plugins/inbox) (card, panel, number, line), [plan](../plugins/plan) (a page an agent edits while you comment), [families](../plugins/families) (thread list), [branches](../plugins/branches) (follows threads, runs a program, writes to agents after a press).
 
 ## Give it to others
 

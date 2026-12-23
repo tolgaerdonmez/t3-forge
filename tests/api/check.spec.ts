@@ -7,13 +7,13 @@ import { ROOT } from "../../cli/run.ts";
 
 const pictures = () => test.info().outputPath("pictures");
 
-for (const sample of ["plugins/inbox", "plugins/plan", "plugins/families", "plugins/openbot", "plugins/branches", "templates/plugin"])
+for (const sample of ["plugins/inbox", "plugins/plan", "plugins/families", "plugins/branches", "templates/plugin"])
   test(`${sample} is good, in every place and size`, async () => {
     const { problems, warnings, pictures: taken } = await checkPlugin(path.join(ROOT, sample), pictures());
     expect(problems).toEqual([]);
     // What others copy from looks like T3 Code.
     expect(warnings).toEqual([]);
-    expect(taken.length).toBe({ "plugins/inbox": 12, "plugins/plan": 8, "plugins/families": 0, "plugins/openbot": 12, "plugins/branches": 8, "templates/plugin": 12 }[sample]);
+    expect(taken.length).toBe({ "plugins/inbox": 12, "plugins/plan": 8, "plugins/families": 0, "plugins/branches": 8, "templates/plugin": 12 }[sample]);
   });
 
 const LIST = { places: { list: "list.js" } }, BESIDE = { places: { beside: "beside.js" } };
