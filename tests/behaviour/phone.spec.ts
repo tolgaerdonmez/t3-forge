@@ -145,9 +145,9 @@ test("what needs a press works after a tap in that plugin, and neither by itself
   await page.touchscreen.tap(...(await middle("honest")));
   await page.waitForTimeout(1500);
   const [honest, greedy] = [await diary("honest"), await diary("greedy")];
-  expect(honest).toEqual(["opened"]);
-  expect(greedy.length).toBeGreaterThan(8);
   expect(greedy.filter((what) => !what.startsWith("An address opens only"))).toEqual([]);
+  expect(greedy.length).toBeGreaterThan(8);
+  expect(honest).toEqual(["opened"]);
   await page.touchscreen.tap(...(await middle("greedy")));
   await expect.poll(async () => (await diary("greedy")).at(-1)).toBe("opened");
 });
