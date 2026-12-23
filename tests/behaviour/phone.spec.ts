@@ -3,6 +3,7 @@ import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { devices, type Page } from "@playwright/test";
+import { CONNECTION_FILE } from "../../shared/brand.ts";
 import { type Between, startBetween } from "../support/between.ts";
 import { expect, T3Page, test as base, world } from "../support/desk.ts";
 import { t3Command } from "../support/t3.ts";
@@ -150,6 +151,34 @@ test("what needs a press works after a tap in that plugin, and neither by itself
   expect(honest).toEqual(["opened"]);
   await page.touchscreen.tap(...(await middle("greedy")));
   await expect.poll(async () => (await diary("greedy")).at(-1)).toBe("opened");
+});
+
+test("a plugin's page opened as a tab of its own, at T3 Code's address and signed in, gets nothing of the session", async ({ phone, desk, page }) => {
+  // It tries by itself what a page of T3 Code can do there.
+  const tries = `const attempt = async (work) => { try { return String(await work()); } catch (error) { return "refused"; } };
+    out.textContent = JSON.stringify({
+      origin: self.origin, cookie: await attempt(() => "read:" + document.cookie), storage: await attempt(() => "read:" + localStorage.length),
+      session: await attempt(async () => (await fetch("/api/auth/session", { credentials: "include" })).text()), list: await attempt(async () => (await fetch("/${CONNECTION_FILE}", { credentials: "include" })).text()),
+      opener: String(window.opener) });`;
+  desk.write("peeks", "index.html", `<!doctype html><pre id="out"></pre><script type="module">${tries}</script>`);
+  desk.write("peeks", "drawing.svg", `<svg xmlns="http://www.w3.org/2000/svg"><text id="out">-</text><script>const out = document.getElementById("out"); (async () => { ${tries} })();</script></svg>`);
+  desk.write("peeks", "plugin.json", JSON.stringify({ api: 1, title: "Peeks", icon: "x", version: "1", places: { line: "index.html", page: "index.html" } }));
+  await page.goto(phone.t3.address("card"));
+  await page.getByRole("button", { name: /sidebar/i }).first().tap();
+  await phone.t3.entry("peeks").tap();
+  await expect(phone.t3.frame("page", "peeks").locator("#out")).toHaveText(/origin/);
+  const inside = page.frames().map((frame) => frame.url()).find((url) => url.endsWith("/peeks/index.html"))!;
+  expect(inside.startsWith(`${phone.between.url}/.hub/`)).toBe(true);
+  // The same browser is signed in there.
+  expect(await page.evaluate(async () => ((await (await fetch("/api/auth/session")).json()) as { authenticated: boolean }).authenticated)).toBe(true);
+  for (const [address, out] of [[inside, "#out"], [inside.replace("index.html", "drawing.svg"), "#out"], [inside.replace("index.html", "@frame?file=index.html"), null]] as const) {
+    const tab = await page.context().newPage();
+    await tab.goto(address);
+    const said = out ? tab.locator(out) : tab.frameLocator("iframe").locator("#out");
+    await expect(said).toHaveText(/origin/);
+    expect(JSON.parse((await said.textContent())!), address).toEqual({ origin: "null", cookie: "refused", storage: "refused", session: "refused", list: "refused", opener: "null" });
+    await tab.close();
+  }
 });
 
 const wakes = (page: Page, asleep: number) => page.evaluate(async (ms) => {

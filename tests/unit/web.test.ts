@@ -91,6 +91,26 @@ test("signed in it works: the list, the stream, a plugin's page and its own func
   assert.equal((await ask(`${at}${base}/@call/read?at=${Date.now()}`, { method: "POST", origin: "null" })).body, '{"value":"secret notes"}');
 });
 
+test("whatever a plugin has under this address stays shut in, also in a tab of its own, where only the header does it", async () => {
+  const folder = path.join(home.own, "notes"), extra = ["a.svg", "a.htm", "a.xhtml", "a.xml", "a.js", "a.css", "a.json", "a.txt", "a.md", "a.pdf", "noending"];
+  for (const file of extra) fs.writeFileSync(path.join(folder, file), "<svg xmlns='http://www.w3.org/2000/svg'><script>1</script></svg>");
+  const { hub: at } = await connection(), [{ base }] = (await plugins(at)) as [{ base: string }], documents: string[] = [];
+  for (const file of ["index.html", "@frame?file=index.html", "@list.html", "@list.js", "@page.js", "@base.css", ...extra]) {
+    const { status, headers } = await ask(`${at}${base}/${file}`, me), policy = String(headers["content-security-policy"]), type = String(headers["content-type"]);
+    assert.equal(status, 200, file);
+    assert.match(policy, /(^|; )sandbox allow-scripts allow-forms(;|$)/, file);
+    assert.doesNotMatch(policy, /allow-same-origin|allow-top-navigation|allow-popups/, file);
+    assert.equal(headers["x-content-type-options"], "nosniff", file);
+    if (/html|xml/.test(type)) documents.push(file);
+  }
+  assert.deepEqual(documents, ["index.html", "@frame?file=index.html", "@list.html", "a.svg"]);
+  // What comes without one can't be a page: refusals, a function's answer, and the icons.
+  const others = await Promise.all([ask(`${at}${base}/nothing.html`, me), ask(`${at}/p/x/notes/index.html`, me), ask(`/.hub/${"x".repeat(43)}${base}/index.html`, me), ask(`${at}${base}/index.html`, { ...me, method: "PUT" }), ask(`${at}${base}/@icons.css`, me), ask(`${at}${base}/@call/read?at=${Date.now()}`, { method: "POST", origin: "null" }), ask(`${at}/plugins`, me)]);
+  assert.deepEqual(others.map(({ status }) => status), [404, 404, 401, 405, 200, 200, 200]);
+  for (const { headers } of others) { assert.match(String(headers["content-type"]), /^(text\/plain|text\/css|application\/json)/); assert.equal(headers["x-content-type-options"], "nosniff"); }
+  for (const file of extra) fs.rmSync(path.join(folder, file));
+});
+
 test("a signed-in browser doesn't ask for other pages: another name, another port, a plugin", async () => {
   const { hub: at } = await connection(), others: Record<string, string>[] = [{ origin: "https://mac.example.ts.net:8443" }, { origin: "https://evil.example" }, { origin: "null" }, { "sec-fetch-site": "same-site" }, { "sec-fetch-site": "cross-site" }];
   for (const other of others) for (const route of [`/${CONNECTION_FILE}`, `${at}/plugins`, `${at}/events`]) assert.equal((await ask(route, { ...me, ...other })).status, 403, `${route} ${JSON.stringify(other)}`);
