@@ -77,8 +77,12 @@ export function lift(blocks: readonly Block[], id: string, by: number, gap: numb
 
 /** What T3 Code would do with a row that was let go in its list. */
 export interface Drop { readonly kind: string; readonly extraAssignments?: readonly unknown[]; readonly assignments?: readonly unknown[]; readonly unpin?: boolean; readonly unsettle?: boolean; readonly unsnooze?: boolean }
-/** Settling, pinning and waking by dragging mean the same as always. An order saved on the server would mean nothing: the plugin has its own. */
-export function withoutOrder<Result extends Drop>(plan: Result): Result {
+/**
+ * Settling, pinning and waking by dragging mean the same as always. An order saved on the server would mean nothing: the plugin has its own.
+ * A movable row isn't pinned by it: held at the top of the list for its first place, it would land in the section above.
+ */
+export function withoutOrder<Result extends Drop>(plan: Result, isMovable = false): Result {
+  if (isMovable && (plan.kind === "pin" || plan.unpin)) return { kind: "none" } as Result;
   if (plan.kind === "pin") return { ...plan, extraAssignments: [] };
   if (plan.kind === "move-active" && (plan.unpin || plan.unsettle || plan.unsnooze)) return { ...plan, assignments: [] };
   return plan.kind === "settle" ? plan : ({ kind: "none" } as Result);

@@ -71,4 +71,8 @@ test("while a plugin has the order, a drag settles, pins and wakes, and writes n
   assert.deepEqual(plan({ kind: "move-active", assignments: [1], unpin: false, unsettle: false, unsnooze: false }), { kind: "none" });
   assert.deepEqual(plan({ kind: "move-active", assignments: [1], unpin: true }), { kind: "move-active", assignments: [], unpin: true });
   assert.deepEqual(plan({ kind: "pin", extraAssignments: [1] }), { kind: "pin", extraAssignments: [] });
+  // One that has an order of its own is pinned from its menu.
+  assert.deepEqual(withoutOrder({ kind: "pin" }, true), { kind: "none" });
+  assert.deepEqual(withoutOrder({ kind: "move-active", unpin: true }, true), { kind: "none" });
+  assert.deepEqual(withoutOrder({ kind: "settle" }, true), { kind: "settle" });
 });

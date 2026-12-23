@@ -160,7 +160,7 @@ function TimeOrDone({ props, at }: { props: RowProps; at: string }) {
 function partsOf(props: RowProps, html: string, corner: ReactNode): Partial<Record<Part, ReactNode>> {
   const { thread, environmentLabel, providerEntryByInstanceId } = props, harness = providerEntryByInstanceId.get(resolveThreadProviderStack(thread).at(-1)!), at = resolveThreadActivityTimestamp(thread);
   // Buttons for a settled or snoozed thread stand elsewhere in T3 Code's rows. Those have the menu here.
-  const hasActions = asksFor(html, "actions") && props.variantAction === "settle";
+  const hasActions = asksFor(html, "actions") && props.variantAction === "settle" && !props.isRenaming;
   const named = (label: string, icon: ReactNode) => <SharedTooltipTrigger side="top" label={label} render={<span role="img" aria-label={label} className="inline-flex shrink-0 items-center" />}>{icon}</SharedTooltipTrigger>;
   return {
     ...(props.isRenaming && asksFor(html, "title") ? { title: <TitleField props={props} /> } : {}),

@@ -200,7 +200,7 @@ export default {
 - `onMove` gets the row's `id`, the one it now stands `before` and the one it stands `after`; one of them is null at an end. The order is yours to keep: change your own list there, save it with `t3.call`, and answer the next `list` in it.
 - `menu`: up to 8 entries in the menu of the row, as a group of their own. A press runs `onMenu`. With `opens: "settings"` it also opens your settings, whose page hears `entry` and `thread` in `t3.onOpen`.
 - What `onMove` or `onMenu` returns chooses in your own menus.
-- T3 Code's own drags stay: into the writing box, to Pinned or Settled. Its own order can't be changed while a plugin arranges the list.
+- T3 Code's own drags stay: into the writing box, to Settled, and to Pinned for rows that aren't movable; those are pinned from their menu. Its own order can't be changed while a plugin arranges the list.
 
 ## Beside the latest answer
 
