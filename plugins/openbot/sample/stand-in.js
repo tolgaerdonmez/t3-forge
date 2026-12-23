@@ -10,7 +10,9 @@ const BODY_LIMIT = 32 * 1024;
 
 /** An agent may have `hears(text, delivery)`: what it does with a new message. `lose`: the next one arrives, its receipt does not. */
 export async function startStandIn(folder, { agents = [], perHour = 30 } = {}) {
-  const token = randomBytes(32).toString("base64url"), all = new Map(agents.map((agent) => [agent.id, { on: true, deliveries: new Map(), keys: new Map(), sent: 0, prompts: [], approvals: [], browserTakeovers: [], ...agent }]));
+  const token = randomBytes(32).toString("base64url"), all = new Map(agents.map((agent) => [agent.id, { on: true, deliveries: new Map(), keys: new Map(), sent: 0, ...agent,
+    // Lists of its own: an answer takes something out of them.
+    prompts: [...(agent.prompts ?? [])], approvals: [...(agent.approvals ?? [])], browserTakeovers: [...(agent.browserTakeovers ?? [])] }]));
   /** Every request, and what was answered or decided. */
   const heard = [];
   const server = http.createServer(async (request, response) => {
