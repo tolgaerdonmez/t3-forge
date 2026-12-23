@@ -201,6 +201,7 @@ test.describe("an order of the reader's", () => {
   });
   test("a thread still goes into the writing box, from a plugin's rows too", async ({ t3, page }) => {
     for (const name of ["beta", "beta1"] as const) {
+      await t3.rowsRest();
       const box = (await t3.writingBox().boundingBox())!;
       await lift(t3, name, { x: box.x + 40, y: box.y + 8 });
       await page.mouse.up();

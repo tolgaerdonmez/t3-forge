@@ -1,9 +1,8 @@
 /** Moving a row that a plugin calls movable: with T3 Code's own drag, with the keys, or from its menu. The rows under it go along. */
-import { flushSync } from "react-dom";
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type { Move } from "../../shared/protocol.ts";
 import { type Block, lift, moveTo } from "./arrange.ts";
-import { depthOf, hold, itemOf, moveRow } from "./state.ts";
+import { depthOf, hold, itemOf, moveRow, rankOf } from "./state.ts";
 
 const rowOf = (id: string) => document.querySelector<HTMLElement>(`li[data-thread-item="${CSS.escape(id)}"]`);
 /** Of the same section, as they stand in the list; offsets know nothing of what is lifted at the moment. */
@@ -70,19 +69,15 @@ export function useDrag(id: string, by: number | null, isCarried: boolean) {
   }, [id, isHeld]);
 }
 
-/** One place up (-1) or down (1), or null at the end. */
+/** One place up (-1) or down (1), or null at the end. By the order, not by what is drawn: T3 Code draws a moment later, and the keys can be faster. */
 export function stepOf(id: string, by: -1 | 1): Move | null {
-  const { blocks } = measure(id);
+  const blocks = measure(id).blocks.toSorted((a, b) => rankOf(a.id) - rankOf(b.id));
   return moveTo(blocks, id, blocks.findIndex((block) => block.id === id) + by);
 }
-/** The row keeps the keyboard, and stays in sight. */
+/** The row keeps the keyboard, also when a menu had it, and stays in sight. */
 export function step(id: string, by: -1 | 1) {
   const move = stepOf(id, by);
   if (!move) return;
-  const keep = () => { const row = rowOf(id)?.querySelector<HTMLElement>("[data-sidebar-row]"); row?.focus({ preventScroll: true }); row?.scrollIntoView({ block: "nearest" }); };
-  // An element that moves in the page loses the keys. Taken back at once, or the next press would be lost.
-  flushSync(() => moveRow(move));
-  keep();
-  // A menu gives them back only when it has gone.
-  requestAnimationFrame(keep);
+  moveRow(move);
+  requestAnimationFrame(() => { const row = rowOf(id)?.querySelector<HTMLElement>("[data-sidebar-row]"); row?.focus({ preventScroll: true }); row?.scrollIntoView({ block: "nearest" }); });
 }

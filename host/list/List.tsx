@@ -170,7 +170,7 @@ function partsOf(props: RowProps, html: string, corner: ReactNode): Partial<Reco
     ...(at !== null && asksFor(html, "time") ? { time: <span className={hasActions ? "group-any-hover/sidebar-row:pointer-events-none group-any-hover/sidebar-row:absolute group-any-hover/sidebar-row:opacity-0" : undefined}><TimeOrDone props={props} at={at} /></span> } : {}),
     // Two boxes around them make T3 Code's lines. Here they are as high as the plugin's line, so no row grows. Without the word "Settle", as in
     // T3 Code's rows of one line: beside a title it would take half the row, and a press in the middle would meet a button.
-    ...(hasActions ? { actions: <span data-plugin-actions="" className="inline-flex h-[1lh] items-center [&>div]:contents [&>div>div:first-child]:contents [&_button]:gap-0 [&_button]:text-[0px]">{corner}</span> } : {}),
+    ...(hasActions ? { actions: <span data-plugin-actions="" className="inline-flex h-[1lh] items-center align-top [&>div]:contents [&>div>div:first-child]:contents [&_button]:gap-0 [&_button]:text-[0px]">{corner}</span> } : {}),
   };
 }
 

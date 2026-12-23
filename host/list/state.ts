@@ -39,6 +39,7 @@ export function moveRow(move: Move) {
 }
 export const pickEntry = (entry: string, thread: string) => tell({ t3: "picked", entry, thread });
 export const itemOf = (id: string) => state.items.get(id);
+export const rankOf = (id: string) => state.order.get(id) ?? -1;
 export const depthOf = (id: string) => state.depth.get(id) ?? 0;
 
 /** The list plugin's settings: closed, or how they were opened. `count` tells one time from the next. */
