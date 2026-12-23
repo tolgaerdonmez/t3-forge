@@ -30,6 +30,7 @@ function start(base) {
       if (data.through) root.style.background = "transparent";
       if (document.body) document.body.style.colorScheme = context.theme.appearance;
       // On a phone T3 Code's own parts are a step larger, and so are those of @base.css.
+      root.toggleAttribute("data-dark", context.theme.appearance === "dark");
       root.toggleAttribute("data-phone", context.phone === true);
       for (const watch of watchers) watch(context);
       if (context.opened && context.opened.count !== timesOpened) { timesOpened = context.opened.count; for (const watch of openers) watch(opened()); }

@@ -3,9 +3,9 @@
  * Both stand in T3 Code's page, ours in a plugin's frame with what the host hands it. A T3 Code that changes its look fails here.
  */
 import fs from "node:fs";
-import type { Locator } from "@playwright/test";
 import { expect, test, world } from "../support/desk.ts";
 import { THEMES } from "../../cli/stand/stand.ts";
+import { differs, pictureOf, pointsApart, stylesOf } from "./kit/compare.ts";
 import { OURS } from "./kit/ours.ts";
 import { theirParts } from "./kit/theirs.ts";
 
@@ -13,7 +13,6 @@ let THEIRS: Record<string, string> = {};
 test.beforeAll(async () => { test.setTimeout(60_000); THEIRS = await theirParts(world().checkout); });
 test.use({ plugins: [], deviceScaleFactor: 2, contextOptions: { reducedMotion: "reduce" } });
 
-const LOOK = ["width", "height", "font-size", "font-weight", "line-height", "font-family", "color", "background-color", "border-top-width", "border-top-color", "border-top-left-radius", "padding-left", "padding-top", "gap", "opacity"];
 /** Only what is written down here: the browser draws it another way, and it looks the same. */
 const APART: Record<string, readonly string[]> = {
   // T3 Code's field is a frame around a field.
@@ -25,26 +24,8 @@ const APART: Record<string, readonly string[]> = {
 const TEXTLESS = /^(checkbox|radio|switch|skeleton|square|segmented|card|empty|notice)/, OF_TEXT = ["font-size", "font-weight", "line-height", "font-family", "color", "gap", "padding-left", "padding-top"];
 /** As wide as their place. */
 const WIDE = /^(card|empty|notice)/;
-const stylesOf = (part: Locator): Promise<Record<string, string>> => part.evaluate((element, names) => {
-    const own = getComputedStyle(element), paint = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true })!;
-    // One way to write a color, however it was made.
-    const color = (value: string) => { paint.clearRect(0, 0, 1, 1); paint.fillStyle = value; paint.fillRect(0, 0, 1, 1); return [...paint.getImageData(0, 0, 1, 1).data].map((one) => Math.round(one / 4) * 4).join(" "); };
-    const flat = own.borderTopWidth === "0px", round = parseFloat(own.borderTopLeftRadius) * (own.borderTopLeftRadius.endsWith("%") ? element.clientHeight / 100 : 1) >= element.clientHeight / 2;
-    return Object.fromEntries(names.filter((name) => !(flat && name === "border-top-color")).map((name) => { const value = own.getPropertyValue(name); return [name, name === "border-top-left-radius" && round ? "round" : name.endsWith("color") ? color(value) : /^[\d.]+px$/.test(value) ? `${Math.round(parseFloat(value) * 2) / 2}px` : value]; }));
-  }, LOOK);
-const pictureOf = async (part: Locator) => (await part.screenshot({ animations: "disabled" })).toString("base64");
-/** How many points differ, more than a light smoothing of an edge does. */
-const apart = (page: import("@playwright/test").Page, a: string, b: string) => page.evaluate(async ([a, b]) => {
-  const read = async (picture: string) => { const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(picture), (char) => char.charCodeAt(0))])), canvas = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d")!; canvas.drawImage(bitmap, 0, 0); return canvas.getImageData(0, 0, bitmap.width, bitmap.height); };
-  const [one, two] = await Promise.all([read(a!), read(b!)]);
-  if (one.width !== two.width || one.height !== two.height) return Infinity;
-  let count = 0;
-  for (let at = 0; at < one.data.length; at += 4) if (Math.max(...[0, 1, 2].map((part) => Math.abs(one.data[at + part]! - two.data[at + part]!))) > 24) count += 1;
-  return count;
-}, [a, b] as const);
-
-/** An icon's edges differ this much between a drawing and a mask of it. Nobody sees it. */
-const SMOOTHING = 110;
+/** An icon's edges differ this much between a drawing and a mask of it. Nobody sees it. The empty state has turned cards, too. */
+const SMOOTHING = (name: string) => (name === "empty" ? 450 : 110);
 const wrapped = (parts: Readonly<Record<string, string>>) => Object.entries(parts).map(([name, html]) => `<div data-part="${name}" style="width: 320px; min-height: 44px; padding: 6px; font-size: .875rem; line-height: 1.25rem; display: ${WIDE.test(name) ? "flow-root" : "flex; align-items: start"}">${html}</div>`).join("");
 const PLACES = { desktop: { width: 1280, height: 860 }, phone: { width: 390, height: 860 } } as const;
 for (const scheme of ["light", "dark"] as const) for (const [place, viewport] of Object.entries(PLACES))
@@ -71,12 +52,10 @@ for (const scheme of ["light", "dark"] as const) for (const [place, viewport] of
     for (const name of names) {
       const wrap = frame.locator(`[data-part="${name}"]`), ours = await stylesOf(wrap.locator("> *").first()), theirs = await stylesOf(real(name).locator(name.startsWith("radio") ? "[role=radio]" : "> *").first());
       pairs[name]![1] = await pictureOf(wrap);
-      const other = LOOK.filter((style) => !APART[name]?.includes(style) && !(TEXTLESS.test(name) && OF_TEXT.includes(style)) && ours[style] !== theirs[style]);
-      if (other.length > 0) problems.push(`${name}: ${other.map((style) => `${style} ${ours[style]}, T3 Code ${theirs[style]}`).join("; ")}`);
-      const points = await apart(page, ...pairs[name]!);
-      if (points > SMOOTHING) problems.push(`${name}: ${points} points of the picture differ`);
+      problems.push(...differs(name, ours, theirs, (style) => APART[name]?.includes(style) || (TEXTLESS.test(name) && OF_TEXT.includes(style))));
+      const points = await pointsApart(page, ...pairs[name]!);
+      if (points > SMOOTHING(name)) problems.push(`${name}: ${points} points of the picture differ`);
     }
-    if (process.env.DEBUG_INPUT) for (const l of [real("input").locator("input"), frame.locator("[data-part=input] input")]) console.log(await l.evaluate((e) => { const s = getComputedStyle(e), r = e.getBoundingClientRect(), p = e.parentElement!.getBoundingClientRect(); return JSON.stringify([s.lineHeight, s.fontSize, s.height, s.paddingTop, s.borderTopWidth, s.display, s.boxSizing, r.top - p.top, r.height, s.fontFamily, s.verticalAlign, getComputedStyle(e, "::placeholder").lineHeight]); }));
     if (process.env.CHECK_KIT_PICTURES) { fs.mkdirSync(process.env.CHECK_KIT_PICTURES, { recursive: true }); fs.writeFileSync(`${process.env.CHECK_KIT_PICTURES}/${scheme}-${place}.json`, JSON.stringify(pairs)); }
     expect(problems.join("\n")).toBe("");
   });
