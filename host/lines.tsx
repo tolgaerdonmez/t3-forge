@@ -12,7 +12,7 @@ import { useLanguage } from "./language.ts";
 import { openMod } from "./tabs.ts";
 import { useWritingThread } from "./windows.tsx";
 import { wordsIn } from "./words.ts";
-import { Asking, useCount } from "./writing.tsx";
+import { Asking, meant, useCount } from "./writing.tsx";
 
 type Props = ComponentProps<typeof ComposerBannerStack>;
 type By = Unfolded["by"];
@@ -41,6 +41,7 @@ const isMine = (id: string, threadId: string) => { const { unfolded } = getState
 /** Unfolds a line. What is unfolded already stays the same page; only the button at the right tells it something new. */
 function unfold(id: string, threadId: string, by: By) {
   const open = isMine(id, threadId);
+  if (by === "press" || by === "action") meant();
   update({ unfolded: { id, threadId, by, show: by === "press" && open?.show ? { ...open.show, seconds: null } : undefined, isStarted: by === "action" || (open?.isStarted ?? false), count: (open?.count ?? 0) + (open && by !== "action" ? 0 : 1) } });
 }
 
@@ -60,9 +61,10 @@ function Line({ id, threadId, children, onPress }: { id: string; threadId: strin
     const typed = () => { typedAt = performance.now(); };
     const rest = () => { if (shown === 0 && !wasFolded.current && performance.now() - typedAt > TYPING_MS) unfold(id, threadId, "hover"); };
     const away = () => {
-      if (isMine(id, threadId)?.by !== "hover") return;
-      // Whoever went into it with the keys is at work there.
-      if (line.querySelector("[data-mod-unfolded]")?.contains(line.ownerDocument.activeElement)) unfold(id, threadId, "press"); else update({ unfolded: null });
+      const open = isMine(id, threadId);
+      if (open?.by !== "hover") return;
+      // Whoever went into it with the keys is at work there. A page can take them by itself, too, so it stays and is no press.
+      update({ unfolded: line.querySelector("[data-mod-unfolded]")?.contains(line.ownerDocument.activeElement) ? { ...open, by: "show" } : null });
     };
     const enter = (event: PointerEvent) => { clearTimeout(timer); if (event.pointerType === "mouse") wasFolded.current = false; };
     // A line that appears under a pointer at rest, or moves under it, isn't meant.
@@ -204,7 +206,7 @@ export function Lines({ T3, props }: { T3: ComponentType<Props>; props: Props })
         {action === undefined || open?.isStarted ? null : <Button size="xs" variant="ghost" data-mod-action={id} onClick={() => press("action")}>{action}</Button>}
       </>,
       ...(open && file ? { children: <><Asking mod={id} thread={thread!} /><Above id={id} left={open.show && open.show.seconds !== null ? <TimeLeft key={open.show.id} id={id} threadId={open.threadId} seconds={open.show.seconds} /> : null}>{(known) => (
-        <Frame mod={mod} file={file} fit={{ first: 120, least: 40, most: Math.round(Math.min(460, view.innerHeight * 0.5)) }} blend writes={thread!} from={own ? thread : null} times={open.count} isAction={open.isStarted} {...(open.show ? { opened: { thread: own ? thread : null, action: false, show: open.show.id, count: open.count } } : {})} isQuiet={isQuiet(open)} onHeight={known} onPress={() => { const mine = isMine(id, open.threadId); if (mine && isQuiet(mine)) unfold(id, open.threadId, "press"); }} onMove={() => hold(id, open.threadId)} onEscape={fold} />
+        <Frame mod={mod} file={file} fit={{ first: 120, least: 40, most: Math.round(Math.min(460, view.innerHeight * 0.5)) }} blend writes={thread!} from={own ? thread : null} times={open.count} isAction={open.isStarted} {...(open.show ? { opened: { thread: own ? thread : null, action: false, show: open.show.id, count: open.count } } : {})} isQuiet={isQuiet(open)} onHeight={known} onPress={() => { meant(); const mine = isMine(id, open.threadId); if (mine && isQuiet(mine)) unfold(id, open.threadId, "press"); }} onMove={() => hold(id, open.threadId)} onEscape={fold} />
       )}</Above></> } : {}),
     }];
   });

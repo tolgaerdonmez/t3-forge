@@ -33,6 +33,7 @@ test("a message begun before waits, the answer goes to the mod alone, and the me
   const { start, here, box, submit, line } = parts(t3, page);
   await box.click();
   await page.keyboard.type("half a message");
+  await expect.poll(() => messages(page)).toBeGreaterThan(0);
   const before = await messages(page), apart = async () => (await box.boundingBox())!.y - (await line.boundingBox())!.y, was = await apart();
   await page.waitForTimeout(3500);
   await start.click();

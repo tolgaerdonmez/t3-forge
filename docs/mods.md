@@ -161,7 +161,7 @@ const ask = (question) => t3.writingBox.take({ key: question.id, options: questi
 - **Call `take` again whenever something changes**, with `null` when nothing is asked. `ready` says that it can be sent without a word. `step` and `steps` stand on the line as "2/5".
 - **The box says what it is for**, in T3 Code's own words, and its button reads "Submit answer". A message the reader had begun waits and is back afterwards. What they wrote for a question and didn't send waits for that `key`, until the window is loaded again.
 - **You never see the box**, only what the reader sends from it. `t3.writingBox.focus()` puts the keys there, `t3.writingBox.send()` is for Enter in your page: it sends if the box is empty and the question `ready`, and otherwise puts the keys there. Both only right after a press in your page.
-- **Unfolded by the pointer alone you don't have it yet**, and `change` comes with the press. T3 Code's own questions, approvals and a message that is being edited go first.
+- **Unfolded by the pointer alone you don't have it yet**, and `change` comes with the press. The same after the reader wrote to their agent while your line was open: `change(false)`, until they press your line or something in your page. T3 Code's own questions, approvals and a message that is being edited go first.
 - Pictures, files and `/side` don't go into an answer; T3 Code says so.
 
 ### Follow the threads

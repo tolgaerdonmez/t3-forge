@@ -21,8 +21,8 @@ type Pending = Props["pendingUserInputs"][number];
 /** A mod's page that asked for the box. */
 interface Holder { readonly mod: string; readonly title: string; readonly thread: ThreadRef; readonly post: (message: ToMod) => void; readonly question: Question; readonly isSending: boolean; /** Its page starts again. */ readonly isAway?: boolean; /** What the page was told last. */ readonly told: boolean | null }
 /** `texts`: what stands in the box for a question and isn't sent. It outlives the line, not the window. Never changed in place: the React Compiler wouldn't see it. */
-interface Writing { readonly holder: Holder | null; readonly texts: Readonly<Record<string, string>> }
-let now: Writing = { holder: null, texts: {} }, counts = 0;
+interface Writing { readonly holder: Holder | null; readonly texts: Readonly<Record<string, string>>; /** The reader pressed the line or something in its page, and has written nothing to their agent since. */ readonly isMeant: boolean }
+let now: Writing = { holder: null, texts: {}, isMeant: false }, counts = 0;
 const keyOf = ({ mod, thread, question }: Holder) => JSON.stringify([mod, thread.environmentId, thread.threadId, question.key]);
 const listeners = new Set<() => void>();
 const set = (patch: Partial<Writing>) => { now = { ...now, ...patch }; for (const listener of listeners) listener(); };
@@ -44,7 +44,10 @@ const strays = (here: string | null) => isAnswering() && begunFor !== here;
 const rests = () => { wroteAt = -Infinity; };
 function typed({ target, key }: KeyboardEvent) {
   if (key === "Escape") return rests();
-  if (!isField(target as Element) || (box === null && !isAnswering())) return;
+  if (!isField(target as Element)) return;
+  // The box is the agent's now, and stays so until the next press, whatever the page asks for.
+  if (box === null && now.isMeant) set({ isMeant: false });
+  if (box === null && !isAnswering()) return;
   if (box !== null && !isAnswering()) begunFor = box.key;
   wroteAt = performance.now();
 }
@@ -52,6 +55,9 @@ const sent = new Map<number, (error?: string) => void>();
 const SEND_MS = 35_000;
 /** A page that starts again asks again within this. Until then the box stays the question's, or the rest of a sentence would go to the agent. */
 const AWAY_MS = 4000;
+
+/** A press on the line, or in its page. */
+export const meant = () => { if (!now.isMeant) set({ isMeant: true }); };
 
 /** For one page in a line. Its box is given back when the page goes, whatever it says. */
 export function writerFor(mod: string, title: string, thread: ThreadRef, post: (message: ToMod) => void) {
@@ -105,7 +111,7 @@ const STYLE = `
 [data-slot=composer-banner-attachment]:has(> [data-slot=composer-banner] [data-mod-asks]) { margin-bottom: 0 !important; }`;
 
 export function Composer({ T3, props }: { T3: ComponentType<Props>; props: Props }) {
-  const { holder: from } = useWriting(), { unfolded } = useHub(), words = wordsIn(useLanguage()), view = useOwnerWindow();
+  const { holder: from, isMeant } = useWriting(), { unfolded } = useHub(), words = wordsIn(useLanguage()), view = useOwnerWindow();
   useEffect(() => {
     view.addEventListener("keydown", typed, true);
     view.addEventListener("pointerdown", rests, true);
@@ -115,7 +121,7 @@ export function Composer({ T3, props }: { T3: ComponentType<Props>; props: Props
   const sendOn: Props["onSend"] = (...input) => { if (!strays(null)) return props.onSend(...input); input[0]?.preventDefault(); hold(); };
   const isHere = from !== null && unfolded?.id === from.mod && unfolded.threadId === from.thread.threadId && props.activeThreadId === from.thread.threadId && props.environmentId === from.thread.environmentId;
   // T3 Code's own question and approval go first, and so does a message that is being changed.
-  const isFree = props.pendingUserInputs.length === 0 && props.pendingApprovals.length === 0 && props.activePendingApproval === null && props.editingQueuedAttachments === null;
+  const isFree = isMeant && props.pendingUserInputs.length === 0 && props.pendingApprovals.length === 0 && props.activePendingApproval === null && props.editingQueuedAttachments === null;
   // The pointer alone opens a line, and one may show itself, but neither takes the box.
   const asks = isHere && isFree && !isQuiet(unfolded!) ? from : null;
   useLayoutEffect(() => {
@@ -164,7 +170,7 @@ export function Composer({ T3, props }: { T3: ComponentType<Props>; props: Props
   );
 }
 /** So that T3 Code's own questions aren't drawn again for ours. */
-const NOTHING: Writing = { holder: null, texts: {} };
+const NOTHING: Writing = { holder: null, texts: {}, isMeant: false };
 /** T3 Code asks here what stands in the box and whether it can be sent. For its own questions the answer is its own. */
 export function useAnswer(/** Named like a hook, or the React Compiler would keep its first result. */ useTheirs: typeof usePendingUserInputDraft, scope: Parameters<typeof usePendingUserInputDraft>[0]): ReturnType<typeof usePendingUserInputDraft> {
   const theirs = useTheirs(scope), request = scope.activePendingUserInput, active = request?.questions[0], isOurs = request?.requestId.startsWith(REQUEST) === true;

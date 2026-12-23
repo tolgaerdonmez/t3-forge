@@ -14,6 +14,41 @@ function mod(desk: Desk, code: string, uses = ["writing-box"], body = "") {
 const parts = (t3: T3Page, page: Page) => ({ line: page.locator("[data-mod-line=wants]"), open: page.locator("[data-mod-unfolded=wants]"), box: t3.writingBox(), submit: page.getByRole("button", { name: /^Submit( answers?)?$/ }) });
 const barOf = async (page: Page) => (await page.locator("[data-slot=composer-banner]:has([data-mod-line=wants])").boundingBox())!;
 
+test("a page the pointer alone unfolded doesn't get the writing box by taking the keys", async ({ t3, desk, page }) => {
+  mod(desk, `void take(); setTimeout(() => field.focus(), 500);`, ["writing-box"], `<input id="field">`);
+  const { line, open, submit } = parts(t3, page);
+  await expect(line).toHaveText("ready");
+  const bar = await barOf(page);
+  // They read: the keys are nowhere, and T3 Code has nothing to give back.
+  await page.locator("[data-timeline-root]").last().click({ position: { x: 3, y: 3 } });
+  await page.waitForTimeout(300);
+  await page.mouse.move(bar.x + 300, bar.y - 250);
+  await page.mouse.move(bar.x + 300, bar.y + 10, { steps: 8 });
+  await expect(open).toBeVisible();
+  await page.waitForTimeout(700);
+  await page.mouse.move(bar.x + 300, bar.y - 50, { steps: 10 });
+  await page.waitForTimeout(300);
+  await page.mouse.move(bar.x + 300, bar.y - 400, { steps: 4 });
+  await page.waitForTimeout(1500);
+  await expect(line).toHaveText("ready");
+  await expect(submit).toHaveCount(0);
+});
+
+test("a sentence begun for the agent isn't taken half way by a line that is still open", async ({ t3, desk, page }) => {
+  // It had the box once, gives it back, and wants it again at a bad moment.
+  mod(desk, `await take(); setTimeout(() => take2(), 2500); const take2 = async () => { await t3.writingBox.take(null); setInterval(() => take(), 1500); };`);
+  const { line, box } = parts(t3, page), TEXT = "this whole sentence is for my agent and for nobody else";
+  await line.click();
+  await expect(line).toContainText("has true");
+  await page.waitForTimeout(3000);
+  await box.click();
+  await page.keyboard.type(TEXT, { delay: 70 });
+  await expect(box).toHaveText(TEXT);
+  // A pause is no yes either.
+  await page.waitForTimeout(3500);
+  await expect(box).toHaveText(TEXT);
+});
+
 test("a key that a page took is no press, whatever the page says about it", async ({ t3, desk, page }) => {
   mod(desk, `void take(); setTimeout(() => field.focus(), 3000); field.onkeydown = () => parent.parent.postMessage({ t3: "pressed" }, { targetOrigin: "*", includeUserActivation: true });`, ["writing-box", "show-itself"], `<input id="field">`);
   const { line, open, box, submit } = parts(t3, page);
