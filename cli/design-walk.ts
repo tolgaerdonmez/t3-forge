@@ -19,7 +19,7 @@ const PARTS = [
 ].join("");
 const WHAT = "button, a[href], input:not([type=hidden]), select, textarea, summary, [role=button], [role=option], [role=tab], [role=radio], [tabindex='0']";
 
-interface Seen { readonly at: string; readonly name: string; readonly fill: string; readonly ring: string; readonly line: string; readonly text: string; readonly corner: number; readonly cursor: string; readonly chosen: boolean; readonly field: boolean }
+interface Seen { readonly at: string; readonly name: string; readonly fill: string; readonly ring: string; readonly line: string; readonly text: string; readonly corner: number; readonly cursor: string; readonly chosen: boolean; readonly field: boolean; /** A color to choose, a face: `style="--tint: …"`. */ readonly tinted: boolean }
 /** Runs in the page. */
 const read = (target: Element): Omit<Seen, "at"> => {
   const own = getComputedStyle(target), words = (target.getAttribute("aria-label") ?? target.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 24), unit = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
@@ -27,7 +27,7 @@ const read = (target: Element): Omit<Seen, "at"> => {
     name: `<${target.tagName.toLowerCase()}${target.classList.length > 0 ? ` class="${target.classList}"` : ""}> ${words}`.trim(),
     fill: own.backgroundColor, ring: `${own.outlineStyle === "none" ? "" : `${own.outlineWidth} ${own.outlineColor}`} ${own.boxShadow}`, line: own.borderTopWidth === "0px" ? "" : own.borderTopColor, text: `${own.color} ${own.textDecorationLine} ${own.textDecorationLine === "none" ? "" : own.textDecorationColor}`,
     corner: Math.round((parseFloat(own.borderTopLeftRadius) / unit) * 10) / 10, cursor: own.cursor,
-    chosen: ["aria-pressed", "aria-selected", "aria-checked", "aria-current"].some((one) => !["false", null].includes(target.getAttribute(one))), field: target.matches("input, textarea, select"),
+    chosen: ["aria-pressed", "aria-selected", "aria-checked", "aria-current"].some((one) => !["false", null].includes(target.getAttribute(one))), field: target.matches("input, textarea, select"), tinted: (target.getAttribute("style") ?? "").includes("--"),
   };
 };
 /** One of each kind, in each state it is drawn in. */
@@ -42,7 +42,7 @@ async function mark(root: FrameLocator | Page, most: number): Promise<number> {
     for (const target of html.querySelectorAll<HTMLElement>(what as string)) {
       const box = target.getBoundingClientRect(), own = getComputedStyle(target);
       if (box.width < 2 || box.height < 2 || own.visibility === "hidden" || own.opacity === "0" || target.closest("[inert]") || (target as HTMLButtonElement).disabled) continue;
-      const kind = [target.tagName, target.className, target.parentElement?.className, ...["aria-pressed", "aria-selected", "aria-checked", "aria-current"].map((name) => target.getAttribute(name))].join("|");
+      const kind = [target.tagName, (target as HTMLInputElement).type, (target as HTMLInputElement).checked, target.className, target.parentElement?.className, ...["aria-pressed", "aria-selected", "aria-checked", "aria-current"].map((name) => target.getAttribute(name))].join("|");
       if (kinds.has(kind) || count >= (most as number)) continue;
       kinds.add(kind);
       target.dataset.walk = String(count++);
@@ -89,10 +89,10 @@ export async function walk(page: Page, frame: FrameLocator, allowed: Allowed): P
   const found = new Map<string, string>(), warn = (what: string, where: string) => { if (!found.has(what)) found.set(what, where); };
   const all = await states(page, frame, 60);
   for (const { rest, hover, focus } of all) {
-    if (hover && hover.fill !== rest.fill && !allowed.fills.has(hover.fill)) warn("under the pointer it takes a color that none of T3 Code's parts takes. Use a part of @base.css, or its color", rest.name);
+    if (hover && !rest.tinted && hover.fill !== rest.fill && !allowed.fills.has(hover.fill)) warn("under the pointer it takes a color that none of T3 Code's parts takes. Use a part of @base.css, or its color", rest.name);
     // What is dragged, and a line that unfolds, only has another pointer, as in T3 Code.
-    if (hover && !rest.field && !rest.chosen && rest.cursor !== "grab" && !rest.name.startsWith("<summary") && [hover.fill, hover.line, hover.text, hover.ring].join() === [rest.fill, rest.line, rest.text, rest.ring].join()) warn("nothing changes under the pointer", rest.name);
-    if (rest.chosen && rest.fill !== "rgba(0, 0, 0, 0)" && !allowed.fills.has(rest.fill)) warn("what is chosen has a color that none of T3 Code's parts has", rest.name);
+    if (hover && !rest.field && !rest.tinted && !rest.chosen && rest.cursor !== "grab" && !rest.name.startsWith("<summary") && [hover.fill, hover.line, hover.text, hover.ring].join() === [rest.fill, rest.line, rest.text, rest.ring].join()) warn("nothing changes under the pointer", rest.name);
+    if (rest.chosen && !rest.tinted && rest.fill !== "rgba(0, 0, 0, 0)" && !allowed.fills.has(rest.fill)) warn("what is chosen has a color that none of T3 Code's parts has", rest.name);
     if (focus && focus.ring !== rest.ring && !allowed.rings.has(focus.ring)) warn("a focus ring of its own. @base.css has T3 Code's, and gives it to everything that can be pressed", rest.name);
     if (!rest.field && ["default", "auto", "text"].includes(rest.cursor)) warn(`the pointer stays ${rest.cursor === "auto" ? "an arrow" : `"${rest.cursor}"`} on what can be pressed`, rest.name);
     if (![...allowed.corners].some((corner) => Math.abs(corner - rest.corner) < 0.6) && rest.corner < 40) warn(`a corner of ${rest.corner}px. T3 Code's parts have ${[...allowed.corners].filter((corner) => corner < 40).sort((a, b) => a - b).join(", ")}`, rest.name);
