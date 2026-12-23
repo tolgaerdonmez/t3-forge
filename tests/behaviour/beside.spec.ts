@@ -37,25 +37,31 @@ test("it stands beside the answer's first line, the chat makes room, and other c
   // A thread that waits for the reader says so, too.
   await t3.row("alpha2").locator("[data-sidebar-row]").click();
   await expect.poll(() => t3.isOpen("alpha2")).toBe(true);
-  await expect(page.locator('[data-plugin-beside="beside"]')).toHaveCount(1);
+  await expect(page.locator('[data-plugin-room="beside"]')).toHaveCount(1);
 });
 
 test("it moves to the next answer, shows how the thread stands, and no word moves", async ({ t3, desk, page }) => {
   await start(t3, desk);
   await expect(drawn(page)).toHaveText("idle");
   const count = await answers(page).count(), rowOf = () => drawn(page).evaluate((one) => one.closest("[data-timeline-row-id]")!.getAttribute("data-timeline-row-id"));
-  const first = await rowOf();
+  const before = await rowOf();
   // Every frame: where each answer's text begins, and how wide it may be.
   await page.evaluate(() => {
     const seen = ((window as any).seen = {} as Record<string, string[]>);
     const look = () => { for (const row of document.querySelectorAll('[data-timeline-row-kind="message"][data-message-role="assistant"]')) { const box = row.querySelector("[data-thread-find-text]")!.getBoundingClientRect(), all = (seen[row.getAttribute("data-timeline-row-id")!] ??= []), now = `${box.x} ${box.width}`; if (all.at(-1) !== now) all.push(now); } requestAnimationFrame(look); };
     look();
   });
-  await t3.writingBox().click();
-  await page.keyboard.type("Go on");
-  await page.keyboard.press("Enter");
+  const send = async (text: string) => { await t3.writingBox().click(); await page.keyboard.type(text); await page.keyboard.press("Enter"); };
+  // The sample agent begins with the answer that is there already; the next one takes its time.
+  await send("Once more");
+  await expect(answers(page)).toHaveCount(count + 1, { timeout: 10_000 });
+  await expect.poll(rowOf).not.toBe(before);
+  await expect(drawn(page)).toHaveText("idle", { timeout: 10_000 });
+  const first = await rowOf();
+  await send("Go on");
   // At once, still beside the answer before.
   await expect(drawn(page)).toHaveText("working");
+  expect(await rowOf()).toBe(first);
   await expect(answers(page).filter({ hasText: "First I look at the notes" })).toBeVisible({ timeout: 10_000 });
   await expect.poll(rowOf).not.toBe(first);
   const second = await rowOf();
@@ -110,12 +116,10 @@ for (const [what, code, message] of [["throws", `export default { beside() { thr
     expect(await t3.stillHere()).toBe(true);
   });
 
-test.describe("on a phone", () => {
-  test.use({ viewport: { width: 390, height: 844 } });
-  test("it is there without the sidebar, and nothing sticks out", async ({ t3, desk, page }) => {
-    await page.goto(t3.address("libraries"));
-    await start(t3, desk);
-    await expect(drawn(page)).toHaveText("idle");
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
-  });
+test("on a phone it is there without the sidebar, and nothing sticks out", async ({ t3, desk, page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(t3.address("libraries"));
+  await start(t3, desk);
+  await expect(drawn(page)).toHaveText("idle");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });

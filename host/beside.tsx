@@ -60,8 +60,8 @@ export function Chat({ T3, props }: { T3: ComponentType<ChatProps>; props: ChatP
     <Thread value={id}>
       {asked && props.threadDetailRef ? <Watch thread={props.threadDetailRef} /> : null}
       {/* Every line of such a chat makes room, not only the answer with the drawing: so no text moves when the next answer comes. A wide HTML preview measures its own way. */}
-      {artist === undefined ? null : <style>{`[data-plugin-beside="${CSS.escape(artist)}"] [data-timeline-root]:not(:has(> [data-timeline-row-kind="html-render"])) { padding-inline-start: ${BESIDE.width}px; }`}</style>}
-      <div data-plugin-beside={artist} style={{ display: "contents" }}><T3 {...props} /></div>
+      {artist === undefined ? null : <style>{`[data-plugin-room="${CSS.escape(artist)}"] [data-timeline-root]:not(:has(> [data-timeline-row-kind="html-render"])) { padding-inline-start: ${BESIDE.width}px; }`}</style>}
+      <div data-plugin-room={artist} style={{ display: "contents" }}><T3 {...props} /></div>
     </Thread>
   );
 }
