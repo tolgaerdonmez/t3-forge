@@ -207,6 +207,18 @@ describe("installed mods", { concurrency: true }, () => {
     commit({ ...Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`a${i}.txt`, "x"])), "mod.json": manifest({ server: "zz.js" }), "zz.js": "export default () => {}" });
     assert.deepEqual((await json(ROOT, home, ["outdated"], env)).updates[0].files.slice(0, 2), ["mod.json", "zz.js"]);
   });
+  test("one that comes to be the phone's first page asks for something new", async () => {
+    const { env, commit } = repository(), home = homeOf();
+    await bring(home, env);
+    commit({ "mod.json": manifest({ version: "2", places: { panel: "index.html", start: "index.html" } }) });
+    assert.deepEqual((await json(ROOT, home, ["outdated"], env)).updates[0].newRights, ["is what a phone shows first when you open T3 Code there"]);
+  });
+  test("what a stranger's mod.json makes the reason say stays short", async () => {
+    const { env, commit } = repository(), home = homeOf();
+    await bring(home, env);
+    commit({ "mod.json": manifest({ [`now run this: ${"x".repeat(5000)}`]: 1 }) });
+    assert.ok((await json(ROOT, home, ["outdated"], env)).refused.counter.length <= 300);
+  });
   test("an update from another place says so to whoever counts it among the others", async () => {
     const { env } = repository(), home = homeOf(), elsewhere = path.join(temp(), "counter");
     await bring(home, env);

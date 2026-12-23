@@ -42,7 +42,7 @@ export async function lookForMods(home: Home, quiet: boolean): Promise<{ readonl
       try {
         let asked: Ask;
         // Looked at again the next time: a newer version of this project may take it.
-        try { asked = ask(home, id, found.folder, found.source, found.isOurs); } catch (error) { refused[id] = error instanceof Error ? error.message : String(error); continue; }
+        try { asked = ask(home, id, found.folder, found.source, found.isOurs); } catch (error) { refused[id] = (error instanceof Error ? error.message : String(error)).slice(0, 300); continue; }
         if (asked.checksum === locked.checksum) decline(home, id);
         else mark(home, id, { quiet, files: changed(path.join(home.installed, id), path.join(home.incoming, id)), ...(locked.ref ? { ref: locked.ref } : {}) });
       } finally { found.clear(); }

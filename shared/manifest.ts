@@ -129,6 +129,7 @@ export function describeRights(manifest: Pick<Manifest, "uses" | "places" | "ser
     ...(manifest.server ? ["runs a program on this computer with all your rights"] : []),
     ...networkHosts(manifest).map((host) => `talks to ${host}`),
     ...(manifest.places.list ? ["reads and rearranges the thread list"] : []),
+    ...(manifest.places.start ? ["is what a phone shows first when you open T3 Code there"] : []),
     ...(manifest.places.beside ? ["reads the names and states of the threads you open, and draws beside their answers"] : []),
     ...manifest.uses.flatMap((use) => (Object.hasOwn(USES, use) ? [USES[use as keyof typeof USES]] : [])),
   ];
