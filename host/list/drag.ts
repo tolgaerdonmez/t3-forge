@@ -1,4 +1,4 @@
-/** Moving a row that a plugin calls movable: with T3 Code's own drag, with the keys, or from its menu. The rows under it go along. */
+/** Moving a row that a mod calls movable: with T3 Code's own drag, with the keys, or from its menu. The rows under it go along. */
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type { Move } from "../../shared/protocol.ts";
 import { type Block, lift, moveTo } from "./arrange.ts";

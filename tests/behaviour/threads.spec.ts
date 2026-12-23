@@ -1,4 +1,4 @@
-/** What a plugin hears of T3 Code's threads, and what it may write to them. One after the other: they share a server of their own. */
+/** What a mod hears of T3 Code's threads, and what it may write to them. One after the other: they share a server of their own. */
 import fs from "node:fs";
 import path from "node:path";
 import { test as base } from "@playwright/test";
@@ -14,7 +14,7 @@ const SOON = { timeout: 20_000 };
 
 test("a message goes to the thread it names after a press, and to no other", async ({ apart, view }) => {
   apart.desk.write("writes", "index.html", `<script src="@page.js"></script><button id="go">Go</button><p id="out"></p><script type="module">go.onclick = async () => { const all = await t3.threads.list(); await t3.threads.send(all.find((one) => one.title === "Checkout"), "Checkout goes first, please."); out.textContent = "sent"; };</script>`);
-  apart.desk.write("writes", "plugin.json", JSON.stringify({ api: 1, title: "Writes", icon: "!", version: "1", places: { top: "index.html" }, uses: ["threads", "send-messages"] }));
+  apart.desk.write("writes", "mod.json", JSON.stringify({ api: 1, title: "Writes", icon: "!", version: "1", places: { top: "index.html" }, uses: ["threads", "send-messages"] }));
   await view.show("dark-mode");
   const frame = view.t3.frame("top", "writes"), said = (branch: string) => apart.ask("thread", "show", apart.threads[branch]!, "--json");
   await frame.getByRole("button", { name: "Go" }).click(SOON);
@@ -29,13 +29,13 @@ test("a message sent while something new shows itself goes to the agent, not int
   apart.desk.data("news", "says.json", { threads: { [id]: { line: "nothing new" } } });
   apart.desk.write("news", "line.html", `<script src="@page.js"></script><p id="heard"></p><script type="module">void t3.writingBox.take({ key: "q", ready: true }, { send: (text) => { heard.textContent += "sent:" + text; } });</script>`);
   apart.desk.write("news", "server.js", 'import fs from "node:fs"; export default ({ dataDir, status, watch }) => { const tell = () => { try { status(JSON.parse(fs.readFileSync(dataDir + "/says.json", "utf8"))); } catch { /* half written */ } }; tell(); watch(dataDir, tell); };');
-  apart.desk.write("news", "plugin.json", JSON.stringify({ api: 1, title: "News", icon: "inbox", version: "1", places: { line: "line.html" }, server: "server.js", uses: ["show-itself", "writing-box"] }));
+  apart.desk.write("news", "mod.json", JSON.stringify({ api: 1, title: "News", icon: "inbox", version: "1", places: { line: "line.html" }, server: "server.js", uses: ["show-itself", "writing-box"] }));
   await view.show("dark-mode");
-  await expect(view.page.locator("[data-plugin-line=news]")).toBeVisible(SOON);
+  await expect(view.page.locator("[data-mod-line=news]")).toBeVisible(SOON);
   await view.t3.writingBox().click();
   const typing = view.page.keyboard.type(TEXT, { delay: 45 });
   apart.desk.data("news", "says.json", { threads: { [id]: { line: "new", show: { id: "new", seconds: 60 } } } });
-  await expect(view.page.locator("[data-plugin-unfolded=news]")).toBeVisible(SOON);
+  await expect(view.page.locator("[data-mod-unfolded=news]")).toBeVisible(SOON);
   await typing;
   await view.page.keyboard.press("Enter");
   await expect.poll(() => apart.ask("thread", "show", id, "--json"), SOON).toContain(TEXT);
@@ -43,23 +43,23 @@ test("a message sent while something new shows itself goes to the agent, not int
   fs.rmSync(path.join(apart.desk.own, "news"), { recursive: true });
 });
 
-test("a plugin sends nothing by itself", async ({ apart, view }) => {
+test("a mod sends nothing by itself", async ({ apart, view }) => {
   // A press counts for 5 seconds, and so does every look Playwright takes into the page. So the page tries while nobody looks.
   apart.desk.write("eager", "index.html", `<script src="@page.js"></script><p id="out">…</p><script type="module">setTimeout(() => t3.threads.send(t3.thread, "by itself").then(() => { out.textContent = "sent"; }, (error) => { out.textContent = error.message; }), 9000);</script>`);
-  apart.desk.write("eager", "plugin.json", JSON.stringify({ api: 1, title: "Eager", icon: "!", version: "1", places: { top: "index.html" }, uses: ["send-messages"] }));
+  apart.desk.write("eager", "mod.json", JSON.stringify({ api: 1, title: "Eager", icon: "!", version: "1", places: { top: "index.html" }, uses: ["send-messages"] }));
   await view.show("dark-mode");
   await new Promise((resolve) => setTimeout(resolve, 11_000));
-  await expect(view.t3.frame("top", "eager").locator("#out")).toHaveText("A message goes out only after the reader pressed something in the plugin", SOON);
+  await expect(view.t3.frame("top", "eager").locator("#out")).toHaveText("A message goes out only after the reader pressed something in the mod", SOON);
   expect(await apart.ask("thread", "show", apart.threads["dark-mode"]!, "--json")).not.toContain("by itself");
   fs.rmSync(path.join(apart.desk.own, "eager"), { recursive: true });
 });
 
 test("a thread tells the group T3 Code has it in, with its id and its picture", async ({ apart, view }) => {
   // Here, because a server of its own can have the setting without the other checks.
-  // T3 Code's page tells the threads only while a plugin follows them.
+  // T3 Code's page tells the threads only while a mod follows them.
   apart.desk.write("follows", "server.js", "export default ({ threads }) => { threads(() => {}); return {}; };");
   apart.desk.write("follows", "index.html", `<script src="@page.js"></script><p>follows</p>`);
-  apart.desk.write("follows", "plugin.json", JSON.stringify({ api: 1, title: "Follows", icon: "!", version: "1", places: { panel: "index.html" }, server: "server.js", uses: ["threads"] }));
+  apart.desk.write("follows", "mod.json", JSON.stringify({ api: 1, title: "Follows", icon: "!", version: "1", places: { panel: "index.html" }, server: "server.js", uses: ["threads"] }));
   const { page } = view, none = { group: null, groupId: null, groupIcon: null };
   const told = () => { const { group, groupId, groupIcon } = apart.heard.find(({ title }) => title === "Checkout") ?? {}; return { group, groupId, groupIcon }; };
   const turnGroups = async (isOn: boolean) => {
@@ -91,10 +91,10 @@ test("a thread tells the group T3 Code has it in, with its id and its picture", 
   fs.rmSync(path.join(apart.desk.own, "follows"), { recursive: true });
 });
 
-test("a plugin that answers the threads with a status hears them once, and again when one changed", async ({ apart, view }) => {
+test("a mod that answers the threads with a status hears them once, and again when one changed", async ({ apart, view }) => {
   apart.desk.write("echo", "server.js", "export default ({ threads, status }) => { let heard = 0, last = []; threads((list) => { last = list; status({ count: ++heard }); }); return { heard: () => ({ heard, titles: last.map((thread) => thread.title) }) }; };");
   apart.desk.write("echo", "index.html", `<script src="@page.js"></script><p>echo</p>`);
-  apart.desk.write("echo", "plugin.json", JSON.stringify({ api: 1, title: "Echo", icon: "!", version: "1", places: { panel: "index.html" }, server: "server.js", uses: ["threads"] }));
+  apart.desk.write("echo", "mod.json", JSON.stringify({ api: 1, title: "Echo", icon: "!", version: "1", places: { panel: "index.html" }, server: "server.js", uses: ["threads"] }));
   await view.show("dark-mode");
   const ask = async () => apart.desk.call("echo", "heard") as Promise<{ heard: number; titles: string[] }>;
   await expect.poll(async () => (await ask()).titles, SOON).toContain("Checkout");

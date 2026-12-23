@@ -1,4 +1,4 @@
-/** Puts a list plugin's answer on top of T3 Code's own thread list. Only logic, so it is checked without a browser. */
+/** Puts a list mod's answer on top of T3 Code's own thread list. Only logic, so it is checked without a browser. */
 import { type ListControl, type ListItem, type Move, type RowEntry, type Section, SECTIONS } from "../../shared/protocol.ts";
 
 export interface Answer {
@@ -12,7 +12,7 @@ export const NO_ANSWER: Answer = { items: new Map(), order: new Map(), depth: ne
 const ITEM_LIMIT = 5000, HTML_LIMIT = 20_000, DEPTH_LIMIT = 4;
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 
-/** Takes an answer apart, so nothing a plugin can say breaks the list. `known`: the threads it was asked about. */
+/** Takes an answer apart, so nothing a mod can say breaks the list. `known`: the threads it was asked about. */
 export function readAnswer(value: unknown, known: ReadonlySet<string>): Answer {
   const { items: rawItems, controls: rawControls } = isRecord(value) ? value : { items: undefined, controls: undefined };
   const text = (raw: unknown, limit = HTML_LIMIT) => (typeof raw === "string" && raw.length <= limit ? raw : undefined);
@@ -79,7 +79,7 @@ export function lift(blocks: readonly Block[], id: string, by: number, gap: numb
 /** What T3 Code would do with a row that was let go in its list. */
 export interface Drop { readonly kind: string; readonly extraAssignments?: readonly unknown[]; readonly assignments?: readonly unknown[]; readonly unpin?: boolean; readonly unsettle?: boolean; readonly unsnooze?: boolean }
 /**
- * Settling, pinning and waking by dragging mean the same as always. An order saved on the server would mean nothing: the plugin has its own.
+ * Settling, pinning and waking by dragging mean the same as always. An order saved on the server would mean nothing: the mod has its own.
  * A movable row isn't pinned by it: held at the top of the list for its first place, it would land in the section above.
  * One that stays isn't settled by it.
  */
@@ -117,7 +117,7 @@ export function arrange<T extends Thread, L extends Sections<T>>(list: L, answer
       if (item?.under !== undefined && present.has(item.under)) children.set(item.under, [...(children.get(item.under) ?? []), thread]);
       else roots[item?.section ?? section].push(thread);
     }
-  // A thread the plugin hasn't seen yet comes first, where T3 Code puts new ones.
+  // A thread the mod hasn't seen yet comes first, where T3 Code puts new ones.
   const rank = (thread: T) => order.get(threadKey(thread)) ?? -1;
   const byRank = (a: T, b: T) => rank(a) - rank(b);
   const next: Record<string, readonly T[]> = {};

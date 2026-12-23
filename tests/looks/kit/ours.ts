@@ -1,4 +1,4 @@
-/** The same parts in a plugin's words, by the names in theirs.tsx. docs/design.md shows this markup. */
+/** The same parts in a mod's words, by the names in theirs.tsx. docs/design.md shows this markup. */
 export const OURS: Readonly<Record<string, string>> = {
   button: `<button>Save as</button>`,
   "button small": `<button class="small">Save as</button>`,

@@ -19,9 +19,9 @@ function news(desk: Desk, threads: Shows, uses = ["show-itself", "writing-box"])
   desk.write("news", "line.html", PAGE);
   desk.write("news", "server.js", `import fs from "node:fs"; import path from "node:path";
     export default ({ dataDir, status, watch }) => { const tell = () => { try { status(JSON.parse(fs.readFileSync(path.join(dataDir, "says.json"), "utf8"))); } catch { /* half written */ } }; tell(); watch(dataDir, tell); };`);
-  desk.write("news", "plugin.json", JSON.stringify({ api: 1, title: "News", icon: "inbox", version: "1", places: { line: "line.html" }, server: "server.js", uses }));
+  desk.write("news", "mod.json", JSON.stringify({ api: 1, title: "News", icon: "inbox", version: "1", places: { line: "line.html" }, server: "server.js", uses }));
 }
-const parts = (t3: T3Page, page: Page) => ({ line: page.locator("[data-plugin-line=news]"), open: page.locator("[data-plugin-unfolded=news]"), here: t3.frame("unfolded", "news"), box: t3.writingBox(), left: page.locator("[data-plugin-time-left]") });
+const parts = (t3: T3Page, page: Page) => ({ line: page.locator("[data-mod-line=news]"), open: page.locator("[data-mod-unfolded=news]"), here: t3.frame("unfolded", "news"), box: t3.writingBox(), left: page.locator("[data-mod-time-left]") });
 const go = async (t3: T3Page, name: "alpha" | "beta") => { await t3.rowsRest(); await t3.row(name).click(); await expect.poll(() => t3.isOpen(name)).toBe(true); await expect(t3.writingBox()).toBeVisible(); };
 const one = (id: string, seconds = 60) => ({ line: `${id} waits`, show: { id, seconds } });
 /** Whether T3 Code's window is in front, as its page is told. */

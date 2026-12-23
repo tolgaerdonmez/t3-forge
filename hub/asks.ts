@@ -1,7 +1,7 @@
-/** Somebody else's plugins on their way in. They lie in `incoming`, where nothing runs, until the user says yes in T3 Code's window. */
+/** Somebody else's mods on their way in. They lie in `incoming`, where nothing runs, until the user says yes in T3 Code's window. */
 import fs from "node:fs";
 import path from "node:path";
-import { describeRights, isPluginId, type Manifest, networkHosts, parseManifest, warning } from "../shared/manifest.ts";
+import { describeRights, isModId, type Manifest, networkHosts, parseManifest, warning } from "../shared/manifest.ts";
 import type { Ask } from "../shared/protocol.ts";
 import type { Home } from "./home.ts";
 import { checksum, readLock, writeLock } from "./lock.ts";
@@ -15,9 +15,9 @@ function writeAsks(home: Home, asks: Asks) {
 
 export function readManifest(folder: string): Manifest {
   let raw: unknown;
-  try { raw = JSON.parse(fs.readFileSync(path.join(folder, "plugin.json"), "utf8")); } catch (error) { throw new Error(`plugin.json: ${error instanceof Error ? error.message : error}`); }
+  try { raw = JSON.parse(fs.readFileSync(path.join(folder, "mod.json"), "utf8")); } catch (error) { throw new Error(`mod.json: ${error instanceof Error ? error.message : error}`); }
   const parsed = parseManifest(raw);
-  if ("problems" in parsed) throw new Error(`plugin.json: ${parsed.problems.join("; ")}`);
+  if ("problems" in parsed) throw new Error(`mod.json: ${parsed.problems.join("; ")}`);
   return parsed.manifest;
 }
 
@@ -40,7 +40,7 @@ export function ask(home: Home, id: string, from: string, source: string, isOurs
 export function decline(home: Home, id: string) {
   const { [id]: known, ...rest } = readAsks(home);
   // Only a name that was asked for: this deletes a folder.
-  if (!known || !isPluginId(id)) return;
+  if (!known || !isModId(id)) return;
   writeAsks(home, rest);
   fs.rmSync(path.join(home.incoming, id), { recursive: true, force: true });
 }

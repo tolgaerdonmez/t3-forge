@@ -1,9 +1,9 @@
 /**
- * A plugin's panel is a tab in T3 Code's own right panel, beside browser, terminal and files.
+ * A mod's panel is a tab in T3 Code's own right panel, beside browser, terminal and files.
  *
  * T3 Code keeps a list of tabs per thread, and ours stay in the thread where they were opened, like its own. They stand in
  * the list of the thread on screen only: which thread has which is kept in hub.ts. What T3 Code saves never holds a tab of
- * ours, so its own page, another version of it, or a page without the plugin finds nothing it doesn't know.
+ * ours, so its own page, another version of it, or a page without the mod finds nothing it doesn't know.
  */
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
@@ -18,11 +18,11 @@ export interface OpenTab { readonly id: string; readonly title: string }
 type Before = Pick<Panel, "isOpen" | "activeSurfaceId" | "maximized">;
 
 // T3 Code's kind of tab with a title of its own. It draws nothing itself for this kind, only the page of the workflows does.
-const PREFIX = "workflow-run:plugin:";
-const surfaceOf = (id: string, title: string): RightPanelSurface => ({ id: `${PREFIX}${id}`, kind: "workflow-run", environmentId: "plugin", runId: id, title });
-/** The plugin a tab belongs to, or null for T3 Code's own. */
-export const pluginOf = (surface: string | null | undefined): string | null => (surface?.startsWith(PREFIX) ? surface.slice(PREFIX.length) : null);
-const isOurs = (surface: string | null | undefined) => pluginOf(surface) !== null;
+const PREFIX = "workflow-run:mod:";
+const surfaceOf = (id: string, title: string): RightPanelSurface => ({ id: `${PREFIX}${id}`, kind: "workflow-run", environmentId: "mod", runId: id, title });
+/** The mod a tab belongs to, or null for T3 Code's own. */
+export const modOf = (surface: string | null | undefined): string | null => (surface?.startsWith(PREFIX) ? surface.slice(PREFIX.length) : null);
+const isOurs = (surface: string | null | undefined) => modOf(surface) !== null;
 
 /** What a thread's panel showed last without us in front. */
 const before = new Map<string, Before>();
@@ -60,20 +60,20 @@ function sync() {
   const store = useRightPanelStore.getState(), { front } = getState();
   const next = withoutAll(store.byThreadKey), key = current && scopedThreadKey(current);
   for (const [thread, panel] of Object.entries(store.byThreadKey))
-    for (const [index, surface] of panel.surfaces.entries()) { const id = pluginOf(surface.id); if (id !== null) spots.set(thread, (spots.get(thread) ?? new Map()).set(id, index)); }
+    for (const [index, surface] of panel.surfaces.entries()) { const id = modOf(surface.id); if (id !== null) spots.set(thread, (spots.get(thread) ?? new Map()).set(id, index)); }
   if (key && open.length > 0) {
     const old = store.byThreadKey[key], panel: Panel = next[key] ?? { isOpen: false, activeSurfaceId: null, surfaces: [] };
-    const has = (id: string | null) => open.some((plugin) => plugin.id === id), held = pluginOf(old?.activeSurfaceId);
+    const has = (id: string | null) => open.some((mod) => mod.id === id), held = modOf(old?.activeSurfaceId);
     if (!isOurs(old?.activeSurfaceId)) before.set(key, shows(panel));
     const spot = (id: string) => spots.get(key)?.get(id) ?? Infinity, surfaces = [...panel.surfaces];
-    for (const plugin of open.toSorted((a, b) => spot(a.id) - spot(b.id))) surfaces.splice(spot(plugin.id), 0, surfaceOf(plugin.id, plugin.title));
+    for (const mod of open.toSorted((a, b) => spot(a.id) - spot(b.id))) surfaces.splice(spot(mod.id), 0, surfaceOf(mod.id, mod.title));
     const seen = has(front) ? front : null, active = seen ?? (has(held) ? held : null);
     next[key] = {
       ...panel, surfaces,
       ...(active === null ? {} : { activeSurfaceId: `${PREFIX}${active}`, isOpen: seen !== null || (old?.isOpen ?? false), ...(old?.maximized && held !== null ? { maximized: true as const } : {}) }),
     };
   }
-  placed = open.map((plugin) => plugin.id);
+  placed = open.map((mod) => mod.id);
   if (JSON.stringify(next) === JSON.stringify(store.byThreadKey)) return;
   ours = true;
   try {
@@ -87,7 +87,7 @@ function sync() {
 function follow(next: ReturnType<typeof useRightPanelStore.getState>, last: typeof next) {
   const key = current && scopedThreadKey(current);
   if (ours || key === null || next.byThreadKey[key] === last.byThreadKey[key]) return;
-  const panel = next.byThreadKey[key], active = pluginOf(panel?.activeSurfaceId);
+  const panel = next.byThreadKey[key], active = modOf(panel?.activeSurfaceId);
   if (panel && active === null) before.set(key, shows(panel));
   if (placed.length === 0) return;
   const { tabs, front } = getState(), seen = panel?.isOpen ? active : null;
@@ -109,7 +109,7 @@ function start() {
   useClosedViewStore.subscribe(({ entries, remove }) => { for (const entry of entries) if (entry.kind === "panel-tab" && isOurs(entry.surface.id)) remove(entry.id); });
 }
 
-/** `ref`: the thread whose panel the window shows, or null where there is none. `tabs`: the open ones whose plugin is there. */
+/** `ref`: the thread whose panel the window shows, or null where there is none. `tabs`: the open ones whose mod is there. */
 export function placeTabs(ref: ScopedThreadRef | null, tabs: readonly OpenTab[]) {
   start();
   const key = ref && scopedThreadKey(ref);
@@ -129,12 +129,12 @@ const narrow = () => window.matchMedia(RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY);
 /** T3 Code lays its right panel over the chat here. */
 export const isNarrow = () => narrow().matches;
 
-/** The plugin whose tab was seen before this one's: closing one gives the other back. */
+/** The mod whose tab was seen before this one's: closing one gives the other back. */
 const coveredBy = new Map<string, string | null>();
 
-/** Shows a plugin in a place, or in the nearest one it has and the window has room for. `from`: the thread whose line the reader pressed, null for the entry; left out, the plugin opened itself. `action`: they pressed the button at its right. */
-export function openPlugin(id: string, place: OpenPlace, from?: ThreadRef | null, action = false) {
-  const places = getState().plugins.find((plugin) => plugin.id === id)?.places, { tabs } = getState();
+/** Shows a mod in a place, or in the nearest one it has and the window has room for. `from`: the thread whose line the reader pressed, null for the entry; left out, the mod opened itself. `action`: they pressed the button at its right. */
+export function openMod(id: string, place: OpenPlace, from?: ThreadRef | null, action = false) {
+  const places = getState().mods.find((mod) => mod.id === id)?.places, { tabs } = getState();
   if (!places || !(places.panel ?? places.page ?? places.modal)) return;
   if (from !== undefined) { const { openedFrom } = getState(); update({ openedFrom: { ...openedFrom, [id]: { thread: from, action, count: (openedFrom[id]?.count ?? 0) + 1 } } }); }
   const inTab = place !== "modal" && places.panel !== undefined && !isNarrow() && (place === "panel" || places.page === undefined);
@@ -145,15 +145,15 @@ export function openPlugin(id: string, place: OpenPlace, from?: ThreadRef | null
   else if (place === "modal" || !hasPage) update({ modal: id });
   else update({ page: id, modal: null, opened: getState().opened + 1 });
 }
-/** Closes what is seen of a plugin: its page, or its tab. The plugin seen before in the panel comes back. */
-export function closePlugin(id: string) {
+/** Closes what is seen of a mod: its page, or its tab. The mod seen before in the panel comes back. */
+export function closeMod(id: string) {
   const { page, tabs } = getState(), left = tabs.filter((one) => one !== id), last = coveredBy.get(id) ?? null;
   if (page === id) update({ page: null });
   else if (tabs.includes(id)) update({ tabs: left, front: getState().front === id ? (last !== null && left.includes(last) ? last : null) : getState().front });
 }
-/** The entry in the sidebar: opens the plugin, or closes what is seen of it. */
-export function togglePlugin(id: string, place: OpenPlace) {
+/** The entry in the sidebar: opens the mod, or closes what is seen of it. */
+export function toggleMod(id: string, place: OpenPlace) {
   const { page, front, hasPanel } = getState();
-  if (page === id || (page === null && hasPanel && front === id && place === "panel")) closePlugin(id);
-  else openPlugin(id, place, null);
+  if (page === id || (page === null && hasPanel && front === id && place === "panel")) closeMod(id);
+  else openMod(id, place, null);
 }

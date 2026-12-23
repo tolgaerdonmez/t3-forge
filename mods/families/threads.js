@@ -19,7 +19,7 @@ function lead(name, thread, members, color, closed) {
 }
 const member = (thread) => `<div class="member">${dot(thread)}<span data-t3="title">${esc(thread.title)}</span><small>${WORDS[thread.status] || `<b data-t3="time"></b>`}<b data-t3="actions"></b></small><u data-t3="harness"></u></div>`;
 
-/** @type {import("../../api/types.d.ts").ListPlugin} */
+/** @type {import("../../api/types.d.ts").ListMod} */
 export default {
   controls: [
     { id: "show", label: "Show", options: { all: "All threads", families: "Families", mine: "Waiting for me" } },

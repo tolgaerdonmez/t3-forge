@@ -1,20 +1,20 @@
-/** Every plugin is on or off. Two that can't work together are never both on, and nobody but the reader decides between them. */
+/** Every mod is on or off. Two that can't work together are never both on, and nobody but the reader decides between them. */
 import fs from "node:fs";
 import type { Manifest } from "../shared/manifest.ts";
 import type { Clash } from "../shared/protocol.ts";
 import type { Home } from "./home.ts";
 
-/** What two plugins can't both have, read from plugin.json. `id`: the name of its folder. */
+/** What two mods can't both have, read from mod.json. `id`: the name of its folder. */
 export interface Claims { readonly id: string; readonly list: boolean; readonly beside: boolean; readonly conflicts: readonly string[] }
 export interface Switch {
   readonly on: boolean;
-  /** As they were last: a plugin.json that is damaged for a moment gives nothing away. */
+  /** As they were last: a mod.json that is damaged for a moment gives nothing away. */
   readonly claims: Claims;
   /** It came, or was changed, and couldn't be on beside another one. The reader hasn't answered yet. */
   readonly asks?: true;
 }
 /** By key: the folder, as seen from the user's. `beside`: the one of those that are on that draws there. */
-export interface Switches { readonly plugins: Readonly<Record<string, Switch>>; readonly beside?: string }
+export interface Switches { readonly mods: Readonly<Record<string, Switch>>; readonly beside?: string }
 /** In the order that counts when several come at once. `claims`: null when nobody can say. */
 export type Present = ReadonlyMap<string, { readonly id: string; readonly claims: Claims | null }>;
 
@@ -25,8 +25,8 @@ export function clash(a: Claims, b: Claims): Clash["over"] | null {
 }
 const same = (a: Claims, b: Claims) => JSON.stringify(a) === JSON.stringify(b);
 
-/** Who is on after plugins came, went or changed. Whoever was on stays on; the one that came or changed gives in, and asks. */
-export function settle({ plugins: known, beside: drew }: Switches, present: Present): Switches {
+/** Who is on after mods came, went or changed. Whoever was on stays on; the one that came or changed gives in, and asks. */
+export function settle({ mods: known, beside: drew }: Switches, present: Present): Switches {
   const next: Record<string, Switch> = { ...known }, on = new Map<string, Claims>();
   const admit = (key: string, claims: Claims) => {
     if ([...on.values()].some((other) => clash(claims, other) !== null)) { next[key] = { on: false, claims, asks: true }; return; }
@@ -42,29 +42,29 @@ export function settle({ plugins: known, beside: drew }: Switches, present: Pres
   // One that isn't here now has no place to come back to once another one has it. Then it asks like a new one.
   for (const [key, { on: wasOn, claims }] of Object.entries(known)) if (wasOn && !present.has(key) && [...on.values()].some((other) => clash(claims, other) !== null)) delete next[key];
   const able = [...on].filter(([, { beside }]) => beside).map(([key]) => key), draws = drew !== undefined && able.includes(drew) ? drew : able[0];
-  return { plugins: next, ...(draws === undefined ? {} : { beside: draws }) };
+  return { mods: next, ...(draws === undefined ? {} : { beside: draws }) };
 }
 
 /** The keys of those that would have to go off for this one. */
-export const against = ({ plugins }: Switches, present: Present, key: string, claims: Claims) =>
-  Object.entries(plugins).flatMap(([other, { on, claims: theirs }]) => { const over = other !== key && on && present.has(other) ? clash(claims, theirs) : null; return over ? [{ key: other, over }] : []; });
+export const against = ({ mods }: Switches, present: Present, key: string, claims: Claims) =>
+  Object.entries(mods).flatMap(([other, { on, claims: theirs }]) => { const over = other !== key && on && present.has(other) ? clash(claims, theirs) : null; return over ? [{ key: other, over }] : []; });
 
 /** The reader's answer. `instead`: the others may go off for it. */
 export function turn(switches: Switches, present: Present, key: string, claims: Claims, on: boolean, instead = false): Switches {
   const others = on ? against(switches, present, key, claims).map((one) => one.key) : [];
   const off = !on || (others.length > 0 && !instead);
-  return settle({ ...switches, plugins: { ...switches.plugins, ...(off ? {} : Object.fromEntries(others.map((other) => [other, { on: false, claims: switches.plugins[other]!.claims }]))), [key]: { on: !off, claims } } }, present);
+  return settle({ ...switches, mods: { ...switches.mods, ...(off ? {} : Object.fromEntries(others.map((other) => [other, { on: false, claims: switches.mods[other]!.claims }]))), [key]: { on: !off, claims } } }, present);
 }
 
 export function readSwitches(home: Home): Switches {
   try {
-    const { plugins, beside } = JSON.parse(fs.readFileSync(home.switches, "utf8")) as { plugins: Record<string, Partial<Switch> | null>; beside?: unknown };
-    const known = Object.entries(plugins).flatMap(([key, one]): [string, Switch][] => {
+    const { mods, beside } = JSON.parse(fs.readFileSync(home.switches, "utf8")) as { mods: Record<string, Partial<Switch> | null>; beside?: unknown };
+    const known = Object.entries(mods).flatMap(([key, one]): [string, Switch][] => {
       const { id, list, beside: draws, conflicts } = one?.claims ?? ({} as Partial<Claims>);
       return typeof one?.on === "boolean" && typeof id === "string" ? [[key, { on: one.on, claims: { id, list: list === true, beside: draws === true, conflicts: Array.isArray(conflicts) ? conflicts : [] }, ...(one.asks === true ? { asks: true as const } : {}) }]] : [];
     });
-    return { plugins: Object.fromEntries(known), ...(typeof beside === "string" ? { beside } : {}) };
-  } catch { return { plugins: {} }; }
+    return { mods: Object.fromEntries(known), ...(typeof beside === "string" ? { beside } : {}) };
+  } catch { return { mods: {} }; }
 }
 export function writeSwitches(home: Home, switches: Switches) {
   fs.writeFileSync(`${home.switches}.new`, `${JSON.stringify(switches, null, 2)}\n`, { mode: 0o600 });

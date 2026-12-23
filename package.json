@@ -1,18 +1,18 @@
 {
-  "name": "t3-plugins",
+  "name": "t3-forge",
   "version": "0.1.0",
   "private": true,
-  "description": "Unofficial plugin loader for T3 Code",
+  "description": "Unofficial mod loader for T3 Code",
   "license": "MIT",
   "type": "module",
   "bin": {
-    "t3-plugins": "./cli/main.ts"
+    "t3-forge": "./cli/main.ts"
   },
   "engines": {
     "node": ">=26"
   },
   "scripts": {
-    "t3-plugins": "node cli/main.ts",
+    "t3-forge": "node cli/main.ts",
     "check": "node cli/main.ts self-check"
   },
   "devDependencies": {

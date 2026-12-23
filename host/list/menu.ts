@@ -23,7 +23,7 @@ export function withoutAway<Item extends { readonly id: string; readonly separat
   return kept;
 }
 
-const PREFIX = "plugin-entry:";
+const PREFIX = "mod-entry:";
 /** Attach point "menu". T3 Code never hears of a choice that is ours; to it, the menu was closed. */
 export function menu(create: () => LocalApi): LocalApi {
   const own = create();

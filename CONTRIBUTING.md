@@ -8,8 +8,8 @@ Agents write most of the code here, and yours is welcome to. Let it read [AGENTS
 - macOS and Linux differences, and a first try on Windows.
 
 **Ask first, in an issue**
-- A new place, or anything new in `api/`. Every place costs work with each version of T3 Code, so it needs a plugin that can't do without.
-- A plugin for `plugins/`. The ones here are samples to copy from, so there are few. Yours lives best in a repository of its own: `install` takes any address, and its name can carry the topic `t3-plugins` so others find it.
+- A new place, or anything new in `api/`. Every place costs work with each version of T3 Code, so it needs a mod that can't do without.
+- A mod for `mods/`. The ones here are samples to copy from, so there are few. Yours lives best in a repository of its own: `install` takes any address, and its name can carry the topic `t3-forge` so others find it.
 
 **Doesn't fit**
 - Changes of T3 Code itself. Those belong to [T3 Code](https://github.com/pingdotgg/t3code).
@@ -25,4 +25,4 @@ What you send is under this project's [MIT license](LICENSE).
 
 - People run `main`, so it always passes every check.
 - The version in `package.json` goes up with each entry in [CHANGELOG.md](CHANGELOG.md): the last number for repairs and a new T3 Code, the middle one for something new or changed. Each gets a tag, `v0.2.0`.
-- The plugin API has its own number, `"api": 1` in `plugin.json`. Within 1 things are only added. A 2 would come beside it, not in its place.
+- The mod API has its own number, `"api": 1` in `mod.json`. Within 1 things are only added. A 2 would come beside it, not in its place.

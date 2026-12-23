@@ -18,12 +18,12 @@ const CARDS = `<!doctype html><script src="@page.js"></script><body style="margi
 const cards = (desk: Desk) => {
   desk.write("cards", "index.html", CARDS);
   desk.write("cards", "server.js", 'export default ({ status, send }) => { status({ line: "Cards wait", action: "Unfold" }); let n = 0; setInterval(() => send("tick", n++), 2000); return {}; };');
-  desk.write("cards", "plugin.json", JSON.stringify({ api: 1, title: "Cards", icon: "x", version: "0", places: { top: "index.html", line: "index.html", modal: "index.html" }, server: "server.js" }));
+  desk.write("cards", "mod.json", JSON.stringify({ api: 1, title: "Cards", icon: "x", version: "0", places: { top: "index.html", line: "index.html", modal: "index.html" }, server: "server.js" }));
 };
 /** The guard alone calls the main window's focus(): each call is a time it took the keys from a page. Call it before anything is pressed. */
 const watch = (page: Page) => page.evaluate(() => { const own = window.focus.bind(window); (window as any).takenBack = 0; window.focus = () => { (window as any).takenBack++; own(); }; });
 const none = async (page: Page, when: string) => {
-  await expect(page.locator("[data-plugin-shut]"), `closed: ${when}`).toHaveCount(0);
+  await expect(page.locator("[data-mod-shut]"), `closed: ${when}`).toHaveCount(0);
   expect(await page.evaluate(() => (window as any).takenBack), `taken back: ${when}`).toBe(0);
 };
 /** T3 Code's page stands still again and again, as on a computer with too much to do. */
@@ -48,7 +48,7 @@ test("window, line and page answer to presses while T3 Code stutters", async ({ 
     await page.keyboard.type(place, { delay: 60 });
     await expect(here.locator("#words")).toHaveValue(new RegExp(`${place}$`));
     await none(page, place);
-    if (place === "modal") { await page.keyboard.press("Escape"); await expect(page.locator("[data-plugin-modal=cards]")).toHaveCount(0); }
+    if (place === "modal") { await page.keyboard.press("Escape"); await expect(page.locator("[data-mod-modal=cards]")).toHaveCount(0); }
   }
   await t3.writingBox().click();
   await page.keyboard.type("again", { delay: 60 });
@@ -59,8 +59,8 @@ test("window, line and page answer to presses while T3 Code stutters", async ({ 
 test("a page that is busy itself hears of the press late, and stays", async ({ t3, desk, page }) => {
   test.setTimeout(45_000);
   desk.write("works", "index.html", '<!doctype html><script src="@page.js"></script><body style="margin:0"><input id="box" style="width:200px;height:30px"><script>setInterval(() => { const end = performance.now() + 2500; while (performance.now() < end); }, 2600);</script>');
-  desk.write("works", "plugin.json", JSON.stringify({ api: 1, title: "Works", icon: "x", version: "0", places: { top: "index.html" } }));
-  const place = page.locator("[data-plugin-top=works] iframe");
+  desk.write("works", "mod.json", JSON.stringify({ api: 1, title: "Works", icon: "x", version: "0", places: { top: "index.html" } }));
+  const place = page.locator("[data-mod-top=works] iframe");
   await expect(place).toBeVisible();
   await page.waitForTimeout(3000);
   await watch(page);

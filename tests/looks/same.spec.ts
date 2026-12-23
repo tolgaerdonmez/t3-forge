@@ -1,4 +1,4 @@
-/** Without plugins, the page has to be T3 Code's own, pixel by pixel. */
+/** Without mods, the page has to be T3 Code's own, pixel by pixel. */
 import type { Page } from "@playwright/test";
 import { expect, test, world } from "../support/desk.ts";
 import { startFront } from "../support/front.ts";

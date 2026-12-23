@@ -14,11 +14,11 @@ test("no answer changes nothing, not even the object", () => {
   const own = list({ activeThreads: [thread("a")] });
   assert.equal(arrange(own, NO_ANSWER, plain), own);
 });
-test("threads the plugin leaves out stay, new ones first", () => {
+test("threads the mod leaves out stay, new ones first", () => {
   const own = list({ activeThreads: ["a", "b", "c"].map((id) => thread(id)) });
   assert.equal(ids(arrange(own, answer([item("c"), item("a")]), plain).activeThreads), "b c a");
 });
-test("members follow their lead into its section, in the plugin's order", () => {
+test("members follow their lead into its section, in the mod's order", () => {
   const own = list({ pinnedThreads: [thread("a")], activeThreads: [thread("b"), thread("c"), thread("d")] });
   const next = arrange(own, answer([item("a"), item("d", { under: "e:a" }), item("b", { under: "e:a" })]), plain);
   assert.equal(ids(next.pinnedThreads), "a d b");
@@ -64,7 +64,7 @@ test("a held row lands where its edge passes the middle of another", () => {
   assert.deepEqual(lift(blocks, "c", -200, 1), { move: { id: "c", before: "a", after: null }, aside: new Map([["a", 41], ["b", 41]]) });
   assert.deepEqual(lift(blocks, "gone", 5, 1).move, null);
 });
-test("while a plugin has the order, a drag settles, pins and wakes, and writes no order", () => {
+test("while a mod has the order, a drag settles, pins and wakes, and writes no order", () => {
   const plan = (own: Drop) => withoutOrder(own);
   assert.deepEqual(plan({ kind: "settle" }), { kind: "settle" });
   assert.deepEqual(plan({ kind: "reorder-pinned", assignments: [1] }), { kind: "none" });

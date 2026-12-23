@@ -1,4 +1,4 @@
-/** A plugin's server part, in a process of its own. It talks over the process channel, so it opens no port. */
+/** A mod's server part, in a process of its own. It talks over the process channel, so it opens no port. */
 import { type ChildProcess, fork } from "node:child_process";
 import path from "node:path";
 import type { Status } from "../shared/protocol.ts";
@@ -66,7 +66,7 @@ export class ServerPart {
       const reason = last.split("\n").findLast((line) => /^\w*Error\b/.test(line.trim())) ?? `code ${code ?? signal}`;
       this.#child = null;
       this.#stoppedAt = Date.now();
-      // The first place in the plugin's own files, as far as Node names one.
+      // The first place in the mod's own files, as far as Node names one.
       const folder = path.dirname(this.#file), at = last.split("\n").find((line) => line.includes(`${folder}${path.sep}`)), place = at && /([^/\\]+:\d+)(?::\d+)?\)?\s*$/.exec(at)?.[1];
       const message = `The server part stopped: ${reason.trim()}${place ? ` (${place})` : ""}`;
       if (this.#tries++ < RETRIES) this.#timer = setTimeout(() => this.#start(), 500 * 2 ** this.#tries);
@@ -101,7 +101,7 @@ export class ServerPart {
   }
 
   stop() {
-    this.#over = "The plugin was stopped";
+    this.#over = "The mod was stopped";
     if (this.#timer) clearTimeout(this.#timer);
     const child = this.#child;
     this.#child = null;

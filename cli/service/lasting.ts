@@ -21,6 +21,6 @@ export function lastingNode(running = process.execPath, search = process.env.PAT
   return names.find((name) => name !== target && real(name) === target) ?? running;
 }
 
-/** The user's own PATH, so the jobs find git, pnpm and whatever plugins start, as a terminal does. */
+/** The user's own PATH, so the jobs find git, pnpm and whatever mods start, as a terminal does. */
 export const lastingPath = (node: string, search = process.env.PATH ?? "") =>
   [...new Set([path.dirname(node), ...foldersOf(search), "/usr/bin", "/bin", "/usr/sbin", "/sbin"])].join(path.delimiter);

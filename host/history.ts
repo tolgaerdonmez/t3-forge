@@ -1,11 +1,11 @@
 /**
- * T3 Code's back and forward lead to a plugin's page, too. A page has no address of its own, or T3 Code's own page would
+ * T3 Code's back and forward lead to a mod's page, too. A page has no address of its own, or T3 Code's own page would
  * meet one it doesn't know. So the entry in T3 Code's history says which page covered the place it leads to.
  */
 import type { AppRouter } from "~/router";
 import { getState, subscribe, update } from "./hub.ts";
 
-const MARK = "pluginPage";
+const MARK = "modPage";
 type Marked = Record<string, unknown> | undefined;
 const pageIn = (state: unknown): string | null => { const id = (state as Marked)?.[MARK]; return typeof id === "string" ? id : null; };
 

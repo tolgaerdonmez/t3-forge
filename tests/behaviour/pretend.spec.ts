@@ -1,4 +1,4 @@
-/** The browser says whether the reader pressed something in a plugin's page. The page can't say it by itself. */
+/** The browser says whether the reader pressed something in a mod's page. The page can't say it by itself. */
 import { type Desk, expect, test, T3Page, world } from "../support/desk.ts";
 
 const rest = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -21,11 +21,11 @@ const page_ = () => `<!doctype html><script src="@page.js"></script><button id="
     document.body.append(nested);
   }, 7000);
 </script>`;
-const REFUSED = "A message goes out only after the reader pressed something in the plugin";
+const REFUSED = "A message goes out only after the reader pressed something in the mod";
 
 async function pretend(at: T3Page, desk: Desk) {
   const out = at.frame("card", "inbox").locator("#out");
-  desk.edit("inbox", "plugin.json", (text) => JSON.stringify({ ...JSON.parse(text), uses: ["send-messages"] }));
+  desk.edit("inbox", "mod.json", (text) => JSON.stringify({ ...JSON.parse(text), uses: ["send-messages"] }));
   desk.write("inbox", "card.html", page_());
   // The reader writes in T3 Code all the time. Nobody looks into the page: Playwright's looks count as presses.
   await at.writingBox().click();

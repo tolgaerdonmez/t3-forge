@@ -1,13 +1,13 @@
-/** The project's own plugins with data as agents write it: also half of it, wrong, or too much of it. */
+/** The project's own mods with data as agents write it: also half of it, wrong, or too much of it. */
 import fs from "node:fs";
 import path from "node:path";
 import type { Desk } from "../support/desk.ts";
 import { expect, type Stand, test, thread } from "../support/stand.ts";
 
-/** Data first: a plugin brings its sample data only where there is none. */
+/** Data first: a mod brings its sample data only where there is none. */
 const bring = (desk: Desk, id: string, files: Record<string, unknown>) => { for (const [file, value] of Object.entries(files)) desk.data(id, file, value); desk.add(id); };
-const show = async (stand: Stand, desk: Desk, id: string, file: string) => { await expect.poll(() => desk.plugin(id)).toBeTruthy(); await stand.show(id, file); return stand.frame; };
-const errorOf = async (desk: Desk, id: string) => (await desk.plugin(id))?.error;
+const show = async (stand: Stand, desk: Desk, id: string, file: string) => { await expect.poll(() => desk.mod(id)).toBeTruthy(); await stand.show(id, file); return stand.frame; };
+const errorOf = async (desk: Desk, id: string) => (await desk.mod(id))?.error;
 const raw = (desk: Desk, id: string, file: string) => path.join(desk.home, "data", id, file);
 
 test.describe("inbox", () => {
@@ -18,7 +18,7 @@ test.describe("inbox", () => {
     await expect(page.getByRole("heading")).toHaveText(["First?", "Last?"]);
     await expect(page.getByText(/b\.json.*"options"/)).toBeVisible();
     await expect(page.getByText(/d\.json/)).toBeVisible();
-    await expect.poll(async () => (await desk.plugin("inbox"))?.status).toMatchObject({ count: 2 });
+    await expect.poll(async () => (await desk.mod("inbox"))?.status).toMatchObject({ count: 2 });
     desk.data("inbox", "b.json", ask("No options given"));
     await expect(page.getByRole("heading")).toHaveText(["First?", "No options given", "Last?"]);
     await expect(page.getByText(/b\.json/)).toHaveCount(0);
@@ -77,7 +77,7 @@ test.describe("families", () => {
   const THREADS = [thread("Lead"), thread("One"), thread("Two")];
   test("without a file it says in one sentence what to do", async ({ desk, stand }) => {
     bring(desk, "families", { "another-file.txt": "" });
-    await expect.poll(() => desk.plugin("families")).toBeTruthy();
+    await expect.poll(() => desk.mod("families")).toBeTruthy();
     await stand.list("families", "threads.js", THREADS);
     await expect.poll(async () => (await last(stand)).filter((item) => item.after).map((item) => item.after!.replace(/<[^>]*>/g, ""))).toEqual([expect.stringMatching(/^No families yet[^.]*Thread ID[^.]*\.$/)]);
     desk.data("families", "families.json", { A: { lead: "Lead", members: ["One"] } });
@@ -86,7 +86,7 @@ test.describe("families", () => {
   });
   test("one bad family is named and takes no other away, a damaged file leaves what was there", async ({ desk, stand }) => {
     bring(desk, "families", { "families.json": { Bad: { lead: "Two" }, "": null, A: { lead: "Lead", members: ["One"] } } });
-    await expect.poll(() => desk.plugin("families")).toBeTruthy();
+    await expect.poll(() => desk.mod("families")).toBeTruthy();
     await stand.list("families", "threads.js", THREADS);
     await expect.poll(() => all(stand)).toMatch(/"under":"e:Lead"/);
     expect(await all(stand)).toMatch(/“Bad”[^"]* in families\.json/);
@@ -96,7 +96,7 @@ test.describe("families", () => {
   });
   test("the lead keeps its own title", async ({ desk, stand }) => {
     bring(desk, "families", { "families.json": { Release: { lead: "Lead", members: ["One"] } } });
-    await expect.poll(() => desk.plugin("families")).toBeTruthy();
+    await expect.poll(() => desk.mod("families")).toBeTruthy();
     await stand.list("families", "threads.js", [thread("Lead", { title: "Plan the week" }), thread("One")]);
     await expect.poll(async () => (await last(stand)).find((item) => item.id === "e:Lead")?.html).toMatch(/data-t3="title">Plan the week<[\s\S]*Release/);
   });

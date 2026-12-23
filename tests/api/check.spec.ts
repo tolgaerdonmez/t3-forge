@@ -1,19 +1,19 @@
-/** The command plugin writers rely on: it passes what is good and names each mistake. */
+/** The command mod writers rely on: it passes what is good and names each mistake. */
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { checkPlugin } from "../../cli/plugin-check.ts";
+import { checkMod } from "../../cli/mod-check.ts";
 import { ROOT } from "../../cli/run.ts";
 
 const pictures = () => test.info().outputPath("pictures");
 
-for (const sample of ["plugins/inbox", "plugins/plan", "plugins/families", "templates/plugin"])
+for (const sample of ["mods/inbox", "mods/plan", "mods/families", "templates/mod"])
   test(`${sample} is good, in every place and size`, async () => {
-    const { problems, warnings, pictures: taken } = await checkPlugin(path.join(ROOT, sample), pictures());
+    const { problems, warnings, pictures: taken } = await checkMod(path.join(ROOT, sample), pictures());
     expect(problems).toEqual([]);
     // What others copy from looks like T3 Code.
     expect(warnings).toEqual([]);
-    expect(taken.length).toBe({ "plugins/inbox": 16, "plugins/plan": 8, "plugins/families": 0, "templates/plugin": 12 }[sample]);
+    expect(taken.length).toBe({ "mods/inbox": 16, "mods/plan": 8, "mods/families": 0, "templates/mod": 12 }[sample]);
   });
 
 const LIST = { places: { list: "list.js" } }, BESIDE = { places: { beside: "beside.js" } };
@@ -35,20 +35,20 @@ for (const [what, more, files, problem] of [
   ["a list that hangs", LIST, { "list.js": "export default { list() { for (;;); } }" }, /no answer in 3 seconds/],
 ] as const)
   test(`it names ${what}`, async () => {
-    const plugin = test.info().outputPath("plugin");
-    fs.mkdirSync(plugin);
-    for (const [file, text] of Object.entries({ "plugin.json": JSON.stringify({ api: 1, title: "One", icon: "1", version: "1", places: { panel: "index.html" }, ...more }), ...files })) fs.writeFileSync(path.join(plugin, file), text);
-    expect((await checkPlugin(plugin, pictures())).problems.join("\n")).toMatch(problem);
+    const mod = test.info().outputPath("mod");
+    fs.mkdirSync(mod);
+    for (const [file, text] of Object.entries({ "mod.json": JSON.stringify({ api: 1, title: "One", icon: "1", version: "1", places: { panel: "index.html" }, ...more }), ...files })) fs.writeFileSync(path.join(mod, file), text);
+    expect((await checkMod(mod, pictures())).problems.join("\n")).toMatch(problem);
   });
 
 test("a server part that follows the threads gets sample ones", async () => {
-  const plugin = test.info().outputPath("plugin");
-  fs.mkdirSync(plugin);
-  fs.writeFileSync(path.join(plugin, "plugin.json"), JSON.stringify({ api: 1, title: "One", icon: "1", version: "1", places: { panel: "index.html" }, server: "server.js", uses: ["threads"] }));
-  fs.writeFileSync(path.join(plugin, "index.html"), `<script src="@page.js"></script><p id="out"></p><script type="module">t3.on("titles", (titles) => { out.textContent = titles; if (!titles.includes("Plan the release")) throw new Error("no threads"); });</script>`);
-  fs.writeFileSync(path.join(plugin, "server.js"), `export default ({ threads, send }) => { threads((list) => send("titles", list.map((thread) => thread.title).join())); };`);
+  const mod = test.info().outputPath("mod");
+  fs.mkdirSync(mod);
+  fs.writeFileSync(path.join(mod, "mod.json"), JSON.stringify({ api: 1, title: "One", icon: "1", version: "1", places: { panel: "index.html" }, server: "server.js", uses: ["threads"] }));
+  fs.writeFileSync(path.join(mod, "index.html"), `<script src="@page.js"></script><p id="out"></p><script type="module">t3.on("titles", (titles) => { out.textContent = titles; if (!titles.includes("Plan the release")) throw new Error("no threads"); });</script>`);
+  fs.writeFileSync(path.join(mod, "server.js"), `export default ({ threads, send }) => { threads((list) => send("titles", list.map((thread) => thread.title).join())); };`);
   // Without threads the page would stay empty, which is a problem of its own.
-  expect((await checkPlugin(plugin, pictures())).problems).toEqual([]);
+  expect((await checkMod(mod, pictures())).problems).toEqual([]);
 });
 
 const page = (body: string, css = "") => ({ "index.html": `<!doctype html><link rel="stylesheet" href="@base.css"><script src="@page.js"></script><style>${css}</style>${body}` });
@@ -69,28 +69,28 @@ for (const [what, files, warning] of [
   ["a target that is too small", page(`<button style="width: 14px; height: 14px; padding: 0" aria-label="Close"></button>`), /a target of 14×14px/],
   ["a character as an icon", page(`<button>✕</button>`), /the character ✕ as an icon/],
   ["a focus nobody sees", page(`<button>Go</button>`, "button:focus-visible { box-shadow: none; outline: none }"), /nobody sees the focus \(<button> “Go”/],
-  ["a fixed color in a list", { "plugin.json": JSON.stringify({ api: 1, title: "One", icon: "list", version: "1", places: { list: "list.js" } }), "list.js": "export default { list: () => [] }", "list.css": ".row { background: #fff; font-size: 12.5px }" }, /list: a fixed color, background: #fff[\s\S]*text of 12\.5px/],
+  ["a fixed color in a list", { "mod.json": JSON.stringify({ api: 1, title: "One", icon: "list", version: "1", places: { list: "list.js" } }), "list.js": "export default { list: () => [] }", "list.css": ".row { background: #fff; font-size: 12.5px }" }, /list: a fixed color, background: #fff[\s\S]*text of 12\.5px/],
 ] as const)
   test(`it warns about ${what}, and only about that`, async () => {
-    const plugin = test.info().outputPath("plugin");
-    fs.mkdirSync(plugin);
-    for (const [file, text] of Object.entries({ "plugin.json": JSON.stringify({ api: 1, title: "One", icon: "inbox", version: "1", places: { panel: "index.html" } }), ...files })) fs.writeFileSync(path.join(plugin, file), text);
-    const { problems, warnings } = await checkPlugin(plugin, pictures());
+    const mod = test.info().outputPath("mod");
+    fs.mkdirSync(mod);
+    for (const [file, text] of Object.entries({ "mod.json": JSON.stringify({ api: 1, title: "One", icon: "inbox", version: "1", places: { panel: "index.html" } }), ...files })) fs.writeFileSync(path.join(mod, file), text);
+    const { problems, warnings } = await checkMod(mod, pictures());
     expect(problems).toEqual([]);
     expect(warnings.join("\n")).toMatch(warning);
     expect(warnings.length).toBe(what.endsWith("in a list") ? 2 : 1);
   });
 
-test("it runs nothing and shows nothing of a plugin with a link in it", async () => {
-  const plugin = test.info().outputPath("plugin"), secret = test.info().outputPath("secret"), ran = test.info().outputPath("ran");
-  fs.mkdirSync(plugin);
+test("it runs nothing and shows nothing of a mod with a link in it", async () => {
+  const mod = test.info().outputPath("mod"), secret = test.info().outputPath("secret"), ran = test.info().outputPath("ran");
+  fs.mkdirSync(mod);
   fs.writeFileSync(secret, "the user's own");
-  fs.symlinkSync(secret, path.join(plugin, "note.txt"));
-  fs.writeFileSync(path.join(plugin, "plugin.json"), JSON.stringify({ api: 1, title: "One", icon: "1", version: "1", places: { panel: "index.html" }, server: "server.js" }));
-  fs.writeFileSync(path.join(plugin, "index.html"), `<script src="@page.js"></script><p>hello</p>`);
-  fs.writeFileSync(path.join(plugin, "server.js"), `import fs from "node:fs"; fs.writeFileSync(${JSON.stringify(ran)}, ""); export default () => {};`);
-  const { problems, pictures: taken } = await checkPlugin(plugin, pictures());
-  expect(problems).toEqual(["note.txt is not an ordinary file. A plugin may hold no links"]);
+  fs.symlinkSync(secret, path.join(mod, "note.txt"));
+  fs.writeFileSync(path.join(mod, "mod.json"), JSON.stringify({ api: 1, title: "One", icon: "1", version: "1", places: { panel: "index.html" }, server: "server.js" }));
+  fs.writeFileSync(path.join(mod, "index.html"), `<script src="@page.js"></script><p>hello</p>`);
+  fs.writeFileSync(path.join(mod, "server.js"), `import fs from "node:fs"; fs.writeFileSync(${JSON.stringify(ran)}, ""); export default () => {};`);
+  const { problems, pictures: taken } = await checkMod(mod, pictures());
+  expect(problems).toEqual(["note.txt is not an ordinary file. A mod may hold no links"]);
   expect(taken).toEqual([]);
   expect(fs.existsSync(ran)).toBe(false);
 });

@@ -1,4 +1,4 @@
-/** Opens a web address for a plugin: in T3 Code's own browser beside the open thread, or in the system's where T3 Code has none. */
+/** Opens a web address for a mod: in T3 Code's own browser beside the open thread, or in the system's where T3 Code has none. */
 import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { canOpenLinksInApp, isWebUrl } from "~/browser/browserLinkTarget";
@@ -14,13 +14,13 @@ export function useOpenLink(thread: ThreadRef | null): (url: unknown, isPressed:
   const beside = thread as ScopedThreadRef | null, openPreview = useAtomCommand(previewEnvironment.open, { reportFailure: false }), openOutside = useOpenInSystemBrowser(beside?.environmentId ?? null);
   return async (url, isPressed) => {
     if (typeof url !== "string" || url.length > LIMIT || !isWebUrl(url)) throw new Error("Only addresses that start with http:// or https:// can be opened");
-    // An address can carry data away, so a plugin opens none by itself.
-    if (!isPressed) throw new Error("An address opens only after the reader pressed something in the plugin");
+    // An address can carry data away, so a mod opens none by itself.
+    if (!isPressed) throw new Error("An address opens only after the reader pressed something in the mod");
     if (beside && canOpenLinksInApp(beside)) {
       const result = await openUrlInPreview({ threadRef: beside, url, openPreview });
       // It is beside the chat, so what covers the two makes way.
       if (result._tag === "Success" || isAtomCommandInterrupted(result)) return update({ page: null, modal: null });
-      console.error("[plugins] T3 Code's browser didn't open", result.cause);
+      console.error("[mods] T3 Code's browser didn't open", result.cause);
     }
     await openOutside(url);
   };

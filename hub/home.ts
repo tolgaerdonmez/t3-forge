@@ -1,11 +1,11 @@
-/** The user's folder: own and installed plugins, their data, the key, the built page. */
+/** The user's folder: own and installed mods, their data, the key, the built page. */
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { envName, NAME } from "../shared/brand.ts";
 
-/** T3 Code's page with plugins for a browser. */
+/** T3 Code's page with mods for a browser. */
 export interface Web {
   /** Where it listens, on this computer only. */
   readonly port: number;
@@ -16,7 +16,7 @@ export interface Web {
 }
 export interface Config {
   readonly port: number;
-  /** Folders with plugins of your own, besides `own/`. */
+  /** Folders with mods of your own, besides `own/`. */
   readonly folders: readonly string[];
   /** Pages that may ask the hub anything. T3 Code's desktop window always may. */
   readonly origins: readonly string[];
@@ -57,7 +57,7 @@ export class Home {
   get data() { return path.join(this.root, "data"); }
   get logs() { return path.join(this.root, "log"); }
   get lockFile() { return path.join(this.root, "installed.json"); }
-  /** Which plugins are on. */
+  /** Which mods are on. */
   get switches() { return path.join(this.root, "switches.json"); }
   /** The page T3 Code opens. */
   get page() { return path.join(this.root, "page"); }

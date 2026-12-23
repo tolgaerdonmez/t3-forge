@@ -1,6 +1,6 @@
 /**
- * The hub: a small server on this computer that hands plugins to T3 Code's page.
- * Two kinds of callers: the page, which shows the key, and a plugin's own frame, which only knows the secret path of that one plugin.
+ * The hub: a small server on this computer that hands mods to T3 Code's page.
+ * Two kinds of callers: the page, which shows the key, and a mod's own frame, which only knows the secret path of that one mod.
  */
 import { createHash, timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
@@ -10,7 +10,7 @@ import { networkHosts } from "../shared/manifest.ts";
 import { iconStyles } from "../shared/icons.ts";
 import { agree, decline } from "./asks.ts";
 import { DESKTOP, type Home } from "./home.ts";
-import { type HubEvent, Plugins } from "./plugins.ts";
+import { type HubEvent, Mods } from "./mods.ts";
 import { startWeb, type Way } from "./web.ts";
 
 const TYPES: Record<string, string> = {
@@ -42,21 +42,21 @@ const answers = (response: http.ServerResponse) => ({
   json: (value: unknown) => void response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(value ?? null)),
 });
 
-export interface Hub { /** Where T3 Code's page with plugins is for browsers, or why it isn't. */ readonly web: { readonly port: number } | { readonly error: string } | null; readonly port: number; readonly plugins: Plugins; readonly close: () => Promise<void> }
+export interface Hub { /** Where T3 Code's page with mods is for browsers, or why it isn't. */ readonly web: { readonly port: number } | { readonly error: string } | null; readonly port: number; readonly mods: Mods; readonly close: () => Promise<void> }
 
 export async function startHub(home: Home, options: { port?: number } = {}): Promise<Hub> {
   home.make();
   const { origins, port: wanted, web } = home.config(), key = home.key();
-  /** One for every window with our page. That page hands each plugin what is its own. */
+  /** One for every window with our page. That page hands each mod what is its own. */
   const windows = new Set<http.ServerResponse>();
   const written = (event: HubEvent) => `event: ${event.kind}\ndata: ${event.kind === "topic" ? `${JSON.stringify([event.id, event.topic])}\ndata: ${JSON.stringify(event.value) ?? ""}` : JSON.stringify({ id: event.id })}\n\n`;
   const tell = (event: HubEvent) => { if (windows.size > 0) { const text = written(event); for (const window of windows) window.write(text); } };
-  const plugins = new Plugins(home, tell);
+  const mods = new Mods(home, tell);
 
   const open = (response: http.ServerResponse) => {
     response.writeHead(200, { "content-type": "text/event-stream" });
     response.write(": open\n\n");
-    for (const topic of plugins.topics()) response.write(written({ kind: "topic", ...topic }));
+    for (const topic of mods.topics()) response.write(written({ kind: "topic", ...topic }));
     windows.add(response);
     response.on("close", () => windows.delete(response));
   };
@@ -75,7 +75,7 @@ export async function startHub(home: Home, options: { port?: number } = {}): Pro
     // Only the key lets a caller in, and web pages can't leave their origin out.
     const url = new URL(request.url ?? "/", `http://${request.headers.host}`), origin = request.headers.origin ?? DESKTOP;
 
-    if (url.pathname.startsWith("/p/")) return forPlugin(request, response, url, { base: url.origin, pages: origins });
+    if (url.pathname.startsWith("/p/")) return forMod(request, response, url, { base: url.origin, pages: origins });
     if (!origins.includes(origin)) return end(403, "This page may not use the hub");
     response.setHeader("access-control-allow-origin", origin);
     response.setHeader("vary", "origin");
@@ -89,15 +89,15 @@ export async function startHub(home: Home, options: { port?: number } = {}): Pro
   /** For T3 Code's page. Whoever calls this has made sure that it is the one who asks. */
   const forPage = async (request: http.IncomingMessage, response: http.ServerResponse, url: URL) => {
     const { end, json } = answers(response);
-    if (url.pathname === "/plugins") return json(plugins.list());
-    if (url.pathname === "/folders") return json(Object.fromEntries(plugins.folders()));
+    if (url.pathname === "/mods") return json(mods.list());
+    if (url.pathname === "/folders") return json(Object.fromEntries(mods.folders()));
     // Off, on, on instead of those it can't be on with, or on and the one that draws beside answers.
     if (url.pathname === "/switch" && request.method === "POST") {
       const { key: which, on, instead, beside } = JSON.parse(await bodyOf(request)) as { key: unknown; on: unknown; instead?: unknown; beside?: unknown };
       if (typeof which !== "string" || typeof on !== "boolean") return end(400, "It takes a key, and on");
       try {
-        const clashes = plugins.turn(which, on, instead === true);
-        if (on && beside === true && clashes.length === 0) plugins.beside(which);
+        const clashes = mods.turn(which, on, instead === true);
+        if (on && beside === true && clashes.length === 0) mods.beside(which);
         return json({ clashes });
       } catch (error) { return end(409, error instanceof Error ? error.message : String(error)); }
     }
@@ -106,23 +106,23 @@ export async function startHub(home: Home, options: { port?: number } = {}): Pro
     if (url.pathname === "/windows") return json(windows.size);
     if (request.method === "POST" && (url.pathname === "/install" || url.pathname === "/decline")) {
       const { id, checksum, instead } = JSON.parse(await bodyOf(request)) as { id: unknown; checksum: unknown; instead?: unknown };
-      try { if (url.pathname === "/install") { const { before } = agree(home, String(id), String(checksum)); plugins.installed(String(id), before === undefined, instead === true); } else decline(home, String(id)); } catch (error) { return end(409, error instanceof Error ? error.message : String(error)); }
+      try { if (url.pathname === "/install") { const { before } = agree(home, String(id), String(checksum)); mods.installed(String(id), before === undefined, instead === true); } else decline(home, String(id)); } catch (error) { return end(409, error instanceof Error ? error.message : String(error)); }
       return end(204);
     }
     if (url.pathname === "/threads" && request.method === "POST") {
       const threads: unknown = JSON.parse(await bodyOf(request));
       if (!Array.isArray(threads)) return end(400, "Threads are a list");
-      plugins.hearThreads(threads);
+      mods.hearThreads(threads);
       return end(204);
     }
     return end(404);
   };
 
-  /** For a plugin's own frame, which shows the secret path of that plugin. */
-  const forPlugin = async (request: http.IncomingMessage, response: http.ServerResponse, url: URL, { base, pages }: Way) => {
+  /** For a mod's own frame, which shows the secret path of that mod. */
+  const forMod = async (request: http.IncomingMessage, response: http.ServerResponse, url: URL, { base, pages }: Way) => {
     const { end } = answers(response), [, token, id, asked] = (/^\/p\/([\w-]+)\/([a-z0-9-]+)\/(.+)$/.exec(url.pathname) ?? ["", "", "", ""]) as [string, string, string, string];
-    if (!same(token, plugins.token(id)) || !plugins.manifest(id)) return end(404, "No such plugin");
-    // A plugin's frame has no origin of its own, which browsers write as "null". T3 Code's page reads a list plugin's styles.
+    if (!same(token, mods.token(id)) || !mods.manifest(id)) return end(404, "No such mod");
+    // A mod's frame has no origin of its own, which browsers write as "null". T3 Code's page reads a list mod's styles.
     const origin = request.headers.origin ?? DESKTOP, rest = decodeURIComponent(asked);
     response.setHeader("access-control-allow-origin", pages.includes(origin) ? origin : "null");
     response.setHeader("vary", "origin");
@@ -131,30 +131,30 @@ export async function startHub(home: Home, options: { port?: number } = {}): Pro
     if (request.method === "POST") {
       const body = await bodyOf(request);
       const input: unknown = body === "" ? undefined : JSON.parse(body);
-      if (rest === "@error") { const { message, since, topic } = input as { message?: unknown; since?: unknown; topic?: unknown }; plugins.pageFailed(id, String(message).slice(0, 500), Number(since), typeof topic === "string" ? topic : null); return end(204); }
+      if (rest === "@error") { const { message, since, topic } = input as { message?: unknown; since?: unknown; topic?: unknown }; mods.pageFailed(id, String(message).slice(0, 500), Number(since), typeof topic === "string" ? topic : null); return end(204); }
       const call = /^@call\/([\w-]+)$/.exec(rest)?.[1];
       if (!call) return end(404);
-      const part = plugins.server(id);
-      if (!part) return end(409, "This plugin has no server part");
+      const part = mods.server(id);
+      if (!part) return end(409, "This mod has no server part");
       // The page has given it up by now and told the reader so.
       if (Date.now() - Number(url.searchParams.get("at") ?? NaN) > TAKE_MS) return end(410, "Too late");
       response.writeHead(200, { "content-type": "application/json" }).flushHeaders();
       return void response.end(JSON.stringify(await part.call(call, input).then((value) => ({ value: value ?? null }), (error) => ({ error: error instanceof Error ? error.message : String(error) }))));
     }
     if (request.method !== "GET") return end(405);
-    // Only this plugin's address: nothing inside can send the reader's data away by going somewhere with it.
-    const home = `${base}/p/${plugins.token(id)}/${id}/`;
+    // Only this mod's address: nothing inside can send the reader's data away by going somewhere with it.
+    const home = `${base}/p/${mods.token(id)}/${id}/`;
     if (rest === "@frame") {
-      const file = url.searchParams.get("file") ?? "", { places = {} } = plugins.manifest(id) ?? {};
+      const file = url.searchParams.get("file") ?? "", { places = {} } = mods.manifest(id) ?? {};
       if (!Object.values(places).includes(file)) return end(404, "No such page");
       response.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-security-policy": `default-src 'none'; script-src ${FRAME_SCRIPT}; style-src 'unsafe-inline'; frame-src ${home}; base-uri 'none'; form-action 'none'; sandbox allow-scripts allow-forms` });
       return void response.end(FRAME.replace("{file}", () => file));
     }
     if (rest === "@icons.css") return void response.writeHead(200, { "content-type": TYPES[".css"] }).end(ICONS);
-    const api = Object.hasOwn(API_FILES, rest) ? API_FILES[rest] : undefined, file = api ? null : plugins.file(id, rest);
+    const api = Object.hasOwn(API_FILES, rest) ? API_FILES[rest] : undefined, file = api ? null : mods.file(id, rest);
     if (!api && !file) return end(404, "No such file");
     // The frame may load its own files and the hosts its manifest names, nothing else.
-    const hosts = networkHosts(plugins.manifest(id)!), net = hosts.map((host) => `https://${host}`).join(" "), sockets = hosts.map((host) => `wss://${host}`).join(" ");
+    const hosts = networkHosts(mods.manifest(id)!), net = hosts.map((host) => `https://${host}`).join(" "), sockets = hosts.map((host) => `wss://${host}`).join(" ");
     response.setHeader("content-security-policy", [
       "default-src 'none'", `script-src ${home} blob: 'unsafe-inline'`, `style-src ${home} 'unsafe-inline'`, `connect-src ${home} ${net} ${sockets}`, `img-src ${home} data: blob: ${net}`, `font-src ${home} data:`,
       `media-src ${home} data: blob: ${net}`, "worker-src blob:", "frame-src 'none'", "form-action 'none'", "base-uri 'none'", "sandbox allow-scripts allow-forms",
@@ -165,12 +165,12 @@ export async function startHub(home: Home, options: { port?: number } = {}): Pro
   };
 
   await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(options.port ?? wanted, "127.0.0.1", resolve); });
-  // Without it the desktop app still has its plugins.
-  const front = web && (await startWeb(home, web, key, { page: forPage, plugin: forPlugin }).catch((error) => ({ error: error instanceof Error ? error.message : String(error) })));
+  // Without it the desktop app still has its mods.
+  const front = web && (await startWeb(home, web, key, { page: forPage, mod: forMod }).catch((error) => ({ error: error instanceof Error ? error.message : String(error) })));
   return {
     web: front,
     port: (server.address() as { port: number }).port,
-    plugins,
-    close: async () => { if (front && "close" in front) await front.close(); plugins.stop(); for (const window of windows) window.end(); server.closeAllConnections(); await new Promise((done) => server.close(done)); },
+    mods,
+    close: async () => { if (front && "close" in front) await front.close(); mods.stop(); for (const window of windows) window.end(); server.closeAllConnections(); await new Promise((done) => server.close(done)); },
   };
 }

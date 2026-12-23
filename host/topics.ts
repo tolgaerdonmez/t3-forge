@@ -1,12 +1,12 @@
 /**
- * What server parts tell their plugins' pages. T3 Code's window has one connection to the hub for all of them: a browser
+ * What server parts tell their mods' pages. T3 Code's window has one connection to the hub for all of them: a browser
  * gives an address six, so a page that kept one of its own would sooner or later leave none for a press.
  */
-import type { ToPlugin } from "../shared/protocol.ts";
+import type { ToMod } from "../shared/protocol.ts";
 
-type Tell = (message: Extract<ToPlugin, { t3: "topic" }>) => void;
+type Tell = (message: Extract<ToMod, { t3: "topic" }>) => void;
 const listeners = new Set<{ readonly id: string; readonly asked: Set<string>; readonly tell: Tell }>();
-/** By plugin and topic, for pages that listen later. As text: only the page that wants a value takes it apart. */
+/** By mod and topic, for pages that listen later. As text: only the page that wants a value takes it apart. */
 const last = new Map<string, Map<string, string>>();
 
 /** The hub begins every connection with the last value of each topic. */
@@ -20,7 +20,7 @@ export function followTopics(events: EventSource) {
   });
 }
 
-/** For one page or worker of a plugin. Whatever it asks for, it hears this plugin's server part and no other's. */
+/** For one page or worker of a mod. Whatever it asks for, it hears this mod's server part and no other's. */
 export function hearTopics(id: string, tell: Tell) {
   const one = { id, asked: new Set<string>(), tell };
   listeners.add(one);

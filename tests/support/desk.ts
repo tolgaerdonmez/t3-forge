@@ -1,4 +1,4 @@
-/** One check's own world: a user folder with plugins, a hub, and T3 Code's page beside them. Nothing is shared but the test server. */
+/** One check's own world: a user folder with mods, a hub, and T3 Code's page beside them. Nothing is shared but the test server. */
 import { type ChildProcess, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -13,7 +13,7 @@ import { type T3, type ThreadName, WITH_PARENT } from "./t3.ts";
 export { triedToOpen };
 
 /**
- * An edited plugin gets a new frame. When that happens in the moment Playwright looks into the old one, it takes the
+ * An edited mod gets a new frame. When that happens in the moment Playwright looks into the old one, it takes the
  * frame's end for the page's and stops waiting, so these look again.
  */
 const again = (name: "toHaveText" | "toContainText" | "toHaveValue" | "toBeVisible" | "toHaveCount") => async function (this: { isNot: boolean }, locator: Locator, ...args: unknown[]) {
@@ -32,7 +32,7 @@ export const expect = baseExpect.extend({ toHaveText: again("toHaveText"), toCon
 export interface World extends T3 { readonly state: string; readonly ours: string; readonly plain: string; readonly checkout: string; readonly desktop: (DesktopApp & { readonly token: string }) | null }
 export const world = (): World => JSON.parse(process.env.CHECK_WORLD ?? "null") as World;
 
-export const SAMPLES = path.join(ROOT, "plugins");
+export const SAMPLES = path.join(ROOT, "mods");
 export class Desk {
   readonly home = fs.mkdtempSync(path.join(os.tmpdir(), "desk-"));
   readonly own = path.join(this.home, "own");
@@ -49,19 +49,19 @@ export class Desk {
     }
     return this;
   }
-  data(plugin: string, file: string, value: unknown) {
-    const target = path.join(this.home, "data", plugin, file);
+  data(mod: string, file: string, value: unknown) {
+    const target = path.join(this.home, "data", mod, file);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, typeof value === "string" ? value : JSON.stringify(value));
   }
-  readData = (plugin: string, file: string) => JSON.parse(fs.readFileSync(path.join(this.home, "data", plugin, file), "utf8"));
-  write(plugin: string, file: string, text: string) {
-    fs.mkdirSync(path.join(this.own, plugin), { recursive: true });
-    fs.writeFileSync(path.join(this.own, plugin, file), text);
+  readData = (mod: string, file: string) => JSON.parse(fs.readFileSync(path.join(this.home, "data", mod, file), "utf8"));
+  write(mod: string, file: string, text: string) {
+    fs.mkdirSync(path.join(this.own, mod), { recursive: true });
+    fs.writeFileSync(path.join(this.own, mod, file), text);
   }
-  edit(plugin: string, file: string, change: (text: string) => string) {
-    const target = path.join(this.own, plugin, file), before = fs.readFileSync(target, "utf8"), after = change(before);
-    if (after === before) throw new Error(`The edit of ${plugin}/${file} changed nothing`);
+  edit(mod: string, file: string, change: (text: string) => string) {
+    const target = path.join(this.own, mod, file), before = fs.readFileSync(target, "utf8"), after = change(before);
+    if (after === before) throw new Error(`The edit of ${mod}/${file} changed nothing`);
     fs.writeFileSync(target, after);
     return () => fs.writeFileSync(target, before);
   }
@@ -81,9 +81,9 @@ export class Desk {
     this.key = fs.readFileSync(path.join(this.home, "key"), "utf8");
   }
   ask = (route: string, init: RequestInit = {}) => fetch(`${this.hubUrl}${route}`, { ...init, headers: { authorization: `Bearer ${this.key}`, ...init.headers } });
-  plugin = async (id: string) => ((await (await this.ask("/plugins")).json()) as import("../../shared/protocol.ts").PluginInfo[]).find((one) => one.id === id);
+  mod = async (id: string) => ((await (await this.ask("/mods")).json()) as import("../../shared/protocol.ts").ModInfo[]).find((one) => one.id === id);
   /** What a function of its server part gives back. */
-  async call(id: string, name: string): Promise<unknown> { return ((await (await this.ask(`${(await this.plugin(id))!.base}/@call/${name}`, { method: "POST" })).json()) as { value: unknown }).value; }
+  async call(id: string, name: string): Promise<unknown> { return ((await (await this.ask(`${(await this.mod(id))!.base}/@call/${name}`, { method: "POST" })).json()) as { value: unknown }).value; }
   /** The hub stands still, as on a computer that has too much to do, until the function it gives back is called. */
   freezeHub() { const hub = this.#hub!; hub.kill("SIGSTOP"); return () => void hub.kill("SIGCONT"); }
   async stopHub() {
@@ -97,7 +97,7 @@ export class Desk {
 }
 
 /**
- * A plugin's page has its content a moment before the browser has drawn it, and until then a press on it reaches only
+ * A mod's page has its content a moment before the browser has drawn it, and until then a press on it reaches only
  * T3 Code's page. Nobody presses what isn't to be seen yet, but Playwright does. So a press in a frame waits until the
  * pointer is felt in there. Where that never happens, the press goes its usual way and the check says what it says.
  */
@@ -129,7 +129,7 @@ function pressLikeReaders(page: Page) {
   all.click = press(all.click); all.dblclick = press(all.dblclick); all.tap = press(all.tap);
 }
 
-/** T3 Code's page with the desk's plugins in it. */
+/** T3 Code's page with the desk's mods in it. */
 export class T3Page {
   readonly page: Page;
   readonly url: string;
@@ -145,13 +145,13 @@ export class T3Page {
   }
   stillHere = () => this.page.evaluate(() => (window as any).stillHere === true);
   isOpen = (thread: ThreadName) => decodeURIComponent(this.page.url()).endsWith(world().threads[thread]);
-  entry = (id: string) => this.page.locator(`[data-plugin-entry="${id}"]`);
+  entry = (id: string) => this.page.locator(`[data-mod-entry="${id}"]`);
   /** By the menu of its button, like T3 Code's own menus: with the right mouse button. */
   async openIn(id: string, where: "in the panel" | "in a window" | "as a page") {
     await this.entry(id).click({ button: "right" });
     await this.page.getByRole("menuitem", { name: `Open ${where}`, exact: true }).click();
   }
-  frame = (place: "card" | "panel" | "page" | "modal" | "unfolded" | "top", id: string): FrameLocator => this.page.frameLocator(`[data-plugin-${place}="${id}"] iframe`).frameLocator("iframe");
+  frame = (place: "card" | "panel" | "page" | "modal" | "unfolded" | "top", id: string): FrameLocator => this.page.frameLocator(`[data-mod-${place}="${id}"] iframe`).frameLocator("iframe");
   row = (thread: ThreadName) => this.page.locator(`li[data-thread-item$="${world().threads[thread]}"]`);
   /** The order of the threads in the sidebar, by their names here. */
   async order(): Promise<string[]> {
@@ -170,9 +170,9 @@ export class T3Page {
     }, 25);
   }));
   /** T3 Code's filter button beside the search. */
-  filter = () => this.page.locator("[data-plugin-filter] button").first();
-  /** The list plugin's part of what opens there. */
-  menus = () => this.page.locator("[data-plugin-controls]");
+  filter = () => this.page.locator("[data-mod-filter] button").first();
+  /** The list mod's part of what opens there. */
+  menus = () => this.page.locator("[data-mod-controls]");
   async openMenus() { if ((await this.menus().count()) === 0) await this.filter().click(); await this.menus().waitFor(); }
   /** One of its lines: what it is about, and what is chosen. */
   menu = (label: string) => this.menus().getByRole("button", { name: new RegExp(`^${label}: `) });
@@ -183,9 +183,9 @@ export class T3Page {
     await this.page.keyboard.press("Escape");
     await expect(this.menus()).toHaveCount(0);
   }
-  /** The window in the middle opens with a movement. Until it stands, a press on the plugin's page in it reaches only T3 Code's; no hand is that fast. */
+  /** The window in the middle opens with a movement. Until it stands, a press on the mod's page in it reaches only T3 Code's; no hand is that fast. */
   async windowStands() {
-    const modal = this.page.locator("[data-plugin-modal]"), place = async () => JSON.stringify([await modal.boundingBox(), await modal.evaluate((element) => element.getAnimations({ subtree: true }).length)]);
+    const modal = this.page.locator("[data-mod-modal]"), place = async () => JSON.stringify([await modal.boundingBox(), await modal.evaluate((element) => element.getAnimations({ subtree: true }).length)]);
     await modal.waitFor();
     await expect.poll(async () => { const before = await place(); await this.page.waitForTimeout(100); return before === (await place()) && before.endsWith(",0]"); }).toBe(true);
   }
@@ -225,11 +225,11 @@ async function openDesktop(folder: string, viewport: { width: number; height: nu
 }
 
 export type Surface = "browser" | "desktop";
-export const test = base.extend<{ desk: Desk; front: Front; t3: T3Page; plugins: string[]; thread: ThreadName; surface: Surface; nothingOpened: void }, { ownFolder: () => string }>({
+export const test = base.extend<{ desk: Desk; front: Front; t3: T3Page; mods: string[]; thread: ThreadName; surface: Surface; nothingOpened: void }, { ownFolder: () => string }>({
   /** Where T3 Code's page stands: a browser, or the window of its desktop app. */
   surface: ["browser", { option: true }],
-  /** test.use({ plugins: [...] }): what is in the user's folder before the hub starts. */
-  plugins: [["inbox"], { option: true }],
+  /** test.use({ mods: [...] }): what is in the user's folder before the hub starts. */
+  mods: [["inbox"], { option: true }],
   thread: ["card", { option: true }],
   nothingOpened: [async ({}, use) => { triedToOpen(); await use(); baseExpect(triedToOpen(), "opened outside the test's browser").toEqual([]); }, { auto: true }],
   storageState: async ({}, use) => use(world()?.state),
@@ -247,12 +247,12 @@ export const test = base.extend<{ desk: Desk; front: Front; t3: T3Page; plugins:
     await use(desktop.page);
     await desktop.close();
   },
-  t3: async ({ desk, front, page, plugins, thread }, use) => {
-    if (plugins.includes("families")) {
+  t3: async ({ desk, front, page, mods, thread }, use) => {
+    if (mods.includes("families")) {
       const { threads } = world();
       desk.data("families", "families.json", { Alpha: { lead: threads.alpha, members: [threads.alpha1, threads.alpha2, threads.alpha3] }, Beta: { lead: threads.beta, members: [threads.beta1, threads.beta2] } });
     }
-    desk.add(...plugins);
+    desk.add(...mods);
     await desk.startHub(front.origins);
     front.connect({ hub: desk.hubUrl, key: desk.key });
     const t3 = new T3Page(page, front.url);

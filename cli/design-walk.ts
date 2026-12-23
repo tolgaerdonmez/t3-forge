@@ -8,7 +8,7 @@ import type { Browser, FrameLocator, Page } from "@playwright/test";
 import { iconStyles } from "../shared/icons.ts";
 import { ROOT } from "./run.ts";
 
-/** Every part that can be pressed, at rest and chosen. The only looks a plugin's own things may take on. */
+/** Every part that can be pressed, at rest and chosen. The only looks a mod's own things may take on. */
 const PARTS = [
   ...["", "primary", "ghost", "danger", "primary danger", "link"].map((kind) => `<button class="${kind}">A</button>`), `<button class="ghost" aria-pressed="true">A</button>`,
   ...["option", "choice", "row"].flatMap((kind) => ["false", "true"].map((on) => `<button class="${kind}" ${kind === "row" ? "aria-current" : "aria-pressed"}="${on}">A</button>`)),

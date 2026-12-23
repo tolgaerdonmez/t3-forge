@@ -1,9 +1,9 @@
-/** T3 Code's colors, sizes and fonts for plugins, as they are on screen: its theme, the contrast and the interface size the reader set. */
+/** T3 Code's colors, sizes and fonts for mods, as they are on screen: its theme, the contrast and the interface size the reader set. */
 import { useMemo, useSyncExternalStore } from "react";
 import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
 import type { Context } from "../shared/protocol.ts";
 
-/** A plugin's name for it, and T3 Code's. Those with "contrast" already hold the reader's contrast. */
+/** A mod's name for it, and T3 Code's. Those with "contrast" already hold the reader's contrast. */
 export const PALETTE: Readonly<Record<string, string>> = {
   "--background": "--background", "--foreground": "--contrast-foreground", "--muted": "--muted", "--muted-foreground": "--contrast-muted-foreground",
   "--card": "--card", "--card-foreground": "--contrast-card-foreground", "--popover": "--popover", "--popover-foreground": "--contrast-popover-foreground",

@@ -1,18 +1,18 @@
 /** The top of the sidebar, above the threads. */
 import { expect, test } from "../support/desk.ts";
 
-const plugin = (more: object = {}) => JSON.stringify({ api: 1, title: "Tiles", icon: "x", version: "0", places: { top: "top.html" }, ...more });
+const mod = (more: object = {}) => JSON.stringify({ api: 1, title: "Tiles", icon: "x", version: "0", places: { top: "top.html" }, ...more });
 const tiles = (style = "") => `<!doctype html><link rel="stylesheet" href="@base.css"><script src="@page.js"></script><body style="padding: 4px"><button style="${style}">A tile</button><script type="module">document.querySelector("button").onclick = () => t3.open("panel");</script>`;
-test.use({ plugins: ["inbox"] });
+test.use({ mods: ["inbox"] });
 
 test.beforeEach(async ({ t3, desk }) => {
   await expect(t3.entry("inbox")).toBeVisible();
   desk.write("tiles", "top.html", tiles());
-  desk.write("tiles", "plugin.json", plugin());
+  desk.write("tiles", "mod.json", mod());
 });
 
 test("it stands between search and threads, as high as its content, up to a limit", async ({ t3, desk, page }) => {
-  const place = page.locator("[data-plugin-top=tiles]"), tile = t3.frame("top", "tiles").getByRole("button", { name: "A tile" });
+  const place = page.locator("[data-mod-top=tiles]"), tile = t3.frame("top", "tiles").getByRole("button", { name: "A tile" });
   await expect(tile).toBeVisible();
   const box = async () => (await place.boundingBox())!, search = (await page.getByRole("combobox", { name: "Search threads" }).boundingBox())!;
   await expect.poll(async () => (await box()).height).toBeLessThan(60);
@@ -31,7 +31,7 @@ test("it stands between search and threads, as high as its content, up to a limi
 });
 
 test("it steps aside while T3 Code searches, also for the searches before, and doesn't start over", async ({ t3, page }) => {
-  const place = page.locator("[data-plugin-top=tiles]"), search = page.getByRole("combobox", { name: "Search threads" }), tile = t3.frame("top", "tiles").getByRole("button");
+  const place = page.locator("[data-mod-top=tiles]"), search = page.getByRole("combobox", { name: "Search threads" }), tile = t3.frame("top", "tiles").getByRole("button");
   await expect(tile).toBeVisible();
   await tile.evaluate((button) => { button.textContent = "The same tile"; });
   await search.fill("Notes for Monday");
@@ -52,7 +52,7 @@ test("it has the sidebar's color, also after a change of the theme", async ({ t3
   // What is painted counts: the corner of the place, and the sidebar right beside it. The sidebar has a fine grain.
   const own = () => paint(0.5), sidebar = () => paint(-4);
   const paint = async (dx: number) => {
-    const { x, y } = (await page.locator("[data-plugin-top=tiles]").boundingBox())!, picture = await page.screenshot({ clip: { x: x + Math.floor(dx), y: y + 2, width: 3, height: 20 } });
+    const { x, y } = (await page.locator("[data-mod-top=tiles]").boundingBox())!, picture = await page.screenshot({ clip: { x: x + Math.floor(dx), y: y + 2, width: 3, height: 20 } });
     return page.evaluate(async (bytes) => {
       const image = await createImageBitmap(new Blob([Uint8Array.from(atob(bytes), (char) => char.charCodeAt(0))])), canvas = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
       canvas.drawImage(image, 0, 0);
@@ -72,33 +72,33 @@ test("it has the sidebar's color, also after a change of the theme", async ({ t3
 
 test("several stand one under the other, and one alone has no entry below", async ({ t3, desk, page }) => {
   desk.write("more", "top.html", tiles());
-  desk.write("more", "plugin.json", plugin({ title: "More" }));
-  await expect(page.locator("[data-plugin-top]")).toHaveCount(2);
+  desk.write("more", "mod.json", mod({ title: "More" }));
+  await expect(page.locator("[data-mod-top]")).toHaveCount(2);
   await expect(t3.entry("tiles")).toHaveCount(0);
   desk.write("tiles", "panel.html", tiles());
-  desk.write("tiles", "plugin.json", plugin({ places: { top: "top.html", panel: "panel.html" } }));
+  desk.write("tiles", "mod.json", mod({ places: { top: "top.html", panel: "panel.html" } }));
   await expect(t3.entry("tiles")).toBeVisible();
-  // After an edit the plugin loads again, and a press meanwhile meets a page that is going.
+  // After an edit the mod loads again, and a press meanwhile meets a page that is going.
   await expect(async () => {
     await t3.frame("top", "tiles").getByRole("button").click({ timeout: 1500 });
-    await expect(page.locator("[data-plugin-panel=tiles]")).toBeVisible();
+    await expect(page.locator("[data-mod-panel=tiles]")).toBeVisible();
   }).toPass({ timeout: 15_000 });
 });
 
 test("after a press in it the panel it opens may take the keys, and T3 Code's own field keeps them otherwise", async ({ t3, desk, page }) => {
-  // As plugins do it: the page learns from the server part what was pressed. While it loads it isn't in the panel yet, and can't take the keys.
+  // As mods do it: the page learns from the server part what was pressed. While it loads it isn't in the panel yet, and can't take the keys.
   desk.write("tiles", "server.js", `export default ({ send }) => ({ pick() { send("picked", Date.now()); } });`);
   desk.write("tiles", "top.html", tiles().replace("() => t3.open", `async () => { await t3.call("pick"); await t3.open`).replace(`("panel");`, `("panel"); };`));
   desk.write("tiles", "panel.html", `<!doctype html><script src="@page.js"></script><textarea></textarea><script type="module">t3.on("picked", () => document.querySelector("textarea").focus());</script>`);
-  desk.write("tiles", "plugin.json", plugin({ places: { top: "top.html", panel: "panel.html" }, server: "server.js" }));
+  desk.write("tiles", "mod.json", mod({ places: { top: "top.html", panel: "panel.html" }, server: "server.js" }));
   await expect(t3.entry("tiles")).toBeVisible();
   const field = t3.frame("panel", "tiles").getByRole("textbox"), own = t3.writingBox();
   await own.click();
   await page.keyboard.type("mine");
-  // After an edit the plugin loads again, and a press meanwhile meets a page that is going.
+  // After an edit the mod loads again, and a press meanwhile meets a page that is going.
   await expect(async () => {
     await t3.frame("top", "tiles").getByRole("button").click({ timeout: 1500 });
-    await expect(page.locator("[data-plugin-panel=tiles]")).toBeVisible();
+    await expect(page.locator("[data-mod-panel=tiles]")).toBeVisible();
   }).toPass({ timeout: 15_000 });
   await expect(field).toBeFocused();
   await page.keyboard.type("for the panel");

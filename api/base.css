@@ -1,6 +1,6 @@
 /*
- * T3 Code's own look for a plugin's page: <link rel="stylesheet" href="@base.css">. docs/design.md shows every part.
- * Everything stands in a layer, so whatever a plugin writes itself wins, whatever its selector.
+ * T3 Code's own look for a mod's page: <link rel="stylesheet" href="@base.css">. docs/design.md shows every part.
+ * Everything stands in a layer, so whatever a mod writes itself wins, whatever its selector.
  * Sizes are in rem: they follow the interface size the reader set in T3 Code. Colors are T3 Code's, and change with its theme.
  * tests/looks/kit.spec.ts holds each part against T3 Code's real one.
  */

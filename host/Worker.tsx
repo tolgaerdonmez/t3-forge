@@ -1,18 +1,18 @@
-/** A plugin's file that only answers: it runs in a worker, hears about threads, and says what to draw. */
+/** A mod's file that only answers: it runs in a worker, hears about threads, and says what to draw. */
 import { useEffect, useRef, useState } from "react";
-import type { FromPlugin, PluginInfo, ToPlugin } from "../shared/protocol.ts";
+import type { FromMod, ModInfo, ToMod } from "../shared/protocol.ts";
 import { address } from "./hub.ts";
 import { hearTopics } from "./topics.ts";
 
-export type Told = Extract<ToPlugin, { t3: "threads" }>["value"];
+export type Told = Extract<ToMod, { t3: "threads" }>["value"];
 const ANSWER_LIMIT_MS = 3000;
 
 /** `watch`: calls back when `data` may have changed; at most one question per `pause` milliseconds. `known`: the threads the answer is about. */
-export function PluginWorker({ plugin, place, data, watch, pause, onAnswer, onFail, connect }: {
-  plugin: PluginInfo; place: "list" | "beside"; data: () => Told; watch: (changed: () => void) => () => void; pause: number;
+export function ModWorker({ mod, place, data, watch, pause, onAnswer, onFail, connect }: {
+  mod: ModInfo; place: "list" | "beside"; data: () => Told; watch: (changed: () => void) => () => void; pause: number;
   onAnswer: (value: unknown, known: ReadonlySet<string>, view: unknown) => void; onFail: (error: string) => void;
   /** Gets a way to tell the worker something, and gives back what ends it. */
-  connect?: (tell: (message: ToPlugin) => void) => () => void;
+  connect?: (tell: (message: ToMod) => void) => () => void;
 }) {
   const frame = useRef<HTMLIFrameElement>(null), latest = useRef({ data, watch, onAnswer, onFail }), ask = useRef(() => {});
   const [failed, setFailed] = useState(false);
@@ -20,7 +20,7 @@ export function PluginWorker({ plugin, place, data, watch, pause, onAnswer, onFa
   useEffect(() => {
     let sent = "", known: ReadonlySet<string> = new Set(), late: ReturnType<typeof setTimeout> | undefined, soon: ReturnType<typeof setTimeout> | undefined, ready = false;
     const fail = (error: string) => {
-      console.error(`[plugins] ${plugin.id}: ${error}`);
+      console.error(`[mods] ${mod.id}: ${error}`);
       latest.current.onFail(error);
       setFailed(true);
     };
@@ -30,14 +30,14 @@ export function PluginWorker({ plugin, place, data, watch, pause, onAnswer, onFa
       if (value === sent) return;
       sent = value;
       known = new Set(told.threads.map((thread) => thread.id));
-      frame.current?.contentWindow?.postMessage({ t3: "threads", value: JSON.parse(value) } satisfies ToPlugin, "*");
+      frame.current?.contentWindow?.postMessage({ t3: "threads", value: JSON.parse(value) } satisfies ToMod, "*");
       late ??= setTimeout(() => fail(`no answer in ${ANSWER_LIMIT_MS / 1000} seconds`), ANSWER_LIMIT_MS);
     };
     ask.current = send;
-    const topics = hearTopics(plugin.id, (message) => frame.current?.contentWindow?.postMessage(message, "*"));
+    const topics = hearTopics(mod.id, (message) => frame.current?.contentWindow?.postMessage(message, "*"));
     const stopWatching = latest.current.watch(() => { soon ??= setTimeout(() => { soon = undefined; send(); }, pause); });
     const end = connect?.((message) => frame.current?.contentWindow?.postMessage(message, "*"));
-    const listen = (event: MessageEvent<FromPlugin>) => {
+    const listen = (event: MessageEvent<FromMod>) => {
       if (!frame.current || event.source !== frame.current.contentWindow || typeof event.data !== "object") return;
       if (event.data.t3 === "ready") { ready = true; send(); }
       if (event.data.t3 === "listen") topics.listen(event.data.topic);
@@ -49,15 +49,15 @@ export function PluginWorker({ plugin, place, data, watch, pause, onAnswer, onFa
     window.addEventListener("message", listen);
     return () => { end?.(); stopWatching(); topics.stop(); clearTimeout(soon); clearTimeout(late); window.removeEventListener("message", listen); };
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [plugin.id, pause]);
-  return failed ? null : <iframe ref={frame} hidden {...{ [`data-plugin-${place}`]: plugin.id }} title={`${plugin.title}, ${place}`} sandbox="allow-scripts" src={address(plugin, `@list.html?file=${encodeURIComponent(plugin.places[place]!)}&place=${place}`)} />;
+  }, [mod.id, pause]);
+  return failed ? null : <iframe ref={frame} hidden {...{ [`data-mod-${place}`]: mod.id }} title={`${mod.title}, ${place}`} sandbox="allow-scripts" src={address(mod, `@list.html?file=${encodeURIComponent(mod.places[place]!)}&place=${place}`)} />;
 }
 
-/** The styles beside a plugin's file: a .css file with its name. */
-export function usePluginStyles({ base, places }: PluginInfo, place: "list" | "beside", onStyles: (css: string) => void) {
+/** The styles beside a mod's file: a .css file with its name. */
+export function useModStyles({ base, places }: ModInfo, place: "list" | "beside", onStyles: (css: string) => void) {
   const file = places[place]!;
   useEffect(() => {
-    void fetch(address({ base } as PluginInfo, file.replace(/\.js$/, ".css"))).then(async (response) => onStyles(response.ok ? await response.text() : "")).catch(() => {});
+    void fetch(address({ base } as ModInfo, file.replace(/\.js$/, ".css"))).then(async (response) => onStyles(response.ok ? await response.text() : "")).catch(() => {});
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [base, file]);
 }

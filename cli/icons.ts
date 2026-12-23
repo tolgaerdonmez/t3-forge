@@ -1,5 +1,5 @@
 /**
- * Writes shared/icons.json: the icons a plugin can use, as T3 Code draws them. Run after T3 Code took a new Lucide, or to add one:
+ * Writes shared/icons.json: the icons a mod can use, as T3 Code draws them. Run after T3 Code took a new Lucide, or to add one:
  * put its name into the file with an empty text, then `node cli/icons.ts`.
  */
 import fs from "node:fs";

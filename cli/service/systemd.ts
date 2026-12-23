@@ -6,7 +6,7 @@ import type { Job, Manager } from "./jobs.ts";
 /** "%" starts a name of systemd's in every value, "$" one of a variable in a command. */
 const word = (value: string) => `"${value.replace(/[\\"]/g, "\\$&").replaceAll("%", "%%")}"`;
 const service = (job: Job) => `[Unit]
-Description=${job.every === undefined ? "Hands plugins to T3 Code" : "Fits the page with plugins to a new T3 Code"}
+Description=${job.every === undefined ? "Hands mods to T3 Code" : "Fits the page with mods to a new T3 Code"}
 
 [Service]
 ${job.every === undefined ? "Restart=always\nRestartSec=5" : "Type=oneshot\nNice=10"}

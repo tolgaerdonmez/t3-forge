@@ -1,4 +1,4 @@
-/** plugin.json: what a plugin is, where it appears, and what it uses. Checked by the hub, the host and the CLI alike. */
+/** mod.json: what a mod is, where it appears, and what it uses. Checked by the hub, the host and the CLI alike. */
 import ICONS from "./icons.json" with { type: "json" };
 
 export const API = 1;
@@ -15,7 +15,7 @@ export const PLACES = {
   settings: "settings, beside the thread list",
 } as const;
 export type Place = keyof typeof PLACES;
-/** Places whose file only answers what to draw, and only one plugin at a time is asked: see hub/switches.ts. The others are pages. */
+/** Places whose file only answers what to draw, and only one mod at a time is asked: see hub/switches.ts. The others are pages. */
 export const SCRIPTS = ["list", "beside"] as const;
 export type Script = (typeof SCRIPTS)[number];
 const isScript = (place: string) => (SCRIPTS as readonly string[]).includes(place);
@@ -39,7 +39,7 @@ export interface Manifest {
   readonly server?: string;
   /** Keys of USES, or "network:<host>". */
   readonly uses: readonly string[];
-  /** The names of plugins that can't be on together with this one, where nobody could see it. Two with a "list" need no word here. */
+  /** The names of mods that can't be on together with this one, where nobody could see it. Two with a "list" need no word here. */
   readonly conflicts?: readonly string[];
   /** The title in other languages of T3 Code: { "de": { "title": "…" } }. */
   readonly languages?: Readonly<Record<string, { readonly title: string }>>;
@@ -51,25 +51,25 @@ const HIDES = /[\p{Cc}\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/u;
 export const visible = (text: string) => text.replace(new RegExp(HIDES, "gu"), (char) => (char === "\n" || char === "\t" ? char : `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`));
 
 const ID = /^[a-z0-9][a-z0-9-]{0,40}$/;
-export const isPluginId = (id: string) => ID.test(id);
+export const isModId = (id: string) => ID.test(id);
 const HOST = /^network:([a-z0-9-]+\.)+[a-z]{2,}$/;
 export const networkHosts = (manifest: Pick<Manifest, "uses">) =>
   manifest.uses.flatMap((use) => (use.startsWith("network:") ? [use.slice("network:".length)] : []));
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-/** A path inside the plugin's own folder. */
+/** A path inside the mod's own folder. */
 export const isInnerPath = (value: unknown): value is string =>
   typeof value === "string" && /^[\w@][\w@./-]*$/.test(value) && !value.split("/").some((part) => part === ".." || part === "." || part === "");
 
 export function parseManifest(raw: unknown): { manifest: Manifest } | { problems: string[] } {
-  if (!isRecord(raw)) return { problems: ["plugin.json must hold an object"] };
+  if (!isRecord(raw)) return { problems: ["mod.json must hold an object"] };
   const problems: string[] = [];
   const text = (key: string, limit: number, value = raw[key]) => {
     if (typeof value === "string" && value.trim() !== "" && value.length <= limit && !HIDES.test(value)) return value;
     problems.push(`"${key}" must be a text of 1 to ${limit} characters, without control characters`);
     return "";
   };
-  if (raw.api !== API) problems.push(`"api" must be ${API}, the version of the plugin API this host speaks`);
+  if (raw.api !== API) problems.push(`"api" must be ${API}, the version of the mod API this host speaks`);
   const title = text("title", 40), icon = text("icon", 40), version = text("version", 40);
 
   if (icon.length > 8 && !Object.hasOwn(ICONS, icon)) problems.push(`"icon" has no ${JSON.stringify(icon)}. docs/design.md lists the names`);
@@ -80,11 +80,11 @@ export function parseManifest(raw: unknown): { manifest: Manifest } | { problems
     for (const [place, file] of Object.entries(raw.places)) {
       if (!Object.hasOwn(PLACES, place)) problems.push(`"places" has no ${JSON.stringify(place)}; it knows ${Object.keys(PLACES).join(", ")}`);
       else if (!isInnerPath(file) || !file.endsWith(isScript(place) ? ".js" : ".html"))
-        problems.push(`"places.${place}" must be a ${isScript(place) ? ".js" : ".html"} file inside the plugin's folder`);
+        problems.push(`"places.${place}" must be a ${isScript(place) ? ".js" : ".html"} file inside the mod's folder`);
       else places[place as Place] = file;
     }
   if (raw.server !== undefined && !(isInnerPath(raw.server) && /\.(js|mjs|ts|mts)$/.test(raw.server)))
-    problems.push('"server" must be a .js or .ts file inside the plugin\'s folder');
+    problems.push('"server" must be a .js or .ts file inside the mod\'s folder');
 
   const uses = raw.uses ?? [];
   if (!Array.isArray(uses)) problems.push('"uses" must be a list');
@@ -93,7 +93,7 @@ export function parseManifest(raw: unknown): { manifest: Manifest } | { problems
       if (typeof use !== "string" || !(Object.hasOwn(USES, use) || HOST.test(use)))
         problems.push(`"uses" has no ${JSON.stringify(use)}; it knows ${Object.keys(USES).join(", ")} and network:<host>`);
   const { conflicts } = raw;
-  if (conflicts !== undefined && !(Array.isArray(conflicts) && conflicts.length <= 20 && conflicts.every((one) => typeof one === "string" && isPluginId(one)))) problems.push('"conflicts" must be a list of at most 20 names of other plugins, like ["inbox"]');
+  if (conflicts !== undefined && !(Array.isArray(conflicts) && conflicts.length <= 20 && conflicts.every((one) => typeof one === "string" && isModId(one)))) problems.push('"conflicts" must be a list of at most 20 names of other mods, like ["inbox"]');
   const languages: Record<string, { title: string }> = {};
   if (raw.languages !== undefined && !isRecord(raw.languages)) problems.push('"languages" must be an object, like { "de": { "title": "…" } }');
   else
@@ -119,14 +119,14 @@ export function describeRights(manifest: Pick<Manifest, "uses" | "places" | "ser
     ...manifest.uses.flatMap((use) => (Object.hasOwn(USES, use) ? [USES[use as keyof typeof USES]] : [])),
   ];
 }
-/** What a user should know before the yes, whatever the plugin says about itself. */
+/** What a user should know before the yes, whatever the mod says about itself. */
 export function warning(manifest: Pick<Manifest, "uses" | "places" | "server">): string {
   if (manifest.server) return "Its program can do everything you can do on this computer. Have all of it read first.";
   if (manifest.uses.includes("threads") || manifest.places.list || manifest.places.beside) return "It sees your threads' names, and can get them out to others whatever it asks for here. Have its files read first.";
   return "It sees which thread is open, what an agent hands a card, and what you type into it, and can get that out to others.";
 }
 
-/** What a reader misses while a plugin is off. */
+/** What a reader misses while a mod is off. */
 const GONE: Record<Place, string> = { list: "its list", beside: "its drawings beside answers", top: "what it shows above the threads", panel: "its panel", page: "its page", modal: "its window", line: "its line", card: "its cards", settings: "" };
 export const goneWith = (places: readonly Place[]) => { const all = places.map((place) => GONE[place]).filter(Boolean), last = all.at(-1); return all.length > 1 ? `${all.slice(0, -1).join(", ")} and ${last}` : (last ?? "all it shows"); };
 /** Why another one can't be on beside this one. */

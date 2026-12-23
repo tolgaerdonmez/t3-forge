@@ -9,7 +9,7 @@ For an agent: write `<data folder>/inbox/<id>.json` and put the card into your m
 ```
 
 ````
-```plugin
-{"plugin": "inbox", "input": {"id": "<id>"}}
+```mod
+{"mod": "inbox", "input": {"id": "<id>"}}
 ```
 ````

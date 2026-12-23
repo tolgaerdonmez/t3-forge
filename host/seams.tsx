@@ -20,19 +20,19 @@ import type { VirtualizedComboboxList } from "~/components/VirtualizedComboboxLi
 import type { RightPanelSurfaceContent } from "~/components/chat/RightPanelSurfaceContent";
 import type { PanelTabCloseButton } from "~/components/ui/panel-tab-close-button";
 import { Asks } from "./Asks.tsx";
-import { Answer, BesidePlugin, Chat, Working } from "./beside.tsx";
+import { Answer, BesideMod, Chat, Working } from "./beside.tsx";
 import { FilterButton, FilterList } from "./list/Filter.tsx";
-import { ListControls, ListPlugin, PluginRow, Surface } from "./list/List.tsx";
+import { ListControls, ListMod, ModRow, Surface } from "./list/List.tsx";
 import { Lines } from "./lines.tsx";
 import { Boundary, Card, FooterMenu, InFooter, Page, Services, Top } from "./places.tsx";
-import { SettingsNav } from "./Plugins.tsx";
-import { pluginOf } from "./tabs.ts";
+import { SettingsNav } from "./Mods.tsx";
+import { modOf } from "./tabs.ts";
 import { Composer, useAnswer } from "./writing.tsx";
 import { Modal, PicturesAlone, SideThread, TabContent, TabFrames, TabIcon } from "./windows.tsx";
 
 const safe = (node: ReactNode) => <Boundary>{node}</Boundary>;
 
-export const root = (T3: typeof AppRoot, props: ComponentProps<typeof AppRoot>) => <><T3 {...props} />{safe(<Services router={props.router} />)}{safe(<ListPlugin />)}{safe(<BesidePlugin />)}</>;
+export const root = (T3: typeof AppRoot, props: ComponentProps<typeof AppRoot>) => <><T3 {...props} />{safe(<Services router={props.router} />)}{safe(<ListMod />)}{safe(<BesideMod />)}</>;
 
 export const layout = (T3: typeof AppSidebarLayout, props: ComponentProps<typeof AppSidebarLayout>) => <T3 {...props}><Page>{props.children}</Page>{safe(<TabFrames />)}{safe(<Modal />)}{safe(<PicturesAlone />)}</T3>;
 
@@ -44,23 +44,23 @@ export const settings = (T3: typeof SettingsSidebarNav, props: ComponentProps<ty
 export const menu = (T3: typeof SidebarMenu, props: ComponentProps<typeof SidebarMenu>) => <FooterMenu T3={T3} props={props} />;
 
 export const tab = (T3: typeof RightPanelSurfaceContent, props: ComponentProps<typeof RightPanelSurfaceContent>) => {
-  const id = pluginOf(props.surface?.id);
+  const id = modOf(props.surface?.id);
   if (props.surface?.kind === "thread") return <SideThread value={{ environmentId: props.threadRef.environmentId, threadId: props.surface.threadId }}><T3 {...props} /></SideThread>;
   return id === null ? <T3 {...props} /> : safe(<TabContent key={id} id={id} />);
 };
 
 /** T3 Code hands the tab's icon in as an element that names the tab. Where it no longer does, our tabs keep T3 Code's icon. */
 export const tabicon = (T3: typeof PanelTabCloseButton, props: ComponentProps<typeof PanelTabCloseButton>) => {
-  const [icon] = [props.children].flat() as { props?: { surface?: { id?: string } } }[], id = pluginOf(icon?.props?.surface?.id);
+  const [icon] = [props.children].flat() as { props?: { surface?: { id?: string } } }[], id = modOf(icon?.props?.surface?.id);
   return id === null ? <T3 {...props} /> : <T3 {...props}><TabIcon id={id} /></T3>;
 };
 
 export const card = (T3: typeof MarkdownCodeBlock, props: ComponentProps<typeof MarkdownCodeBlock>) => {
   const own = <T3 {...props} />;
-  return props.language === "plugin" && !props.isStreaming ? <Boundary fallback={own}><Card code={props.code} own={own} /></Boundary> : own;
+  return props.language === "mod" && !props.isStreaming ? <Boundary fallback={own}><Card code={props.code} own={own} /></Boundary> : own;
 };
 
-/** The writing box itself. What a plugin may do with it is in writing.tsx. */
+/** The writing box itself. What a mod may do with it is in writing.tsx. */
 export const composer = (T3: typeof ChatComposer, props: ComponentProps<typeof ChatComposer>) => <Boundary fallback={<T3 {...props} />}><Composer T3={T3} props={props} /></Boundary>;
 
 export const useQuestion = (useTheirs: typeof usePendingUserInputDraft, scope: Parameters<typeof usePendingUserInputDraft>[0]) => useAnswer(useTheirs, scope);
@@ -71,7 +71,7 @@ export const line = (T3: typeof ComposerBannerStack, props: ComponentProps<typeo
 
 export const controls = (T3: typeof SidebarThreadHeader, props: ComponentProps<typeof SidebarThreadHeader>) => <><T3 {...props} />{safe(<Top header={props} />)}{safe(<ListControls />)}</>;
 
-export const row = (T3: typeof SidebarThreadRow, props: ComponentProps<typeof SidebarThreadRow>) => <Boundary fallback={<T3 {...props} />}><PluginRow T3={T3} props={props} /></Boundary>;
+export const row = (T3: typeof SidebarThreadRow, props: ComponentProps<typeof SidebarThreadRow>) => <Boundary fallback={<T3 {...props} />}><ModRow T3={T3} props={props} /></Boundary>;
 
 export const chat = (T3: typeof ThreadTimeline, props: ComponentProps<typeof ThreadTimeline>) => <Boundary fallback={<T3 {...props} />}><Chat T3={T3} props={props} /></Boundary>;
 

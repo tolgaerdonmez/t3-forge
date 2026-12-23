@@ -1,9 +1,9 @@
-/** The sample plugins in T3 Code, used and not only opened: whatever can be pressed shows what T3 Code's own parts show. */
+/** The sample mods in T3 Code, used and not only opened: whatever can be pressed shows what T3 Code's own parts show. */
 import { expect, test } from "../support/desk.ts";
 import { strange } from "../support/states.ts";
 
 for (const scheme of ["light", "dark"] as const) test.describe(scheme, () => {
-  test.use({ colorScheme: scheme, plugins: ["inbox", "plan"] });
+  test.use({ colorScheme: scheme, mods: ["inbox", "plan"] });
   test(`the inbox in every state, ${scheme}`, async ({ t3, desk, page }) => {
     for (let i = 0; i < 8; i++) desk.data("inbox", `many-${i}.json`, { question: `Question ${i}, with so many words that they need a second line in the panel?`, options: ["Yes", "No, and this answer is a long one that has to wrap somewhere"], ...(i > 5 ? { answer: "Yes" } : {}) });
     await t3.entry("inbox").click();

@@ -1,4 +1,4 @@
-/** Plugins are on or off. Two that can't work together are never both on, and only the reader decides between them. */
+/** Mods are on or off. Two that can't work together are never both on, and only the reader decides between them. */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -16,17 +16,17 @@ const LIST = { list: "list.js" }, BESIDE = { beside: "beside.js" }, PANEL = { pa
 const manifest = (id: string, places: object, more: object = {}) => JSON.stringify({ api: 1, title: id.toUpperCase(), icon: "list", version: "1", places, ...more });
 function files(folder: string, id: string, places: object, more: object = {}) {
   fs.mkdirSync(folder, { recursive: true });
-  for (const [file, text] of Object.entries({ "plugin.json": manifest(id, places, more), "list.js": "", "beside.js": "", "index.html": "<p>one", "server.js": "export default ({ dataDir }) => { require('node:fs').writeFileSync(dataDir + '/ran', ''); };".replace("require('node:fs')", "process.getBuiltinModule('fs')") })) fs.writeFileSync(path.join(folder, file), text);
+  for (const [file, text] of Object.entries({ "mod.json": manifest(id, places, more), "list.js": "", "beside.js": "", "index.html": "<p>one", "server.js": "export default ({ dataDir }) => { require('node:fs').writeFileSync(dataDir + '/ran', ''); };".replace("require('node:fs')", "process.getBuiltinModule('fs')") })) fs.writeFileSync(path.join(folder, file), text);
 }
 /** As a folder that is there at once, like one an agent moves into its place. */
 function bring(id: string, places: object = LIST, more: object = {}) {
   files(`${home.root}/.new/${id}`, id, places, more);
   fs.renameSync(`${home.root}/.new/${id}`, path.join(home.own, id));
 }
-const edit = (id: string, places: object, more: object = {}) => fs.writeFileSync(path.join(home.own, id, "plugin.json"), manifest(id, places, more));
+const edit = (id: string, places: object, more: object = {}) => fs.writeFileSync(path.join(home.own, id, "mod.json"), manifest(id, places, more));
 const leave = (id: string) => fs.rmSync(path.join(home.own, id), { recursive: true });
 const until = async (what: string, test: () => boolean) => { for (let tries = 0; tries < 150; tries++) { if (test()) return; await new Promise((resolve) => setTimeout(resolve, 20)); } assert.fail(`it never happened: ${what}. Now: ${JSON.stringify(now())}`); };
-const real = () => hub.plugins.list().filter(({ key }) => key !== undefined);
+const real = () => hub.mods.list().filter(({ key }) => key !== undefined);
 /** Everything there is: "on", "off", or "asks". */
 const now = () => Object.fromEntries(real().map(({ key, off }) => [key!.replace("own/", ""), off ? (off.asks ? "asks" : "off") : "on"]).sort());
 const become = (state: Record<string, string>) => until(JSON.stringify(state), () => JSON.stringify(now()) === JSON.stringify(state));
@@ -71,18 +71,18 @@ test("one with only a drawing beside answers comes in beside one that has the li
   assert.deepEqual(drawer(), ["crews"]);
   await restart();
   assert.deepEqual([now(), drawer()], [{ "a-faces": "on", crews: "on" }, ["crews"]]);
-  assert.match((await command("list")).plugins[0].note, /“CREWS” draws beside answers/);
+  assert.match((await command("list")).mods[0].note, /“CREWS” draws beside answers/);
   assert.equal((await command("on", "a-faces", "--beside")).ok, true);
   assert.deepEqual([now(), drawer()], [{ "a-faces": "on", crews: "on" }, ["a-faces"]]);
   // Both are on, so the one that is left draws.
-  hub.plugins.turn("own/a-faces", false);
+  hub.mods.turn("own/a-faces", false);
   assert.deepEqual([now(), drawer()], [{ "a-faces": "off", crews: "on" }, ["crews"]]);
 });
 
 test("one that is damaged for a moment keeps everything", async () => {
   bring("mine", { ...LIST, ...BESIDE });
   await become({ mine: "on" });
-  fs.writeFileSync(path.join(home.own, "mine/plugin.json"), "{ half");
+  fs.writeFileSync(path.join(home.own, "mine/mod.json"), "{ half");
   await until("it is broken", () => real()[0]?.error !== undefined);
   bring("other"); bring("faces", BESIDE);
   await become({ faces: "on", mine: "on", other: "asks" });
@@ -96,11 +96,11 @@ test("one that is damaged for a moment keeps everything", async () => {
 test("when one goes, or is switched off, the one that asks still waits for the answer", async () => {
   bring("mine"); await become({ mine: "on" });
   bring("other"); await become({ mine: "on", other: "asks" });
-  hub.plugins.turn("own/mine", false);
+  hub.mods.turn("own/mine", false);
   assert.deepEqual(now(), { mine: "off", other: "asks" });
   leave("mine");
   await become({ other: "asks" });
-  hub.plugins.turn("own/other", true);
+  hub.mods.turn("own/other", true);
   assert.deepEqual(now(), { other: "on" });
   // It comes back to a list that is taken.
   bring("mine");
@@ -121,7 +121,7 @@ test("an edit that wants what another one has switches the edited one off; witho
   bring("notes", PANEL, { server: "server.js" }); await become({ mine: "on", notes: "on" });
   edit("notes", { ...PANEL, ...LIST }, { server: "server.js" });
   await become({ mine: "on", notes: "asks" });
-  assert.equal(hub.plugins.server("notes"), null);
+  assert.equal(hub.mods.server("notes"), null);
   edit("notes", PANEL);
   await become({ mine: "on", notes: "on" });
 });
@@ -129,12 +129,12 @@ test("an edit that wants what another one has switches the edited one off; witho
 test("one that names another is never on beside it", async () => {
   bring("calm", PANEL); await become({ calm: "on" });
   bring("loud", PANEL, { conflicts: ["calm"] }); await become({ calm: "on", loud: "asks" });
-  assert.deepEqual(hub.plugins.turn("own/loud", true).map(({ key, title, over, places }) => ({ key, title, over, places })), [{ key: "own/calm", title: "CALM", over: "named", places: ["panel"] }]);
+  assert.deepEqual(hub.mods.turn("own/loud", true).map(({ key, title, over, places }) => ({ key, title, over, places })), [{ key: "own/calm", title: "CALM", over: "named", places: ["panel"] }]);
   assert.deepEqual(now(), { calm: "on", loud: "asks" });
-  hub.plugins.turn("own/loud", true, true);
+  hub.mods.turn("own/loud", true, true);
   assert.deepEqual(now(), { calm: "off", loud: "on" });
   // The same the other way around.
-  assert.equal(hub.plugins.turn("own/calm", true).length, 1);
+  assert.equal(hub.mods.turn("own/calm", true).length, 1);
 });
 
 test("what is off doesn't run, answers nothing, and has kept its data when it is on again", async () => {
@@ -142,12 +142,12 @@ test("what is off doesn't run, answers nothing, and has kept its data when it is
   await until("its server part ran", () => fs.existsSync(path.join(home.data, "notes/ran")));
   const { base } = real()[0]!, at = (file: string) => fetch(`http://127.0.0.1:${hub.port}${base}/${file}`).then(({ status }) => status);
   assert.equal(await at("index.html"), 200);
-  hub.plugins.turn("own/notes", false);
-  assert.deepEqual([hub.plugins.server("notes"), await at("index.html"), await at("@frame?file=index.html")], [null, 404, 404]);
+  hub.mods.turn("own/notes", false);
+  assert.deepEqual([hub.mods.server("notes"), await at("index.html"), await at("@frame?file=index.html")], [null, 404, 404]);
   await restart();
-  assert.deepEqual([now(), hub.plugins.server("notes")], [{ notes: "off" }, null]);
+  assert.deepEqual([now(), hub.mods.server("notes")], [{ notes: "off" }, null]);
   assert.ok(fs.existsSync(path.join(home.data, "notes/ran")));
-  hub.plugins.turn("own/notes", true);
+  hub.mods.turn("own/notes", true);
   assert.equal(await at("index.html"), 200);
 });
 
@@ -156,7 +156,7 @@ test("installing says what it can't be on with; the yes keeps the old one, or ta
   await become({ mine: "on", same: "on" });
   const come = async (id: string, places: object) => { const from = path.join(home.root, ".new", id); files(from, id, places); return ask(home, id, from, "https://example.org"); };
   const first = await come("lists", LIST), twin = await come("same", PANEL);
-  const clashes = () => Object.fromEntries(hub.plugins.list().flatMap(({ asks, clashes }) => (asks ? [[asks.id, clashes!.map(({ key, over }) => `${key} ${over}`)]] : [])));
+  const clashes = () => Object.fromEntries(hub.mods.list().flatMap(({ asks, clashes }) => (asks ? [[asks.id, clashes!.map(({ key, over }) => `${key} ${over}`)]] : [])));
   assert.deepEqual(clashes(), { lists: ["own/mine list"], same: ["own/same name"] });
   assert.equal((await post("/install", { id: "lists", checksum: first.checksum })).status, 204);
   await become({ "installed/lists": "off", mine: "on", same: "on" });
@@ -166,14 +166,14 @@ test("installing says what it can't be on with; the yes keeps the old one, or ta
   // An update of one that is off stays off.
   const update = await come("lists", { ...LIST, ...PANEL });
   await post("/install", { id: "lists", checksum: update.checksum });
-  await until("the update is there", () => !hub.plugins.list().some(({ asks }) => asks));
+  await until("the update is there", () => !hub.mods.list().some(({ asks }) => asks));
   assert.equal(now()["installed/lists"], "off");
 });
 
 test("the commands switch, and say what an agent has to ask", async () => {
   bring("mine", { ...LIST, ...PANEL }); await become({ mine: "on" });
   bring("other"); await become({ mine: "on", other: "asks" });
-  const listed = await command("list"), other = listed.plugins.find(({ id }: { id: string }) => id === "other");
+  const listed = await command("list"), other = listed.mods.find(({ id }: { id: string }) => id === "other");
   assert.deepEqual({ ...other, folder: null }, { id: "other", key: "own/other", title: "OTHER", version: "1", on: false, places: [], folder: null, installed: false, problem: null, asks: true, note: "“MINE” draws the thread list already, and only one can. “MINE” would go off, and its list and its panel with it; nothing is deleted", command: "node cli/main.ts on own/other --instead" });
   const refused = await command("on", "other");
   assert.deepEqual([refused.ok, refused.status, refused.clashes], [false, 1, [{ key: "own/mine", title: "MINE", over: "list" }]]);
@@ -191,7 +191,7 @@ test("switching on is no way around the question before installing", async () =>
   const asked = ask(home, "theirs", from, "https://example.org");
   // While it waits there is nothing to switch, by its name or by its folder.
   for (const name of ["theirs", "installed/theirs", "incoming/theirs"]) assert.equal((await command("on", name, "--instead")).ok, false);
-  assert.throws(() => hub.plugins.turn("installed/theirs", true, true));
+  assert.throws(() => hub.mods.turn("installed/theirs", true, true));
   assert.deepEqual([now(), runs()], [{}, false]);
   // Put there by hand, without the yes.
   fs.cpSync(from, folder, { recursive: true });
@@ -205,13 +205,13 @@ test("switching on is no way around the question before installing", async () =>
   await post("/install", { id: "theirs", checksum: asked.checksum });
   await until("it runs", runs);
   assert.deepEqual([(await command("off", "theirs")).ok, now()], [true, { "installed/theirs": "off" }]);
-  assert.deepEqual([(await command("on", "theirs")).ok, real()[0]!.error, hub.plugins.server("theirs") !== null], [true, undefined, true]);
+  assert.deepEqual([(await command("on", "theirs")).ok, real()[0]!.error, hub.mods.server("theirs") !== null], [true, undefined, true]);
   await command("off", "theirs");
   fs.rmSync(path.join(home.data, "theirs/ran"));
   fs.appendFileSync(path.join(folder, "server.js"), "// more");
   await command("on", "theirs");
   assert.match(real()[0]!.error!, /files changed after it was installed/);
-  assert.deepEqual([runs(), hub.plugins.server("theirs")], [false, null]);
+  assert.deepEqual([runs(), hub.mods.server("theirs")], [false, null]);
 });
 
 test("only the page's key switches, and what is kept may be damaged", async () => {
@@ -219,6 +219,6 @@ test("only the page's key switches, and what is kept may be damaged", async () =
   assert.deepEqual(await Promise.all([post("/switch", { key: "own/mine", on: false }, "wrong"), post("/switch", { key: "own/nobody", on: true }), post("/switch", { key: "own/mine" }), post("/switch", { key: "own/mine", on: true, beside: true })]).then((all) => all.map(({ status }) => status)), [401, 409, 400, 409]);
   assert.deepEqual(now(), { mine: "on" });
   await hub.close();
-  for (const damaged of ["{ half", '{"plugins":{"own/mine":null,"own/x":{"on":true}}}', "[]"]) { fs.writeFileSync(home.switches, damaged); await start(); assert.deepEqual(now(), { mine: "on" }); await hub.close(); }
+  for (const damaged of ["{ half", '{"mods":{"own/mine":null,"own/x":{"on":true}}}', "[]"]) { fs.writeFileSync(home.switches, damaged); await start(); assert.deepEqual(now(), { mine: "on" }); await hub.close(); }
   await start();
 });

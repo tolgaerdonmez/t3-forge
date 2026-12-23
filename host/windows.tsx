@@ -1,4 +1,4 @@
-/** What a plugin's tab in the right panel shows, and the window in the middle. */
+/** What a mod's tab in the right panel shows, and the window in the middle. */
 import { useParams } from "@tanstack/react-router";
 import { createContext, use, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -9,10 +9,10 @@ import { useOwnerWindow } from "~/lib/ownerWindow";
 import { useThreadPopout, useThreadPopoutStore } from "~/threadPopoutStore";
 import { resolveThreadRouteTarget } from "~/threadRoutes";
 import type { ScopedThreadRef } from "@t3tools/contracts";
-import type { PluginInfo } from "../shared/protocol.ts";
+import type { ModInfo } from "../shared/protocol.ts";
 import { focusPage, Frame } from "./Frame.tsx";
-import { PluginIcon } from "./Icon.tsx";
-import { getState, update, useHub, usePlugin } from "./hub.ts";
+import { ModIcon } from "./Icon.tsx";
+import { getState, update, useHub, useMod } from "./hub.ts";
 import { type OpenTab, placeTabs } from "./tabs.ts";
 import { useLanguage } from "./language.ts";
 import { Trouble } from "./Trouble.tsx";
@@ -54,25 +54,25 @@ function settle(id: string) {
   if (move && box.isConnected && target.isConnected) move.call(target, box, null); else target.append(box);
 }
 
-function TabFrame({ plugin, file }: { plugin: PluginInfo; file: string }) {
+function TabFrame({ mod, file }: { mod: ModInfo; file: string }) {
   const [box] = useState(() => Object.assign(document.createElement("div"), { style: "height: 100%" }));
   useLayoutEffect(() => {
-    boxes.set(plugin.id, box);
-    settle(plugin.id);
-    return () => { boxes.delete(plugin.id); box.remove(); };
-  }, [plugin.id, box]);
-  return createPortal(<Frame plugin={plugin} file={file} />, box);
+    boxes.set(mod.id, box);
+    settle(mod.id);
+    return () => { boxes.delete(mod.id); box.remove(); };
+  }, [mod.id, box]);
+  return createPortal(<Frame mod={mod} file={file} />, box);
 }
 export function TabFrames() {
-  const { plugins, tabs, front, byThread, threadKey } = useHub(), ref = usePanelThread(), [seen] = useState(() => new Set<string>());
+  const { mods, tabs, front, byThread, threadKey } = useHub(), ref = usePanelThread(), [seen] = useState(() => new Set<string>());
   for (const id of tabs) seen.add(id);
   // One that was open here stays the same page while the reader looks at a thread without it.
   const kept = [...seen].filter((id) => tabs.includes(id) || Object.values(byThread).some((there) => there.tabs.includes(id)));
-  const pages = kept.flatMap((id) => { const plugin = plugins.find((one) => one.id === id); return plugin?.places.panel ? [{ plugin, file: plugin.places.panel }] : []; });
-  const names = JSON.stringify(tabs.flatMap((id) => pages.filter((one) => one.plugin.id === id)).map(({ plugin: { id, title } }) => ({ id, title })));
+  const pages = kept.flatMap((id) => { const mod = mods.find((one) => one.id === id); return mod?.places.panel ? [{ mod, file: mod.places.panel }] : []; });
+  const names = JSON.stringify(tabs.flatMap((id) => pages.filter((one) => one.mod.id === id)).map(({ mod: { id, title } }) => ({ id, title })));
   // Before the thread is painted, so its panel doesn't open a moment later.
   useLayoutEffect(() => placeTabs(ref, JSON.parse(names) as OpenTab[]), [ref?.environmentId, ref?.threadId, threadKey, names, front]);
-  return <div ref={(element) => { parking = element; }} hidden>{pages.map(({ plugin, file }) => <TabFrame key={plugin.id} plugin={plugin} file={file} />)}</div>;
+  return <div ref={(element) => { parking = element; }} hidden>{pages.map(({ mod, file }) => <TabFrame key={mod.id} mod={mod} file={file} />)}</div>;
 }
 export function TabContent({ id }: { id: string }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
@@ -83,17 +83,17 @@ export function TabContent({ id }: { id: string }) {
     // This runs before T3 Code takes the panel off the page, so the box leaves in time.
     return () => { if (slots.get(id) === slot) { slots.delete(id); settle(id); } };
   }, [id, slot]);
-  return <div ref={setSlot} data-plugin-panel={id} style={{ flex: 1, minHeight: 0, background: "var(--background)" }} />;
+  return <div ref={setSlot} data-mod-panel={id} style={{ flex: 1, minHeight: 0, background: "var(--background)" }} />;
 }
 export function TabIcon({ id }: { id: string }) {
-  const plugin = usePlugin(id);
-  return (plugin ? <PluginIcon plugin={plugin} className="size-3" /> : null);
+  const mod = useMod(id);
+  return (mod ? <ModIcon mod={mod} className="size-3" /> : null);
 }
 
-// T3 Code's dialog holds the focus among what it can see, and doesn't see into a plugin's page. So whatever leaves goes back in.
+// T3 Code's dialog holds the focus among what it can see, and doesn't see into a mod's page. So whatever leaves goes back in.
 document.addEventListener("focusin", ({ target }) => {
   if (!modalOpen || getState().pictures || !(target instanceof Element)) return;
-  const modal = document.querySelector("[data-plugin-modal]");
+  const modal = document.querySelector("[data-mod-modal]");
   if (!modal || (modal.contains(target) && !target.hasAttribute("data-base-ui-focus-guard"))) return;
   // Backwards out of the page comes the last thing beside it, forwards the page's first.
   const isBefore = ((modal.querySelector("iframe")?.compareDocumentPosition(target) ?? 0) & Node.DOCUMENT_POSITION_PRECEDING) !== 0;
@@ -114,24 +114,24 @@ function Pictures() {
 export function PicturesAlone() { return useHub().modal === null ? <Pictures /> : null; }
 
 export function Modal() {
-  const plugin = usePlugin(useHub().modal), file = plugin?.places.modal ?? plugin?.places.page ?? plugin?.places.panel, words = wordsIn(useLanguage());
+  const mod = useMod(useHub().modal), file = mod?.places.modal ?? mod?.places.page ?? mod?.places.panel, words = wordsIn(useLanguage());
   // One that can't show anything says why.
-  const isOpen = plugin !== null && (file !== undefined || plugin.error !== undefined), close = () => update({ modal: null });
+  const isOpen = mod !== null && (file !== undefined || mod.error !== undefined), close = () => update({ modal: null });
   useLayoutEffect(() => { modalOpen = isOpen; return () => { modalOpen = false; }; }, [isOpen]);
   // The window fades out with what it showed.
-  const [last, setLast] = useState(plugin?.id);
-  if (plugin && last !== plugin.id) setLast(plugin.id);
+  const [last, setLast] = useState(mod?.id);
+  if (mod && last !== mod.id) setLast(mod.id);
   return (
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open) close(); }}>
-      <DialogPopup aria-label={plugin?.title} data-plugin-modal={last} style={{ ...(plugin && !file ? { maxWidth: "min(520px, 94vw)", paddingTop: 36 } : { maxWidth: "min(1400px, 94vw)", height: "min(940px, 90dvh)" }), overflow: "hidden" }} closeButtonSize="icon-sm">
-        {plugin && file ? (
+      <DialogPopup aria-label={mod?.title} data-mod-modal={last} style={{ ...(mod && !file ? { maxWidth: "min(520px, 94vw)", paddingTop: 36 } : { maxWidth: "min(1400px, 94vw)", height: "min(940px, 90dvh)" }), overflow: "hidden" }} closeButtonSize="icon-sm">
+        {mod && file ? (
           <>
             {/* A page that isn't made for this place doesn't know of the button in the corner. */}
-            {plugin.places.modal ? null : <header title={plugin.error} style={{ height: 44, flexShrink: 0, display: "flex", alignItems: "center", gap: 6, padding: "0 16px", fontSize: "var(--text-sm)", fontWeight: 500 }}>{plugin.error ? <PluginIcon plugin={plugin} /> : null}{plugin.title}</header>}
-            <div style={{ flex: 1, minHeight: 0 }}><Frame plugin={plugin} file={file} onEscape={close} /></div>
+            {mod.places.modal ? null : <header title={mod.error} style={{ height: 44, flexShrink: 0, display: "flex", alignItems: "center", gap: 6, padding: "0 16px", fontSize: "var(--text-sm)", fontWeight: 500 }}>{mod.error ? <ModIcon mod={mod} /> : null}{mod.title}</header>}
+            <div style={{ flex: 1, minHeight: 0 }}><Frame mod={mod} file={file} onEscape={close} /></div>
             <Pictures />
           </>
-        ) : plugin?.error ? <Trouble plugin={plugin} /> : <p>{words.gone}</p>}
+        ) : mod?.error ? <Trouble mod={mod} /> : <p>{words.gone}</p>}
       </DialogPopup>
     </Dialog>
   );

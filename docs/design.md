@@ -1,6 +1,6 @@
 # Look like T3 Code
 
-A plugin stands inside T3 Code. Nobody should see where one ends and the other begins. `@base.css` gives you T3 Code's own parts, measured against the real ones, so you write HTML and hardly any CSS.
+A mod stands inside T3 Code. Nobody should see where one ends and the other begins. `@base.css` gives you T3 Code's own parts, measured against the real ones, so you write HTML and hardly any CSS.
 
 ```html
 <link rel="stylesheet" href="@base.css">
@@ -41,7 +41,7 @@ Elements without a class already look right: `button`, `input`, `textarea`, `sel
 
 Everything lies in a CSS layer: whatever you write yourself wins, without `!important` or a longer selector.
 
-**Icons** are [Lucide's](https://lucide.dev), the ones T3 Code uses: `<i class="icon-check"></i>`. They take the color of the text and the size of the button. The names are in [shared/icons.json](../shared/icons.json), and `"icon"` in plugin.json takes one, too. For another one, put Lucide's drawing into your page as `<svg>` with `stroke="currentColor"` and `stroke-width="2"`.
+**Icons** are [Lucide's](https://lucide.dev), the ones T3 Code uses: `<i class="icon-check"></i>`. They take the color of the text and the size of the button. The names are in [shared/icons.json](../shared/icons.json), and `"icon"` in mod.json takes one, too. For another one, put Lucide's drawing into your page as `<svg>` with `stroke="currentColor"` and `stroke-width="2"`.
 
 **A thread list** draws into T3 Code's own list, without `@base.css`. Title: 14px/20px, weight 500. Everything else: 12px/16px in `--muted-foreground`. Icons as `<svg>`.
 
@@ -62,7 +62,7 @@ Everything lies in a CSS layer: whatever you write yourself wins, without `!impo
 13. **Every state counts.** Look at a row under the pointer beside the chosen one, with the focus, with long words, with none and with many. Add no hover, chosen or focus color yourself: the parts have T3 Code's.
 14. **Motion**: at most 200 ms, only for what changed, and none with `prefers-reduced-motion`.
 
-`check my-plugin` warns when a page leaves this: colors and fonts of its own, sizes between the steps, targets that are too small, characters as icons, a focus nobody sees. It also walks through all buttons, rows and scroll areas as a reader does, and warns about a color, corner, ring or scroll bar that T3 Code's parts don't have, about rows that run together, and about what doesn't change under the pointer.
+`check my-mod` warns when a page leaves this: colors and fonts of its own, sizes between the steps, targets that are too small, characters as icons, a focus nobody sees. It also walks through all buttons, rows and scroll areas as a reader does, and warns about a color, corner, ring or scroll bar that T3 Code's parts don't have, about rows that run together, and about what doesn't change under the pointer.
 
 ## Variables
 

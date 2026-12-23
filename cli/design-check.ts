@@ -1,12 +1,12 @@
-/** Where a plugin leaves T3 Code's look: docs/design.md in code. It warns, it doesn't refuse. */
+/** Where a mod leaves T3 Code's look: docs/design.md in code. It warns, it doesn't refuse. */
 
-/** Runs in the plugin's page, so it stands alone. Every mistake once, with one example. */
+/** Runs in the mod's page, so it stands alone. Every mistake once, with one example. */
 export async function lookAt(): Promise<string[]> {
   const found = new Map<string, string>(), warn = (what: string, where: string) => { if (!found.has(what)) found.set(what, where); };
   const nameOf = (element: Element) => { const text = (element.getAttribute("aria-label") ?? element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 24); return `<${element.tagName.toLowerCase()}${element.classList.length > 0 ? ` class="${element.classList}"` : ""}>${text ? ` “${text}”` : ""}`; };
   const isSeen = (element: Element) => { const box = element.getBoundingClientRect(), own = getComputedStyle(element); return box.width > 1 && box.height > 1 && own.visibility !== "hidden" && own.opacity !== "0"; };
 
-  // What the plugin wrote itself, not what @base.css says.
+  // What the mod wrote itself, not what @base.css says.
   const rules = (list: CSSRuleList): CSSStyleRule[] => [...list].flatMap((rule) => (rule instanceof CSSStyleRule ? [rule, ...rules(rule.cssRules)] : "cssRules" in rule ? rules((rule as CSSGroupingRule).cssRules) : []));
   const own = [...document.styleSheets].flatMap((sheet) => { if (/@(base|icons)\.css$/.test(sheet.href ?? "")) return []; try { return rules(sheet.cssRules).map((rule) => [rule.style, rule.selectorText] as const); } catch { return []; } });
   const written = [...own, ...[...document.querySelectorAll<HTMLElement>("[style]")].map((element) => [element.style, nameOf(element)] as const)];

@@ -1,4 +1,4 @@
-/** The icons of icons.json, for a plugin's page: <i class="icon-check"></i>. They take the color of the text and, in a button, the button's size. */
+/** The icons of icons.json, for a mod's page: <i class="icon-check"></i>. They take the color of the text and, in a button, the button's size. */
 export const iconStyles = (icons: Readonly<Record<string, string>>): string => {
   const names = Object.keys(icons), address = (inner: string) => `url("data:image/svg+xml,${encodeURIComponent(svg(inner))}")`;
   return [

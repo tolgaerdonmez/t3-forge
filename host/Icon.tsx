@@ -1,10 +1,10 @@
-/** A plugin's sign in the sidebar, on its tab and its line: an icon by name, or the characters plugin.json has. */
+/** A mod's sign in the sidebar, on its tab and its line: an icon by name, or the characters mod.json has. */
 import { TriangleAlert } from "lucide-react";
 import ICONS from "../shared/icons.json" with { type: "json" };
 
-/** With a mistake in the plugin, the warning stands in its place. */
-export function PluginIcon({ plugin, className }: { plugin: { readonly icon: string; readonly error?: string }; className?: string }) {
-  return plugin.error ? <TriangleAlert data-plugin-error="" role="img" aria-label={plugin.error} className={`shrink-0 text-warning ${className ?? "size-4"}`} /> : <Icon name={plugin.icon} {...(className ? { className } : {})} />;
+/** With a mistake in the mod, the warning stands in its place. */
+export function ModIcon({ mod, className }: { mod: { readonly icon: string; readonly error?: string }; className?: string }) {
+  return mod.error ? <TriangleAlert data-mod-error="" role="img" aria-label={mod.error} className={`shrink-0 text-warning ${className ?? "size-4"}`} /> : <Icon name={mod.icon} {...(className ? { className } : {})} />;
 }
 /** `lucide`: T3 Code sets the width of its icons' lines by this class. */
 export function Icon({ name, className = "size-4 shrink-0" }: { name: string; className?: string }) {

@@ -1,4 +1,4 @@
-/** T3 Code's threads in the words of the plugin API. T3 Code may rename its own; this is where the two meet. */
+/** T3 Code's threads in the words of the mod API. T3 Code may rename its own; this is where the two meet. */
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { hasUnseenCompletion, resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
@@ -54,9 +54,9 @@ const names = () => ({
 const sectionOf = (thread: EnvironmentThreadShell): Section => (thread.settledOverride === "settled" ? "settled" : thread.pinnedAt != null ? "pinned" : "active");
 /** One thread, wherever the sidebar has it. */
 export const infoOf = (thread: EnvironmentThreadShell) => threadInfo(thread, seenThreads()?.find(([, threads]) => threads.some((one) => one.id === thread.id && one.environmentId === thread.environmentId))?.[0] ?? sectionOf(thread), names());
-/** Settled threads can be thousands; a plugin gets the newest of them. */
+/** Settled threads can be thousands; a mod gets the newest of them. */
 const PER_SECTION = 1000;
-/** What the sidebar shows, for a plugin that arranges it: with the reader's choice of projects, and as old as its last drawing. */
+/** What the sidebar shows, for a mod that arranges it: with the reader's choice of projects, and as old as its last drawing. */
 export function drawnThreads(): ThreadInfo[] {
   const known = names(), seen = seenThreads() ?? partitioned(readVisibleThreadShells());
   return seen.flatMap(([section, threads]) => threads.slice(0, PER_SECTION).map((thread) => threadInfo(thread, section, known)));
@@ -78,7 +78,7 @@ const SETTLED = 200;
 /**
  * Every thread that isn't archived: also those a tag hides, and those that agents started under another, which T3 Code
  * lists nowhere but which work in folders of their own. Null while this computer's threads aren't known for sure: to a
- * plugin, a list without them would mean that nobody works.
+ * mod, a list without them would mean that nobody works.
  */
 export function followedThreads(): ThreadInfo[] | null {
   const local = appAtomRegistry.get(localEnvironmentIdAtom);
@@ -95,13 +95,13 @@ const MOST = 20_000;
 const PRESS_MS = 5000;
 const sentAt = new Map<string, number>();
 /** As if the reader had written it there: with the thread's own model and rights, after what the agent is doing now. */
-export async function sendTo(plugin: string, { environmentId, threadId }: ThreadRef, text: unknown, isPressed: boolean): Promise<void> {
+export async function sendTo(mod: string, { environmentId, threadId }: ThreadRef, text: unknown, isPressed: boolean): Promise<void> {
   const thread = readThreadShells().find((one) => one.environmentId === environmentId && one.id === threadId);
   if (!thread) throw new Error("There is no such thread");
-  // An agent starts to work by it, so a plugin writes none by itself.
-  if (!isPressed) throw new Error("A message goes out only after the reader pressed something in the plugin");
+  // An agent starts to work by it, so a mod writes none by itself.
+  if (!isPressed) throw new Error("A message goes out only after the reader pressed something in the mod");
   if (typeof text !== "string" || text.trim() === "" || text.length > MOST) throw new Error(`A message is a text of 1 to ${MOST} characters`);
-  const key = JSON.stringify([plugin, environmentId, threadId]), now = performance.now();
+  const key = JSON.stringify([mod, environmentId, threadId]), now = performance.now();
   if (now - (sentAt.get(key) ?? -Infinity) < PRESS_MS) throw new Error("One press lets out one message for each thread. Wait a few seconds");
   sentAt.set(key, now);
   const result = await runAtomCommand(appAtomRegistry, startComposerTurn, {

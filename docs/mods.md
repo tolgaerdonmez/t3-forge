@@ -1,18 +1,18 @@
-# Write a plugin
+# Write a mod
 
-A plugin is a folder with a `plugin.json` and a few web files. No build, no dependencies. Save a file and it is on screen; what the reader was typing stays.
+A mod is a folder with a `mod.json` and a few web files. No build, no dependencies. Save a file and it is on screen; what the reader was typing stays.
 
-You need Node 26. Plugins and their data live in `~/.t3-plugins`, or in the folder that `T3_PLUGINS_HOME` names; then every command and the hub need to see it.
+You need Node 26. Mods and their data live in `~/.t3-forge`, or in the folder that `T3_FORGE_HOME` names; then every command and the hub need to see it.
 
 ```sh
-node cli/main.ts new my-plugin     # a working one, in ~/.t3-plugins/own/my-plugin
-node cli/main.ts check my-plugin   # opens it in every place and size, names mistakes, takes pictures: look at them
-node cli/main.ts list              # what the running hub says about every plugin
+node cli/main.ts new my-mod     # a working one, in ~/.t3-forge/own/my-mod
+node cli/main.ts check my-mod   # opens it in every place and size, names mistakes, takes pictures: look at them
+node cli/main.ts list           # what the running hub says about every mod
 ```
 
-`check` runs the plugin, also its `server.js`, so read somebody else's before. It never touches the reader's data. It fills the plugin with `sample/data/` from its folder, and a card with `sample/input.json`. Make some, so the pictures show something.
+`check` runs the mod, also its `server.js`, so read somebody else's before. It never touches the reader's data. It fills the mod with `sample/data/` from its folder, and a card with `sample/input.json`. Make some, so the pictures show something.
 
-## plugin.json
+## mod.json
 
 ```json
 {
@@ -26,25 +26,25 @@ node cli/main.ts list              # what the running hub says about every plugi
 }
 ```
 
-All but `server`, `uses`, `conflicts` and `languages` is needed, with at least one place. `icon` is [a name](../shared/icons.json). The folder's name is the plugin's id: small letters, digits, dashes.
+All but `server`, `uses`, `conflicts` and `languages` is needed, with at least one place. `icon` is [a name](../shared/icons.json). The folder's name is the mod's id: small letters, digits, dashes.
 
 | Place | Where | Size |
 |---|---|---|
-| `card` | in a message, where an agent writes a `plugin` code block | the width of the chat, as high as its content |
-| `panel` | a tab in T3 Code's right panel, beside browser, terminal and files. A click on the plugin's button opens it, another closes it | as wide as the reader makes the panel, from about 320 |
-| `modal` | a large window in the middle, from the menu of the plugin's button, or by `t3.open("modal")` | up to 1400 × 940; on a phone the whole width |
+| `card` | in a message, where an agent writes a `mod` code block | the width of the chat, as high as its content |
+| `panel` | a tab in T3 Code's right panel, beside browser, terminal and files. A click on the mod's button opens it, another closes it | as wide as the reader makes the panel, from about 320 |
+| `modal` | a large window in the middle, from the menu of the mod's button, or by `t3.open("modal")` | up to 1400 × 940; on a phone the whole width |
 | `line` | unfolds over the chat from the line above the writing box: [see below](#the-line-above-the-writing-box) | the width of the box, as high as its content up to half the window |
-| `page` | instead of the chat, by ⌘ or Ctrl and a click on the plugin's button, or from its menu; in a narrow window always | the rest of the window |
+| `page` | instead of the chat, by ⌘ or Ctrl and a click on the mod's button, or from its menu; in a narrow window always | the rest of the window |
 | `top` | at the top of the sidebar, above the threads; it steps aside while the reader searches | 240 wide, 190 at the narrowest, as high as its content, 240 at most |
 | `list` | arranges and draws the thread list | see below |
 | `beside` | a drawing beside a thread's latest answer | 43 wide, 34 high at most: [see below](#beside-the-latest-answer) |
-| `settings` | beside the thread list, from **Customize…** in T3 Code's filter button or from [the menu of a row](#menu-and-order-of-the-rows); for a plugin with a `list` | up to 440 wide, as high as its content |
+| `settings` | beside the thread list, from **Customize…** in T3 Code's filter button or from [the menu of a row](#menu-and-order-of-the-rows); for a mod with a `list` | up to 440 wide, as high as its content |
 
-**The plugin's button** stands at the bottom of the sidebar, in one row with T3 Code's own: `icon` with the number from `status` on it, and `title` where the pointer rests. It is there for a plugin with a `panel`, `modal` or `page`. The right mouse button, or Shift+F10, gives a menu with each place. Many plugins go on in a second line.
+**The mod's button** stands at the bottom of the sidebar, in one row with T3 Code's own: `icon` with the number from `status` on it, and `title` where the pointer rests. It is there for a mod with a `panel`, `modal` or `page`. The right mouse button, or Shift+F10, gives a menu with each place. Many mods go on in a second line.
 
 **Languages.** `"languages": { "de": { "title": "Fragen" } }` gives the title in other languages of T3 Code. `status` takes the same: `languages: { de: { line: "…", action: "…" } }`. Pages and list files read `t3.language`; it is always one of the languages T3 Code itself has.
 
-`uses` names what the plugin asks T3 Code for. Anything else is refused, and the refusal says what to add.
+`uses` names what the mod asks T3 Code for. Anything else is refused, and the refusal says what to add.
 
 - **The tab** stays in the thread where the reader opened it, like T3 Code's own tabs. Open in several threads it is the same page in all of them: nothing in it starts over, `t3.thread` changes.
 - **The window** closes with Escape, ✕ and a click beside it. Its page has the keys from the start. Call `preventDefault()` on an Escape you use yourself, and leave the 44 pixels in the top right corner free for ✕. Text in fields with an `id` or `name` is there again next time.
@@ -63,7 +63,7 @@ t3.on("questions", (questions) => { title.textContent = `${questions.length} ope
 </script>
 ```
 
-`@page.js` gives you `t3`. Load it before your own code, and your own code as `type="module"`, or the browser hides its mistakes. `@base.css` gives you T3 Code's own buttons, fields, cards and icons: [how a plugin looks like T3 Code](design.md).
+`@page.js` gives you `t3`. Load it before your own code, and your own code as `type="module"`, or the browser hides its mistakes. `@base.css` gives you T3 Code's own buttons, fields, cards and icons: [how a mod looks like T3 Code](design.md).
 
 | | |
 |---|---|
@@ -77,11 +77,11 @@ t3.on("questions", (questions) => { title.textContent = `${questions.length} ope
 | `t3.threads.open(thread)` | opens one. Uses `open-thread` |
 | `t3.threads.send(thread, text)` | writes to its agent as the reader would; an agent that works reads it afterwards. Only right after the reader pressed something in your page, one message for each thread and press, so show the text first. Uses `send-messages` |
 | `t3.openLink(url)` | opens a web address in T3 Code's browser, or in the system's where it has none. Only right after a press in your page. Uses `open-link` |
-| `t3.open("panel")`, `"modal"`, `"page"` | opens this plugin there |
+| `t3.open("panel")`, `"modal"`, `"page"` | opens this mod there |
 | `t3.close()` | closes the window, tab, page or line this runs in |
 | `t3.pictures([{ src, name }], index)` | shows pictures large over the whole window, with zoom and the next one. `src` is a `data:image/…` address |
-| `t3.onOpen(({ thread, action, entry }) => …)` | runs when the reader opens the plugin, also when it is open already. `thread` is the one whose line was pressed, or null from the sidebar; `action` is true if they pressed the button at the line's right. In `settings`, `entry` is the entry of the row's menu that opened them, and `thread` that row's |
-| `t3.status({ count, line, action })` | see below, for a plugin without `server.js` |
+| `t3.onOpen(({ thread, action, entry }) => …)` | runs when the reader opens the mod, also when it is open already. `thread` is the one whose line was pressed, or null from the sidebar; `action` is true if they pressed the button at the line's right. In `settings`, `entry` is the entry of the row's menu that opened them, and `thread` that row's |
+| `t3.status({ count, line, action })` | see below, for a mod without `server.js` |
 
 - A call that isn't taken within 6 seconds is never run, so no press works minutes later. It fails with an error whose `name` is `NotSentError`. Catch it and say so in your page; if you don't, T3 Code writes "Not sent" at the page's end. A call that was taken has 30 seconds.
 - `t3.input` and `t3.thread` are null until T3 Code has answered. Read them inside `onContext`, which runs as soon as they are there.
@@ -93,12 +93,12 @@ t3.on("questions", (questions) => { title.textContent = `${questions.length} ope
 **A card** appears where an agent writes this into a message:
 
 ````
-```plugin
-{"plugin": "inbox", "input": {"id": "name"}}
+```mod
+{"mod": "inbox", "input": {"id": "name"}}
 ```
 ````
 
-Without the plugin, readers see the code block. Say in your plugin's README what an agent has to write.
+Without the mod, readers see the code block. Say in your mod's README what an agent has to write.
 
 ## server.js
 
@@ -114,7 +114,7 @@ export default ({ dataDir, send, status, watch }) => {
 };
 ```
 
-- `dataDir` is the plugin's own folder, `~/.t3-plugins/data/<id>/`. It outlives updates. Files there are the simplest way for agents to talk to a plugin: the agent writes one, `watch` brings it on screen.
+- `dataDir` is the mod's own folder, `~/.t3-forge/data/<id>/`. It outlives updates. Files there are the simplest way for agents to talk to a mod: the agent writes one, `watch` brings it on screen.
 - `status`: `count` is the number in the sidebar, `line` a line above the writing box, `action` the name of a button at its right. Leave a part out to clear it.
 - **A line for one thread:** `status({ count: 3, threads: { [threadId]: { line: "2 wait here", action: "Start" } } })`. Above that thread's writing box it stands instead of `line`; `{}` shows nothing there.
 - `threads((list) => …)`: T3 Code's threads, see [below](#follow-the-threads).
@@ -122,7 +122,7 @@ export default ({ dataDir, send, status, watch }) => {
 - Check what comes in: a card's input was written by an agent.
 - It starts again when its file, or one it imports, changes. Data belongs into `dataDir`; `watch` tells you about that.
 - Bring what you need as plain files. `check` and `install` refuse links, and npm puts some into `node_modules/.bin`.
-- If it stops, it starts again up to three times, and a warning in the sidebar says why, with file and line. What it prints goes to `~/.t3-plugins/log/<id>.log`.
+- If it stops, it starts again up to three times, and a warning in the sidebar says why, with file and line. What it prints goes to `~/.t3-forge/log/<id>.log`.
 
 ### The line above the writing box
 
@@ -228,7 +228,7 @@ export default {
 - `data-toggle="closed:x"` on an element flips `view["closed:x"]` on a click. Both this and the choices in `controls` are kept.
 - `controls` are menus in T3 Code's filter button, beside the search; the choice is `view[id]`, the first option is where it starts. While another is chosen the button has T3 Code's mark, so nobody wonders where threads went. Say `marks: false` for a menu that hides none, like an order.
 - `t3.on`, `t3.call` and `t3.language` work here, too. For a `settings` page, save in `server.js` and `send` the result: the list follows at once. After new data, call `t3.refresh()`.
-- Only one plugin with a `list` [can be on](#on-off-and-two-that-dont-fit-together). When it fails, a line above the list says so.
+- Only one mod with a `list` [can be on](#on-off-and-two-that-dont-fit-together). When it fails, a line above the list says so.
 
 ### Menu and order of the rows
 
@@ -246,7 +246,7 @@ export default {
 - `onMove` gets the row's `id`, the one it now stands `before` and the one it stands `after`; one of them is null at an end. The order is yours to keep: change your own list there, save it with `t3.call`, and answer the next `list` in it.
 - `menu`: up to 8 entries in the menu of the row, as a group of their own. A press runs `onMenu`. With `opens: "settings"` it also opens your settings, whose page hears `entry` and `thread` in `t3.onOpen`.
 - What `onMove` or `onMenu` returns chooses in your own menus.
-- T3 Code's own drags stay: into the writing box, to Settled for rows that don't stay, and to Pinned for rows that aren't movable; those are pinned from their menu. Its own order can't be changed while a plugin arranges the list.
+- T3 Code's own drags stay: into the writing box, to Settled for rows that don't stay, and to Pinned for rows that aren't movable; those are pinned from their menu. Its own order can't be changed while a mod arranges the list.
 
 ## Beside the latest answer
 
@@ -263,34 +263,34 @@ export default {
 - The whole chat of such a thread makes room for it, 43 pixels, so text never jumps. A drawing for some moments only would move everything each time: return something quiet instead of null.
 - It is 43 pixels wide and 34 high at most, as high as an answer of one line; the rest is cut. Leave a few pixels at the edges for what moves, and move it in `steps()`: a flowing animation draws with every frame of the screen, in the list as well.
 - Markup is cleaned as in the list, and its styles come from `beside.css` in the same way. `t3.on`, `t3.call`, `t3.language` and `t3.refresh()` work here, too. Nothing in it can be clicked, and screen readers skip it: it may only repeat what stands elsewhere.
-- Several plugins may have it, and one of them [draws](#on-off-and-two-that-dont-fit-together).
+- Several mods may have it, and one of them [draws](#on-off-and-two-that-dont-fit-together).
 
 ## On, off, and two that don't fit together
 
-The user switches plugins on and off in T3 Code's **Settings → Plugins**. One that is off isn't there: nothing of it runs or shows. Its files and its data stay, and so does text somebody typed into a field with an `id` or a `name`, until the window reloads.
+The user switches mods on and off in T3 Code's **Settings → Mods**. One that is off isn't there: nothing of it runs or shows. Its files and its data stay, and so does text somebody typed into a field with an `id` or a `name`, until the window reloads.
 
-Cards, tabs, lines and what stands above the threads may come from any number of plugins at once. Two can't be on together when
+Cards, tabs, lines and what stands above the threads may come from any number of mods at once. Two can't be on together when
 
 - both have a `list`,
 - both have the same name, like an installed one and your copy of it,
-- one of them says so: `"conflicts": ["other-name"]` in `plugin.json`. Only for what nobody else can see, like two that write the same file.
+- one of them says so: `"conflicts": ["other-name"]` in `mod.json`. Only for what nobody else can see, like two that write the same file.
 
-The one that comes second is switched off and asks: “Use this one instead?” So is one that you edit until it wants what another has; take that out again, and it comes on by itself. Your new plugin shows nothing? `status` says whether it is off, and why. Ask the user which one they want before you run `node cli/main.ts on <name> --instead`.
+The one that comes second is switched off and asks: “Use this one instead?” So is one that you edit until it wants what another has; take that out again, and it comes on by itself. Your new mod shows nothing? `status` says whether it is off, and why. Ask the user which one they want before you run `node cli/main.ts on <name> --instead`.
 
-`beside` is shared: both stay on, and the first one draws there until the user says otherwise there. Take `beside` only if your plugin needs it, and let the reader switch it off in your own settings: return null, and the chat has no room for it either.
+`beside` is shared: both stay on, and the first one draws there until the user says otherwise there. Take `beside` only if your mod needs it, and let the reader switch it off in your own settings: return null, and the chat has no room for it either.
 
 ## When something is wrong
 
-A plugin with a mistake shows a warning in the sidebar. Its panel, window or page says what is wrong, with a button that copies it for the reader's agent; `list` and the log have it, too. T3 Code and the other plugins go on.
+A mod with a mistake shows a warning in the sidebar. Its panel, window or page says what is wrong, with a button that copies it for the reader's agent; `list` and the log have it, too. T3 Code and the other mods go on.
 
 The warning goes with the next edit. A mistake your page makes while `t3.on` hands it a value goes with the next value of that topic, so damaged data can be repaired without an edit. A server part that gave up starts again when a file in its `dataDir` changes.
 
-Every type is in [api/types.d.ts](../api/types.d.ts). Samples to copy from: [inbox](../plugins/inbox) (card, panel, number, line), [plan](../plugins/plan) (a page an agent edits while you comment), [families](../plugins/families) (thread list).
+Every type is in [api/types.d.ts](../api/types.d.ts). Samples to copy from: [inbox](../mods/inbox) (card, panel, number, line), [plan](../mods/plan) (a page an agent edits while you comment), [families](../mods/families) (thread list).
 
 ## Give it to others
 
 Put the folder into a public git repository, at its top or in a folder. With `node cli/main.ts install <address> --folder <folder>` it reaches others; they, or their agent, paste that. Tell in its `README.md` what it is for, what an agent has to write for its card, and why it needs each entry in `uses`. Raise `version` with every change you publish: an update shows its readers what differs.
 
-An installed plugin is locked: if one of its files changes later, it doesn't load. So it must keep nothing in its own folder. To change somebody else's, copy it to `own/`; it then wins over the installed one of the same name.
+An installed mod is locked: if one of its files changes later, it doesn't load. So it must keep nothing in its own folder. To change somebody else's, copy it to `own/`; it then wins over the installed one of the same name.
 
-Don't run `check` on a plugin you haven't read, it starts it. How a plugin comes in, and whose yes it needs, is in [for-agents.md](for-agents.md#install-a-plugin).
+Don't run `check` on a mod you haven't read, it starts it. How a mod comes in, and whose yes it needs, is in [for-agents.md](for-agents.md#install-a-mod).

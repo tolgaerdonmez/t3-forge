@@ -1,4 +1,4 @@
-/** Many plugins at once. A browser gives an address six connections: whatever keeps one takes it from the next press. */
+/** Many mods at once. A browser gives an address six connections: whatever keeps one takes it from the next press. */
 import type { Page } from "@playwright/test";
 import { expect, test } from "../support/desk.ts";
 
@@ -12,7 +12,7 @@ const LIST = `let id = "", n = ""; t3.on("who", (value) => { id = value; t3.refr
   export default { list: (threads) => threads.map((thread) => ({ id: thread.id, after: "<b>" + id + " " + n + "</b>" })) };`;
 
 const pages = (page: Page) => page.frames().filter((frame) => frame.url().endsWith("/page.html"));
-/** What every open page heard last, by plugin. */
+/** What every open page heard last, by mod. */
 const heard = async (page: Page) => (await Promise.all(pages(page).map((frame) => frame.evaluate(() => [document.querySelector("#who")!.textContent, document.querySelector("#n")!.textContent].join(" ")).then((said) => `${/\/([^/]+)\/page\.html$/.exec(frame.url())![1]} hears ${said}`, () => "gone")))).sort();
 /** All of them in the same moment. One that an edit replaces just then is asked again; one that waits is a fault. */
 async function press(page: Page): Promise<string[]> {
@@ -21,12 +21,12 @@ async function press(page: Page): Promise<string[]> {
 }
 const LONG = { timeout: 12_000 };
 
-test.use({ plugins: [] });
-test("every page hears its own plugin, and every press is answered at once", async ({ t3, desk, front, page }) => {
+test.use({ mods: [] });
+test("every page hears its own mod, and every press is answered at once", async ({ t3, desk, front, page }) => {
   test.slow();
   for (const id of IDS) {
     desk.write(id, "server.js", SERVER(id)); desk.write(id, "page.html", PAGE); desk.write(id, "list.js", LIST);
-    desk.write(id, "plugin.json", JSON.stringify({ api: 1, title: `Plugin ${id}`, icon: "x", version: "1", server: "server.js", places: { top: "page.html", panel: "page.html", ...(id === "inbox" ? { card: "page.html", line: "page.html", modal: "page.html", list: "list.js" } : {}) } }));
+    desk.write(id, "mod.json", JSON.stringify({ api: 1, title: `Mod ${id}`, icon: "x", version: "1", server: "server.js", places: { top: "page.html", panel: "page.html", ...(id === "inbox" ? { card: "page.html", line: "page.html", modal: "page.html", list: "list.js" } : {}) } }));
   }
   /** What each server part told last. */
   const told: Record<string, number> = {}, begin = () => { for (const id of IDS) told[id] = 0; };
@@ -57,7 +57,7 @@ test("every page hears its own plugin, and every press is answered at once", asy
     begin();
     await works(["inbox", "inbox", "inbox"]);
   });
-  await test.step("after an edit of a plugin", async () => {
+  await test.step("after an edit of a mod", async () => {
     desk.edit("two", "server.js", (code) => code.replace("let n = 0", "let n = 100"));
     told.two = 100;
     await works(["inbox", "inbox", "inbox"]);
@@ -66,14 +66,14 @@ test("every page hears its own plugin, and every press is answered at once", asy
 });
 
 test.describe("a hub that takes nothing", () => {
-  test.use({ plugins: ["inbox"] });
+  test.use({ mods: ["inbox"] });
   test("a press says that it wasn't sent, and never works later", async ({ t3, desk, page }) => {
     test.slow();
-    const second = t3.frame("card", "inbox").getByRole("button", { name: "Second" }), said = page.locator("[data-plugin-card=inbox] [data-plugin-lost]");
+    const second = t3.frame("card", "inbox").getByRole("button", { name: "Second" }), said = page.locator("[data-mod-card=inbox] [data-mod-lost]");
     await expect(second).toBeVisible();
     const goOn = desk.freezeHub();
     try { await second.click(); await expect(said).toHaveText(/^Not sent/, { timeout: 9000 }); } finally { goOn(); }
-    await expect.poll(() => desk.plugin("inbox")).toBeTruthy();
+    await expect.poll(() => desk.mod("inbox")).toBeTruthy();
     // Whatever still lies in its queue comes before this.
     await page.waitForTimeout(1000);
     expect(desk.readData("inbox", "name.json").answer).toBeUndefined();
@@ -84,36 +84,36 @@ test.describe("a hub that takes nothing", () => {
 });
 
 test.describe("five that have the same places", () => {
-  test.use({ surface: "browser", plugins: [], thread: "card" });
+  test.use({ surface: "browser", mods: [], thread: "card" });
   const FIVE = IDS.slice(0, 5);
   test("stand side by side: above the threads, as tabs, lines and cards", async ({ t3, desk, page }, info) => {
     test.slow();
     for (const id of FIVE) {
       desk.write(id, "server.js", `export default ({ status }) => { status({ line: "Line of ${id}" }); };`);
       desk.write(id, "page.html", `<!doctype html><link rel="stylesheet" href="@base.css"><script src="@page.js"></script><p style="margin: 0">This is ${id}</p>`);
-      desk.write(id, "plugin.json", JSON.stringify({ api: 1, title: `Plugin ${id}`, icon: "star", version: "1", server: "server.js", places: { top: "page.html", panel: "page.html", line: "page.html", card: "page.html" } }));
+      desk.write(id, "mod.json", JSON.stringify({ api: 1, title: `Mod ${id}`, icon: "star", version: "1", server: "server.js", places: { top: "page.html", panel: "page.html", line: "page.html", card: "page.html" } }));
     }
     // The sample's message has one card. On its way to the page it gets five; the server all checks share keeps the one.
-    const one = String.raw`{\"plugin\":\"inbox\",\"input\":{\"id\":\"name\"}}\n` + "```", five = FIVE.map((id) => String.raw`{\"plugin\":\"${id}\"}\n` + "```").join(String.raw`\n\n` + "```plugin" + String.raw`\n`);
+    const one = String.raw`{\"mod\":\"inbox\",\"input\":{\"id\":\"name\"}}\n` + "```", five = FIVE.map((id) => String.raw`{\"mod\":\"${id}\"}\n` + "```").join(String.raw`\n\n` + "```mod" + String.raw`\n`);
     await page.routeWebSocket(/\/ws/, (socket) => { const server = socket.connectToServer(); server.onMessage((said) => socket.send(typeof said === "string" ? said.replaceAll(one, five) : said)); });
     await page.reload();
     const says = (place: "top" | "card" | "panel" | "unfolded", id: string) => expect(t3.frame(place, id).locator("p")).toHaveText(`This is ${id}`);
     for (const id of FIVE) { await says("top", id); await says("card", id); }
     /** One under the other, none over another. */
-    const apart = async (what: string) => { const boxes = (await Promise.all(FIVE.map((id) => page.locator(`[data-plugin-${what}="${id}"]`).boundingBox()))).map((box) => box!).sort((a, b) => a.y - b.y); for (const [at, box] of boxes.entries()) { expect(box.height).toBeGreaterThan(8); if (at > 0) expect(box.y).toBeGreaterThanOrEqual(boxes[at - 1]!.y + boxes[at - 1]!.height - 1); } };
+    const apart = async (what: string) => { const boxes = (await Promise.all(FIVE.map((id) => page.locator(`[data-mod-${what}="${id}"]`).boundingBox()))).map((box) => box!).sort((a, b) => a.y - b.y); for (const [at, box] of boxes.entries()) { expect(box.height).toBeGreaterThan(8); if (at > 0) expect(box.y).toBeGreaterThanOrEqual(boxes[at - 1]!.y + boxes[at - 1]!.height - 1); } };
     await apart("top");
     await apart("card");
     for (const id of FIVE) await t3.entry(id).click();
     await says("panel", "five");
-    for (const id of FIVE) { await page.locator("[data-right-panel-tab-list] [data-active-tab]", { hasText: `Plugin ${id}` }).click(); await says("panel", id); }
+    for (const id of FIVE) { await page.locator("[data-right-panel-tab-list] [data-active-tab]", { hasText: `Mod ${id}` }).click(); await says("panel", id); }
     await page.screenshot({ path: info.outputPath("five.png") });
     await apart("line");
     for (const id of FIVE) {
-      const line = page.locator(`[data-plugin-line="${id}"]`);
+      const line = page.locator(`[data-mod-line="${id}"]`);
       await line.click();
       await says("unfolded", id);
       await line.click();
-      await expect(page.locator("[data-plugin-unfolded]")).toHaveCount(0);
+      await expect(page.locator("[data-mod-unfolded]")).toHaveCount(0);
     }
     // Their buttons don't fit beside T3 Code's own, so all five are in one line below.
     const places = await Promise.all(FIVE.map(async (id) => (await t3.entry(id).boundingBox())!.y)), own = (await page.getByRole("button", { name: "Settings", exact: true }).boundingBox())!;

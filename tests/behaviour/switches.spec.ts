@@ -1,19 +1,19 @@
-/** Plugins are on or off. Two that can't work together are never both on, and only the reader decides between them. */
+/** Mods are on or off. Two that can't work together are never both on, and only the reader decides between them. */
 import fs from "node:fs";
 import path from "node:path";
 import { ask } from "../../hub/asks.ts";
 import { Home } from "../../hub/home.ts";
 import { type Desk, expect, test, T3Page, world } from "../support/desk.ts";
 
-test.use({ plugins: ["families"], thread: "login" });
-const drawn = (t3: T3Page) => t3.page.locator("li[data-plugin-row]"), theirs = (t3: T3Page) => t3.page.getByText("by another", { exact: true });
-const all = (t3: T3Page) => t3.page.locator("[data-plugins-page]"), asks = (t3: T3Page) => t3.page.locator('[data-plugin-undecided="own/another"]'), question = (t3: T3Page, id = "another") => t3.page.locator(`[data-plugin-instead="own/${id}"]`);
-const openAll = async (t3: T3Page) => { await t3.page.getByRole("button", { name: "Settings", exact: true }).click(); await t3.page.locator("[data-plugins-entry]").click(); await expect(all(t3)).toBeVisible(); };
+test.use({ mods: ["families"], thread: "login" });
+const drawn = (t3: T3Page) => t3.page.locator("li[data-mod-row]"), theirs = (t3: T3Page) => t3.page.getByText("by another", { exact: true });
+const all = (t3: T3Page) => t3.page.locator("[data-mods-page]"), asks = (t3: T3Page) => t3.page.locator('[data-mod-undecided="own/another"]'), question = (t3: T3Page, id = "another") => t3.page.locator(`[data-mod-instead="own/${id}"]`);
+const openAll = async (t3: T3Page) => { await t3.page.getByRole("button", { name: "Settings", exact: true }).click(); await t3.page.locator("[data-mods-entry]").click(); await expect(all(t3)).toBeVisible(); };
 const closeAll = async (t3: T3Page) => { await t3.page.keyboard.press("Escape"); await expect(all(t3)).toHaveCount(0); };
 const flip = (t3: T3Page, title: string) => all(t3).getByRole("switch", { name: title, exact: true });
 /** By name it comes before the one that has the list. */
 const FILES = {
-  "plugin.json": JSON.stringify({ api: 1, title: "Another", icon: "list", version: "1", places: { list: "list.js" } }),
+  "mod.json": JSON.stringify({ api: 1, title: "Another", icon: "list", version: "1", places: { list: "list.js" } }),
   "list.js": 'export default { list: (threads) => threads.slice(0, 2).map(({ id }) => ({ id, after: "<small>by another</small>" })) };',
 };
 const bring = (desk: Desk) => { for (const [file, text] of Object.entries(FILES).reverse()) desk.write("another", file, text); };
@@ -70,18 +70,18 @@ test("when the one that has the list breaks, T3 Code draws it, not the other one
   await expect(drawn(t3)).toHaveCount(7);
   bring(desk);
   await expect(asks(t3)).toBeVisible();
-  const repair = desk.edit("families", "plugin.json", (text) => text.slice(1));
+  const repair = desk.edit("families", "mod.json", (text) => text.slice(1));
   await expect(drawn(t3)).toHaveCount(0);
   await openAll(t3);
   await expect(flip(t3, "families")).toBeChecked();
-  await expect(all(t3).locator('[data-plugin-switch="own/families"]')).toContainText("plugin.json:");
+  await expect(all(t3).locator('[data-mod-switch="own/families"]')).toContainText("mod.json:");
   await expect(theirs(t3)).toHaveCount(0);
   repair();
   await expect(drawn(t3)).toHaveCount(7);
 });
 
 test("before installing one can choose it instead, or have it switched off", async ({ t3, desk, page }) => {
-  const from = path.join(desk.home, "elsewhere"), home = new Home(desk.home), asked = page.locator("[data-plugin-question=another]"), come = async () => { ask(home, "another", from, "https://example.org/another#1"); await page.locator("[data-plugin-ask=another]").click(); };
+  const from = path.join(desk.home, "elsewhere"), home = new Home(desk.home), asked = page.locator("[data-mod-question=another]"), come = async () => { ask(home, "another", from, "https://example.org/another#1"); await page.locator("[data-mod-ask=another]").click(); };
   fs.mkdirSync(from);
   for (const [file, text] of Object.entries(FILES)) fs.writeFileSync(path.join(from, file), text);
   await come();
@@ -90,7 +90,7 @@ test("before installing one can choose it instead, or have it switched off", asy
   await openAll(t3);
   await expect(flip(t3, "Another")).not.toBeChecked();
   await expect(asks(t3)).toHaveCount(0);
-  await expect(page.locator('[data-plugin-undecided="installed/another"]')).toHaveCount(0);
+  await expect(page.locator('[data-mod-undecided="installed/another"]')).toHaveCount(0);
   await expect(drawn(t3)).toHaveCount(7);
   await closeAll(t3);
   await come();
@@ -106,20 +106,20 @@ test("before installing one can choose it instead, or have it switched off", asy
 test.describe("beside answers", () => {
   test.use({ thread: "libraries" });
   test("one that only draws there comes in beside the one with the list, and the reader says who draws", async ({ t3, desk, page }) => {
-    const drawing = page.locator("[data-plugin-drawing]"), code = (word: string) => `beside: ({ threadId }) => (threadId === ${JSON.stringify(world().threads.libraries)} ? "<b>${word}</b>" : null)`;
+    const drawing = page.locator("[data-mod-drawing]"), code = (word: string) => `beside: ({ threadId }) => (threadId === ${JSON.stringify(world().threads.libraries)} ? "<b>${word}</b>" : null)`;
     desk.edit("families", "threads.js", (text) => text.replace("export default {", `export default { ${code("theirs")},`));
-    desk.edit("families", "plugin.json", (text) => JSON.stringify({ ...JSON.parse(text), places: { ...JSON.parse(text).places, beside: "threads.js" } }));
+    desk.edit("families", "mod.json", (text) => JSON.stringify({ ...JSON.parse(text), places: { ...JSON.parse(text).places, beside: "threads.js" } }));
     await expect(drawing).toHaveText("theirs");
     desk.write("faces", "beside.js", `export default { ${code("faces")} };`);
-    desk.write("faces", "plugin.json", JSON.stringify({ api: 1, title: "Faces", icon: "x", version: "1", places: { beside: "beside.js" } }));
+    desk.write("faces", "mod.json", JSON.stringify({ api: 1, title: "Faces", icon: "x", version: "1", places: { beside: "beside.js" } }));
     await openAll(t3);
-    const row = all(t3).locator('[data-plugin-switch="own/faces"]');
+    const row = all(t3).locator('[data-mod-switch="own/faces"]');
     await expect(flip(t3, "Faces")).toBeChecked();
     await expect(flip(t3, "Families")).toBeChecked();
     await expect(row).toContainText("“Families” draws beside answers.");
     await expect(drawn(t3)).toHaveCount(7);
     await row.getByRole("button", { name: "Use this one" }).click();
-    await expect(all(t3).locator('[data-plugin-switch="own/families"]')).toContainText("“Faces” draws beside answers.");
+    await expect(all(t3).locator('[data-mod-switch="own/families"]')).toContainText("“Faces” draws beside answers.");
     await expect(drawn(t3)).toHaveCount(7);
     await closeAll(t3);
     await expect(drawing).toHaveText("faces");
@@ -127,11 +127,11 @@ test.describe("beside answers", () => {
 });
 
 test.describe("one that is off", () => {
-  test.use({ plugins: ["inbox"], thread: "card" });
+  test.use({ mods: ["inbox"], thread: "card" });
   test("what was written in it and not sent is said to be kept, and is there again", async ({ t3, desk }) => {
     desk.write("notes", "index.html", '<!doctype html><script src="@page.js"></script><textarea id="text"></textarea>');
-    desk.write("notes", "plugin.json", JSON.stringify({ api: 1, title: "Notes", icon: "x", version: "1", places: { panel: "index.html" } }));
-    const text = t3.frame("panel", "notes").locator("#text"), row = all(t3).locator('[data-plugin-switch="own/notes"]');
+    desk.write("notes", "mod.json", JSON.stringify({ api: 1, title: "Notes", icon: "x", version: "1", places: { panel: "index.html" } }));
+    const text = t3.frame("panel", "notes").locator("#text"), row = all(t3).locator('[data-mod-switch="own/notes"]');
     await t3.entry("notes").click();
     await text.fill("half a thought");
     await openAll(t3);
@@ -145,24 +145,24 @@ test.describe("one that is off", () => {
   test("leaves its places at once, and has them again", async ({ t3, page }) => {
     await t3.entry("inbox").click();
     await expect(t3.frame("panel", "inbox").locator("body")).not.toBeEmpty();
-    await expect(page.locator("[data-plugin-card=inbox]")).toBeVisible();
+    await expect(page.locator("[data-mod-card=inbox]")).toBeVisible();
     await openAll(t3);
     await flip(t3, "Inbox").click();
     await expect(t3.entry("inbox")).toHaveCount(0);
     await closeAll(t3);
-    await expect(page.locator("[data-plugin-panel=inbox]")).toHaveCount(0);
-    await expect(page.locator("[data-plugin-card-off]").first()).toHaveText("“Inbox” is off.");
+    await expect(page.locator("[data-mod-panel=inbox]")).toHaveCount(0);
+    await expect(page.locator("[data-mod-card-off]").first()).toHaveText("“Inbox” is off.");
     expect(await t3.stillHere()).toBe(true);
     await openAll(t3);
     await flip(t3, "Inbox").click();
     await closeAll(t3);
-    await expect(page.locator("[data-plugin-card=inbox]")).toBeVisible();
+    await expect(page.locator("[data-mod-card=inbox]")).toBeVisible();
     await expect(t3.frame("panel", "inbox").locator("body")).not.toBeEmpty();
   });
 });
 
 test("it is a section among T3 Code's own: others leave it, and T3 Code's keys lead through it", async ({ t3, page }) => {
-  const title = page.getByRole("switch", { name: "Families" }), entry = page.locator("[data-plugins-entry]"), section = (name: string) => page.locator(`[data-settings-section="/settings/${name}"]`);
+  const title = page.getByRole("switch", { name: "Families" }), entry = page.locator("[data-mods-entry]"), section = (name: string) => page.locator(`[data-settings-section="/settings/${name}"]`);
   await openAll(t3);
   await expect(entry).toHaveAttribute("aria-current", "page");
   await expect(page.locator("[data-settings-section][aria-current=page]")).toHaveCount(1);

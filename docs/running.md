@@ -8,13 +8,13 @@ node cli/main.ts service remove    # stops both and deletes those files, nothing
 node cli/main.ts status            # does everything run? If not, what to do
 ```
 
-It uses launchd on macOS and systemd on Linux, for your user only and while you are logged in. Without a page it builds one first. Run `service install` again after you pulled a newer version of this project, moved its folder, or removed that Node. `status` says when one of these is due, and T3 Code's sidebar says "Plugins are off" when the hub doesn't run. Both write into `~/.t3-plugins/log/`.
+It uses launchd on macOS and systemd on Linux, for your user only and while you are logged in. Without a page it builds one first. Run `service install` again after you pulled a newer version of this project, moved its folder, or removed that Node. `status` says when one of these is due, and T3 Code's sidebar says "Mods are off" when the hub doesn't run. Both write into `~/.t3-forge/log/`.
 
 The hourly look is quick when there is nothing to do, says nothing while T3 Code is closed, and never tries the same failure twice. A new page takes the old one's place only when it fits. The version this project was made for has passed every check already, so building it takes about a minute; for any other one the checks run here, too, and the first time they fetch a browser. It then reloads T3 Code's window once: agents go on, but a text you are typing at that moment may be lost.
 
 On T3 Code's nightlies the page renews itself at most once in 24 hours. The last one goes on working until then; `status` says when it is time, and `node cli/main.ts update` does it at once.
 
-When an update fails, the last good page stays and T3 Code's sidebar says "⚠ Plugins need an update". Give your agent `~/.t3-plugins/update-failed.md`.
+When an update fails, the last good page stays and T3 Code's sidebar says "⚠ Mods need an update". Give your agent `~/.t3-forge/update-failed.md`.
 
 ## By hand
 
@@ -30,25 +30,25 @@ This is also the way on Windows, where nobody has tried it yet.
 ```nix
 { pkgs, config, ... }:
 let
-  repository = "${config.home.homeDirectory}/path/to/t3-plugins";
+  repository = "${config.home.homeDirectory}/path/to/t3-forge";
   run = command: [ "${pkgs.nodejs_26}/bin/node" "${repository}/cli/main.ts" command ];
   path = pkgs.lib.makeBinPath [ pkgs.nodejs_26 pkgs.pnpm pkgs.git ] + ":/usr/bin:/bin";
 in {
-  launchd.agents.t3-plugins-hub = { enable = true; config = { ProgramArguments = run "hub"; RunAtLoad = true; KeepAlive = true; }; };
-  launchd.agents.t3-plugins-update = {
+  launchd.agents.t3-forge-hub = { enable = true; config = { ProgramArguments = run "hub"; RunAtLoad = true; KeepAlive = true; }; };
+  launchd.agents.t3-forge-update = {
     enable = true;
     config = { ProgramArguments = run "update" ++ [ "--by-timer" ]; StartInterval = 3600; ProcessType = "Background"; EnvironmentVariables.PATH = path; };
   };
 }
 ```
 
-A server part finds only the programs on the hub's PATH; give the hub one, too, if your plugins need more.
+A server part finds only the programs on the hub's PATH; give the hub one, too, if your mods need more.
 
 ## On a phone, in its browser
 
-T3 Code's own page works in a phone's browser when you give its server an address on a private network, for example with [Tailscale](https://tailscale.com/kb/1242/tailscale-serve). The page with plugins needs a second address. T3 Code's phone app can't load it.
+T3 Code's own page works in a phone's browser when you give its server an address on a private network, for example with [Tailscale](https://tailscale.com/kb/1242/tailscale-serve). The page with mods needs a second address. T3 Code's phone app can't load it.
 
-1. In `~/.t3-plugins/config.json`, with your computer's own name and two free ports:
+1. In `~/.t3-forge/config.json`, with your computer's own name and two free ports:
 
    ```json
    { "web": { "port": 4491, "address": "https://your-computer.your-tailnet.ts.net:3334" } }
@@ -60,18 +60,18 @@ T3 Code's own page works in a phone's browser when you give its server an addres
 
 The first address stays as it is, with T3 Code's own page. To take the second one away: `tailscale serve --https=3334 off`, and remove `web`. A new page is there after the phone loads it again.
 
-Whoever isn't signed in gets T3 Code's sign-in and nothing of your plugins; see [SECURITY.md](../SECURITY.md). A session that may only read gets T3 Code without plugins. The address has to begin with `https://`, and the hub answers under exactly this one.
+Whoever isn't signed in gets T3 Code's sign-in and nothing of your mods; see [SECURITY.md](../SECURITY.md). A session that may only read gets T3 Code without mods. The address has to begin with `https://`, and the hub answers under exactly this one.
 
 ## Settings
 
-`~/.t3-plugins/config.json`, all optional. The hub reads it when it starts.
+`~/.t3-forge/config.json`, all optional. The hub reads it when it starts.
 
 | | |
 |---|---|
-| `folders` | more folders with plugins of your own, for example one in a git repository |
+| `folders` | more folders with mods of your own, for example one in a git repository |
 | `port` | the hub's, 4490. Run `update --again` after changing it |
 | `t3` | where T3 Code answers, for example `"http://127.0.0.1:3773"`. Without it the desktop app is found by itself |
 | `origins` | pages that may use the hub besides T3 Code's desktop window, none |
 | `web` | the page for a browser, see below. Without it there is none |
 
-`T3_PLUGINS_HOME` names another folder than `~/.t3-plugins`.
+`T3_FORGE_HOME` names another folder than `~/.t3-forge`.

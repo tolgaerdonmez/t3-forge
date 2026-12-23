@@ -1,7 +1,7 @@
-/** What the hub, the host in T3 Code's page, and a plugin's own page tell each other. */
+/** What the hub, the host in T3 Code's page, and a mod's own page tell each other. */
 import type { Manifest, Place } from "./manifest.ts";
 
-/** A short state a plugin shows without being open: a number in the sidebar, a line above the writing box. */
+/** A short state a mod shows without being open: a number in the sidebar, a line above the writing box. */
 export interface Status extends Line {
   readonly count?: number;
   /** By a thread's id: what stands above that thread's writing box instead of `line`. An empty one shows nothing there. */
@@ -18,7 +18,7 @@ export interface Line {
 const LEAST_SECONDS = 3, MOST_SECONDS = 300;
 const MOST_LINES = 1000;
 
-/** From whatever a plugin sent. It is drawn in T3 Code's own page, where a wrong shape would take our part of it down. */
+/** From whatever a mod sent. It is drawn in T3 Code's own page, where a wrong shape would take our part of it down. */
 export function cleanStatus(raw: unknown): Status {
   const given = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
   const text = (value: unknown, limit: number) => (typeof value === "string" && value !== "" ? value.slice(0, limit) : undefined);
@@ -46,7 +46,7 @@ export function spoken<T extends { readonly languages?: Readonly<Record<string, 
   return words ? { ...thing, ...words } : thing;
 }
 
-/** Somebody else's plugin that waits for the user's yes, and what they should know before. */
+/** Somebody else's mod that waits for the user's yes, and what they should know before. */
 export interface Ask {
   readonly id: string;
   readonly title: string;
@@ -64,9 +64,9 @@ export interface Ask {
   readonly checksum: string;
 }
 
-export interface PluginInfo extends Pick<Manifest, "title" | "icon" | "version" | "places" | "uses" | "languages"> {
+export interface ModInfo extends Pick<Manifest, "title" | "icon" | "version" | "places" | "uses" | "languages"> {
   readonly id: string;
-  /** Path of the plugin's files on the hub. It holds a secret of this plugin alone. */
+  /** Path of the mod's files on the hub. It holds a secret of this mod alone. */
   readonly base: string;
   readonly rights: readonly string[];
   /** Its server part hears about threads. */
@@ -79,14 +79,14 @@ export interface PluginInfo extends Pick<Manifest, "title" | "icon" | "version" 
   readonly behind?: string;
   readonly status?: Status;
   readonly error?: string;
-  /** Not a plugin yet. */
+  /** Not a mod yet. */
   readonly asks?: Ask;
   /** Switched off: nothing of it runs or shows. `asks`: it couldn't be on, and the reader hasn't answered yet. */
   readonly off?: { readonly id: string; readonly asks: boolean };
   /** Those that are on and would have to go off for it. */
   readonly clashes?: readonly Clash[];
 }
-/** Two plugins that can't be on together. */
+/** Two mods that can't be on together. */
 export interface Clash {
   readonly key: string;
   readonly title: string;
@@ -131,7 +131,7 @@ export function cleanQuestion(raw: unknown): Question {
   return { key: given.key.slice(0, 200), options: whole(given.options, 0, 9), ready: given.ready === true, back: given.back === true, step: whole(given.step, 1, steps), steps };
 }
 
-/** Where a plugin's page may open its plugin. */
+/** Where a mod's page may open its mod. */
 export const OPEN_PLACES = ["panel", "page", "modal"] as const;
 export type OpenPlace = (typeof OPEN_PLACES)[number];
 
@@ -153,7 +153,7 @@ export type Section = (typeof SECTIONS)[number];
 
 /** `name`: one of Lucide's icons. `color`: T3 Code's word for it, like "red". */
 export type GroupIcon = { readonly kind: "lucide"; readonly name: string; readonly color: string } | { readonly kind: "emoji"; readonly emoji: string } | { readonly kind: "monogram"; readonly text: string; readonly color: string };
-/** A thread as plugins see it. Part of the plugin API: change it only together with the API's version. */
+/** A thread as mods see it. Part of the mod API: change it only together with the API's version. */
 export interface ThreadInfo extends ThreadRef {
   readonly id: string;
   readonly title: string;
@@ -196,7 +196,7 @@ export interface Context {
   readonly language: string;
   /** T3 Code's narrow layout, where its own parts are a step larger. */
   readonly phone?: boolean;
-  /** How the reader opened this plugin last. `count` tells one time from the next. Null in a card. */
+  /** How the reader opened this mod last. `count` tells one time from the next. Null in a card. */
   readonly opened: (Opened & { readonly count: number }) | null;
 }
 export interface Opened {
@@ -210,10 +210,10 @@ export interface Opened {
   readonly entry?: string;
 }
 
-/** What T3 Code draws inside a plugin's row, where the markup says data-t3="…". */
+/** What T3 Code draws inside a mod's row, where the markup says data-t3="…". */
 export const PARTS = ["title", "project", "harness", "device", "time", "actions"] as const;
 
-/** One thread in a list plugin's answer. Whatever it leaves out stays as T3 Code has it. */
+/** One thread in a list mod's answer. Whatever it leaves out stays as T3 Code has it. */
 export interface ListItem {
   readonly id: string;
   readonly under?: string | undefined;
@@ -222,7 +222,7 @@ export interface ListItem {
   readonly html?: string | undefined;
   readonly after?: string | undefined;
   readonly color?: string | undefined;
-  /** The reader can put it elsewhere among the others that are movable, by dragging, by Alt and the arrow keys, or in its menu. The plugin hears of it in onMove. */
+  /** The reader can put it elsewhere among the others that are movable, by dragging, by Alt and the arrow keys, or in its menu. The mod hears of it in onMove. */
   readonly movable?: boolean;
   /** The reader can't settle, snooze or archive it here, in whatever way. Deleting asks first, and stays. */
   readonly stays?: boolean;
@@ -232,7 +232,7 @@ export interface ListItem {
 export interface RowEntry {
   readonly id: string;
   readonly label: string;
-  /** Opens the plugin's settings; their page hears in onOpen which entry of which thread it was. */
+  /** Opens the mod's settings; their page hears in onOpen which entry of which thread it was. */
   readonly opens?: "settings";
 }
 /** A row stands elsewhere now: before one, and after another. Null: there is none on that side. All of them ids of threads. */
@@ -247,8 +247,8 @@ export interface ListControl {
   readonly marks?: boolean;
 }
 
-/** From a plugin's page or worker to the host. */
-export type FromPlugin =
+/** From a mod's page or worker to the host. */
+export type FromMod =
   | { readonly t3: "ready" }
   | { readonly t3: "height"; readonly value: number }
   | { readonly t3: "draft"; readonly value: unknown }
@@ -258,17 +258,17 @@ export type FromPlugin =
   | { readonly t3: "moved" }
   /** The answer to the same question. */
   | { readonly t3: "keys" }
-  /** Wants to hear a topic of its plugin's server part from now on. */
+  /** Wants to hear a topic of its mod's server part from now on. */
   | { readonly t3: "listen"; readonly topic: string }
   /** The hub didn't take a call, and the page doesn't say so itself. */
   | { readonly t3: "lost" }
   /** What was written in T3 Code's writing box is dealt with, or why it isn't. */
   | { readonly t3: "taken"; readonly id: number; readonly error?: string }
   | { readonly t3: "call"; readonly id: number; readonly method: string; readonly input: unknown }
-  /** `view`: choices the plugin itself changed. */
+  /** `view`: choices the mod itself changed. */
   | { readonly t3: "list"; readonly value?: unknown; readonly view?: unknown; readonly error?: string };
-/** From the host to a plugin's page or worker. */
-export type ToPlugin =
+/** From the host to a mod's page or worker. */
+export type ToMod =
   | { readonly t3: "context"; readonly value: Context; readonly draft?: unknown; readonly focus?: boolean; /** What is behind the page shows through it. */ readonly through?: boolean }
   | { readonly t3: "focus"; /** To where they were, not to the beginning. */ readonly back?: true }
   /** Did a press lead the keys to you? */

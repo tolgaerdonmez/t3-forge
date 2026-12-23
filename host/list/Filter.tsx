@@ -1,10 +1,10 @@
-/** A list plugin's menus in T3 Code's own filter button, between its projects and its computers. */
+/** A list mod's menus in T3 Code's own filter button, between its projects and its computers. */
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon, SlidersHorizontalIcon } from "lucide-react";
 import { type ComponentProps, type ComponentType, createContext, type KeyboardEvent, use, useId, useState } from "react";
 import type { SidebarProjectScopeMenu } from "~/components/sidebar/SidebarProjectScopeMenu";
 import type { VirtualizedComboboxList } from "~/components/VirtualizedComboboxList";
 import type { ListControl } from "../../shared/protocol.ts";
-import { useListPlugin } from "../hub.ts";
+import { useListMod } from "../hub.ts";
 import { useLanguage } from "../language.ts";
 import { wordsIn } from "../words.ts";
 import { openSettings, setView, useList, useView } from "./state.ts";
@@ -14,18 +14,18 @@ const InFilter = createContext<(() => void) | null>(null);
 const startOf = (control: ListControl) => Object.keys(control.options)[0] ?? "";
 
 export function FilterButton({ T3, props }: { T3: ComponentType<ComponentProps<typeof SidebarProjectScopeMenu>>; props: ComponentProps<typeof SidebarProjectScopeMenu> }) {
-  const { controls } = useList(), view = useView(), plugin = useListPlugin(), [round, setRound] = useState(0);
-  // Also while the plugin has nothing to say, or an open menu would close with every edit of it.
-  if (!plugin) return <T3 {...props} />;
+  const { controls } = useList(), view = useView(), mod = useListMod(), [round, setRound] = useState(0);
+  // Also while the mod has nothing to say, or an open menu would close with every edit of it.
+  if (!mod) return <T3 {...props} />;
   const active = controls.filter((control) => control.marks !== false && view[control.id] !== undefined && view[control.id] !== startOf(control) && control.options[String(view[control.id])] !== undefined);
   return (
-    <span data-plugin-filter="" className="relative inline-flex shrink-0">
+    <span data-mod-filter="" className="relative inline-flex shrink-0">
       {/* A new key closes it: the menu keeps for itself whether it is open. */}
       <InFilter value={() => setRound(round + 1)}><T3 key={round} {...props} /></InFilter>
       {active.length > 0 ? (
         <>
           {/* As T3 Code marks a choice of computers. */}
-          <span data-plugin-filter-mark="" aria-hidden className="pointer-events-none absolute top-1 right-1 size-1.5 rounded-full bg-warning ring-2 ring-sidebar" />
+          <span data-mod-filter-mark="" aria-hidden className="pointer-events-none absolute top-1 right-1 size-1.5 rounded-full bg-warning ring-2 ring-sidebar" />
           <span role="status" className="sr-only">{active.map((control) => `${control.label}: ${control.options[String(view[control.id])]}`).join(" · ")}</span>
         </>
       ) : null}
@@ -45,13 +45,13 @@ const RING = "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-r
 const keep = (event: KeyboardEvent) => { if (event.key !== "Escape" && event.key !== "Tab") event.stopPropagation(); };
 
 function Group({ close }: { close: () => void }) {
-  const { controls } = useList(), plugin = useListPlugin(), [open, setOpen] = useState<string | null>(null), words = wordsIn(useLanguage());
-  if (!plugin || (controls.length === 0 && !plugin.places.settings)) return null;
+  const { controls } = useList(), mod = useListMod(), [open, setOpen] = useState<string | null>(null), words = wordsIn(useLanguage());
+  if (!mod || (controls.length === 0 && !mod.places.settings)) return null;
   return (
-    <div data-plugin-controls="" role="group" aria-label={plugin.title} onKeyDown={keep} className="shrink-0 border-t border-border/70 p-1">
+    <div data-mod-controls="" role="group" aria-label={mod.title} onKeyDown={keep} className="shrink-0 border-t border-border/70 p-1">
       {controls.map((control) => <Control key={control.id} control={control} isOpen={open === control.id} onToggle={() => setOpen(open === control.id ? null : control.id)} />)}
-      {plugin.places.settings ? (
-        <button type="button" data-plugin-settings-button="" className={`${ROW} ${RING}`} onClick={() => { close(); openSettings({ thread: null }); }}>
+      {mod.places.settings ? (
+        <button type="button" data-mod-settings-button="" className={`${ROW} ${RING}`} onClick={() => { close(); openSettings({ thread: null }); }}>
           <SlidersHorizontalIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />{words.customize}
         </button>
       ) : null}

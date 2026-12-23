@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Around every page of a plugin. Its rules, sent by the hub, decide where the page inside may go: a page's own rules don't. -->
+<!-- Around every page of a mod. Its rules, sent by the hub, decide where the page inside may go: a page's own rules don't. -->
 <style>html, body { margin: 0; height: 100%; } iframe { display: block; border: 0; width: 100%; height: 100%; }</style>
 <!-- T3 Code's page asks whether the reader pressed something in here. The browser tells this page of a press in the one inside, and of no other. -->
 <script>addEventListener("message", ({ source, data }) => { if (source === parent && data?.t3 === "active") parent.postMessage({ t3: "active", id: data.id, value: navigator.userActivation?.isActive === true }, "*"); });</script>

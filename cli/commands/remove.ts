@@ -6,7 +6,7 @@ import { answer, Failed, say } from "../run.ts";
 
 export default async function remove([id = ""]: string[]) {
   const home = new Home(), { [id]: known, ...rest } = readLock(home.lockFile);
-  if (!known) throw new Failed(`"${id}" isn't installed`, `Installed: ${Object.keys(rest).join(", ") || "none"}. The user's own plugins are folders in ${home.own}: ask them, then delete the folder`);
+  if (!known) throw new Failed(`"${id}" isn't installed`, `Installed: ${Object.keys(rest).join(", ") || "none"}. The user's own mods are folders in ${home.own}: ask them, then delete the folder`);
   writeLock(home.lockFile, rest);
   fs.rmSync(path.join(home.installed, id), { recursive: true, force: true });
   const data = path.join(home.data, id), kept = fs.existsSync(data) ? data : null;

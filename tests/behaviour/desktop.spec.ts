@@ -26,15 +26,15 @@ const WHERE = '<!doctype html><script src="@page.js"></script><p id="out"></p><s
 test.describe("a thread's own window", () => {
   // The main window shows another thread all the time.
   test.use({ thread: "alpha1" });
-  test("plugins work there", async ({ t3, desk, page }) => {
+  test("mods work there", async ({ t3, desk, page }) => {
     const opened = page.context().waitForEvent("page");
     await t3.row("card").locator("[data-sidebar-row]").click({ button: "right" });
     await page.getByRole("menuitem", { name: "window" }).click();
-    const apart = new T3Page(await opened, t3.url), card = apart.frame("card", "inbox"), line = apart.page.locator("[data-plugin-line=inbox]");
+    const apart = new T3Page(await opened, t3.url), card = apart.frame("card", "inbox"), line = apart.page.locator("[data-mod-line=inbox]");
     await test.step("a card answers, as high as its content", async () => {
       await expect(card.getByRole("button", { name: "Second" })).toBeVisible();
       const content = () => card.locator("body").evaluate((body) => Math.ceil(body.getBoundingClientRect().height));
-      await expect.poll(async () => Math.abs((await apart.page.locator("[data-plugin-card=inbox] iframe").boundingBox())!.height - (await content()))).toBeLessThanOrEqual(1);
+      await expect.poll(async () => Math.abs((await apart.page.locator("[data-mod-card=inbox] iframe").boundingBox())!.height - (await content()))).toBeLessThanOrEqual(1);
       await expect(line).toHaveText("2 questions wait for you");
       await card.getByRole("button", { name: "Second" }).click();
       await expect(line).toHaveText("1 question waits for you");
@@ -61,7 +61,7 @@ test.describe("a thread's own window", () => {
     await t3.row("libraries").locator("[data-sidebar-row]").click({ button: "right" });
     await page.getByRole("menuitem", { name: "window" }).click();
     const apart = new T3Page(await opened, t3.url), card = apart.frame("card", "inbox");
-    desk.edit("inbox", "plugin.json", (text) => JSON.stringify({ ...JSON.parse(text), uses: [...(JSON.parse(text).uses ?? []), "open-link"] }));
+    desk.edit("inbox", "mod.json", (text) => JSON.stringify({ ...JSON.parse(text), uses: [...(JSON.parse(text).uses ?? []), "open-link"] }));
     desk.write("inbox", "card.html", '<!doctype html><script src="@page.js"></script><button id="go">Open</button><p id="out"></p><script type="module">go.onclick = () => t3.openLink("http://127.0.0.1:9/apart").then(() => "opened", (error) => error.message).then((text) => { out.textContent = text; });</script>');
     await expect(card.getByRole("button", { name: "Open" })).toBeVisible();
     // The press in the main window counts for 5 seconds.
@@ -72,12 +72,12 @@ test.describe("a thread's own window", () => {
   test("a drawing beside the answer stands there with its styles", async ({ t3, desk, page }) => {
     desk.write("beside", "beside.css", ".box { display: block; width: 32px; height: 32px; background: rgb(200, 0, 0); }");
     desk.write("beside", "beside.js", 'export default { beside: () => `<b class="box"></b>` };');
-    desk.write("beside", "plugin.json", JSON.stringify({ api: 1, title: "Beside", icon: "x", version: "0", places: { beside: "beside.js" } }));
+    desk.write("beside", "mod.json", JSON.stringify({ api: 1, title: "Beside", icon: "x", version: "0", places: { beside: "beside.js" } }));
     // First in the main window, so its styles were made there.
-    await expect(page.locator("[data-plugin-drawing=beside] .box")).toHaveCSS("background-color", "rgb(200, 0, 0)");
+    await expect(page.locator("[data-mod-drawing=beside] .box")).toHaveCSS("background-color", "rgb(200, 0, 0)");
     const opened = page.context().waitForEvent("page");
     await t3.row("libraries").locator("[data-sidebar-row]").click({ button: "right" });
     await page.getByRole("menuitem", { name: "window" }).click();
-    await expect((await opened).locator("[data-plugin-drawing=beside] .box")).toHaveCSS("background-color", "rgb(200, 0, 0)");
+    await expect((await opened).locator("[data-mod-drawing=beside] .box")).toHaveCSS("background-color", "rgb(200, 0, 0)");
   });
 });

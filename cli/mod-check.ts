@@ -1,4 +1,4 @@
-/** Opens a plugin the way T3 Code would, in a hub of its own, and tells everything that is wrong with it. */
+/** Opens a mod the way T3 Code would, in a hub of its own, and tells everything that is wrong with it. */
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -6,12 +6,12 @@ import { readAnswer } from "../host/list/arrange.ts";
 import { Home } from "../hub/home.ts";
 import { type Hub, startHub } from "../hub/hub.ts";
 import { checksum } from "../hub/lock.ts";
-import { describeRights, isPluginId, type Manifest, parseManifest, type Place, type Script, SCRIPTS } from "../shared/manifest.ts";
-import type { FromPlugin, ThreadInfo } from "../shared/protocol.ts";
+import { describeRights, isModId, type Manifest, parseManifest, type Place, type Script, SCRIPTS } from "../shared/manifest.ts";
+import type { FromMod, ThreadInfo } from "../shared/protocol.ts";
 import { lookAt, lookAtStyles } from "./design-check.ts";
 import { allowedLooks, walk } from "./design-walk.ts";
 import { prepareBrowser } from "./checks.ts";
-import { pluginAddress, startStand, THEMES, thread } from "./stand/stand.ts";
+import { modAddress, startStand, THEMES, thread } from "./stand/stand.ts";
 
 /** Sizes a place has in T3 Code: on a desktop, and the narrowest one. */
 const SIZES: Record<Exclude<Place, Script>, readonly (readonly [string, number, number])[]> = {
@@ -23,18 +23,18 @@ const THREADS: ThreadInfo[] = [
 ];
 
 export interface Checked { readonly problems: string[]; /** Where it leaves T3 Code's look. */ readonly warnings: string[]; readonly notes: string[]; readonly pictures: string[] }
-/** `before`: hears what the plugin may do before any of it runs. */
-export async function checkPlugin(folder: string, pictures: string, before: (right: string) => void = () => {}): Promise<Checked> {
+/** `before`: hears what the mod may do before any of it runs. */
+export async function checkMod(folder: string, pictures: string, before: (right: string) => void = () => {}): Promise<Checked> {
   const id = path.basename(path.resolve(folder)), problems: string[] = [], looks = new Map<string, string[]>(), notes: string[] = [], taken: string[] = [], done = { problems, warnings: [] as string[], notes, pictures: taken };
-  if (!isPluginId(id)) problems.push(`the folder's name "${id}" may hold only small letters, digits and dashes`);
+  if (!isModId(id)) problems.push(`the folder's name "${id}" may hold only small letters, digits and dashes`);
   let raw: unknown;
-  try { raw = JSON.parse(fs.readFileSync(path.join(folder, "plugin.json"), "utf8")); }
-  catch (error) { problems.push(`plugin.json: ${error instanceof Error ? error.message : error}`); return done; }
+  try { raw = JSON.parse(fs.readFileSync(path.join(folder, "mod.json"), "utf8")); }
+  catch (error) { problems.push(`mod.json: ${error instanceof Error ? error.message : error}`); return done; }
   const parsed = parseManifest(raw);
-  if ("problems" in parsed) { problems.push(...parsed.problems.map((problem) => `plugin.json: ${problem}`)); return done; }
+  if ("problems" in parsed) { problems.push(...parsed.problems.map((problem) => `mod.json: ${problem}`)); return done; }
   const { manifest } = parsed;
-  for (const file of [...Object.values(manifest.places), ...(manifest.server ? [manifest.server] : [])]) if (!fs.existsSync(path.join(folder, file))) problems.push(`plugin.json names ${file}, which isn't there`);
-  // A link could lead to any file of the user's, and the page would show it to whoever wrote the plugin.
+  for (const file of [...Object.values(manifest.places), ...(manifest.server ? [manifest.server] : [])]) if (!fs.existsSync(path.join(folder, file))) problems.push(`mod.json names ${file}, which isn't there`);
+  // A link could lead to any file of the user's, and the page would show it to whoever wrote the mod.
   try { checksum(folder); } catch (error) { problems.push(error instanceof Error ? error.message : String(error)); }
   if (problems.length > 0) return done;
   for (const right of describeRights(manifest)) before(right);
@@ -46,7 +46,7 @@ export async function checkPlugin(folder: string, pictures: string, before: (rig
   if (fs.existsSync(path.join(folder, "sample/data"))) fs.cpSync(path.join(folder, "sample/data"), path.join(home.data, id), { recursive: true });
   fs.cpSync(folder, path.join(home.own, id), { recursive: true, verbatimSymlinks: true });
   const hub = await startHub(home, { port: 0 });
-  hub.plugins.hearThreads(THREADS);
+  hub.mods.hearThreads(THREADS);
   try {
     if (manifest.server) { const failed = await serverStarts(hub, id); if (failed) { problems.push(failed); return done; } }
     const { chromium } = await import("@playwright/test"), browser = await chromium.launch();
@@ -61,12 +61,12 @@ export async function checkPlugin(folder: string, pictures: string, before: (rig
           const page = await browser.newPage({ viewport: { width, height }, colorScheme: theme }), name = `${place}, ${size}, ${theme}`;
           page.on("request", (request) => { if (request.url().endsWith("/@error")) said.add((request.postDataJSON() as { message: string }).message); });
           // Also what the page catches: a call that never works is a mistake.
-          page.on("response", (response) => { if (/\/@call\//.test(response.url())) void response.text().then((text) => (response.ok() ? (JSON.parse(text) as { error?: string }).error ?? "" : text)).then((error) => { if (/^(The server part has no|This plugin has no)/.test(error)) said.add(error); }).catch(() => {}); });
+          page.on("response", (response) => { if (/\/@call\//.test(response.url())) void response.text().then((text) => (response.ok() ? (JSON.parse(text) as { error?: string }).error ?? "" : text)).then((error) => { if (/^(The server part has no|This mod has no)/.test(error)) said.add(error); }).catch(() => {}); });
           await page.goto(stand.url);
           await page.evaluate(([context, answers]) => { Object.assign(window, { context, answers }); }, [{ theme: THEMES[theme], phone: width < 640 && (place === "page"), input: sampleInput(folder), thread: null, opened: place === "line" ? { thread: null, action: false, count: 1 } : null, language: "en" }, answersFor(manifest)] as const);
-          await page.evaluate(([src, key]) => (window as any).show(src, key), [pluginAddress(hub.port, base(hub, id), `@frame?file=${encodeURIComponent(file)}`), home.key()]);
+          await page.evaluate(([src, key]) => (window as any).show(src, key), [modAddress(hub.port, base(hub, id), `@frame?file=${encodeURIComponent(file)}`), home.key()]);
           const frame = page.frameLocator("iframe").frameLocator("iframe");
-          const answered = await page.waitForFunction(() => (window as any).heard.some((one: FromPlugin) => one.t3 === "height"), null, { timeout: 5000 }).then(() => true, () => false);
+          const answered = await page.waitForFunction(() => (window as any).heard.some((one: FromMod) => one.t3 === "height"), null, { timeout: 5000 }).then(() => true, () => false);
           if (!answered) { problems.push(`${name}: the page never answered. Does it load <script src="@page.js"></script> first?`); return page.close(); }
           await frame.locator("html").evaluate(atRest);
           const { over, empty } = await frame.locator("html").evaluate((html) => ({ over: html.scrollWidth - html.clientWidth, empty: document.body.innerText.trim() === "" && !document.body.querySelector("img,svg,canvas,input,textarea,button") }));
@@ -85,8 +85,8 @@ export async function checkPlugin(folder: string, pictures: string, before: (rig
           const page = await browser.newPage();
           await page.goto(stand.url);
           await page.evaluate((value) => { (window as any).threads = value; }, { threads: THREADS, view: {}, language: "en" });
-          await page.evaluate(([src, key]) => (window as any).show(src, key), [pluginAddress(hub.port, base(hub, id), `@list.html?file=${encodeURIComponent(manifest.places[place]!)}&place=${place}`), home.key()]);
-          const answer = await page.waitForFunction(() => (window as any).heard.findLast((one: FromPlugin) => one.t3 === "list"), null, { timeout: 3000 }).then((handle) => handle.jsonValue() as Promise<Extract<FromPlugin, { t3: "list" }>>, () => null);
+          await page.evaluate(([src, key]) => (window as any).show(src, key), [modAddress(hub.port, base(hub, id), `@list.html?file=${encodeURIComponent(manifest.places[place]!)}&place=${place}`), home.key()]);
+          const answer = await page.waitForFunction(() => (window as any).heard.findLast((one: FromMod) => one.t3 === "list"), null, { timeout: 3000 }).then((handle) => handle.jsonValue() as Promise<Extract<FromMod, { t3: "list" }>>, () => null);
           await page.close();
           if (!answer) return void problems.push(`${place}: no answer in 3 seconds, so T3 Code would ${place === "list" ? "take its own list back" : "draw nothing"}`);
           if (answer.error !== undefined) return void problems.push(`${place}: ${answer.error}`);
@@ -106,32 +106,32 @@ export async function checkPlugin(folder: string, pictures: string, before: (rig
     done.warnings.push(...[...looks].map(([warning, [first]]) => `${first}: ${warning}`));
     const styles = manifest.places.list && path.join(folder, manifest.places.list.replace(/\.js$/, ".css"));
     if (styles && fs.existsSync(styles)) done.warnings.push(...lookAtStyles(fs.readFileSync(styles, "utf8")).map((warning) => `list: ${warning}`));
-    if (/[^\p{L}\p{N}-]/u.test(manifest.icon)) done.warnings.push(`plugin.json: the character ${manifest.icon} as "icon". Take a name from shared/icons.json, like "inbox"`);
+    if (/[^\p{L}\p{N}-]/u.test(manifest.icon)) done.warnings.push(`mod.json: the character ${manifest.icon} as "icon". Take a name from shared/icons.json, like "inbox"`);
   } finally { await hub.close(); await stand.close(); fs.rmSync(root, { recursive: true, force: true }); }
   taken.sort();
   return done;
 }
-/** Runs in the plugin's page: until nothing in it has changed for a moment, at most 3 seconds. */
+/** Runs in the mod's page: until nothing in it has changed for a moment, at most 3 seconds. */
 const atRest = () => new Promise<void>((resolve) => {
   let timer = setTimeout(resolve, 400);
   new MutationObserver(() => { clearTimeout(timer); timer = setTimeout(resolve, 400); }).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true });
   setTimeout(resolve, 3000);
 });
-const base = (hub: Hub, id: string) => hub.plugins.list().find((one) => one.id === id)!.base;
+const base = (hub: Hub, id: string) => hub.mods.list().find((one) => one.id === id)!.base;
 const sampleInput = (folder: string): unknown => { try { return JSON.parse(fs.readFileSync(path.join(folder, "sample/input.json"), "utf8")); } catch { return null; } };
 /** The same refusals as in T3 Code. */
 const answersFor = ({ uses }: Manifest) => ({
-  "threads.list": uses.includes("threads") ? { value: THREADS } : { error: '"threads.list" needs "threads" in the "uses" of plugin.json' },
-  "threads.open": uses.includes("open-thread") ? { value: null } : { error: '"threads.open" needs "open-thread" in the "uses" of plugin.json' },
-  "threads.send": uses.includes("send-messages") ? { value: null } : { error: '"threads.send" needs "send-messages" in the "uses" of plugin.json' },
-  openLink: uses.includes("open-link") ? { value: null } : { error: '"openLink" needs "open-link" in the "uses" of plugin.json' },
+  "threads.list": uses.includes("threads") ? { value: THREADS } : { error: '"threads.list" needs "threads" in the "uses" of mod.json' },
+  "threads.open": uses.includes("open-thread") ? { value: null } : { error: '"threads.open" needs "open-thread" in the "uses" of mod.json' },
+  "threads.send": uses.includes("send-messages") ? { value: null } : { error: '"threads.send" needs "send-messages" in the "uses" of mod.json' },
+  openLink: uses.includes("open-link") ? { value: null } : { error: '"openLink" needs "open-link" in the "uses" of mod.json' },
   open: { value: null }, status: { value: null },
 });
 /** The hub may start it a second time: macOS reports the copied files a little late. */
 async function serverStarts(hub: Hub, id: string): Promise<string | null> {
   const late = new Promise<string>((resolve) => setTimeout(() => resolve("The server part didn't start in 5 seconds"), 5000).unref());
   for (;;) {
-    const part = hub.plugins.server(id)!, failed = await Promise.race([part.started().then(() => null, (error: Error) => error.message), late]);
-    if (part === hub.plugins.server(id)) return failed;
+    const part = hub.mods.server(id)!, failed = await Promise.race([part.started().then(() => null, (error: Error) => error.message), late]);
+    if (part === hub.mods.server(id)) return failed;
   }
 }

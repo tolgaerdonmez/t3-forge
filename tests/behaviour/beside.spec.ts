@@ -1,13 +1,13 @@
-/** A plugin's drawing beside a thread's latest answer. */
+/** A mod's drawing beside a thread's latest answer. */
 import type { Locator, Page } from "@playwright/test";
 import { expect, type T3Page, test, world } from "../support/desk.ts";
 
-test.use({ plugins: ["inbox"], thread: "libraries" });
-const plugin = (more: object = {}) => JSON.stringify({ api: 1, title: "Beside", icon: "x", version: "0", places: { beside: "beside.js" }, ...more });
+test.use({ mods: ["inbox"], thread: "libraries" });
+const mod = (more: object = {}) => JSON.stringify({ api: 1, title: "Beside", icon: "x", version: "0", places: { beside: "beside.js" }, ...more });
 /** Draws in the threads named, and says how the thread stands. */
 const drawing = (...threads: ("libraries" | "alpha2" | "login" | "replies")[]) => `export default { beside: ({ threadId, status }) => (${JSON.stringify(threads.map((name) => world().threads[name]))}.includes(threadId) ? \`<b class="box">\${status}</b>\` : null) };`;
 const BOX = ".box { display: block; width: 32px; height: 32px; margin: 2px 4px; overflow: hidden; font-size: 9px; background: rgb(200, 0, 0); }";
-const drawn = (page: Page) => page.locator("[data-plugin-drawing=beside]"), answers = (page: Page) => page.locator('[data-timeline-row-kind="message"][data-message-role="assistant"]');
+const drawn = (page: Page) => page.locator("[data-mod-drawing=beside]"), answers = (page: Page) => page.locator('[data-timeline-row-kind="message"][data-message-role="assistant"]');
 const words = (row: Locator) => row.locator("[data-thread-find-text]");
 const left = async (row: Locator) => (await words(row).boundingBox())!.x;
 /** Rows move while a check beside this one sends a message, and T3 Code ignores a press on a row that just moved. */
@@ -17,7 +17,7 @@ async function start(t3: T3Page, desk: import("../support/desk.ts").Desk, code =
   const before = await left(answers(t3.page).last());
   desk.write("beside", "beside.css", css);
   desk.write("beside", "beside.js", code);
-  desk.write("beside", "plugin.json", plugin());
+  desk.write("beside", "mod.json", mod());
   return before;
 }
 
@@ -36,7 +36,7 @@ test("it stands beside the answer's first line, the chat makes room, and other c
   expect(await left(answers(page).last())).toBe(before);
   // A thread that waits for the reader says so, too.
   await go(t3, "alpha2");
-  await expect(page.locator('[data-plugin-room="beside"]')).toHaveCount(1);
+  await expect(page.locator('[data-mod-room="beside"]')).toHaveCount(1);
 });
 
 test.describe("a thread that answers", () => {
@@ -77,7 +77,7 @@ test.describe("a thread that answers", () => {
     await expect.poll(rowOf).not.toBe(second);
     await expect(drawn(page)).toHaveText("idle", { timeout: 10_000 });
     await expect(drawn(page)).toHaveCount(1);
-    expect(await answers(page).last().locator("[data-plugin-drawing]").count()).toBe(1);
+    expect(await answers(page).last().locator("[data-mod-drawing]").count()).toBe(1);
     const seen = Object.values(await page.evaluate(() => (window as any).seen as Record<string, string[]>));
     expect(seen.length).toBeGreaterThanOrEqual(2);
     expect(seen.filter((places) => places.length > 1)).toEqual([]);
@@ -109,7 +109,7 @@ test("what is too big is cut, and no code gets in", async ({ t3, desk, page }) =
   await expect(drawn(page)).toHaveText("big");
   const { width, height } = (await drawn(page).boundingBox())!;
   expect([width, height]).toEqual([43, 34]);
-  expect(await drawn(page).evaluate((one) => one.querySelector("[data-plugin-markup]")!.shadowRoot!.innerHTML)).not.toMatch(/onclick|onerror|example\.org/);
+  expect(await drawn(page).evaluate((one) => one.querySelector("[data-mod-markup]")!.shadowRoot!.innerHTML)).not.toMatch(/onclick|onerror|example\.org/);
   // The lowest answer there is, one line and nothing under it, must have room for it: T3 Code cuts at the row's end.
   const lowest = await answers(page).last().evaluate((row) => { const line = document.createElement("p"); line.textContent = "One line"; const text = row.querySelector("[data-thread-find-text]")!, high = parseFloat(getComputedStyle(text.querySelector("p") ?? text).lineHeight), { paddingTop, paddingBottom } = getComputedStyle(text.parentElement!); return high + parseFloat(paddingTop) + parseFloat(paddingBottom) + 8; });
   expect(lowest).toBeGreaterThanOrEqual(34);
@@ -122,7 +122,7 @@ for (const [what, code, message] of [["throws", `export default { beside() { thr
   test(`a drawing that ${what} leaves T3 Code's own chat, and its entry says why`, async ({ t3, desk, page }) => {
     const before = await start(t3, desk, code);
     await expect(t3.entry("beside")).toHaveAccessibleName(message, { timeout: 10_000 });
-    await expect(t3.entry("beside").locator("[data-plugin-error]")).toBeVisible();
+    await expect(t3.entry("beside").locator("[data-mod-error]")).toBeVisible();
     expect(await left(answers(page).last())).toBe(before);
     // Mended, it is there without a new start of the page.
     desk.write("beside", "beside.js", drawing("libraries"));

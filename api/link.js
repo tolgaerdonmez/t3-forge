@@ -1,15 +1,15 @@
 // @ts-check
-// The way from a plugin's page or list file to its own server part.
+// The way from a mod's page or list file to its own server part.
 /**
- * @param {string} base @param {(message: import("../shared/protocol.ts").FromPlugin) => void} post to T3 Code's page
- * @param {(topic: string, work: () => unknown) => void} [tell] around the plugin's own code for a topic
+ * @param {string} base @param {(message: import("../shared/protocol.ts").FromMod) => void} post to T3 Code's page
+ * @param {(topic: string, work: () => unknown) => void} [tell] around the mod's own code for a topic
  */
 function t3Link(base, post, tell = (_topic, work) => void work()) {
   /** @type {Map<string, Set<(value: any) => void>>} */
   const topics = new Map();
   /** @type {Map<string, unknown>} */
   const last = new Map();
-  const notSent = () => Object.assign(new Error("Not sent: the plugins' hub gave no answer. Try again"), { name: "NotSentError" });
+  const notSent = () => Object.assign(new Error("Not sent: the mods' hub gave no answer. Try again"), { name: "NotSentError" });
   return {
     /** @param {string} name @param {unknown} [input] @returns {Promise<any>} */
     async call(name, input) {
@@ -31,7 +31,7 @@ function t3Link(base, post, tell = (_topic, work) => void work()) {
     on(topic, watch) {
       const set = topics.get(topic);
       if (set) { set.add(watch); if (last.has(topic)) tell(topic, () => watch(last.get(topic))); }
-      // T3 Code's page keeps the one connection for all plugins and answers with the last value.
+      // T3 Code's page keeps the one connection for all mods and answers with the last value.
       else { topics.set(topic, new Set([watch])); post({ t3: "listen", topic }); }
       return () => void topics.get(topic)?.delete(watch);
     },

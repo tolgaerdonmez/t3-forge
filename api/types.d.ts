@@ -1,8 +1,8 @@
-/** The plugin API, version 1. What is declared here keeps working while plugin.json says "api": 1. */
+/** The mod API, version 1. What is declared here keeps working while mod.json says "api": 1. */
 import type { Context, Line, ListControl, ListItem, Move, Opened, Picture, Question, RowEntry, Status, ThreadInfo, ThreadRef } from "../shared/protocol.ts";
 export type { Context, Line, ListControl, ListItem, Move, Opened, Picture, Question, RowEntry, Status, ThreadInfo, ThreadRef };
 
-/** Talks to the plugin's own server part. */
+/** Talks to the mod's own server part. */
 export interface ServerLink {
   /** Runs a function the server part returned. One that isn't taken within 6 seconds is never run and fails with a "NotSentError". */
   call(name: string, input?: unknown): Promise<any>;
@@ -30,7 +30,7 @@ export interface PageApi extends ServerLink {
   readonly language: string;
   /** Theme, input, language or open thread, now and after every change. T3 Code's colors are set as CSS variables before. */
   onContext(watch: (context: Context) => void): () => void;
-  /** Runs when the reader opens the plugin, also when it was open already. If that was before this page loaded, right away. Never in a card. */
+  /** Runs when the reader opens the mod, also when it was open already. If that was before this page loaded, right away. Never in a card. */
   onOpen(watch: (opened: Opened) => void): () => void;
   threads: {
     /** Needs "threads" in "uses". */
@@ -57,7 +57,7 @@ export interface PageApi extends ServerLink {
   close(): Promise<void>;
   /** Shows pictures large, over the whole window, with zoom and the way to the next. Each src is a data:image/… address. */
   pictures(pictures: readonly Picture[], index?: number): Promise<void>;
-  /** For plugins without a server part. */
+  /** For mods without a server part. */
   status(status: Status): Promise<void>;
 }
 
@@ -66,17 +66,17 @@ export interface ListApi extends ServerLink {
   readonly api: 1;
   /** T3 Code's own language, like "en", "de" or "pt-BR". list() or beside() runs again when it changes. */
   readonly language: string;
-  /** Asks list() or beside() again, after the plugin's own data changed. */
+  /** Asks list() or beside() again, after the mod's own data changed. */
   refresh(): void;
 }
 /** What a list file exports as default. */
-export interface ListPlugin {
+export interface ListMod {
   /** Menus in T3 Code's filter button, beside the search. The user's choice comes back as view[id]. Read again with every list(), so a getter can follow the language. */
   controls?: ListControl[];
   /**
    * Gets T3 Code's own list and returns what should differ. A thread that isn't in the answer stays as it is.
    * In `html`, data-toggle="name" on an element flips view[name]; it stays flipped after a restart.
-   * data-t3="title", "project", "harness", "device", "time" or "actions" marks the place where T3 Code draws its own: see docs/plugins.md.
+   * data-t3="title", "project", "harness", "device", "time" or "actions" marks the place where T3 Code draws its own: see docs/mods.md.
    */
   list(threads: ThreadInfo[], view: Record<string, unknown>): ListItem[];
   /**
@@ -89,7 +89,7 @@ export interface ListPlugin {
 }
 
 /** What the file for `beside` exports as default. Its `t3` is the same as a list file's. */
-export interface BesidePlugin {
+export interface BesideMod {
   /**
    * Runs for every thread whose chat is open, now and when something about it changes. Returns markup that stands beside its latest answer,
    * 43 pixels wide and at most 34 high; nothing leaves this chat as T3 Code has it.
@@ -99,7 +99,7 @@ export interface BesidePlugin {
 
 /** What a server part's default function gets. It returns the functions that call() reaches. */
 export interface ServerApi {
-  /** The plugin's own folder for data. It stays when the plugin is updated. */
+  /** The mod's own folder for data. It stays when the mod is updated. */
   dataDir: string;
   send(topic: string, value: unknown): void;
   status(status: Status): void;

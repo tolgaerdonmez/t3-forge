@@ -1,6 +1,6 @@
 /**
  * Every part of @base.css against T3 Code's real component: same size, letters and colors, and the same picture.
- * Both stand in T3 Code's page, ours in a plugin's frame with what the host hands it. A T3 Code that changes its look fails here.
+ * Both stand in T3 Code's page, ours in a mod's frame with what the host hands it. A T3 Code that changes its look fails here.
  */
 import fs from "node:fs";
 import { expect, test, world } from "../support/desk.ts";
@@ -11,7 +11,7 @@ import { theirParts } from "./kit/theirs.ts";
 
 let THEIRS: Record<string, string> = {};
 test.beforeAll(async () => { test.setTimeout(60_000); THEIRS = await theirParts(world().checkout); });
-test.use({ plugins: [], deviceScaleFactor: 2, contextOptions: { reducedMotion: "reduce" } });
+test.use({ mods: [], deviceScaleFactor: 2, contextOptions: { reducedMotion: "reduce" } });
 
 /** Only what is written down here: the browser draws it another way, and it looks the same. */
 const APART: Record<string, readonly string[]> = {
@@ -36,13 +36,13 @@ for (const scheme of ["light", "dark"] as const) for (const [place, viewport] of
     await page.setViewportSize(viewport);
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     desk.write("kit", "index.html", `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="@base.css"><script src="@page.js"></script><body style="padding: 0">${wrapped(OURS)}</body>`);
-    desk.write("kit", "plugin.json", JSON.stringify({ api: 1, title: "Kit", icon: "layers", version: "1", places: { page: "index.html" } }));
+    desk.write("kit", "mod.json", JSON.stringify({ api: 1, title: "Kit", icon: "layers", version: "1", places: { page: "index.html" } }));
     if (place === "phone") await page.getByRole("button", { name: /sidebar/i }).first().click();
     await t3.entry("kit").click({ modifiers: ["ControlOrMeta"] });
     const frame = t3.frame("page", "kit"), problems: string[] = [];
     await expect(frame.locator("[data-part=button] > *")).toBeVisible();
     await page.evaluate((html) => { const box = Object.assign(document.createElement("div"), { id: "theirs", innerHTML: html }); box.style.cssText = "position: fixed; inset: 0 auto 0 0; width: 330px; overflow: auto; z-index: 9999; background: var(--background); color: var(--foreground)"; document.body.append(box); }, wrapped(THEIRS));
-    // `check my-plugin` shows plugins in these.
+    // `check my-mod` shows mods in these.
     if (place === "desktop" && half === 0) {
       const real = await frame.locator("html").evaluate((html) => Object.fromEntries([...(html as HTMLElement).style].filter((name) => name.startsWith("--")).map((name) => [name, (html as HTMLElement).style.getPropertyValue(name)])));
       if (process.env.CHECK_KIT_THEMES) fs.writeFileSync(`${process.env.CHECK_KIT_THEMES}/${scheme}.json`, JSON.stringify(real));

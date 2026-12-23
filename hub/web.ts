@@ -1,5 +1,5 @@
 /**
- * T3 Code's page with plugins for a browser, at one address of the user's own, like their phone's on a private network.
+ * T3 Code's page with mods for a browser, at one address of the user's own, like their phone's on a private network.
  * It listens on this computer only; whatever the user puts in front of it gives it that address. T3 Code's server decides who
  * is signed in. The hub's key stays here: a browser gets a path of its own instead, which works as long as its session does.
  */
@@ -17,16 +17,16 @@ export interface Way { readonly base: string; readonly pages: readonly string[] 
 export interface Routes {
   /** What T3 Code's page asks. The caller has shown that it is that page. */
   readonly page: (request: http.IncomingMessage, response: http.ServerResponse, url: URL) => Promise<void> | void;
-  /** What a plugin's own frame asks, by the secret path of that plugin. */
-  readonly plugin: (request: http.IncomingMessage, response: http.ServerResponse, url: URL, way: Way) => Promise<void> | void;
+  /** What a mod's own frame asks, by the secret path of that mod. */
+  readonly mod: (request: http.IncomingMessage, response: http.ServerResponse, url: URL, way: Way) => Promise<void> | void;
 }
 
 /** The same as T3 Code's DEV_PROXIED_PATH_PREFIXES. */
 const isT3 = (pathname: string) => /^\/(api|ws|oauth|\.well-known|mcp)(\/|$)/.test(pathname);
 const OURS = /^\/\.hub\/([\w-]{43})(\/.*)$/;
-/** Plugins read threads and their server parts are programs on this computer. Whoever may not do that in T3 Code may not do it here. */
+/** Mods read threads and their server parts are programs on this computer. Whoever may not do that in T3 Code may not do it here. */
 const NEEDED = ["orchestration:read", "orchestration:operate", "terminal:operate"];
-/** For what a plugin's frame asks, which brings no cookie: how long T3 Code's last word about the session counts. */
+/** For what a mod's frame asks, which brings no cookie: how long T3 Code's last word about the session counts. */
 const WORD_MS = 5000;
 const STREAM_MS = 25_000;
 const TYPES: Record<string, string> = {
@@ -72,7 +72,7 @@ export async function startWeb(home: Home, web: Web, key: string, routes: Routes
   /** The browser itself says which page asks. The cookie alone doesn't: every port of this computer's name gets it. */
   const isOwnPage = ({ method, headers }: http.IncomingMessage) => (headers.origin === undefined ? method === "GET" : headers.origin === address.origin) && ["same-origin", undefined].includes(headers["sec-fetch-site"] as string | undefined);
 
-  /** Only names that lie in the folder, exactly as written there. This disk may take T3-Plugins.json for the file with the key. */
+  /** Only names that lie in the folder, exactly as written there. This disk may take T3-Mods.json for the file with the key. */
   let listed: { at: number; names: Set<string> } | null = null;
   const pageFile = (name: string): string | null => {
     const at = fs.statSync(path.join(home.page, "index.html"), { throwIfNoEntry: false })?.mtimeMs;
@@ -120,7 +120,7 @@ export async function startWeb(home: Home, web: Web, key: string, routes: Routes
     response.setHeader("x-content-type-options", "nosniff");
     const inner = new URL(rest ?? "/", "http://hub");
     inner.search = url.search;
-    if (ticket !== undefined && inner.pathname.startsWith("/p/")) return (await stillGood(ticket)) ? routes.plugin(request, response, inner, { base: `${address.origin}/.hub/${ticket}`, pages: [address.origin] }) : end(401, "Not signed in");
+    if (ticket !== undefined && inner.pathname.startsWith("/p/")) return (await stillGood(ticket)) ? routes.mod(request, response, inner, { base: `${address.origin}/.hub/${ticket}`, pages: [address.origin] }) : end(401, "Not signed in");
     if (!isOwnPage(request)) return end(403, "This page may not use the hub");
     const mine = await signedIn(request);
     if (mine === null) return end(401, "Not signed in");

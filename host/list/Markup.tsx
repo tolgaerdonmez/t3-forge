@@ -1,4 +1,4 @@
-/** A plugin's markup inside T3 Code's own page. No code gets in, and nothing in it can call another address. */
+/** A mod's markup inside T3 Code's own page. No code gets in, and nothing in it can call another address. */
 import createDOMPurify from "dompurify";
 import { type ReactNode, useEffect, useRef } from "react";
 import { PARTS } from "../../shared/protocol.ts";
@@ -47,7 +47,7 @@ function cleanSheet(css: string, at: Document) {
 
 export type Part = (typeof PARTS)[number];
 const slotOf = (part: Part) => `t3-${part}`;
-/** T3 Code's own parts come in through slots: the plugin says where, and what stands there without them. */
+/** T3 Code's own parts come in through slots: the mod says where, and what stands there without them. */
 function openSlots(root: DocumentFragment) {
   for (const part of PARTS) {
     const place = root.querySelector(`[data-t3="${part}"]`);
@@ -58,7 +58,7 @@ function openSlots(root: DocumentFragment) {
     place.append(slot);
   }
 }
-/** Only what the plugin asked for is drawn. */
+/** Only what the mod asked for is drawn. */
 export const asksFor = (html: string, part: Part) => html.includes(`data-t3="${part}"`);
 
 /** Changes what is there instead of building it again: while agents work a row changes often, and a click is lost when the element under it goes away. */
@@ -77,7 +77,7 @@ function morph(from: ParentNode & Node, to: ParentNode & Node) {
   }
 }
 
-/** `css`: the plugin's styles. They reach this markup and nothing else. */
+/** `css`: the mod's styles. They reach this markup and nothing else. */
 export function Markup({ html, css, parts = {} }: { html: string; css: string; parts?: Partial<Record<Part, ReactNode>> }) {
   const host = useRef<HTMLDivElement>(null);
   const root = () => host.current!.shadowRoot ?? host.current!.attachShadow({ mode: "open" });
@@ -89,7 +89,7 @@ export function Markup({ html, css, parts = {} }: { html: string; css: string; p
     morph(root(), next.content);
   }, [html]);
   // The fence stands around the shadow tree: against `:host` rules inside it, one of ours could lose.
-  return <div style={{ contain: "content" }}><div ref={host} data-plugin-markup="">
+  return <div style={{ contain: "content" }}><div ref={host} data-mod-markup="">
     {PARTS.map((part) => (parts[part] == null ? null : <span key={part} slot={slotOf(part)} style={{ display: "none" }}>{parts[part]}</span>))}
   </div></div>;
 }

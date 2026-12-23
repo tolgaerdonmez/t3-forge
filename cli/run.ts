@@ -17,7 +17,7 @@ let isJson = false;
 /** For an agent: one JSON value on stdout, and what people read on stderr. */
 export const speakJson = () => { isJson = true; };
 export const tell = (text: string) => { if (isJson) console.error(text); else console.log(text); };
-/** For anything a plugin had a hand in. */
+/** For anything a mod had a hand in. */
 export const say = (text: string) => tell(visible(text));
 /** What a command found, for --json. One command may use another; the last one's answer counts. */
 let found: object | null = null;
@@ -38,10 +38,10 @@ export async function confirm(question: string): Promise<boolean> {
   return /^y(es)?$/i.test(said.trim());
 }
 
-/** Folders with a plugin.json, at most two levels down. */
-export function pluginsOf(root: string): string[] {
+/** Folders with a mod.json, at most two levels down. */
+export function modsOf(root: string): string[] {
   const at = (folder: string) => !fs.existsSync(folder) ? [] : fs.readdirSync(folder, { withFileTypes: true }).filter((entry) => entry.isDirectory() && !entry.name.startsWith(".") && entry.name !== "node_modules").map((entry) => path.join(folder, entry.name));
-  return at(root).flatMap((one) => [one, ...at(one)]).filter((one) => fs.existsSync(path.join(one, "plugin.json"))).sort();
+  return at(root).flatMap((one) => [one, ...at(one)]).filter((one) => fs.existsSync(path.join(one, "mod.json"))).sort();
 }
 
 /** T3 Code's build and server need it, and fail with riddles on an older one. */

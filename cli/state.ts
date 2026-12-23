@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Home } from "../hub/home.ts";
 import { goneWith, OVER } from "../shared/manifest.ts";
-import type { Ask, Clash, PluginInfo } from "../shared/protocol.ts";
+import type { Ask, Clash, ModInfo } from "../shared/protocol.ts";
 import { type PageInfo, pageInfo, waitsUntil } from "./install-page.ts";
 import { fingerprint } from "./pages.ts";
 import { ROOT, run } from "./run.ts";
@@ -17,7 +17,7 @@ export interface Next {
   readonly what: string;
   readonly command?: string;
 }
-export interface PluginState {
+export interface ModState {
   readonly id: string;
   /** Its folder as seen from the user's: names one of two with the same name. */
   readonly key: string;
@@ -36,7 +36,7 @@ export interface PluginState {
   readonly command: string | null;
 }
 export const describeClash = ({ title, over, places }: Clash) => `${OVER[over](title)}. “${title}” would go off, and ${goneWith(places)} with it; nothing is deleted`;
-function pluginState({ id, key = id, title, version, places, error, off, clashes = [], behind }: PluginInfo, where: { folder: string; installed: boolean } | undefined): PluginState {
+function modState({ id, key = id, title, version, places, error, off, clashes = [], behind }: ModInfo, where: { folder: string; installed: boolean } | undefined): ModState {
   const note = behind !== undefined ? `“${behind}” draws beside answers, so this one doesn't` : off && clashes.length > 0 ? clashes.map(describeClash).join(". ") : null;
   const command = behind !== undefined ? `node cli/main.ts on ${key} --beside` : off ? `node cli/main.ts on ${key}${clashes.length > 0 ? " --instead" : ""}` : null;
   return { id: off?.id ?? id, key, title, version, on: off === undefined, places: Object.keys(places), folder: where?.folder ?? null, installed: where?.installed ?? false, problem: error ?? null, asks: off?.asks ?? false, note, command };
@@ -49,9 +49,9 @@ export interface State {
   readonly t3: { readonly version: string; readonly address: string; readonly isDesktopApp: boolean; readonly isChecked: boolean } | null;
   readonly page: { readonly folder: string; readonly madeFor: string | null; readonly fits: boolean; /** It doesn't fit exactly, and that is no fault. */ readonly renewal: Renewal | null; readonly failed: string | null };
   readonly hub: { readonly runs: boolean; /** The service was installed. */ readonly isSetUp: boolean; readonly byItself: boolean; /** Is there something that can keep it running? */ readonly canLast: boolean; readonly problems: readonly string[] };
-  /** Does an open window of T3 Code show the page with the plugins? */
+  /** Does an open window of T3 Code show the page with the mods? */
   readonly window: boolean;
-  readonly plugins: readonly PluginState[];
+  readonly mods: readonly ModState[];
   readonly waiting: readonly Ask[];
 }
 
@@ -64,11 +64,11 @@ export function renewalOf(made: PageInfo | null, version: string, byItself: bool
 
 const NEEDED_GB = 5;
 export async function stateOf(home: Home): Promise<State> {
-  const [t3, service, plugins, folders, windows, git, canLast] = await Promise.all([
-    runningT3(home), serviceState(home), askHub<PluginInfo[]>(home, "/plugins"), askHub<Record<string, { folder: string; installed: boolean }>>(home, "/folders"), askHub<number>(home, "/windows"),
+  const [t3, service, mods, folders, windows, git, canLast] = await Promise.all([
+    runningT3(home), serviceState(home), askHub<ModInfo[]>(home, "/mods"), askHub<Record<string, { folder: string; installed: boolean }>>(home, "/folders"), askHub<number>(home, "/windows"),
     run("git", ["--version"], { allowFail: true }).then(({ code }) => code === 0, () => false), canKeepRunning(),
   ]);
-  const made = pageInfo(home), stat = fs.statfsSync(ROOT), listed = Array.isArray(plugins) ? plugins : [], where = typeof folders === "object" && folders !== null ? folders : {};
+  const made = pageInfo(home), stat = fs.statfsSync(ROOT), listed = Array.isArray(mods) ? mods : [], where = typeof folders === "object" && folders !== null ? folders : {};
   const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")) as { version: string };
   const byItself = service.isInstalled && service.problems.length === 0, hasFailed = fs.existsSync(home.updateFailed);
   const state: Omit<State, "ok" | "next"> = {
@@ -76,16 +76,16 @@ export async function stateOf(home: Home): Promise<State> {
     computer: { system: { darwin: "macOS", linux: "Linux", win32: "Windows" }[process.platform as string] ?? process.platform, supported: isSupported, git, freeGB: Math.floor((stat.bavail * stat.bsize) / 1e9) },
     t3: t3 && { version: t3.version, address: t3.address, isDesktopApp: t3.isApp, isChecked: t3.version === pinned().tag },
     page: { folder: home.page, madeFor: made?.tag ?? null, fits: made !== null && made.fingerprint === fingerprint(made.commit) && (t3 === null || t3.version === made.tag), renewal: t3 && renewalOf(made, t3.version, byItself, hasFailed), failed: hasFailed ? home.updateFailed : null },
-    hub: { runs: Array.isArray(plugins), isSetUp: service.isInstalled, byItself, canLast, problems: plugins === "another program" ? [`Another program answers on port ${home.config().port}`, ...service.problems] : service.problems },
+    hub: { runs: Array.isArray(mods), isSetUp: service.isInstalled, byItself, canLast, problems: mods === "another program" ? [`Another program answers on port ${home.config().port}`, ...service.problems] : service.problems },
     window: typeof windows === "number" && windows > 0,
-    plugins: listed.flatMap((one) => (one.asks || one.key === undefined ? [] : [pluginState(one, where[one.id])])),
+    mods: listed.flatMap((one) => (one.asks || one.key === undefined ? [] : [modState(one, where[one.id])])),
     waiting: listed.flatMap(({ asks }) => (asks ? [asks] : [])),
   };
   const next = nextFor(state, home);
   return { ok: next === null, next, ...state };
 }
 
-export function nextFor({ computer, t3, page, hub, window, plugins, waiting }: Omit<State, "ok" | "next">, home: Home): Next | null {
+export function nextFor({ computer, t3, page, hub, window, mods, waiting }: Omit<State, "ok" | "next">, home: Home): Next | null {
   const user = (what: string): Next => ({ who: "user", what }), agent = (what: string, command: string): Next => ({ who: "agent", what, command });
   if (!computer.supported) return user(`This works on macOS and Linux. On ${computer.system} nobody has tried it yet. Stop here; nothing was changed`);
   if (!computer.git) return user("git is missing. It has to be installed first");
@@ -96,15 +96,15 @@ export function nextFor({ computer, t3, page, hub, window, plugins, waiting }: O
   if (!hub.canLast && page.madeFor === null) return agent("Build the page. It fetches T3 Code's source, about 2 GB with what it needs, and takes up to 10 minutes, so tell the user first", "node cli/main.ts update");
   if (!hub.canLast && !hub.runs) return agent("Nothing here can keep a program running for the user (no systemd session). Ask them whether you may start the hub in the background, and tell them that it ends with the computer and has to be started again", "node cli/main.ts hub");
   // Everything was agreed to and built before.
-  if (page.madeFor !== null && !hub.runs && hub.isSetUp) return agent(`The hub is off, so T3 Code shows no plugins. Everything else is set up. This starts it again, which takes a moment${hub.problems.length > 0 ? `. ${hub.problems.join("\n")}` : ""}`, "node cli/main.ts service install --yes");
-  if (page.madeFor !== null && !hub.runs && hub.problems.length === 0) return agent("The hub is off, so T3 Code shows no plugins. The page is built. This keeps the hub running from now on; without --yes it only shows what it would do. Tell the user and ask before you repeat it with --yes. Or start it by hand, until its terminal closes: node cli/main.ts hub", "node cli/main.ts service install");
+  if (page.madeFor !== null && !hub.runs && hub.isSetUp) return agent(`The hub is off, so T3 Code shows no mods. Everything else is set up. This starts it again, which takes a moment${hub.problems.length > 0 ? `. ${hub.problems.join("\n")}` : ""}`, "node cli/main.ts service install --yes");
+  if (page.madeFor !== null && !hub.runs && hub.problems.length === 0) return agent("The hub is off, so T3 Code shows no mods. The page is built. This keeps the hub running from now on; without --yes it only shows what it would do. Tell the user and ask before you repeat it with --yes. Or start it by hand, until its terminal closes: node cli/main.ts hub", "node cli/main.ts service install");
   if (hub.problems.length > 0 || !hub.runs || page.madeFor === null) return agent("Set it up. Without --yes this only shows what it would do; tell the user and ask before you repeat it with --yes. It needs up to 10 minutes the first time and goes on where it stopped", "node cli/main.ts service install");
   if (!page.fits && page.renewal === null) return agent("Build the page for this version. Afterwards T3 Code's window reloads once, so the user should send half-written text first", "node cli/main.ts update");
   if (!window) return user(`In T3 Code's menu: View → Use Custom Frontend…, paste ${page.folder}, then "Trust and Use". The window reloads once, agents go on working. (On Linux the Alt key shows the menu.) Back at any time: View → Restore Bundled Frontend`);
-  const broken = plugins.find(({ problem }) => problem !== null);
+  const broken = mods.find(({ problem }) => problem !== null);
   if (broken) return agent(`"${broken.title}" has a problem: ${broken.problem}. If it is the user's own, repair it in ${broken.folder ?? home.own}; if it is installed, tell the user`, `node cli/main.ts check ${broken.id}`);
   if (waiting.length > 0) return user(`${waiting.map(({ title }) => `“${title}”`).join(", ")} ${waiting.length === 1 ? "waits" : "wait"} in T3 Code's sidebar, at the bottom, for the user's yes. Tell them what it may do and let them press; nobody else should`);
-  const asking = plugins.find(({ asks }) => asks);
+  const asking = mods.find(({ asks }) => asks);
   if (asking) return user(`“${asking.title}” is switched off and waits for the user's answer, at the bottom of T3 Code's sidebar. ${asking.note ?? "The one it couldn't be on with has gone"}. Ask them which one they want${asking.command ? `. For this one: ${asking.command}` : ""}. To leave it off: node cli/main.ts off ${asking.key}`);
   return null;
 }

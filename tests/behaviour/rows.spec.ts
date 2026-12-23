@@ -1,8 +1,8 @@
-/** What a plugin's rows keep of T3 Code's own, and what a plugin may add to them: entries in the menu, and an order of the reader's. */
+/** What a mod's rows keep of T3 Code's own, and what a mod may add to them: entries in the menu, and an order of the reader's. */
 import type { Page } from "@playwright/test";
 import { expect, test, type T3Page, world } from "../support/desk.ts";
 
-test.use({ plugins: ["families"], thread: "login" });
+test.use({ mods: ["families"], thread: "login" });
 /** The families can be moved, and say what they heard. */
 const MOVABLE = (code: string) => code
   .replace("html: lead(name, head, members, COLORS[index % COLORS.length], closed) });", 'html: lead(name, head, members, COLORS[index % COLORS.length], closed), movable: true, menu: [{ id: "look", label: "Look…", opens: "settings" }, { id: "shout", label: "Shout" }] });')
@@ -17,7 +17,7 @@ const MOVABLE = (code: string) => code
   },
   onMenu(entry) { if (entry === "shout") loud = "!"; },
   list(threads, view) {`);
-const drawn = (t3: T3Page) => t3.page.locator("li[data-plugin-row]");
+const drawn = (t3: T3Page) => t3.page.locator("li[data-mod-row]");
 const surface = (t3: T3Page, name: Parameters<T3Page["row"]>[0]) => t3.row(name).locator("[data-sidebar-row]");
 /** The list may be scrolled to the open thread, and then the first row lies under the search. */
 const show = async (t3: T3Page, name: Parameters<T3Page["row"]>[0]) => { await surface(t3, name).evaluate((one) => one.scrollIntoView({ block: "center" })); return (await surface(t3, name).boundingBox())!; };
@@ -27,7 +27,7 @@ const FIRST = ["alpha", "alpha1", "alpha2", "alpha3", "beta", "beta1", "beta2"],
 test.beforeEach(async ({ t3 }) => { await expect(drawn(t3)).toHaveCount(7); await t3.rowsRest(); });
 async function makeMovable(t3: T3Page, desk: import("../support/desk.ts").Desk) {
   desk.write("families", "settings.html", `<!doctype html><script src="@page.js"></script><p></p><script type="module">t3.onOpen((opened) => { document.querySelector("p").textContent = JSON.stringify(opened); });</script>`);
-  desk.edit("families", "plugin.json", (text) => text.replace('"list":', '"settings": "settings.html", "list":'));
+  desk.edit("families", "mod.json", (text) => text.replace('"list":', '"settings": "settings.html", "list":'));
   desk.edit("families", "threads.js", MOVABLE);
   await expect(surface(t3, "alpha")).toHaveAttribute("aria-keyshortcuts", /Alt/);
   await expect(drawn(t3)).toHaveCount(7);
@@ -164,7 +164,7 @@ test.describe("a row that stays", () => {
       if (await t3.row("beta1").count() === 0) await settled.click();
       await t3.row("beta1").locator("[data-sidebar-row]").click({ button: "right" });
       await page.getByRole("menuitem", { name: /un-?settle/i }).first().click();
-      await expect(t3.row("beta1")).toHaveAttribute("data-plugin-row", "");
+      await expect(t3.row("beta1")).toHaveAttribute("data-mod-row", "");
     }
   });
 });
@@ -172,7 +172,7 @@ test.describe("a row that stays", () => {
 test.describe("the menu of a row", () => {
   const open = async (t3: T3Page, name: "alpha" | "beta" | "login") => { await expect(async () => { await surface(t3, name).click({ button: "right", position: { x: 70, y: 10 } }); await expect(t3.page.getByRole("menuitem", { name: /rename/i })).toBeVisible({ timeout: 1000 }); }).toPass({ timeout: 8000 }); };
   const items = (page: Page) => page.getByRole("menuitem").allInnerTexts();
-  test("has the plugin's entries as a group of their own, and T3 Code's as they were", async ({ t3, desk, page }) => {
+  test("has the mod's entries as a group of their own, and T3 Code's as they were", async ({ t3, desk, page }) => {
     await open(t3, "alpha");
     const before = await items(page);
     await page.keyboard.press("Escape");
@@ -189,14 +189,14 @@ test.describe("the menu of a row", () => {
     expect((await items(page)).filter((one) => ours.includes(one))).toEqual([]);
     await page.keyboard.press("Escape");
   });
-  test("tells the plugin, opens its settings for that thread, and moves", async ({ t3, desk, page }) => {
+  test("tells the mod, opens its settings for that thread, and moves", async ({ t3, desk, page }) => {
     await makeMovable(t3, desk);
     await open(t3, "alpha");
     await page.getByRole("menuitem", { name: "Shout" }).click();
     await expect(t3.row("alpha")).toContainText("Alpha!");
     await open(t3, "beta");
     await page.getByRole("menuitem", { name: "Look…" }).click();
-    const box = page.locator("[data-plugin-settings]"), said = page.frameLocator("[data-plugin-settings] iframe").frameLocator("iframe").locator("p");
+    const box = page.locator("[data-mod-settings]"), said = page.frameLocator("[data-mod-settings] iframe").frameLocator("iframe").locator("p");
     await expect(said).toContainText(`"entry":"look"`);
     await expect(said).toContainText(world().threads.beta);
     // It is open already, and hears of another one.
@@ -231,7 +231,7 @@ test.describe("an order of the reader's", () => {
     await expect(t3.menu("Sort")).toHaveAccessibleName("Sort: My order");
     await page.keyboard.press("Escape");
   });
-  for (const slow of [false, true]) test(`a row that is let go never jumps back, not for a moment${slow ? ", also when the plugin is slow and answers late" : ""}`, async ({ t3, desk, page }) => {
+  for (const slow of [false, true]) test(`a row that is let go never jumps back, not for a moment${slow ? ", also when the mod is slow and answers late" : ""}`, async ({ t3, desk, page }) => {
     // Then one of its answers is always on its way, and knows nothing of the move.
     if (slow) { desk.edit("families", "threads.js", (code) => `${code.replace("  list(threads, view) {", "  list(threads, view) {\n    for (const end = Date.now() + 150; Date.now() < end; );")}\nsetInterval(() => t3.refresh(), 160);\n`); await page.waitForTimeout(600); await expect(drawn(t3)).toHaveCount(7); await t3.rowsRest(); }
     await lift(t3, "beta", "alpha");
@@ -266,7 +266,7 @@ test.describe("an order of the reader's", () => {
     await expect(surface(t3, "alpha")).toBeFocused();
     expect(await t3.isOpen("login")).toBe(true);
   });
-  test("a thread still goes into the writing box, from a plugin's rows too", async ({ t3, page }) => {
+  test("a thread still goes into the writing box, from a mod's rows too", async ({ t3, page }) => {
     for (const name of ["beta", "beta1"] as const) {
       await t3.rowsRest();
       const box = (await t3.writingBox().boundingBox())!;
@@ -282,7 +282,7 @@ test.describe("an order of the reader's", () => {
 });
 
 test.describe("the filter button", () => {
-  const mark = (t3: T3Page) => t3.page.locator("[data-plugin-filter-mark]");
+  const mark = (t3: T3Page) => t3.page.locator("[data-mod-filter-mark]");
   test("is marked while a choice hides threads, not for an order, and T3 Code's own part still works", async ({ t3, page }) => {
     await expect(mark(t3)).toHaveCount(0);
     await t3.choose("Sort", "By name");
@@ -299,8 +299,8 @@ test.describe("the filter button", () => {
   test("rows that go leave nothing loose behind while they fade", async ({ t3, page }) => {
     await page.evaluate(() => {
       const loose: string[] = ((window as any).loose = []);
-      // T3 Code's copies of rows: they have the box of a plugin's drawing, without the drawing.
-      new MutationObserver(() => { for (const box of document.querySelectorAll<HTMLElement>("[data-plugin-markup]")) if (!box.shadowRoot) loose.push(box.innerText.trim() || (box.querySelector("svg")?.getClientRects().length ? "icon" : "")); }).observe(document.body, { childList: true, subtree: true });
+      // T3 Code's copies of rows: they have the box of a mod's drawing, without the drawing.
+      new MutationObserver(() => { for (const box of document.querySelectorAll<HTMLElement>("[data-mod-markup]")) if (!box.shadowRoot) loose.push(box.innerText.trim() || (box.querySelector("svg")?.getClientRects().length ? "icon" : "")); }).observe(document.body, { childList: true, subtree: true });
     });
     await t3.choose("Show", "Waiting for me");
     await expect.poll(() => t3.order()).toEqual(["alpha", "alpha2", "beta", "beta2"]);

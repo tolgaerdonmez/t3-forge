@@ -1,4 +1,4 @@
-/** A plugin's panel as a tab of T3 Code's own right panel. */
+/** A mod's panel as a tab of T3 Code's own right panel. */
 import type { Page } from "@playwright/test";
 import { storageKey } from "../../shared/brand.ts";
 import { expect, type T3Page, test, world } from "../support/desk.ts";
@@ -22,7 +22,7 @@ test("the entry opens the tab, closes it, and brings it back from behind another
   await expect(tab(page, "Inbox").locator("[data-icon=inbox]")).toBeVisible();
   expect(await tabs(page)).toEqual(["Inbox *"]);
   await t3.entry("inbox").click();
-  await expect(page.locator("[data-plugin-panel]")).toHaveCount(0);
+  await expect(page.locator("[data-mod-panel]")).toHaveCount(0);
   await expect(t3.entry("inbox")).toHaveAttribute("aria-pressed", "false");
   await t3.entry("inbox").click();
   await add(page, "Files");
@@ -142,7 +142,7 @@ test.describe("with T3 Code's own page in its place", () => {
     await t3.entry("inbox").click();
     await expect.poll(() => tabs(page)).toEqual(["Files", "Inbox *", "Diff"]);
     expect(await saved(page)).toContain('"files"');
-    expect(await page.evaluate((ours) => Object.entries(localStorage).filter(([key]) => key !== ours).join(), storageKey("view"))).not.toContain("plugin:");
+    expect(await page.evaluate((ours) => Object.entries(localStorage).filter(([key]) => key !== ours).join(), storageKey("view"))).not.toContain("mod:");
     // The reader's page after "Restore Bundled Frontend": the same storage, without the host.
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -165,7 +165,7 @@ test.describe("with T3 Code's own page in its place", () => {
     await add(page, "Files");
     await page.evaluate(() => {
       const key = "t3code:right-panel-state:v2", kept = JSON.parse(localStorage.getItem(key)!);
-      for (const panel of Object.values<any>(kept.state.byThreadKey)) { panel.surfaces.push({ id: "workflow-run:plugin:inbox", kind: "workflow-run", environmentId: "plugin", runId: "inbox", title: "Inbox" }); panel.activeSurfaceId = "workflow-run:plugin:inbox"; }
+      for (const panel of Object.values<any>(kept.state.byThreadKey)) { panel.surfaces.push({ id: "workflow-run:mod:inbox", kind: "workflow-run", environmentId: "mod", runId: "inbox", title: "Inbox" }); panel.activeSurfaceId = "workflow-run:mod:inbox"; }
       localStorage.setItem(key, JSON.stringify(kept));
     });
     const errors: string[] = [];
@@ -181,40 +181,40 @@ test.describe("with T3 Code's own page in its place", () => {
   });
 });
 
-test("a plugin that goes takes its tab along, and brings it back", async ({ t3, desk, page }) => {
+test("a mod that goes takes its tab along, and brings it back", async ({ t3, desk, page }) => {
   await add(page, "Files");
   await t3.entry("inbox").click();
   await expect(question(t3)).toBeVisible();
-  const back = desk.edit("inbox", "plugin.json", () => "{ broken");
+  const back = desk.edit("inbox", "mod.json", () => "{ broken");
   await expect.poll(() => tabs(page)).toEqual(["Files *"]);
   back();
   await expect.poll(() => tabs(page)).toEqual(["Files", "Inbox *"]);
   await expect(question(t3)).toBeVisible();
 });
 
-test("opening a closed view again leaves the plugin's tab alone", async ({ t3, page }) => {
+test("opening a closed view again leaves the mod's tab alone", async ({ t3, page }) => {
   await t3.entry("inbox").click();
   await add(page, "Files");
   await tab(page, "Inbox").hover();
   await strip(page).getByRole("button", { name: "Close Inbox" }).click();
   await expect.poll(() => tabs(page)).toEqual(["Files *"]);
-  expect(await page.evaluate(() => Object.values(localStorage).join())).not.toContain("workflow-run:plugin");
+  expect(await page.evaluate(() => Object.values(localStorage).join())).not.toContain("workflow-run:mod");
 });
 
-test.describe("two plugins", () => {
-  test.use({ plugins: ["inbox", "plan"] });
+test.describe("two mods", () => {
+  test.use({ mods: ["inbox", "plan"] });
   test("each has its tab, one at a time in front", async ({ t3, page }) => {
     await t3.entry("inbox").click();
     await expect(question(t3)).toBeVisible();
     await t3.entry("plan").click();
-    await expect(page.locator("[data-plugin-panel=plan]")).toBeVisible();
-    await expect(page.locator("[data-plugin-panel=inbox]")).toHaveCount(0);
+    await expect(page.locator("[data-mod-panel=plan]")).toBeVisible();
+    await expect(page.locator("[data-mod-panel=inbox]")).toHaveCount(0);
     await expect(t3.entry("inbox")).toHaveAttribute("aria-pressed", "false");
     await expect.poll(async () => (await tabs(page)).length).toBe(2);
     await t3.entry("inbox").click();
     await expect(question(t3)).toBeVisible();
     await t3.entry("inbox").click();
-    await expect(page.locator("[data-plugin-panel=plan]")).toBeVisible();
+    await expect(page.locator("[data-mod-panel=plan]")).toBeVisible();
   });
 });
 
@@ -230,13 +230,13 @@ test("a new chat has a panel of its own, and without a right panel the button op
   await t3.entry("inbox").click();
   await expect(t3.frame("page", "inbox").getByText("Release today or on Monday?")).toBeVisible();
   await t3.entry("inbox").click();
-  await expect(page.locator("[data-plugin-page]")).toHaveCount(0);
+  await expect(page.locator("[data-mod-page]")).toHaveCount(0);
 });
 
-test("the panel's edge can be dragged across a plugin's page, both ways", async ({ t3, page }) => {
+test("the panel's edge can be dragged across a mod's page, both ways", async ({ t3, page }) => {
   await t3.entry("inbox").click();
   await expect(question(t3)).toBeVisible();
-  const panel = page.locator("[data-plugin-panel=inbox]"), width = async () => (await panel.boundingBox())!.width, before = await width();
+  const panel = page.locator("[data-mod-panel=inbox]"), width = async () => (await panel.boundingBox())!.width, before = await width();
   const drag = async (by: number) => {
     const { x, y, height } = (await panel.boundingBox())!;
     // T3 Code's handle is 4 wide, and its edge may lie between two pixels.
@@ -245,7 +245,7 @@ test("the panel's edge can be dragged across a plugin's page, both ways", async 
     await page.mouse.move(x + by, y + height / 2, { steps: 8 });
     await page.mouse.up();
   };
-  // Inwards the pointer runs over the plugin's page, which must not swallow it.
+  // Inwards the pointer runs over the mod's page, which must not swallow it.
   await drag(120);
   await expect.poll(width).toBeLessThan(before - 60);
   const small = await width();
@@ -253,16 +253,16 @@ test("the panel's edge can be dragged across a plugin's page, both ways", async 
   await expect.poll(width).toBeGreaterThan(small + 40);
 });
 
-test("a plugin that stops says so on its tab and entry, and T3 Code's tabs go on", async ({ t3, desk, page }) => {
+test("a mod that stops says so on its tab and entry, and T3 Code's tabs go on", async ({ t3, desk, page }) => {
   await t3.entry("inbox").click();
   await expect(question(t3)).toBeVisible();
   await add(page, "Files");
   desk.edit("inbox", "server.js", () => "export default () => { throw new Error('no luck'); };");
-  await expect(t3.entry("inbox").locator("[data-plugin-error]")).toBeVisible();
-  await expect(tab(page, "Inbox").locator("[data-plugin-error]")).toBeVisible();
+  await expect(t3.entry("inbox").locator("[data-mod-error]")).toBeVisible();
+  await expect(tab(page, "Inbox").locator("[data-mod-error]")).toBeVisible();
   await expect.poll(() => tabs(page)).toEqual(["Inbox", "Files *"]);
   await tab(page, "Inbox").click();
-  await expect(page.locator("[data-plugin-panel=inbox]")).toBeVisible();
+  await expect(page.locator("[data-mod-panel=inbox]")).toBeVisible();
   await tab(page, "Files").click();
   await expect.poll(() => tabs(page)).toEqual(["Inbox", "Files *"]);
 });
@@ -273,7 +273,7 @@ test.describe("a narrow window", () => {
     await t3.entry("inbox").click();
     await expect(t3.frame("page", "inbox").getByText("Release today or on Monday?")).toBeVisible();
     await t3.entry("inbox").click();
-    await expect(page.locator("[data-plugin-page]")).toHaveCount(0);
+    await expect(page.locator("[data-mod-page]")).toHaveCount(0);
     await expect(t3.writingBox()).toBeVisible();
   });
 });
@@ -285,5 +285,5 @@ test("a tab in front doesn't lie over the next thread once the window is narrow"
   await page.keyboard.press("Escape");
   await page.goto(t3.address("notes"));
   await expect(t3.writingBox()).toBeVisible();
-  await expect(page.locator("[data-plugin-panel]")).toHaveCount(0);
+  await expect(page.locator("[data-mod-panel]")).toHaveCount(0);
 });

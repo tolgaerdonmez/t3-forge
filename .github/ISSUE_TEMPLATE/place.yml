@@ -1,12 +1,12 @@
-name: A new place, or something the plugin API lacks
-description: What a plugin can't do yet
+name: A new place, or something the mod API lacks
+description: What a mod can't do yet
 labels: [idea]
 body:
   - type: textarea
-    id: plugin
-    attributes: { label: Which plugin would need it, description: "One you want to write or use. Places are added for a plugin, not in advance." }
+    id: mod
+    attributes: { label: Which mod would need it, description: "One you want to write or use. Places are added for a mod, not in advance." }
     validations: { required: true }
   - type: textarea
     id: now
-    attributes: { label: How far you get today, description: "With the places and calls in docs/plugins.md." }
+    attributes: { label: How far you get today, description: "With the places and calls in docs/mods.md." }
     validations: { required: true }

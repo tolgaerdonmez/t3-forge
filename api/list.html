@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><script>
-// Runs a plugin's list file, or the one for beside an answer, in a worker, so a plugin that hangs never holds the page. Only data goes in and out.
+// Runs a mod's list file, or the one for beside an answer, in a worker, so a mod that hangs never holds the page. Only data goes in and out.
 const base = new URL(".", location.href).href, asked = new URLSearchParams(location.search), file = asked.get("file"), place = asked.get("place") ?? "list";
 const send = (message) => parent.postMessage(message, "*");
 // The worker's own code goes in as text: a sandboxed frame can't start a worker from an address.

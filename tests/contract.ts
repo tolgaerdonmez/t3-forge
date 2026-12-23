@@ -47,7 +47,7 @@ holds<Gives<ComponentProps<typeof AppSidebarLayout>, { children: ReactNode }>>()
 
 // @point tab tabicon
 // Our tab is one of T3 Code's kind with a title, and its list is ours to change and to save without us.
-export const surface: RightPanelSurface = { id: "workflow-run:plugin:x", kind: "workflow-run", environmentId: "", runId: "", title: "" };
+export const surface: RightPanelSurface = { id: "workflow-run:mod:x", kind: "workflow-run", environmentId: "", runId: "", title: "" };
 holds<Gives<ComponentProps<typeof RightPanelSurfaceContent>, { surface: RightPanelSurface | null; threadRef: ScopedThreadRef }>>();
 holds<Gives<{ preview: { images: { src: string; name: string }[]; index: number }; onClose: () => void }, Pick<ComponentProps<typeof ExpandedImageDialog>, "preview" | "onClose">>>();
 holds<Gives<ComponentProps<typeof PanelTabCloseButton>, { children: ReactNode }>>();
@@ -73,7 +73,7 @@ holds<Gives<ComponentProps<typeof MarkdownCodeBlock>, { code: string; language: 
 
 // @point line
 holds<Gives<ComponentProps<typeof ComposerBannerStack>, { items: ReadonlyArray<ComposerBannerStackItem>; detached?: boolean }>>();
-export const added: ComposerBannerStackItem = { id: "plugin:x", variant: "info", icon: null, title: null, actions: null };
+export const added: ComposerBannerStackItem = { id: "mod:x", variant: "info", icon: null, title: null, actions: null };
 
 // @point composer
 type Box = ComponentProps<typeof ChatComposer>;
@@ -111,16 +111,16 @@ holds<Gives<Row, {
   renamingTitle: string; onRenameTitleChange: (title: string) => void; onCommitRename: (ref: ScopedThreadRef, title: string) => void; onCancelRename: () => void;
   environmentLabel: string | null;
 }>>();
-// What a plugin's row borrows from T3 Code.
+// What a mod's row borrows from T3 Code.
 holds<Gives<Row, Pick<ComponentProps<typeof SidebarProviderStack>, "thread" | "providerEntryByInstanceId">>>();
 export const time: ComponentProps<typeof RelativeTimeLabel> = { timestamp: null };
 holds<Gives<NonNullable<Row["sortable"]>, { setNodeRef: (node: HTMLElement | null) => void }>>();
 export const rowNames: ReadonlyArray<keyof Row> = ["preview", "section", "navigationParent", "revealRef", "variantAction", "dropVerb"];
-// A plugin's row is T3 Code's own without its lines, and moves as a drag moves it.
+// A mod's row is T3 Code's own without its lines, and moves as a drag moves it.
 export const shape: Pick<Row, "variant" | "layout"> = { variant: "card", layout: { top: [], middle: [], bottom: [], hidden: [], keepLines: [] } };
 holds<Gives<NonNullable<Row["sortable"]>, { isDragging: boolean; transform: { x: number; y: number; scaleX: number; scaleY: number } | null }>>();
 
-// The project's logo in a plugin's row, with T3 Code's own fallbacks.
+// The project's logo in a mod's row, with T3 Code's own fallbacks.
 holds<Gives<Row, { project: ComponentProps<typeof ProjectFavicon>["project"] | null; projectIconFallbacks?: ComponentProps<typeof ProjectFavicon>["fallbackProjects"] }>>();
 
 // @point surface
@@ -141,31 +141,31 @@ export const entry: Parameters<Show>[0][number] = { id: "", label: "", disabled:
 type Actions = ReturnType<typeof useThreadActions>;
 holds<Same<Parameters<typeof useThreadActions>["length"], 0>>();
 holds<Gives<Awaited<ReturnType<Actions["settleThread"]>>, { _tag: "Success" | "Failure" | "Initial" }>>();
-// What isn't one of these would take a thread away that a plugin keeps.
+// What isn't one of these would take a thread away that a mod keeps.
 export const away: ReadonlyArray<ThreadActionMenuId> = ["settle", "snooze", "archive"];
 holds<Same<Extract<keyof Actions, `settle${string}` | `snooze${string}` | `archive${string}`>, "settleThread" | "snoozeThread" | "archiveThread">>();
 
 // @point drop
 type Plan = ReturnType<typeof planSidebarThreadDrop>;
-// A plan nobody here knows might write an order while a plugin has its own.
+// A plan nobody here knows might write an order while a mod has its own.
 holds<Same<Plan["kind"], "none" | "settle" | "pin" | "reorder-pinned" | "move-active">>();
 holds<Same<Parameters<typeof planSidebarThreadDrop>["length"], 1>>();
 holds<Gives<Extract<Plan, { kind: "move-active" }>, { unpin: boolean; unsettle: boolean; unsnooze: boolean; assignments: readonly unknown[] }>>();
 holds<Gives<Extract<Plan, { kind: "pin" }>, { extraAssignments: readonly unknown[] }>>();
 
 // @point list
-// A section nobody here knows would leave its threads out of every plugin's sight.
+// A section nobody here knows would leave its threads out of every mod's sight.
 type Lists = Extract<keyof ReturnType<typeof partitionThreadList<EnvironmentThreadShell>>, `${string}Threads`>;
 holds<Same<Lists, `${(typeof SECTIONS)[number]}Threads` | "visibleThreads" | "searchableThreads">>();
-// host/threads.ts gives each of these a word of the plugin API.
+// host/threads.ts gives each of these a word of the mod API.
 holds<Same<ReturnType<typeof resolveThreadListStatus>, "connecting" | "reconnecting" | "offline" | "approval" | "input" | "action" | "request" | "preparing" | "working" | "waiting" | "failed" | "limited" | "ready">>();
 
-// Its name is what plugins hear as "harness".
+// Its name is what mods hear as "harness".
 holds<Gives<NonNullable<ReturnType<Row["providerEntryByInstanceId"]["get"]>>, { displayName: string }>>();
 
 // @point signal
 holds<Gives<ReturnType<typeof useDelegatedUnderParent>, ReadonlySet<string>>>();
 
 // @point card layout
-// Plugins write these names in their styles.
+// Mods write these names in their styles.
 holds<Gives<ReturnType<typeof useHtmlRenderTheme>, { appearance: string; variables: Readonly<Record<string, string>> }>>();

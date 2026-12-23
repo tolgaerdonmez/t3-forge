@@ -1,4 +1,4 @@
-/** Runs inside the process of one plugin's server part. See docs/plugins.md for what the part gets. */
+/** Runs inside the process of one mod's server part. See docs/mods.md for what the part gets. */
 import fs from "node:fs";
 import { registerHooks } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";

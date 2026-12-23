@@ -1,7 +1,7 @@
 /**
  * Nothing under check may come up in the browser of whoever works on this computer. Every program finds these before the
  * system's own; they open nothing and write down what was tried, beside themselves: a hub hands few variables on to a
- * plugin's server part, but PATH is one of them. Only a program that names /usr/bin/open in full gets by.
+ * mod's server part, but PATH is one of them. Only a program that names /usr/bin/open in full gets by.
  */
 import fs from "node:fs";
 import os from "node:os";

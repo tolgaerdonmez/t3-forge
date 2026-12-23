@@ -1,12 +1,12 @@
-/** What the page knows about plugins, kept in step with the hub. Without a hub it knows none, and T3 Code is as it was. */
+/** What the page knows about mods, kept in step with the hub. Without a hub it knows none, and T3 Code is as it was. */
 import { useLanguage } from "./language.ts";
 import { useMemo, useSyncExternalStore } from "react";
 import { CONNECTION_FILE, storageKey } from "../shared/brand.ts";
-import { type Connection, type Context, type Picture, type PluginInfo, spoken, type Status } from "../shared/protocol.ts";
+import { type Connection, type Context, type Picture, type ModInfo, spoken, type Status } from "../shared/protocol.ts";
 import { followTopics } from "./topics.ts";
 
 export interface Tabs { readonly tabs: readonly string[]; readonly front: string | null }
-/** The plugin whose line is unfolded, and above which thread's writing box. By the pointer alone it folds again when that leaves, and one that showed itself after a while. */
+/** The mod whose line is unfolded, and above which thread's writing box. By the pointer alone it folds again when that leaves, and one that showed itself after a while. */
 export interface Unfolded {
   readonly id: string;
   readonly threadId: string;
@@ -20,13 +20,13 @@ export interface Unfolded {
 /** The reader has pressed nothing in it: it gets no keys, and no writing box. */
 export const isQuiet = ({ by }: Unfolded) => by === "hover" || by === "show";
 interface State {
-  readonly plugins: readonly PluginInfo[];
+  readonly mods: readonly ModInfo[];
   /** While the hub gives no answer: what was there before. */
-  readonly off: readonly PluginInfo[] | null;
-  /** The plugin that covers the main area, and the one in the window in the middle. */
+  readonly off: readonly ModInfo[] | null;
+  /** The mod that covers the main area, and the one in the window in the middle. */
   readonly page: string | null;
   readonly modal: string | null;
-  /** Plugins with a tab in the right panel of the thread on screen, and the one of them that is seen. tabs.ts brings them there. */
+  /** Mods with a tab in the right panel of the thread on screen, and the one of them that is seen. tabs.ts brings them there. */
   readonly tabs: readonly string[];
   readonly front: string | null;
   /** The same for each thread, by its key. A tab stays in the thread where it was opened, like T3 Code's own. */
@@ -36,13 +36,13 @@ interface State {
   /** The window shows a thread, so there is a right panel for them. */
   readonly hasPanel: boolean;
   readonly unfolded: Unfolded | null;
-  /** Pictures a plugin shows large. `back` gives its page the keys again. */
+  /** Pictures a mod shows large. `back` gives its page the keys again. */
   readonly pictures: { readonly images: readonly Picture[]; readonly index: number; readonly back: () => void } | null;
-  /** From where each plugin was opened last. */
+  /** From where each mod was opened last. */
   readonly openedFrom: Readonly<Record<string, NonNullable<Context["opened"]>>>;
   /** Counts how often a page was opened, also one that was open already. */
   readonly opened: number;
-  /** Counts a plugin's edits, so its frames start over. */
+  /** Counts a mod's edits, so its frames start over. */
   readonly revision: Readonly<Record<string, number>>;
   /** States told by a page instead of a server part. */
   readonly statuses: Readonly<Record<string, Status>>;
@@ -55,7 +55,7 @@ const stored = <T>(key: string, fallback: T): T => {
 };
 const saved = stored<Pick<State, "page" | "byThread">>(VIEW, { page: null, byThread: {} });
 const MOST_THREADS = 100;
-let state: State = { plugins: [], off: null, page: saved.page, modal: null, tabs: [], front: null, byThread: saved.byThread, threadKey: null, hasPanel: false, unfolded: null, pictures: null, openedFrom: {}, opened: 0, revision: {}, statuses: {} };
+let state: State = { mods: [], off: null, page: saved.page, modal: null, tabs: [], front: null, byThread: saved.byThread, threadKey: null, hasPanel: false, unfolded: null, pictures: null, openedFrom: {}, opened: 0, revision: {}, statuses: {} };
 
 const listeners = new Set<() => void>();
 export const subscribe = (listener: () => void) => { listeners.add(listener); return () => void listeners.delete(listener); };
@@ -66,16 +66,16 @@ export function useHub(): State {
   const known = useSyncExternalStore(subscribe, getState), language = useLanguage();
   return useMemo(() => ({
     ...known,
-    off: known.off?.map((plugin) => spoken(plugin, language)) ?? null,
-    plugins: known.plugins.map((plugin) => ({ ...spoken(plugin, language), ...(plugin.status ? { status: inLanguage(plugin.status, language) } : {}) })),
+    off: known.off?.map((mod) => spoken(mod, language)) ?? null,
+    mods: known.mods.map((mod) => ({ ...spoken(mod, language), ...(mod.status ? { status: inLanguage(mod.status, language) } : {}) })),
     statuses: Object.fromEntries(Object.entries(known.statuses).map(([id, status]) => [id, inLanguage(status, language)])),
   }), [known, language]);
 }
 /** The hub never has two of them on. */
-export const useListPlugin = () => useHub().plugins.find((plugin) => plugin.places.list !== undefined);
+export const useListMod = () => useHub().mods.find((mod) => mod.places.list !== undefined);
 /** Of all that would draw beside answers, the one that does. */
-export const besideOf = (plugins: readonly PluginInfo[]) => plugins.find((plugin) => plugin.places.beside !== undefined && plugin.behind === undefined);
-export const usePlugin = (id: string | null) => useHub().plugins.find((plugin) => plugin.id === id) ?? null;
+export const besideOf = (mods: readonly ModInfo[]) => mods.find((mod) => mod.places.beside !== undefined && mod.behind === undefined);
+export const useMod = (id: string | null) => useHub().mods.find((mod) => mod.id === id) ?? null;
 export function update(patch: Partial<State>) {
   state = { ...state, ...patch };
   if (state.threadKey !== null && !("threadKey" in patch) && ("tabs" in patch || "front" in patch)) {
@@ -87,7 +87,7 @@ export function update(patch: Partial<State>) {
   for (const listener of listeners) listener();
 }
 
-/** Plugins open in the main window. Whoever presses in a thread's own window has that one in front. */
+/** Mods open in the main window. Whoever presses in a thread's own window has that one in front. */
 export function showMain(from: Window) {
   if (from !== window && from.document.hasFocus()) void window.desktopBridge?.revealWindow();
 }
@@ -95,7 +95,7 @@ export function showMain(from: Window) {
 let connection: Connection | null = null;
 export const projectFolder = () => connection?.project;
 /** Stands in for all of them. */
-const OFF: PluginInfo = { id: "@off", base: "", title: "Plugins are off", languages: { tr: { title: "Plugin'ler kapalı" } }, icon: "⚠", version: "", places: {}, uses: [], rights: [], error: "The hub, a program on this computer that hands them to T3 Code, gives no answer. T3 Code and your threads work as always." };
+const OFF: ModInfo = { id: "@off", base: "", title: "Mods are off", languages: { tr: { title: "Modlar kapalı" } }, icon: "⚠", version: "", places: {}, uses: [], rights: [], error: "The hub, a program on this computer that hands them to T3 Code, gives no answer. T3 Code and your threads work as always." };
 /** Counts how often the hub was reached anew: it may be another one, which knows nothing yet. */
 let reached = 0;
 export const timesReached = () => reached;
@@ -104,7 +104,7 @@ export const timesReached = () => reached;
  * with the hub, so it asks for the hub under its other name.
  */
 const hubAddress = (hub: string) => (location.hostname === "127.0.0.1" ? hub.replace("//127.0.0.1:", "//localhost:") : hub);
-export const address = (plugin: PluginInfo, path: string) => `${connection?.hub ?? ""}${plugin.base}/${path}`;
+export const address = (mod: ModInfo, path: string) => `${connection?.hub ?? ""}${mod.base}/${path}`;
 
 /** False when it didn't arrive. What waits for long is taken back: nobody expects it anymore. */
 export async function tellHub(route: string, body: string): Promise<boolean> {
@@ -113,25 +113,25 @@ export async function tellHub(route: string, body: string): Promise<boolean> {
   return answer?.ok === true;
 }
 
-/** A phone changes its network or sleeps for a moment, and what is open in a plugin should stay then. */
+/** A phone changes its network or sleeps for a moment, and what is open in a mod should stay then. */
 const PATIENCE_MS = 3000;
 /** Asked again after this, when there was no answer or nobody is signed in to T3 Code yet. */
 const AGAIN_MS = 3000;
 
 export function follow(): () => void {
   let events: EventSource | undefined, stopped = false, off: number | undefined, again: number | undefined, hiddenAt = 0;
-  // A plugin's page hears T3 Code's window and the one that opened it, see api/page.js. No other site may be that one.
+  // A mod's page hears T3 Code's window and the one that opened it, see api/page.js. No other site may be that one.
   window.opener = null;
-  const isOff = () => { if (state.off === null) off ??= window.setTimeout(() => { off = undefined; if (state.off === null) update({ plugins: [OFF], off: state.plugins }); }, PATIENCE_MS); };
+  const isOff = () => { if (state.off === null) off ??= window.setTimeout(() => { off = undefined; if (state.off === null) update({ mods: [OFF], off: state.mods }); }, PATIENCE_MS); };
   const isOn = () => { clearTimeout(off); off = undefined; };
   const load = async (changed?: string) => {
     if (!connection) return;
     try {
-      const response = await fetch(`${connection.hub}/plugins`, { headers: { authorization: `Bearer ${connection.key}` } });
+      const response = await fetch(`${connection.hub}/mods`, { headers: { authorization: `Bearer ${connection.key}` } });
       if (!response.ok) throw new Error(await response.text());
-      const plugins = (await response.json()) as PluginInfo[];
+      const mods = (await response.json()) as ModInfo[];
       isOn();
-      update({ plugins, off: null, ...(changed === undefined ? {} : { revision: { ...state.revision, [changed]: (state.revision[changed] ?? 0) + 1 } }) });
+      update({ mods, off: null, ...(changed === undefined ? {} : { revision: { ...state.revision, [changed]: (state.revision[changed] ?? 0) + 1 } }) });
     } catch { isOff(); }
   };
   const later = () => { clearTimeout(again); again = window.setTimeout(() => void connect(), AGAIN_MS); };
@@ -143,7 +143,7 @@ export function follow(): () => void {
     if (response?.status === 401) {
       // Signed out, or not signed in yet: what was here belongs to somebody who may see it.
       connection = null; isOn();
-      if (state.plugins.length > 0 || state.off !== null) update({ plugins: [], off: null });
+      if (state.mods.length > 0 || state.off !== null) update({ mods: [], off: null });
       return later();
     }
     if (!response || response.status >= 500) { if (connection) isOff(); return later(); }

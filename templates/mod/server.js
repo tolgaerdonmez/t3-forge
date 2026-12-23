@@ -1,4 +1,4 @@
-// Runs on the user's computer with all of their rights. Leave this file out, and "server" out of plugin.json, if the plugin needs none.
+// Runs on the user's computer with all of their rights. Leave this file out, and "server" out of mod.json, if the mod needs none.
 import fs from "node:fs";
 import path from "node:path";
 

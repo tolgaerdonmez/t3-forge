@@ -7,16 +7,16 @@ const PAGE = `<!doctype html><script src="@page.js"></script><body style="margin
 function waits(desk: Desk) {
   desk.write("waits", "line.html", PAGE);
   desk.write("waits", "server.js", `export default ({ status }) => { status({ line: "Three things wait", action: "Start" }); };`);
-  desk.write("waits", "plugin.json", JSON.stringify({ api: 1, title: "Waits", icon: "W", version: "1", places: { line: "line.html" }, server: "server.js" }));
+  desk.write("waits", "mod.json", JSON.stringify({ api: 1, title: "Waits", icon: "W", version: "1", places: { line: "line.html" }, server: "server.js" }));
 }
-const parts = (t3: T3Page, page: Page) => ({ line: page.locator("[data-plugin-line=waits]"), start: page.locator("[data-plugin-action=waits]"), open: page.locator("[data-plugin-unfolded=waits]"), here: t3.frame("unfolded", "waits") });
+const parts = (t3: T3Page, page: Page) => ({ line: page.locator("[data-mod-line=waits]"), start: page.locator("[data-mod-action=waits]"), open: page.locator("[data-mod-unfolded=waits]"), here: t3.frame("unfolded", "waits") });
 /** Like a hand: it comes from the chat, and moves a little before it rests. */
 async function restOn(page: Page, box: { x: number; y: number; width: number; height: number }, at = 0.5) {
   const [x, y] = [box.x + box.width * at, box.y + box.height / 2];
   await page.mouse.move(x, y - 200);
   await page.mouse.move(x, y, { steps: 8 });
 }
-const boxOf = async (page: Page) => (await page.locator("[data-slot=composer-banner]:has([data-plugin-line=waits])").boundingBox())!;
+const boxOf = async (page: Page) => (await page.locator("[data-slot=composer-banner]:has([data-mod-line=waits])").boundingBox())!;
 
 test("resting on the line unfolds it over the chat, leaving folds it, and nothing moves", async ({ t3, desk, page }) => {
   waits(desk);
@@ -169,7 +169,7 @@ test.describe("with less motion", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     waits(desk);
     const { line, here } = parts(t3, page);
-    await page.evaluate(() => { const own = Element.prototype.animate; (window as any).moved = 0; Element.prototype.animate = function (...input) { if (this.matches("[data-plugin-above]")) (window as any).moved++; return own.apply(this, input); }; });
+    await page.evaluate(() => { const own = Element.prototype.animate; (window as any).moved = 0; Element.prototype.animate = function (...input) { if (this.matches("[data-mod-above]")) (window as any).moved++; return own.apply(this, input); }; });
     await line.click();
     await expect(here.locator("#told")).toBeVisible();
     await page.waitForTimeout(700);

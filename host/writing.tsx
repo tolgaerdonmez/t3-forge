@@ -1,14 +1,14 @@
 /**
- * While a plugin's line is unfolded it may have the writing box below it, as T3 Code's own question has it: the box says that an answer
+ * While a mod's line is unfolded it may have the writing box below it, as T3 Code's own question has it: the box says that an answer
  * goes in, Send answers, "Previous" goes back. T3 Code does the rest by itself: the message begun there before waits in its draft and comes back.
  *
- * A plugin never sees the box. What is written stays here until the reader sends it, and only what they send goes to the page.
+ * A mod never sees the box. What is written stays here until the reader sends it, and only what they send goes to the page.
  */
 import { type ComponentProps, type ComponentType, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
 import { toastManager } from "~/components/ui/toast";
 import type { ChatComposer } from "~/components/chat/ChatComposer";
 import type { usePendingUserInputDraft } from "~/components/chat/usePendingThreadRequests";
-import type { Question, ThreadRef, ToPlugin } from "../shared/protocol.ts";
+import type { Question, ThreadRef, ToMod } from "../shared/protocol.ts";
 import { isQuiet, useHub } from "./hub.ts";
 import { useLanguage } from "./language.ts";
 import { wordsIn } from "./words.ts";
@@ -16,12 +16,12 @@ import { wordsIn } from "./words.ts";
 type Props = ComponentProps<typeof ChatComposer>;
 type Pending = Props["pendingUserInputs"][number];
 
-/** A plugin's page that asked for the box. */
-interface Holder { readonly plugin: string; readonly title: string; readonly thread: ThreadRef; readonly post: (message: ToPlugin) => void; readonly question: Question; readonly isSending: boolean; /** Its page starts again. */ readonly isAway?: boolean; /** What the page was told last. */ readonly told: boolean | null }
+/** A mod's page that asked for the box. */
+interface Holder { readonly mod: string; readonly title: string; readonly thread: ThreadRef; readonly post: (message: ToMod) => void; readonly question: Question; readonly isSending: boolean; /** Its page starts again. */ readonly isAway?: boolean; /** What the page was told last. */ readonly told: boolean | null }
 /** `texts`: what stands in the box for a question and isn't sent. It outlives the line, not the window. Never changed in place: the React Compiler wouldn't see it. */
 interface Writing { readonly holder: Holder | null; readonly texts: Readonly<Record<string, string>> }
 let now: Writing = { holder: null, texts: {} }, counts = 0;
-const keyOf = ({ plugin, thread, question }: Holder) => JSON.stringify([plugin, thread.environmentId, thread.threadId, question.key]);
+const keyOf = ({ mod, thread, question }: Holder) => JSON.stringify([mod, thread.environmentId, thread.threadId, question.key]);
 const listeners = new Set<() => void>();
 const set = (patch: Partial<Writing>) => { now = { ...now, ...patch }; for (const listener of listeners) listener(); };
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => void listeners.delete(listener); };
@@ -36,16 +36,16 @@ const SEND_MS = 35_000;
 const AWAY_MS = 4000;
 
 /** For one page in a line. Its box is given back when the page goes, whatever it says. */
-export function writerFor(plugin: string, title: string, thread: ThreadRef, post: (message: ToPlugin) => void) {
+export function writerFor(mod: string, title: string, thread: ThreadRef, post: (message: ToMod) => void) {
   const mine = () => (now.holder?.post === post ? now.holder : null);
   return {
     take(question: Question | null) {
       const held = mine();
-      if (question !== null) set({ holder: { plugin, title, thread, post, question, isSending: held?.isSending ?? false, told: held?.told ?? null } });
+      if (question !== null) set({ holder: { mod, title, thread, post, question, isSending: held?.isSending ?? false, told: held?.told ?? null } });
       else if (held) set({ holder: null });
     },
     focus() { if (mine()?.told) box?.focus(); },
-    /** Enter in the plugin's page. With words in the box the reader sends them there, where they see them. */
+    /** Enter in the mod's page. With words in the box the reader sends them there, where they see them. */
     send() { const held = mine(); if (held?.told) { if (held.question.ready && !now.texts[keyOf(held)]?.trim()) box?.send(); else box?.focus(); } },
     done(id: unknown, error?: unknown) { sent.get(Number(id))?.(typeof error === "string" ? error : undefined); },
     stop() {
@@ -77,15 +77,15 @@ function send() {
   from.post({ t3: "written", id, key: from.question.key, text });
 }
 
-const REQUEST = "plugin:";
-/** T3 Code's own panel would ask the question again, above the plugin's. It stays, unseen: it hears ⌥1 to ⌥9 in the box. */
+const REQUEST = "mod:";
+/** T3 Code's own panel would ask the question again, above the mod's. It stays, unseen: it hears ⌥1 to ⌥9 in the box. */
 const STYLE = `
-[data-chat-composer-form]:has([data-plugin-asks]) [data-slot=composer-banner-attachment]:has(> [data-chat-composer-top-drawer]) { display: none; }
-[data-slot=composer-banner-attachment]:has(> [data-slot=composer-banner] [data-plugin-asks]) { margin-bottom: 0 !important; }`;
+[data-chat-composer-form]:has([data-mod-asks]) [data-slot=composer-banner-attachment]:has(> [data-chat-composer-top-drawer]) { display: none; }
+[data-slot=composer-banner-attachment]:has(> [data-slot=composer-banner] [data-mod-asks]) { margin-bottom: 0 !important; }`;
 
 export function Composer({ T3, props }: { T3: ComponentType<Props>; props: Props }) {
   const { holder: from } = useWriting(), { unfolded } = useHub(), words = wordsIn(useLanguage());
-  const isHere = from !== null && unfolded?.id === from.plugin && unfolded.threadId === from.thread.threadId && props.activeThreadId === from.thread.threadId && props.environmentId === from.thread.environmentId;
+  const isHere = from !== null && unfolded?.id === from.mod && unfolded.threadId === from.thread.threadId && props.activeThreadId === from.thread.threadId && props.environmentId === from.thread.environmentId;
   // T3 Code's own question and approval go first, and so does a message that is being changed.
   const isFree = props.pendingUserInputs.length === 0 && props.pendingApprovals.length === 0 && props.activePendingApproval === null && props.editingQueuedAttachments === null;
   // The pointer alone opens a line, and one may show itself, but neither takes the box.
@@ -145,12 +145,12 @@ export function useAnswer(/** Named like a hook, or the React Compiler would kee
   };
 }
 /** Beside the page that has the box, for the style above. */
-export function Asking({ plugin, thread }: { plugin: string; thread: ThreadRef }) {
+export function Asking({ mod, thread }: { mod: string; thread: ThreadRef }) {
   const { holder } = useWriting();
-  return holder?.plugin === plugin && holder.thread.threadId === thread.threadId && holder.told ? <><style>{STYLE}</style><span data-plugin-asks="" hidden /></> : null;
+  return holder?.mod === mod && holder.thread.threadId === thread.threadId && holder.told ? <><style>{STYLE}</style><span data-mod-asks="" hidden /></> : null;
 }
 /** "2/3" in the line, where T3 Code's question has it. */
-export function useCount(plugin: string): string | null {
+export function useCount(mod: string): string | null {
   const { holder } = useWriting();
-  return holder?.plugin === plugin && holder.question.steps > 1 ? `${holder.question.step}/${holder.question.steps}` : null;
+  return holder?.mod === mod && holder.question.steps > 1 ? `${holder.question.step}/${holder.question.steps}` : null;
 }

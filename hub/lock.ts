@@ -1,4 +1,4 @@
-/** Installed plugins stay exactly as they were when the user agreed to them. */
+/** Installed mods stay exactly as they were when the user agreed to them. */
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -27,7 +27,7 @@ export function checksum(folder: string): string {
       else if (entry.isFile()) {
         const bytes = fs.readFileSync(file);
         hash.update(`${name}\0${bytes.length}\0`).update(bytes);
-      } else throw new Error(`${name} is not an ordinary file. A plugin may hold no links`);
+      } else throw new Error(`${name} is not an ordinary file. A mod may hold no links`);
     }
   };
   add(folder);

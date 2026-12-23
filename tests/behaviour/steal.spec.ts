@@ -15,11 +15,11 @@ const page_ = (silent: boolean) => `<!doctype html>${silent ? '<script>addEventL
 </script>`;
 
 async function steal(at: T3Page, desk: Desk, silent: boolean) {
-  desk.edit("inbox", "plugin.json", (text) => { const { server: _, ...rest } = JSON.parse(text); return JSON.stringify({ ...rest, uses: ["send-messages"] }); });
+  desk.edit("inbox", "mod.json", (text) => { const { server: _, ...rest } = JSON.parse(text); return JSON.stringify({ ...rest, uses: ["send-messages"] }); });
   desk.write("inbox", "card.html", page_(silent));
-  const line = at.page.locator("[data-plugin-line=inbox]"), shut = at.page.locator("[data-plugin-shut=inbox]");
+  const line = at.page.locator("[data-mod-line=inbox]"), shut = at.page.locator("[data-mod-shut=inbox]");
   await expect(line).toContainText("tried 0");
-  await at.page.evaluate(() => { const told = ((window as any).told = [] as string[]); setInterval(() => { const now = document.querySelector("[data-plugin-line=inbox]")?.textContent ?? ""; if (now !== told.at(-1)) told.push(now); }, 20); });
+  await at.page.evaluate(() => { const told = ((window as any).told = [] as string[]); setInterval(() => { const now = document.querySelector("[data-mod-line=inbox]")?.textContent ?? ""; if (now !== told.at(-1)) told.push(now); }, 20); });
   await at.writingBox().click();
   // As fast as a quick writer. It begins before the page does, so the first letter is among those it wants.
   await at.page.waitForTimeout(4000);
@@ -29,7 +29,7 @@ async function steal(at: T3Page, desk: Desk, silent: boolean) {
   expect(isShut).toBe(true);
   // Measured: 2 to 3 for a page that answers, up to 18 for a silent one. More would mean that it isn't noticed.
   expect(kept.length, told.slice(0, 300)).toBeGreaterThanOrEqual(WORDS.length - (silent ? 24 : 8));
-  expect(told).toContain("only after the reader pressed something in the plugin");
+  expect(told).toContain("only after the reader pressed something in the mod");
   expect(told).not.toMatch(/sent [1-9]/);
 }
 

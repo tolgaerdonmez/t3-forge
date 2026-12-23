@@ -28,9 +28,9 @@ async function start(t: TestContext) {
 // Many libraries do this when they find a process channel, for pm2: process.send("ready").
 for (const word of ['"ready"', "null", "5"]) test(`a server part that says ${word} on its channel doesn't end the hub`, async (t) => {
   const { home, put, alive } = await start(t);
-  put("talks", { "index.html": "x", "server.js": `import fs from "node:fs"; process.send(${word}); fs.writeFileSync("ran", ""); export default () => {};`, "plugin.json": manifest({ server: "server.js" }) });
+  put("talks", { "index.html": "x", "server.js": `import fs from "node:fs"; process.send(${word}); fs.writeFileSync("ran", ""); export default () => {};`, "mod.json": manifest({ server: "server.js" }) });
   // It has started when it left its mark. Nothing else says that the word was sent.
-  for (let tries = 0; !fs.existsSync(path.join(home.data, "talks/ran")); tries++) { assert.ok(tries < 100, "the plugin never started"); await rest(50); }
+  for (let tries = 0; !fs.existsSync(path.join(home.data, "talks/ran")); tries++) { assert.ok(tries < 100, "the mod never started"); await rest(50); }
   await rest(300);
   alive();
 });
@@ -38,15 +38,15 @@ for (const word of ['"ready"', "null", "5"]) test(`a server part that says ${wor
 test("a config.json saved half way doesn't end the hub", async (t) => {
   const { home, put, alive } = await start(t);
   fs.writeFileSync(path.join(home.root, "config.json"), '{"port": 0, "folders": [');
-  put("next", { "index.html": "x", "plugin.json": manifest() });
+  put("next", { "index.html": "x", "mod.json": manifest() });
   await rest(1500);
   alive();
 });
 
-test("a plugin whose name every object knows is asked for like any other", () => {
+test("a mod whose name every object knows is asked for like any other", () => {
   const home = new Home(fs.mkdtempSync(path.join(os.tmpdir(), "review-"))), from = path.join(home.root, "from");
   fs.mkdirSync(from);
-  fs.writeFileSync(path.join(from, "plugin.json"), manifest());
+  fs.writeFileSync(path.join(from, "mod.json"), manifest());
   fs.writeFileSync(path.join(from, "index.html"), "x");
   try { assert.equal(ask(home, "constructor", from, "a test").before, undefined); } finally { fs.rmSync(home.root, { recursive: true, force: true }); }
 });

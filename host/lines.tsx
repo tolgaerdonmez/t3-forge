@@ -1,4 +1,4 @@
-/** A line above the writing box per plugin that has something to say, and what unfolds from it over the chat. */
+/** A line above the writing box per mod that has something to say, and what unfolds from it over the chat. */
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { type ComponentProps, type ComponentType, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ComposerBannerStack, ComposerBannerStackItem } from "~/components/chat/ComposerBannerStack";
@@ -6,10 +6,10 @@ import { Button } from "~/components/ui/button";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { focusPage, Frame } from "./Frame.tsx";
 import { getState, isQuiet, showMain, type Unfolded, update, useHub } from "./hub.ts";
-import type { PluginInfo, Status, ThreadRef } from "../shared/protocol.ts";
+import type { ModInfo, Status, ThreadRef } from "../shared/protocol.ts";
 import { Icon } from "./Icon.tsx";
 import { useLanguage } from "./language.ts";
-import { openPlugin } from "./tabs.ts";
+import { openMod } from "./tabs.ts";
 import { useWritingThread } from "./windows.tsx";
 import { wordsIn } from "./words.ts";
 import { Asking, useCount } from "./writing.tsx";
@@ -23,15 +23,15 @@ const REST_MS = 200, AWAY_MS = 300, TYPING_MS = 1000;
 const SILENT_MS = 600, SLIDE_MS = 180;
 
 /** The whole line is the button; T3 Code's own buttons on it stay above. Unfolded, both are one surface. */
-const LINE = "[data-slot=composer-banner]:has([data-plugin-line])", OPEN = "[data-slot=composer-banner]:has([data-plugin-unfolded])";
+const LINE = "[data-slot=composer-banner]:has([data-mod-line])", OPEN = "[data-slot=composer-banner]:has([data-mod-unfolded])";
 const STYLE = `
-[data-plugin-line] { cursor: pointer; outline: none; }
-[data-plugin-line]::after { content: ""; position: absolute; inset: 0 0 var(--chat-composer-attachment-overlap, 0px); border-radius: 1rem 1rem 0 0; }
-[data-plugin-line][aria-expanded=false]:hover::after, [data-plugin-line]:not([aria-expanded]):hover::after { background: color-mix(in srgb, var(--foreground) 4%, transparent); }
-[data-plugin-line]:focus-visible::after { outline: 2px solid var(--ring); outline-offset: -2px; }
+[data-mod-line] { cursor: pointer; outline: none; }
+[data-mod-line]::after { content: ""; position: absolute; inset: 0 0 var(--chat-composer-attachment-overlap, 0px); border-radius: 1rem 1rem 0 0; }
+[data-mod-line][aria-expanded=false]:hover::after, [data-mod-line]:not([aria-expanded]):hover::after { background: color-mix(in srgb, var(--foreground) 4%, transparent); }
+[data-mod-line]:focus-visible::after { outline: 2px solid var(--ring); outline-offset: -2px; }
 ${LINE} [data-slot=button] { position: relative; }
 ${OPEN}::before { border-top-color: transparent; border-top-left-radius: 0; border-top-right-radius: 0; }
-${OPEN} [data-plugin-line]::after { border-radius: 0; }`;
+${OPEN} [data-mod-line]::after { border-radius: 0; }`;
 /** The look of T3 Code's own surface there, see Surface in its ComposerBanner.tsx. */
 const SURFACE = "before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-t-2xl before:border before:border-b-0 before:border-(--chat-composer-attached-outline) before:bg-(--chat-composer-attached-surface)/(--glass-opacity) before:glass-backdrop";
 
@@ -62,7 +62,7 @@ function Line({ id, threadId, children, onPress }: { id: string; threadId: strin
     const away = () => {
       if (isMine(id, threadId)?.by !== "hover") return;
       // Whoever went into it with the keys is at work there.
-      if (line.querySelector("[data-plugin-unfolded]")?.contains(line.ownerDocument.activeElement)) unfold(id, threadId, "press"); else update({ unfolded: null });
+      if (line.querySelector("[data-mod-unfolded]")?.contains(line.ownerDocument.activeElement)) unfold(id, threadId, "press"); else update({ unfolded: null });
     };
     const enter = (event: PointerEvent) => { clearTimeout(timer); if (event.pointerType === "mouse") wasFolded.current = false; };
     // A line that appears under a pointer at rest, or moves under it, isn't meant.
@@ -90,7 +90,7 @@ function Line({ id, threadId, children, onPress }: { id: string; threadId: strin
       if (open && isQuiet(open)) update({ unfolded: null });
     };
   }, [id, threadId, view]);
-  return <button ref={button} type="button" data-plugin-line={id} aria-expanded={threadId === null ? undefined : isOpen} onClick={onPress} className="max-w-full truncate text-start">{children}</button>;
+  return <button ref={button} type="button" data-mod-line={id} aria-expanded={threadId === null ? undefined : isOpen} onClick={onPress} className="max-w-full truncate text-start">{children}</button>;
 }
 
 /** The reader turned to one that showed itself: it stays until they close it. */
@@ -108,7 +108,7 @@ function TimeLeft({ id, threadId, seconds }: { id: string; threadId: string; sec
     const timer = setInterval(() => {
       const now = performance.now(), passed = now - at;
       at = now;
-      if (line?.querySelector("[data-plugin-unfolded]")?.contains(document.activeElement)) return hold(id, threadId);
+      if (line?.querySelector("[data-mod-unfolded]")?.contains(document.activeElement)) return hold(id, threadId);
       if (document.visibilityState !== "visible" || !document.hasFocus()) return;
       // A computer that slept hasn't shown anything meanwhile.
       left -= Math.min(passed, STEP_MS * 3);
@@ -122,16 +122,16 @@ function TimeLeft({ id, threadId, seconds }: { id: string; threadId: string; sec
     line?.addEventListener("focusin", come);
     return () => { clearInterval(timer); line?.removeEventListener("pointermove", move); line?.removeEventListener("focusin", come); };
   }, [id, threadId, seconds, view]);
-  return <span ref={bar} data-plugin-time-left="" aria-hidden className="pointer-events-none absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-muted-foreground/40 motion-safe:transition-[scale] motion-safe:duration-200 motion-safe:ease-linear" style={{ transformOrigin: "left" }} />;
+  return <span ref={bar} data-mod-time-left="" aria-hidden className="pointer-events-none absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-muted-foreground/40 motion-safe:transition-[scale] motion-safe:duration-200 motion-safe:ease-linear" style={{ transformOrigin: "left" }} />;
 }
 /** Unfolds what is new, if it came while its thread was on screen. What was there when the thread opened isn't new, and nothing comes over what is open. */
-function useShows(thread: ThreadRef | null, plugins: readonly PluginInfo[], statuses: Readonly<Record<string, Status>>) {
+function useShows(thread: ThreadRef | null, mods: readonly ModInfo[], statuses: Readonly<Record<string, Status>>) {
   const known = useRef<{ threadId: string | null; ids: Map<string, Set<string>> }>({ threadId: null, ids: new Map() });
   useEffect(() => {
     const threadId = thread?.threadId ?? null;
     if (known.current.threadId !== threadId) known.current = { threadId, ids: new Map() };
     if (threadId === null) return;
-    for (const { id, status = statuses[id], places, uses } of plugins) {
+    for (const { id, status = statuses[id], places, uses } of mods) {
       if (!status || !places.line || !uses.includes("show-itself")) continue;
       const { show } = status.threads?.[threadId] ?? status, before = known.current.ids.get(id), isNew = before !== undefined && show !== undefined && !before.has(show.id);
       known.current.ids.set(id, new Set([...(before ?? []), ...(show ? [show.id] : [])]));
@@ -151,9 +151,9 @@ function Above({ id, left, children }: { id: string; left: ReactNode; children: 
   }, [isKnown]);
   // Only unseen until then: a browser gives a page without any height no size either.
   return (
-    <div ref={box} data-plugin-above="" className={SURFACE} style={{ position: "absolute", left: 0, right: 0, bottom: "100%", isolation: "isolate", /* Its surface lets a little through, and a notice of T3 Code's may lie behind it. */ background: "var(--chat-composer-attached-surface)", borderRadius: "1rem 1rem 0 0", display: "grid", gridTemplateRows: "1fr", ...(isKnown ? {} : { opacity: 0 }) }}>
+    <div ref={box} data-mod-above="" className={SURFACE} style={{ position: "absolute", left: 0, right: 0, bottom: "100%", isolation: "isolate", /* Its surface lets a little through, and a notice of T3 Code's may lie behind it. */ background: "var(--chat-composer-attached-surface)", borderRadius: "1rem 1rem 0 0", display: "grid", gridTemplateRows: "1fr", ...(isKnown ? {} : { opacity: 0 }) }}>
       <div style={{ minHeight: 0, minWidth: 0, overflow: "hidden", padding: "0 1px" }}>
-        <div data-plugin-unfolded={id} style={{ minWidth: 0, paddingTop: 6 }}>{children(() => setIsKnown(true))}</div>
+        <div data-mod-unfolded={id} style={{ minWidth: 0, paddingTop: 6 }}>{children(() => setIsKnown(true))}</div>
         {isKnown ? left : null}
       </div>
     </div>
@@ -163,48 +163,48 @@ function Above({ id, left, children }: { id: string; left: ReactNode; children: 
 /** Like ComposerBanner.Count on T3 Code's own question. */
 function Count({ id }: { id: string }) {
   const count = useCount(id);
-  return count === null ? null : <span data-plugin-step="" className="flex-none font-medium text-muted-foreground tabular-nums">{count}</span>;
+  return count === null ? null : <span data-mod-step="" className="flex-none font-medium text-muted-foreground tabular-nums">{count}</span>;
 }
 
 /** T3 Code draws them like its own notices. */
 export function Lines({ T3, props }: { T3: ComponentType<Props>; props: Props }) {
-  const { plugins, statuses, unfolded } = useHub(), words = wordsIn(useLanguage()), thread = useWritingThread(), view = useOwnerWindow();
-  useShows(thread, plugins, statuses);
-  const ours = plugins.flatMap((plugin): ComposerBannerStackItem[] => {
-    const status = plugin.status ?? statuses[plugin.id], { id } = plugin;
+  const { mods, statuses, unfolded } = useHub(), words = wordsIn(useLanguage()), thread = useWritingThread(), view = useOwnerWindow();
+  useShows(thread, mods, statuses);
+  const ours = mods.flatMap((mod): ComposerBannerStackItem[] => {
+    const status = mod.status ?? statuses[mod.id], { id } = mod;
     // A thread with a line of its own shows that one, also when it is empty.
     const own = thread && status?.threads?.[thread.threadId] ? status.threads[thread.threadId] : undefined, said = own ?? status;
-    const file = plugin.places.line, threadId = file && thread ? thread.threadId : null;
+    const file = mod.places.line, threadId = file && thread ? thread.threadId : null;
     const open = threadId !== null && unfolded?.id === id && unfolded.threadId === threadId ? unfolded : null;
     // Unfolded, it stays until the reader closes it: what was answered last can still be taken back.
     if (!said?.line && !open) return [];
     const find = (what: string) => view.document.querySelector<HTMLElement>(`[${what}="${CSS.escape(id)}"]`);
     const fold = () => {
       // The keys go back to the line if they were in there, and nowhere if they weren't.
-      const hadKeys = find("data-plugin-unfolded")?.contains(view.document.activeElement);
+      const hadKeys = find("data-mod-unfolded")?.contains(view.document.activeElement);
       update({ unfolded: null });
-      if (hadKeys) find("data-plugin-line")?.focus({ preventScroll: true });
+      if (hadKeys) find("data-mod-line")?.focus({ preventScroll: true });
     };
     const press = (by: "press" | "action") => {
-      if (threadId === null) { showMain(view); openPlugin(id, "panel", own ? thread : null, by === "action"); return; }
+      if (threadId === null) { showMain(view); openMod(id, "panel", own ? thread : null, by === "action"); return; }
       // Unfolded by the pointer alone, a press on the line keeps it.
       if (by === "press" && open && open.by !== "hover") return fold();
       // The button at the right goes away under the press, and T3 Code would give the keys to its writing box.
-      find("data-plugin-line")?.focus({ preventScroll: true });
+      find("data-mod-line")?.focus({ preventScroll: true });
       unfold(id, threadId, by);
-      if (open) focusPage(find("data-plugin-unfolded"));
+      if (open) focusPage(find("data-mod-unfolded"));
     };
     const action = said?.action ?? (threadId === null ? words.open : undefined);
     return [{
-      id: `plugin:${id}`, variant: "info", icon: <Icon name={plugin.icon} className="size-3" />,
-      title: <Line id={id} threadId={threadId} onPress={() => press("press")}>{said?.line ?? plugin.title}</Line>,
+      id: `mod:${id}`, variant: "info", icon: <Icon name={mod.icon} className="size-3" />,
+      title: <Line id={id} threadId={threadId} onPress={() => press("press")}>{said?.line ?? mod.title}</Line>,
       actions: <>
         {open ? <Count id={id} /> : null}
         {threadId === null ? null : <span aria-hidden className="flex size-6 items-center justify-center text-muted-foreground" style={{ pointerEvents: "none" }}>{open ? <ChevronDown className="size-3.5" /> : <ChevronUp className="size-3.5" />}</span>}
-        {action === undefined || open?.isStarted ? null : <Button size="xs" variant="ghost" data-plugin-action={id} onClick={() => press("action")}>{action}</Button>}
+        {action === undefined || open?.isStarted ? null : <Button size="xs" variant="ghost" data-mod-action={id} onClick={() => press("action")}>{action}</Button>}
       </>,
-      ...(open && file ? { children: <><Asking plugin={id} thread={thread!} /><Above id={id} left={open.show && open.show.seconds !== null ? <TimeLeft key={open.show.id} id={id} threadId={open.threadId} seconds={open.show.seconds} /> : null}>{(known) => (
-        <Frame plugin={plugin} file={file} fit={{ first: 120, least: 40, most: Math.round(Math.min(460, view.innerHeight * 0.5)) }} blend writes={thread!} from={own ? thread : null} times={open.count} isAction={open.isStarted} {...(open.show ? { opened: { thread: own ? thread : null, action: false, show: open.show.id, count: open.count } } : {})} isQuiet={isQuiet(open)} onHeight={known} onPress={() => { const mine = isMine(id, open.threadId); if (mine && isQuiet(mine)) unfold(id, open.threadId, "press"); }} onMove={() => hold(id, open.threadId)} onEscape={fold} />
+      ...(open && file ? { children: <><Asking mod={id} thread={thread!} /><Above id={id} left={open.show && open.show.seconds !== null ? <TimeLeft key={open.show.id} id={id} threadId={open.threadId} seconds={open.show.seconds} /> : null}>{(known) => (
+        <Frame mod={mod} file={file} fit={{ first: 120, least: 40, most: Math.round(Math.min(460, view.innerHeight * 0.5)) }} blend writes={thread!} from={own ? thread : null} times={open.count} isAction={open.isStarted} {...(open.show ? { opened: { thread: own ? thread : null, action: false, show: open.show.id, count: open.count } } : {})} isQuiet={isQuiet(open)} onHeight={known} onPress={() => { const mine = isMine(id, open.threadId); if (mine && isQuiet(mine)) unfold(id, open.threadId, "press"); }} onMove={() => hold(id, open.threadId)} onEscape={fold} />
       )}</Above></> } : {}),
     }];
   });

@@ -1,9 +1,9 @@
-/** The list plugin's last answer, and T3 Code's own list it was given. Imported by T3 Code's list code, so it stays free of components. */
+/** The list mod's last answer, and T3 Code's own list it was given. Imported by T3 Code's list code, so it stays free of components. */
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { adjacentGroupMembers } from "@t3tools/client-runtime/state/thread-groups";
 import { useMemo, useSyncExternalStore } from "react";
 import { storageKey } from "../../shared/brand.ts";
-import { type Move, type Section, SECTIONS, type ThreadRef, type ToPlugin } from "../../shared/protocol.ts";
+import { type Move, type Section, SECTIONS, type ThreadRef, type ToMod } from "../../shared/protocol.ts";
 import { type Answer, arrange, type Drop, NO_ANSWER, type Sections, withMove, withoutOrder } from "./arrange.ts";
 
 interface ListState extends Answer { readonly css: string; readonly error: string | null }
@@ -17,8 +17,8 @@ export function setList(patch: Partial<ListState> | null) {
   for (const listener of listeners) listener();
 }
 
-/** What the plugin's worker hears from the reader's hand. */
-let tell: (message: ToPlugin) => void = () => {};
+/** What the mod's worker hears from the reader's hand. */
+let tell: (message: ToMod) => void = () => {};
 /** Rows the reader moved, until an answer knows of them: an older one must not put them back for a moment. */
 let moves: { readonly move: Move; readonly count: number }[] = [], count = 0;
 /** An answer that came while a row is held. Under the hand nothing changes. */
@@ -42,7 +42,7 @@ export const itemOf = (id: string) => state.items.get(id);
 export const rankOf = (id: string) => state.order.get(id) ?? -1;
 export const depthOf = (id: string) => state.depth.get(id) ?? 0;
 
-/** The list plugin's settings: closed, or how they were opened. `count` tells one time from the next. */
+/** The list mod's settings: closed, or how they were opened. `count` tells one time from the next. */
 export interface Settings { readonly thread: ThreadRef | null; readonly entry?: string; readonly action: false; readonly count: number }
 let settings: Settings | null = null, timesOpened = 0;
 const settingsListeners = new Set<() => void>();
@@ -69,7 +69,7 @@ export const seenThreads = (): ReadonlyArray<readonly [Section, readonly Environ
 const asides = new WeakSet<object>();
 export const aside = <Input extends object>(input: Input): Input => { asides.add(input); return input; };
 
-/** Attach point "list". A plugin always gets what T3 Code found, never its own last answer. */
+/** Attach point "list". A mod always gets what T3 Code found, never its own last answer. */
 export function list<Input extends object, Result extends Sections<EnvironmentThreadShell>>(partition: (input: Input) => Result, input: Input): Result {
   const own = partition(input);
   if (asides.has(input)) return own;
@@ -84,16 +84,16 @@ export function useSignal(useT3: () => ReadonlySet<string>): ReadonlySet<string>
   return useMemo(() => new Set(own), [own, items]);
 }
 
-// What the user chose in a plugin's menus and folds. It stays on this device, for each plugin apart: another one gives the same words other meanings.
+// What the user chose in a mod's menus and folds. It stays on this device, for each mod apart: another one gives the same words other meanings.
 const VIEW = storageKey("list");
 type View = Readonly<Record<string, unknown>>;
 let views: Readonly<Record<string, View>> = (() => { try { return JSON.parse(localStorage.getItem(VIEW) ?? "{}") as Record<string, View>; } catch { return {}; } })();
 let owner = "", view: View = {};
 const viewListeners = new Set<() => void>();
-export function showViewOf(plugin: string) {
-  if (owner === plugin) return;
-  const known = Object.hasOwn(views, plugin) ? views[plugin] : undefined;
-  owner = plugin;
+export function showViewOf(mod: string) {
+  if (owner === mod) return;
+  const known = Object.hasOwn(views, mod) ? views[mod] : undefined;
+  owner = mod;
   view = typeof known === "object" && known !== null ? known : {};
   for (const listener of viewListeners) listener();
 }

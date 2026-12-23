@@ -24,7 +24,7 @@ export async function askHub<T>(home: Home, route: string, told?: unknown): Prom
   const said = response.ok && response.headers.get("content-type")?.includes("json") ? ((await response.json().catch(() => undefined)) as T | undefined) : undefined;
   return said === undefined ? "another program" : said;
 }
-export const hubAnswers = async (home: Home) => { const said = await askHub<unknown>(home, "/plugins"); return said === null || said === "another program" ? said : "our hub"; };
+export const hubAnswers = async (home: Home) => { const said = await askHub<unknown>(home, "/mods"); return said === null || said === "another program" ? said : "our hub"; };
 
 /** The first word of the command, as both write it. */
 const NODE = /(?<=["<>])(\/[^"<>]*\/node)(?=["<>])/;

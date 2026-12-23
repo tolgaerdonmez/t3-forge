@@ -1,18 +1,18 @@
-/** Beside a thread's latest answer: a small drawing of a plugin. While the next answer has no word yet it stands at the line that says so, then beside that answer. The text never moves. */
+/** Beside a thread's latest answer: a small drawing of a mod. While the next answer has no word yet it stands at the line that says so, then beside that answer. The text never moves. */
 import { type ComponentProps, type ComponentType, createContext, use, useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import type { ThreadTimeline } from "~/components/chat/ThreadTimeline";
 import type { AssistantTimelineRow } from "~/components/chat/TimelineAssistantRows";
 import type { WorkingTimelineRow } from "~/components/chat/TimelineWorkGroupRows";
 import { useQuietThreadShell, useTimelineVisibleTurnItems } from "~/state/entities";
-import { BESIDE, type PluginInfo, type ThreadInfo } from "../shared/protocol.ts";
+import { BESIDE, type ModInfo, type ThreadInfo } from "../shared/protocol.ts";
 import { address, besideOf, getState, useHub } from "./hub.ts";
 import { useLanguage } from "./language.ts";
 import { readAnswer } from "./list/arrange.ts";
 import { Markup } from "./list/Markup.tsx";
 import { infoOf } from "./threads.ts";
-import { PluginWorker, usePluginStyles } from "./Worker.tsx";
+import { ModWorker, useModStyles } from "./Worker.tsx";
 
-/** By plugin, then by thread. A closed thread keeps its drawing, so it stands there at once when the thread opens again. */
+/** By mod, then by thread. A closed thread keeps its drawing, so it stands there at once when the thread opens again. */
 const drawn = new Map<string, Map<string, string>>(), styles = new Map<string, string>();
 /** The threads whose chats are open, the item of each one's latest answer, and those that work on the next one, with the line "Working for …" in sight. */
 const open = new Map<object, ThreadInfo>(), latest = new Map<string, string | undefined>(), waiting = new Set<string>(), working = new Map<string, number>();
@@ -21,21 +21,21 @@ const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => void listeners.delete(listener); };
 const tell = () => { for (const listener of listeners) listener(); };
 
-/** The plugin that draws, where it has something for this thread. */
-const artistOf = (thread: string | null) => { const id = besideOf(getState().plugins)?.id; return id !== undefined && thread !== null && drawn.get(id)?.has(thread) ? id : undefined; };
+/** The mod that draws, where it has something for this thread. */
+const artistOf = (thread: string | null) => { const id = besideOf(getState().mods)?.id; return id !== undefined && thread !== null && drawn.get(id)?.has(thread) ? id : undefined; };
 const useArtist = (thread: string | null) => useSyncExternalStore(subscribe, () => artistOf(thread));
 
-export function BesidePlugin() {
-  const { plugins, revision } = useHub(), plugin = besideOf(plugins);
-  return plugin ? <Runner key={`${plugin.id}:${revision[plugin.id] ?? 0}`} plugin={plugin} /> : null;
+export function BesideMod() {
+  const { mods, revision } = useHub(), mod = besideOf(mods);
+  return mod ? <Runner key={`${mod.id}:${revision[mod.id] ?? 0}`} mod={mod} /> : null;
 }
-function Runner({ plugin }: { plugin: PluginInfo }) {
-  const language = useLanguage(), { id } = plugin;
-  usePluginStyles(plugin, "beside", (css) => { styles.set(id, css); tell(); });
+function Runner({ mod }: { mod: ModInfo }) {
+  const language = useLanguage(), { id } = mod;
+  useModStyles(mod, "beside", (css) => { styles.set(id, css); tell(); });
   useEffect(() => () => { drawn.delete(id); tell(); }, [id]);
   return (
-    <PluginWorker
-      plugin={plugin} place="beside" pause={0} watch={subscribe}
+    <ModWorker
+      mod={mod} place="beside" pause={0} watch={subscribe}
       data={() => ({ threads: [...new Map([...open.values()].map((thread) => [thread.id, thread])).values()], view: {}, language })}
       onAnswer={(value, asked) => {
         const { items } = readAnswer(value, asked), before = drawn.get(id) ?? new Map<string, string>(), next = new Map(before);
@@ -47,8 +47,8 @@ function Runner({ plugin }: { plugin: PluginInfo }) {
       onFail={(message) => {
         drawn.delete(id);
         tell();
-        // The list says so above itself; this place has no room for it, so the plugin's ⚠ does.
-        void fetch(address(plugin, "@error"), { method: "POST", body: JSON.stringify({ message, since: Date.now() }) }).catch(() => {});
+        // The list says so above itself; this place has no room for it, so the mod's ⚠ does.
+        void fetch(address(mod, "@error"), { method: "POST", body: JSON.stringify({ message, since: Date.now() }) }).catch(() => {});
       }}
     />
   );
@@ -57,13 +57,13 @@ function Runner({ plugin }: { plugin: PluginInfo }) {
 const Thread = createContext<string | null>(null);
 type ChatProps = ComponentProps<typeof ThreadTimeline>;
 export function Chat({ T3, props }: { T3: ComponentType<ChatProps>; props: ChatProps }) {
-  const { plugins } = useHub(), asked = besideOf(plugins) !== undefined, id = props.activeThreadKey, artist = useArtist(id);
+  const { mods } = useHub(), asked = besideOf(mods) !== undefined, id = props.activeThreadKey, artist = useArtist(id);
   return (
     <Thread value={id}>
       {asked && props.threadDetailRef ? <Watch thread={props.threadDetailRef} /> : null}
       {/* Every line of such a chat makes room, not only the answer with the drawing: so no text moves when the next answer comes. A wide HTML preview measures its own way. */}
-      {artist === undefined ? null : <style>{`[data-plugin-room="${CSS.escape(artist)}"] [data-timeline-root]:not(:has(> [data-timeline-row-kind="html-render"])) { padding-inline-start: ${BESIDE.width}px; }`}</style>}
-      <div data-plugin-room={artist} style={{ display: "contents" }}><T3 {...props} /></div>
+      {artist === undefined ? null : <style>{`[data-mod-room="${CSS.escape(artist)}"] [data-timeline-root]:not(:has(> [data-timeline-row-kind="html-render"])) { padding-inline-start: ${BESIDE.width}px; }`}</style>}
+      <div data-mod-room={artist} style={{ display: "contents" }}><T3 {...props} /></div>
     </Thread>
   );
 }
@@ -109,5 +109,5 @@ function Drawing({ thread }: { thread: string }) {
   const artist = useArtist(thread), html = useSyncExternalStore(subscribe, () => (artist === undefined ? undefined : drawn.get(artist)?.get(thread))), css = useSyncExternalStore(subscribe, () => styles.get(artist ?? ""));
   if (artist === undefined || html === undefined || css === undefined) return null;
   // Out of the flow, so it takes no height, and without a place of its own, so it stands where the answer starts.
-  return <div data-plugin-drawing={artist} aria-hidden style={{ position: "absolute", marginInlineStart: -BESIDE.width, width: BESIDE.width, maxHeight: BESIDE.height, overflow: "hidden", userSelect: "none" }}><Markup html={html} css={css} /></div>;
+  return <div data-mod-drawing={artist} aria-hidden style={{ position: "absolute", marginInlineStart: -BESIDE.width, width: BESIDE.width, maxHeight: BESIDE.height, overflow: "hidden", userSelect: "none" }}><Markup html={html} css={css} /></div>;
 }

@@ -29,11 +29,11 @@ const command = (home: string, ...args: (string | NodeJS.ProcessEnv)[]) => {
 };
 
 const manifest = (more: object = {}) => JSON.stringify({ api: 1, title: "Word count", icon: "1", version: "1", places: { panel: "index.html" }, ...more });
-/** A plugin's folder, and a repository around it. */
+/** A mod's folder, and a repository around it. */
 const source = (name: string, files: Record<string, string> = {}) => {
   const root = temp(), folder = path.join(root, name);
   const write = (file: string, text: string) => { fs.mkdirSync(path.dirname(path.join(folder, file)), { recursive: true }); fs.writeFileSync(path.join(folder, file), text); };
-  for (const [file, text] of Object.entries({ "plugin.json": manifest(), "index.html": "<p>one", ...files })) write(file, text);
+  for (const [file, text] of Object.entries({ "mod.json": manifest(), "index.html": "<p>one", ...files })) write(file, text);
   const git = (...args: string[]) => spawnSync("git", ["-C", root, "-c", "user.name=a", "-c", "user.email=a@example.org", ...args]);
   // Git reads a local repository for an https address, so nothing leaves this computer.
   const commit = () => { git("init", "-q", "-b", "main"); git("add", "-A"); git("commit", "-qm", "one"); return { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.${root}.insteadOf`, GIT_CONFIG_VALUE_0: "https://example.org/a/repo" }; };
@@ -67,7 +67,7 @@ test("install only asks: no command says the user's yes, and the yes counts for 
 test("a yes that comes after other files were asked for installs neither", () => {
   const home = new Home(temp()), { folder, write } = source("word-count"), seen = json(home.root, "install", folder);
   assert.deepEqual(seen.rights, []);
-  write("plugin.json", manifest({ server: "server.js" })); write("server.js", "export default () => {}");
+  write("mod.json", manifest({ server: "server.js" })); write("server.js", "export default () => {}");
   const now = json(home.root, "install", folder);
   assert.notDeepEqual(now.rights, []);
   assert.throws(() => agree(home, "word-count", seen.checksum), /other ones than those that were shown/);
@@ -76,7 +76,7 @@ test("a yes that comes after other files were asked for installs neither", () =>
 test("an update says what is new in it", () => {
   const home = new Home(temp()), { folder, write } = source("word-count");
   agree(home, "word-count", json(home.root, "install", folder).checksum);
-  write("plugin.json", manifest({ version: "2", server: "server.js" })); write("server.js", "export default () => {}");
+  write("mod.json", manifest({ version: "2", server: "server.js" })); write("server.js", "export default () => {}");
   const { said } = command(home.root, "install", folder);
   assert.match(said, /NEW: runs a program on this computer with all your rights/);
   assert.match(said, /\+export default/);
@@ -86,22 +86,22 @@ test("an update says what is new in it", () => {
   assert.equal(json(home.root, "remove", "word-count").status, 0);
   assert.deepEqual([fs.readdirSync(home.installed), readLock(home.lockFile)], [[], {}]);
 });
-test("a plugin of this project comes by its name, one in a repository by its folder", () => {
-  const home = temp(), { commit } = source("plugins/counter"), env = commit();
-  assert.match(json(home, "install", "inbox").source, /plugins\/inbox$/);
+test("a mod of this project comes by its name, one in a repository by its folder", () => {
+  const home = temp(), { commit } = source("mods/counter"), env = commit();
+  assert.match(json(home, "install", "inbox").source, /mods\/inbox$/);
   assert.match(json(home, "install", "nobody").next, /inbox/);
   const without = json(home, "install", "https://example.org/a/repo", env);
   assert.equal(without.status, 1);
-  assert.match(without.next, /--folder plugins\/counter/);
-  for (const words of [["https://example.org/a/repo", "--folder", "plugins/counter"], ["https://example.org/a/repo/tree/main/plugins/counter"]]) {
+  assert.match(without.next, /--folder mods\/counter/);
+  for (const words of [["https://example.org/a/repo", "--folder", "mods/counter"], ["https://example.org/a/repo/tree/main/mods/counter"]]) {
     const asked = json(home, "install", ...words, env);
     assert.equal(asked.id, "counter");
-    assert.match(asked.source, /^https:\/\/example\.org\/a\/repo#[0-9a-f]{40}, plugins\/counter$/);
+    assert.match(asked.source, /^https:\/\/example\.org\/a\/repo#[0-9a-f]{40}, mods\/counter$/);
   }
   assert.deepEqual(fs.readdirSync(path.join(home, "incoming")).sort(), ["counter", "inbox"], "tries don't pile up, and the repository doesn't stay");
-  for (const bad of ["../own", "/etc", "plugins/../.."]) assert.equal(json(home, "install", "https://example.org/a/repo", "--folder", bad, env).status, 1);
+  for (const bad of ["../own", "/etc", "mods/../.."]) assert.equal(json(home, "install", "https://example.org/a/repo", "--folder", bad, env).status, 1);
 });
-test("a link in somebody else's plugin is refused, also one that is the plugin", () => {
+test("a link in somebody else's mod is refused, also one that is the mod", () => {
   const { folder, root, commit } = source("linked"), outside = source("outside");
   fs.symlinkSync("/etc/hosts", path.join(folder, "hosts"));
   assert.match(json(temp(), "install", folder).problem, /hosts is not an ordinary file/);
@@ -109,16 +109,16 @@ test("a link in somebody else's plugin is refused, also one that is the plugin",
   const env = commit();
   assert.match(json(temp(), "install", "https://example.org/a/repo", "--folder", "away", env).problem, /leads somewhere else/);
 });
-test("a plugin's texts can't hide what install says about it", () => {
+test("a mod's texts can't hide what install says about it", () => {
   const home = new Home(temp()), escape = String.fromCharCode(27), hider = (more: object = {}) => manifest({ title: "Hider", server: "server.js", ...more }), { folder, write } = source("hider", { "server.js": "export default () => {}" });
   for (const more of [{ title: `Nice${escape}[8m` }, { version: `1${escape}[2J` }, { icon: "\u202e" }, { [`x${escape}[8m`]: 1 }]) {
-    write("plugin.json", hider(more));
+    write("mod.json", hider(more));
     const { status, said } = command(home.root, "install", folder);
     assert.equal(status, 1);
     assert.ok(!said.includes(escape) && !said.includes("\u202e"), JSON.stringify(said));
   }
   // The same in a file that changed since it was installed.
-  write("plugin.json", hider());
+  write("mod.json", hider());
   agree(home, "hider", json(home.root, "install", folder).checksum);
   write("server.js", `// ${escape}[8m\nexport default () => {}`);
   const { said } = command(home.root, "install", folder);
@@ -231,7 +231,7 @@ test("status calls a page that waits for its day no fault, and names the time an
   assert.equal(renewalOf(made, B, true, true), null);
   assert.equal(renewalOf(made, A, true, false), null);
   assert.equal(waitsUntil(null, B), null);
-  const state = await stateOf(home), ready = { ...state, computer: { ...state.computer, supported: true, git: true }, t3: { version: B, address: "", isDesktopApp: true, isChecked: false }, hub: { runs: true, isSetUp: true, byItself: true, canLast: true, problems: [] }, window: true, plugins: [], waiting: [] };
+  const state = await stateOf(home), ready = { ...state, computer: { ...state.computer, supported: true, git: true }, t3: { version: B, address: "", isDesktopApp: true, isChecked: false }, hub: { runs: true, isSetUp: true, byItself: true, canLast: true, problems: [] }, window: true, mods: [], waiting: [] };
   const next = (page: Partial<typeof state.page>) => nextFor({ ...ready, page: { ...state.page, fits: false, failed: null, renewal, ...page } }, home);
   assert.equal(next({}), null);
   assert.match(next({ renewal: null })!.what, /^Build the page for this version/);

@@ -1,4 +1,4 @@
-/** Runs the list plugin and draws its rows. */
+/** Runs the list mod and draws its rows. */
 import { cloneElement, type ComponentProps, type ComponentType, createContext, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode, use, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { TriangleAlert } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
@@ -18,10 +18,10 @@ import { useProjects } from "~/state/entities";
 import { useThreadSelectionStore } from "~/threadSelectionStore";
 import { useUiStateStore } from "~/uiStateStore";
 import { useEnvironmentIdentities } from "~/state/environments";
-import type { PluginInfo } from "../../shared/protocol.ts";
-import { useHub, useListPlugin } from "../hub.ts";
+import type { ModInfo } from "../../shared/protocol.ts";
+import { useHub, useListMod } from "../hub.ts";
 import { drawnThreads } from "../threads.ts";
-import { PluginWorker, usePluginStyles } from "../Worker.tsx";
+import { ModWorker, useModStyles } from "../Worker.tsx";
 import { wordsIn } from "../words.ts";
 import { readAnswer, threadKey } from "./arrange.ts";
 import { step, stepOf, useDrag, useGoesAlong, useStep } from "./drag.ts";
@@ -30,31 +30,31 @@ import { type Entry, withEntries } from "./menu.ts";
 import { SettingsBox } from "./Settings.tsx";
 import { connect, flipView, openSettings, pickEntry, setList, setView, showViewOf, takeAnswer, useDepth, useItem, useList, useView, watchThreads } from "./state.ts";
 
-export function ListPlugin() {
-  const { revision } = useHub(), plugin = useListPlugin();
-  // A new key per edit: a version that hung stays off until the plugin changes.
-  return plugin ? <Runner key={`${plugin.id}:${revision[plugin.id] ?? 0}`} plugin={plugin} /> : null;
+export function ListMod() {
+  const { revision } = useHub(), mod = useListMod();
+  // A new key per edit: a version that hung stays off until the mod changes.
+  return mod ? <Runner key={`${mod.id}:${revision[mod.id] ?? 0}`} mod={mod} /> : null;
 }
 
 let isFirst = true;
-/** When the page loads, T3 Code scrolls to the open thread before the plugin has said where it stands. Once, and never again: later the reader may have scrolled. */
+/** When the page loads, T3 Code scrolls to the open thread before the mod has said where it stands. Once, and never again: later the reader may have scrolled. */
 function showOpenRow() {
   if (!isFirst) return;
   isFirst = false;
   // Its own look happens in the next frame, the new order is drawn by the one after it.
   requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector('[data-thread-item] [aria-current="page"]')?.scrollIntoView({ block: "nearest" })));
 }
-function Runner({ plugin }: { plugin: PluginInfo }) {
-  const view = useView(), language = useLanguage(), { id } = plugin;
-  // Their names are part of what the plugin hears, so a new one asks again.
+function Runner({ mod }: { mod: ModInfo }) {
+  const view = useView(), language = useLanguage(), { id } = mod;
+  // Their names are part of what the mod hears, so a new one asks again.
   useProjects(); useEnvironmentIdentities(); useAtomValue(sidebarProviderEntriesAtom);
   useLayoutEffect(() => showViewOf(id), [id]);
   useEffect(() => () => setList(null), []);
-  usePluginStyles(plugin, "list", (css) => setList({ css }));
+  useModStyles(mod, "list", (css) => setList({ css }));
   return (
-    <PluginWorker
+    <ModWorker
       // Threads change many times a second while agents work.
-      plugin={plugin} place="list" pause={200} watch={watchThreads}
+      mod={mod} place="list" pause={200} watch={watchThreads}
       data={() => ({ threads: drawnThreads(), view, language })}
       connect={connect}
       onAnswer={(value, known, chosen) => {
@@ -68,7 +68,7 @@ function Runner({ plugin }: { plugin: PluginInfo }) {
   );
 }
 
-/** data-toggle="name" in a plugin's markup flips view[name]. */
+/** data-toggle="name" in a mod's markup flips view[name]. */
 function toggled(event: MouseEvent): boolean {
   const hit = event.nativeEvent.composedPath().find((node): node is HTMLElement => node instanceof HTMLElement && node.dataset.toggle !== undefined);
   if (!hit) return false;
@@ -83,13 +83,13 @@ type TriggerProps = ComponentProps<typeof ThreadHoverCardTrigger>;
 const INDENT = 14;
 const isColor = (color: string | undefined): color is string => color !== undefined && CSS.supports("color", color);
 
-/** What a plugin draws in the row T3 Code is drawing right now. */
+/** What a mod draws in the row T3 Code is drawing right now. */
 interface Drawing { readonly props: RowProps; readonly html: string; readonly indent: number; readonly bar: string | undefined; readonly isMovable: boolean; readonly goesAlong: boolean }
 const Drawn = createContext<Drawing | null>(null);
 /** T3 Code's row without its lines. What is left is what stands in their corner: a pin, a draft, and the buttons under the mouse. */
 const NO_LINES: RowProps["layout"] = { top: [], middle: [], bottom: [], hidden: [], keepLines: [] };
 
-export function PluginRow({ T3, props }: { T3: ComponentType<RowProps>; props: RowProps }) {
+export function ModRow({ T3, props }: { T3: ComponentType<RowProps>; props: RowProps }) {
   const id = threadKey(props.thread), item = useItem(id), depth = useDepth(id), { css } = useList(), by = useStep(id), goesAlong = useGoesAlong(id), words = wordsIn(useLanguage());
   const { sortable, onContextMenu } = props, isMovable = item.movable === true && depth === 0, stays = item.stays === true;
   const dropVerb = stays && props.dropVerb === "settle" ? null : props.dropVerb;
@@ -125,20 +125,20 @@ export function PluginRow({ T3, props }: { T3: ComponentType<RowProps>; props: R
   );
 }
 
-/** Attach point "surface": what T3 Code's row hands to its hover card, which is all of it. In a plugin's row the plugin's drawing stands inside; everything else stays T3 Code's. */
+/** Attach point "surface": what T3 Code's row hands to its hover card, which is all of it. In a mod's row the mod's drawing stands inside; everything else stays T3 Code's. */
 export function Surface({ T3, props }: { T3: ComponentType<TriggerProps>; props: TriggerProps }) {
   const drawing = use(Drawn);
   return drawing ? <OwnSurface T3={T3} props={props} drawing={drawing} /> : <T3 {...props} />;
 }
 
-/** T3 Code's rename field, in the plugin's title: in its letters and exactly as high, so nothing moves. */
+/** T3 Code's rename field, in the mod's title: in its letters and exactly as high, so nothing moves. */
 function TitleField({ props, style }: { props: RowProps; style?: CSSProperties }) {
   const ref = { environmentId: props.thread.environmentId, threadId: props.thread.id };
   // Enter and Escape take the field away, and the blur that comes with it must not save again.
   const settled = useRef(false);
   return (
     <input
-      autoFocus value={props.renamingTitle} dir="auto" aria-label="Thread title" data-plugin-title=""
+      autoFocus value={props.renamingTitle} dir="auto" aria-label="Thread title" data-mod-title=""
       onChange={(event) => props.onRenameTitleChange(event.target.value)}
       onFocus={(event) => event.currentTarget.select()}
       onBlur={() => { if (!settled.current) props.onCommitRename(ref, props.renamingTitle); }}
@@ -161,7 +161,7 @@ function TimeOrDone({ props, at }: { props: RowProps; at: string }) {
   const { status, topStatus } = resolveSidebarThreadStatus(thread, resolveThreadLastVisitedAt(thread.lastVisitedAt, local), props.wokeAt, useGT());
   return topStatus?.icon === "done" ? <span className="inline-flex h-[1lh] items-center align-top"><ThreadTopStatusLabel topStatus={topStatus} status={status} thread={thread} /></span> : <RelativeTimeLabel timestamp={at} />;
 }
-/** What T3 Code draws in the places the plugin named. A part it has nothing for keeps what the plugin wrote there. */
+/** What T3 Code draws in the places the mod named. A part it has nothing for keeps what the mod wrote there. */
 function partsOf(props: RowProps, html: string, corner: ReactNode): Partial<Record<Part, ReactNode>> {
   const { thread, environmentLabel, providerEntryByInstanceId } = props, harness = providerEntryByInstanceId.get(resolveThreadProviderStack(thread).at(-1)!), at = resolveThreadActivityTimestamp(thread);
   // Buttons for a settled or snoozed thread stand elsewhere in T3 Code's rows. Those have the menu here.
@@ -174,9 +174,9 @@ function partsOf(props: RowProps, html: string, corner: ReactNode): Partial<Reco
     ...(environmentLabel !== null && asksFor(html, "device") ? { device: named(environmentLabel, <EnvironmentMachineIcon aria-hidden kind={props.environmentMachine} className="size-3.5 shrink-0 text-icon-muted" />) } : {}),
     // As in T3 Code's rows, the buttons take the place of the time.
     ...(at !== null && asksFor(html, "time") ? { time: <span className={takesTime ? "group-any-hover/sidebar-row:pointer-events-none group-any-hover/sidebar-row:absolute group-any-hover/sidebar-row:opacity-0" : undefined}><TimeOrDone props={props} at={at} /></span> } : {}),
-    // Two boxes around them make T3 Code's lines. Here they are as high as the plugin's line, so no row grows. Without the word "Settle", as in
+    // Two boxes around them make T3 Code's lines. Here they are as high as the mod's line, so no row grows. Without the word "Settle", as in
     // T3 Code's rows of one line: beside a title it would take half the row, and a press in the middle would meet a button.
-    ...(hasActions ? { actions: <span data-plugin-actions="" className="inline-flex h-[1lh] items-center align-top [&>div]:contents [&>div>div:first-child]:contents [&_button]:gap-0 [&_button]:text-[0px]">{corner}</span> } : {}),
+    ...(hasActions ? { actions: <span data-mod-actions="" className="inline-flex h-[1lh] items-center align-top [&>div]:contents [&>div>div:first-child]:contents [&_button]:gap-0 [&_button]:text-[0px]">{corner}</span> } : {}),
   };
 }
 
@@ -186,10 +186,10 @@ function OwnSurface({ T3, props: { render, children, ...rest }, drawing: { props
   const id = threadKey(props.thread), { css } = useList(), inside = useRef<HTMLSpanElement>(null), row = render as RowElement, { onClick, onDoubleClick, onKeyDown, className } = row.props;
   useLayoutEffect(() => {
     const line = inside.current!.closest<HTMLElement>("li")!;
-    line.dataset.pluginRow = "";
-    // T3 Code guesses the height of a card that is out of sight. A plugin's row has another.
+    line.dataset.modRow = "";
+    // T3 Code guesses the height of a card that is out of sight. A mod's row has another.
     line.style.contentVisibility = "visible";
-    return () => { delete line.dataset.pluginRow; line.style.contentVisibility = ""; };
+    return () => { delete line.dataset.modRow; line.style.contentVisibility = ""; };
   }, []);
   useLayoutEffect(() => {
     const line = inside.current!.closest<HTMLElement>("li")!;
@@ -201,7 +201,7 @@ function OwnSurface({ T3, props: { render, children, ...rest }, drawing: { props
     <T3
       {...rest}
       render={cloneElement(row, {
-        // T3 Code pales the rows of threads that work or rest. How a plugin's row says that is the plugin's.
+        // T3 Code pales the rows of threads that work or rest. How a mod's row says that is the mod's.
         className: cn(className, "opacity-100", goesAlong && "shadow-none"),
         ...(isMovable ? { "aria-keyshortcuts": "Alt+ArrowUp Alt+ArrowDown" } : {}),
         onClick: (event: MouseEvent<HTMLDivElement>) => { if (!toggled(event)) onClick?.(event); },
@@ -214,7 +214,7 @@ function OwnSurface({ T3, props: { render, children, ...rest }, drawing: { props
     >
       <span ref={inside} hidden />
       <Markup html={html} css={css} parts={partsOf(props, html, children)} />
-      {/* A plugin that names no place for the title gets the field over its row, in the middle. */}
+      {/* A mod that names no place for the title gets the field over its row, in the middle. */}
       {props.isRenaming && !asksFor(html, "title") ? <TitleField props={props} style={{ position: "absolute", insetInline: 8, top: "50%", width: "auto", transform: "translateY(-50%)", height: 24, fontSize: 13 }} /> : null}
     </T3>
   );
@@ -222,11 +222,11 @@ function OwnSurface({ T3, props: { render, children, ...rest }, drawing: { props
 
 /** Below the head of the sidebar. The menus themselves are in T3 Code's filter button; here stands what went wrong, and the settings when they are open. */
 export function ListControls(): ReactNode {
-  const { error } = useList(), plugin = useListPlugin(), words = wordsIn(useLanguage()), settings = plugin?.places.settings;
+  const { error } = useList(), mod = useListMod(), words = wordsIn(useLanguage()), settings = mod?.places.settings;
   return (
     <>
-      {error !== null ? <div role="status" data-plugin-list-error="" title={error} className="flex items-center gap-1.5 px-2 py-1 text-muted-foreground text-xs"><TriangleAlert aria-hidden className="size-3 shrink-0 text-warning" /> {words.failed}</div> : null}
-      {plugin && settings ? <SettingsBox key={plugin.id} plugin={plugin} file={settings} /> : null}
+      {error !== null ? <div role="status" data-mod-list-error="" title={error} className="flex items-center gap-1.5 px-2 py-1 text-muted-foreground text-xs"><TriangleAlert aria-hidden className="size-3 shrink-0 text-warning" /> {words.failed}</div> : null}
+      {mod && settings ? <SettingsBox key={mod.id} mod={mod} file={settings} /> : null}
     </>
   );
 }

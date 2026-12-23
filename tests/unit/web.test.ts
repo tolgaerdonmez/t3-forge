@@ -34,12 +34,12 @@ const ask = (route: string, { method = "GET", ...headers }: Record<string, strin
   request.on("error", reject).end(body);
 });
 const me = { cookie: GOOD, "sec-fetch-site": "same-origin" }, connection = async () => (JSON.parse((await ask(`/${CONNECTION_FILE}`, me)).body) as { hub: string; key: string });
-const plugins = async (at: string) => JSON.parse((await ask(`${at}/plugins`, me)).body) as { id: string; base: string }[];
+const mods = async (at: string) => JSON.parse((await ask(`${at}/mods`, me)).body) as { id: string; base: string }[];
 
 before(async () => {
   home.make();
   fs.mkdirSync(path.join(home.own, "notes"));
-  fs.writeFileSync(path.join(home.own, "notes/plugin.json"), JSON.stringify({ api: 1, title: "Notes", icon: "!", version: "1", places: { panel: "index.html" }, server: "server.js" }));
+  fs.writeFileSync(path.join(home.own, "notes/mod.json"), JSON.stringify({ api: 1, title: "Notes", icon: "!", version: "1", places: { panel: "index.html" }, server: "server.js" }));
   fs.writeFileSync(path.join(home.own, "notes/index.html"), "<p>secret notes</p>");
   fs.writeFileSync(path.join(home.own, "notes/server.js"), "export default () => ({ read: () => 'secret notes' });");
   fs.mkdirSync(path.join(home.page, "assets"), { recursive: true });
@@ -55,9 +55,9 @@ before(async () => {
 after(async () => { await hub.close(); t3.closeAllConnections(); t3.close(); fs.rmSync(home.root, { recursive: true, force: true }); });
 
 test("whoever isn't signed in gets T3 Code's page, and neither the key nor any answer of the hub", async () => {
-  const { hub: at } = await connection(), [{ base }] = (await plugins(at)) as [{ base: string }], other = at.replace(/.$/, (last) => (last === "A" ? "B" : "A"));
+  const { hub: at } = await connection(), [{ base }] = (await mods(at)) as [{ base: string }], other = at.replace(/.$/, (last) => (last === "A" ? "B" : "A"));
   assert.match((await ask("/")).body, /T3 Code/);
-  const routes = [`/${CONNECTION_FILE}`, `${at}/plugins`, `${at}/events`, `${at}/windows`, `${at}/folders`, `${at}/p/x/notes/index.html`, `${other}${base}/index.html`, `${other}${base}/@frame?file=index.html`, `/.hub/x${base}/index.html`, "/plugins", "/events", `${base}/index.html`, `${base}/@list.js`];
+  const routes = [`/${CONNECTION_FILE}`, `${at}/mods`, `${at}/events`, `${at}/windows`, `${at}/folders`, `${at}/p/x/notes/index.html`, `${other}${base}/index.html`, `${other}${base}/@frame?file=index.html`, `/.hub/x${base}/index.html`, "/mods", "/events", `${base}/index.html`, `${base}/@list.js`];
   for (const headers of [{}, { cookie: "t3_session_3773=made-up" }, { authorization: `Bearer ${home.key()}` }, { cookie: "t3_session_3773=reader" }] as Record<string, string>[])
     for (const route of routes) {
       const { status, body } = await ask(route, headers);
@@ -77,8 +77,8 @@ test("the file with the key is never handed out, however its name is written, an
   assert.equal((await connection()).key, "");
 });
 
-test("signed in it works: the list, the stream, a plugin's page and its own functions", async () => {
-  const { hub: at } = await connection(), [{ base }] = (await plugins(at)) as [{ base: string }];
+test("signed in it works: the list, the stream, a mod's page and its own functions", async () => {
+  const { hub: at } = await connection(), [{ base }] = (await mods(at)) as [{ base: string }];
   assert.match((await ask(`${at}/events`, me)).body, /open/);
   const page = await ask(`${at}${base}/index.html`, { origin: "null", "sec-fetch-site": "cross-site" });
   assert.match(page.body, /secret notes/);
@@ -91,10 +91,10 @@ test("signed in it works: the list, the stream, a plugin's page and its own func
   assert.equal((await ask(`${at}${base}/@call/read?at=${Date.now()}`, { method: "POST", origin: "null" })).body, '{"value":"secret notes"}');
 });
 
-test("whatever a plugin has under this address stays shut in, also in a tab of its own, where only the header does it", async () => {
+test("whatever a mod has under this address stays shut in, also in a tab of its own, where only the header does it", async () => {
   const folder = path.join(home.own, "notes"), extra = ["a.svg", "a.htm", "a.xhtml", "a.xml", "a.js", "a.css", "a.json", "a.txt", "a.md", "a.pdf", "noending"];
   for (const file of extra) fs.writeFileSync(path.join(folder, file), "<svg xmlns='http://www.w3.org/2000/svg'><script>1</script></svg>");
-  const { hub: at } = await connection(), [{ base }] = (await plugins(at)) as [{ base: string }], documents: string[] = [];
+  const { hub: at } = await connection(), [{ base }] = (await mods(at)) as [{ base: string }], documents: string[] = [];
   for (const file of ["index.html", "@frame?file=index.html", "@list.html", "@list.js", "@page.js", "@base.css", ...extra]) {
     const { status, headers } = await ask(`${at}${base}/${file}`, me), policy = String(headers["content-security-policy"]), type = String(headers["content-type"]);
     assert.equal(status, 200, file);
@@ -105,31 +105,31 @@ test("whatever a plugin has under this address stays shut in, also in a tab of i
   }
   assert.deepEqual(documents, ["index.html", "@frame?file=index.html", "@list.html", "a.svg"]);
   // What comes without one can't be a page: refusals, a function's answer, and the icons.
-  const others = await Promise.all([ask(`${at}${base}/nothing.html`, me), ask(`${at}/p/x/notes/index.html`, me), ask(`/.hub/${"x".repeat(43)}${base}/index.html`, me), ask(`${at}${base}/index.html`, { ...me, method: "PUT" }), ask(`${at}${base}/@icons.css`, me), ask(`${at}${base}/@call/read?at=${Date.now()}`, { method: "POST", origin: "null" }), ask(`${at}/plugins`, me)]);
+  const others = await Promise.all([ask(`${at}${base}/nothing.html`, me), ask(`${at}/p/x/notes/index.html`, me), ask(`/.hub/${"x".repeat(43)}${base}/index.html`, me), ask(`${at}${base}/index.html`, { ...me, method: "PUT" }), ask(`${at}${base}/@icons.css`, me), ask(`${at}${base}/@call/read?at=${Date.now()}`, { method: "POST", origin: "null" }), ask(`${at}/mods`, me)]);
   assert.deepEqual(others.map(({ status }) => status), [404, 404, 401, 405, 200, 200, 200]);
   for (const { headers } of others) { assert.match(String(headers["content-type"]), /^(text\/plain|text\/css|application\/json)/); assert.equal(headers["x-content-type-options"], "nosniff"); }
   for (const file of extra) fs.rmSync(path.join(folder, file));
 });
 
-test("a signed-in browser doesn't ask for other pages: another name, another port, a plugin", async () => {
+test("a signed-in browser doesn't ask for other pages: another name, another port, a mod", async () => {
   const { hub: at } = await connection(), others: Record<string, string>[] = [{ origin: "https://mac.example.ts.net:8443" }, { origin: "https://evil.example" }, { origin: "null" }, { "sec-fetch-site": "same-site" }, { "sec-fetch-site": "cross-site" }];
-  for (const other of others) for (const route of [`/${CONNECTION_FILE}`, `${at}/plugins`, `${at}/events`]) assert.equal((await ask(route, { ...me, ...other })).status, 403, `${route} ${JSON.stringify(other)}`);
+  for (const other of others) for (const route of [`/${CONNECTION_FILE}`, `${at}/mods`, `${at}/events`]) assert.equal((await ask(route, { ...me, ...other })).status, 403, `${route} ${JSON.stringify(other)}`);
   // A page may leave its origin out when it only reads. Whoever writes has to name it.
   assert.equal((await ask(`${at}/install`, { cookie: GOOD, method: "POST" }, "{}")).status, 403);
-  for (const host of ["evil.example", "127.0.0.1", "mac.example.ts.net", "mac.example.ts.net:3333"]) for (const route of ["/", `/${CONNECTION_FILE}`, "/api/auth/session", `${at}/plugins`]) assert.equal((await ask(route, { ...me, host })).status, 403, `${host}${route}`);
-  assert.equal((await ask(`${at}/plugins`, me)).headers["access-control-allow-origin"], undefined);
+  for (const host of ["evil.example", "127.0.0.1", "mac.example.ts.net", "mac.example.ts.net:3333"]) for (const route of ["/", `/${CONNECTION_FILE}`, "/api/auth/session", `${at}/mods`]) assert.equal((await ask(route, { ...me, host })).status, 403, `${host}${route}`);
+  assert.equal((await ask(`${at}/mods`, me)).headers["access-control-allow-origin"], undefined);
 });
 
-test("a session that ends takes everything along, also what a plugin's open page asks", async (context) => {
-  const { hub: at } = await connection(), [{ base }] = (await plugins(at)) as [{ base: string }], now = Date.now();
+test("a session that ends takes everything along, also what a mod's open page asks", async (context) => {
+  const { hub: at } = await connection(), [{ base }] = (await mods(at)) as [{ base: string }], now = Date.now();
   const { [GOOD]: mine } = known;
   delete known[GOOD];
   try {
-    assert.equal((await ask(`${at}/plugins`, me)).status, 401);
+    assert.equal((await ask(`${at}/mods`, me)).status, 401);
     context.mock.method(Date, "now", () => now + 6000);
     assert.equal((await ask(`${at}${base}/index.html`)).status, 401);
     known[GOOD] = { ...mine!, sessionId: "another" };
-    assert.equal((await ask(`${at}/plugins`, me)).status, 401);
+    assert.equal((await ask(`${at}/mods`, me)).status, 401);
     assert.notEqual((await connection()).hub, at);
     // T3 Code is away for a moment: nobody is signed in, and nobody is told that they aren't.
     isT3There = false;

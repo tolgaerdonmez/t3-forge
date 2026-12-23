@@ -1,11 +1,11 @@
 /**
- * While the reader is in a field of T3 Code, no plugin's page may take the keys. A browser lets any frame take them and has
+ * While the reader is in a field of T3 Code, no mod's page may take the keys. A browser lets any frame take them and has
  * no rule against it, and a frame that keeps trying can't be held off. An honest page may do it once by mistake, so the
  * keys only go back then. One that takes them again at once, or a third time, is closed.
  */
 interface Page { pressedAt: number; isTaking: boolean; hasAnswered: boolean; times: number; backAt: number; readonly ask: () => void; readonly shut: () => void }
 const pages = new Map<Element, Page>();
-/** Frames that stand on the page now. `ask`: the page answers, after the word of any press before. `shut` takes the plugin's page away before it returns: each moment later is a letter more. */
+/** Frames that stand on the page now. `ask`: the page answers, after the word of any press before. `shut` takes the mod's page away before it returns: each moment later is a letter more. */
 export function watchPage(frame: Element, ask: () => void, shut: () => void) { pages.set(frame, { pressedAt: -Infinity, isTaking: false, hasAnswered: false, times: 0, backAt: -Infinity, ask, shut }); return () => void pages.delete(frame); }
 /** A press the browser itself vouches for, in this page. */
 export const pressedIn = (frame: Element) => { const page = pages.get(frame); if (page) page.pressedAt = performance.now(); };

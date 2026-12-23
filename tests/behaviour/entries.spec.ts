@@ -1,4 +1,4 @@
-/** A plugin's button at the bottom of the sidebar, in T3 Code's own row and like T3 Code's own. */
+/** A mod's button at the bottom of the sidebar, in T3 Code's own row and like T3 Code's own. */
 import { expect, test } from "../support/desk.ts";
 
 const EMPTY = `<!doctype html><script src="@page.js"></script><p>here</p>`;
@@ -27,7 +27,7 @@ test("it stands in T3 Code's row and is made like its neighbours", async ({ t3, 
 });
 
 test("the number is on the icon, as long as something waits", async ({ t3, desk }) => {
-  const badge = t3.entry("inbox").locator("[data-plugin-count]");
+  const badge = t3.entry("inbox").locator("[data-mod-count]");
   await expect(badge).toHaveText("2");
   const [box, button] = [(await badge.boundingBox())!, (await t3.entry("inbox").boundingBox())!];
   expect(box.x + box.width).toBeLessThanOrEqual(button.x + button.width);
@@ -42,15 +42,15 @@ test("the number is on the icon, as long as something waits", async ({ t3, desk 
 
 test("its menu opens each place, also by the keyboard", async ({ t3, page }) => {
   await t3.openIn("inbox", "in the panel");
-  await expect(page.locator("[data-plugin-panel=inbox]")).toBeVisible();
+  await expect(page.locator("[data-mod-panel=inbox]")).toBeVisible();
   await t3.openIn("inbox", "as a page");
-  await expect(page.locator("[data-plugin-page=inbox]")).toBeVisible();
+  await expect(page.locator("[data-mod-page=inbox]")).toBeVisible();
   await t3.entry("inbox").click();
-  await expect(page.locator("[data-plugin-page]")).toHaveCount(0);
+  await expect(page.locator("[data-mod-page]")).toHaveCount(0);
   await t3.entry("inbox").focus();
   await page.keyboard.press("Shift+F10");
   await page.getByRole("menuitem", { name: "Open in a window" }).click();
-  await expect(page.locator("[data-plugin-modal=inbox]")).toBeVisible();
+  await expect(page.locator("[data-mod-modal=inbox]")).toBeVisible();
 });
 
 test("it stays beside Back on T3 Code's other pages, where a decision may come, too", async ({ t3, page }) => {
@@ -65,12 +65,12 @@ test("it stays beside Back on T3 Code's other pages, where a decision may come, 
 
 test("many of them go on in a second line, and T3 Code's own stay where they are", async ({ t3, desk, page }) => {
   const own = page.locator("[data-sidebar=footer]").getByRole("button", { name: "Settings" }), before = (await own.boundingBox())!;
-  for (let i = 0; i < 12; i++) { desk.write(`more${i}`, "a.html", EMPTY); desk.write(`more${i}`, "plugin.json", JSON.stringify({ api: 1, title: `More ${i}`, icon: "box", version: "1", places: { panel: "a.html" } })); }
-  await expect(page.locator("[data-plugin-entry]")).toHaveCount(13);
-  const side = (await page.locator("[data-sidebar=footer]").boundingBox())!, boxes = await page.locator("[data-plugin-entry]").evaluateAll((all) => all.map((one) => { const { x, y, width, right, bottom } = one.getBoundingClientRect(); return { x, y, width, right, bottom }; }));
+  for (let i = 0; i < 12; i++) { desk.write(`more${i}`, "a.html", EMPTY); desk.write(`more${i}`, "mod.json", JSON.stringify({ api: 1, title: `More ${i}`, icon: "box", version: "1", places: { panel: "a.html" } })); }
+  await expect(page.locator("[data-mod-entry]")).toHaveCount(13);
+  const side = (await page.locator("[data-sidebar=footer]").boundingBox())!, boxes = await page.locator("[data-mod-entry]").evaluateAll((all) => all.map((one) => { const { x, y, width, right, bottom } = one.getBoundingClientRect(); return { x, y, width, right, bottom }; }));
   expect((await own.boundingBox())!.x).toBe(before.x);
   for (const box of boxes) { expect(box.width).toBe(32); expect(box.right).toBeLessThanOrEqual(side.x + side.width); expect(box.bottom).toBeLessThanOrEqual(side.y + side.height); }
   expect(new Set(boxes.map((box) => box.y)).size).toBeGreaterThan(1);
   await t3.entry("more11").click();
-  await expect(page.locator("[data-plugin-panel=more11]")).toBeVisible();
+  await expect(page.locator("[data-mod-panel=more11]")).toBeVisible();
 });

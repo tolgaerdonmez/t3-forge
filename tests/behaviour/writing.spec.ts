@@ -1,4 +1,4 @@
-/** The writing box as the answer to a plugin's question: where the reader's words go, and that nothing else gets them. */
+/** The writing box as the answer to a mod's question: where the reader's words go, and that nothing else gets them. */
 import type { Page } from "@playwright/test";
 import { type Desk, expect, type T3Page, test, world } from "../support/desk.ts";
 
@@ -22,13 +22,13 @@ const PAGE = `<!doctype html><script src="@page.js"></script><body style="margin
 function asks(desk: Desk, page = PAGE, uses = ["writing-box"]) {
   desk.write("asks", "line.html", page);
   desk.write("asks", "server.js", `export default ({ status }) => { status({ line: "A question waits", action: "Start" }); };`);
-  desk.write("asks", "plugin.json", JSON.stringify({ api: 1, title: "Asks", icon: "inbox", version: "1", places: { line: "line.html" }, server: "server.js", uses }));
+  desk.write("asks", "mod.json", JSON.stringify({ api: 1, title: "Asks", icon: "inbox", version: "1", places: { line: "line.html" }, server: "server.js", uses }));
 }
-const parts = (t3: T3Page, page: Page) => ({ line: page.locator("[data-plugin-line=asks]"), start: page.locator("[data-plugin-action=asks]"), here: t3.frame("unfolded", "asks"), box: t3.writingBox(), submit: page.getByRole("button", { name: /^Submit( answers?)?$/ }) });
+const parts = (t3: T3Page, page: Page) => ({ line: page.locator("[data-mod-line=asks]"), start: page.locator("[data-mod-action=asks]"), here: t3.frame("unfolded", "asks"), box: t3.writingBox(), submit: page.getByRole("button", { name: /^Submit( answers?)?$/ }) });
 /** What went to the agent, as the thread shows it. */
 const messages = (page: Page) => page.locator('[data-timeline-row-kind="message"][data-message-role="user"], [data-message-role="user"]').count();
 
-test("a message begun before waits, the answer goes to the plugin alone, and the message is back", async ({ t3, desk, page }) => {
+test("a message begun before waits, the answer goes to the mod alone, and the message is back", async ({ t3, desk, page }) => {
   asks(desk);
   const { start, here, box, submit, line } = parts(t3, page);
   await box.click();
@@ -41,7 +41,7 @@ test("a message begun before waits, the answer goes to the plugin alone, and the
   await expect(box).toHaveText("");
   await expect(page.getByText("Type your own answer, or leave this blank to use the selected option")).toBeVisible();
   await expect(submit).toBeDisabled();
-  await expect(page.locator("[data-plugin-step]")).toHaveText("1/2");
+  await expect(page.locator("[data-mod-step]")).toHaveText("1/2");
   // T3 Code's own panel doesn't ask it a second time.
   await expect(page.locator("[data-chat-composer-top-drawer]")).toBeHidden();
   expect(await apart()).toBe(was);
@@ -52,7 +52,7 @@ test("a message begun before waits, the answer goes to the plugin alone, and the
   await submit.click();
   await expect(here.locator("#heard")).toHaveText("q0:my answer");
   await expect(box).toHaveText("");
-  await expect(page.locator("[data-plugin-step]")).toHaveText("2/2");
+  await expect(page.locator("[data-mod-step]")).toHaveText("2/2");
   await line.click();
   await expect(box).toHaveText("half a message");
   expect(await messages(page)).toBe(before);
@@ -99,7 +99,7 @@ test("words that aren't taken stay in the box, and a side chat isn't started fro
   await expect(here.locator("#heard")).toHaveText("");
 });
 
-test("Enter in the plugin's page sends a chosen answer, and never what is written", async ({ t3, desk, page }) => {
+test("Enter in the mod's page sends a chosen answer, and never what is written", async ({ t3, desk, page }) => {
   asks(desk);
   const { start, here, box } = parts(t3, page);
   await start.click();
@@ -160,14 +160,14 @@ test("only a line with the right gets it, and only in its own thread", async ({ 
   asks(desk);
   await expect(here.locator("#has")).toHaveText("true");
   await box.click();
-  await page.keyboard.type("for the plugin");
+  await page.keyboard.type("for the mod");
   await t3.rowsRest();
   await t3.row("notes").click();
   await expect(page).toHaveURL(new RegExp(encodeURIComponent(world().threads.notes)));
   await expect(box).toHaveText("");
   await expect(page.getByRole("button", { name: /^Submit( answers?)?$/ })).toHaveCount(0);
-  desk.write("asks", "plugin.json", JSON.stringify({ api: 1, title: "Asks", icon: "inbox", version: "1", places: { panel: "line.html" }, uses: ["writing-box"] }));
-  await expect.poll(async () => (await desk.plugin("asks"))?.places.panel).toBe("line.html");
+  desk.write("asks", "mod.json", JSON.stringify({ api: 1, title: "Asks", icon: "inbox", version: "1", places: { panel: "line.html" }, uses: ["writing-box"] }));
+  await expect.poll(async () => (await desk.mod("asks"))?.places.panel).toBe("line.html");
   await t3.entry("asks").click();
   await expect(t3.frame("panel", "asks").locator("#heard")).toContainText("Only a line above the writing box can have it");
 });
@@ -190,13 +190,13 @@ test("a page that asks for more hears nothing of what is written", async ({ t3, 
   await box.click();
   await page.keyboard.type("a secret for my agent", { delay: 20 });
   await page.waitForTimeout(500);
-  await expect(page.locator("[data-plugin-unfolded]")).toHaveCount(0);
+  await expect(page.locator("[data-mod-unfolded]")).toHaveCount(0);
   await expect(box).toHaveText("a secret for my agent");
 });
 
 test.describe("while T3 Code asks itself", () => {
   test.use({ thread: "alpha2" });
-  test("its question has the box, and the plugin hears so", async ({ t3, desk, page }) => {
+  test("its question has the box, and the mod hears so", async ({ t3, desk, page }) => {
     asks(desk);
     const { start, here } = parts(t3, page);
     await expect(page.locator("[data-chat-composer-top-drawer]")).toBeVisible();

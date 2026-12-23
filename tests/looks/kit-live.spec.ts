@@ -7,13 +7,13 @@ import { theirParts } from "./kit/theirs.ts";
 
 let THEIRS: Record<string, string> = {};
 test.beforeAll(async () => { test.setTimeout(60_000); THEIRS = await theirParts(world().checkout); });
-test.use({ plugins: [], thread: "alpha2", deviceScaleFactor: 2, contextOptions: { reducedMotion: "reduce" } });
+test.use({ mods: [], thread: "alpha2", deviceScaleFactor: 2, contextOptions: { reducedMotion: "reduce" } });
 const LIVE = `<button class="option" aria-pressed="false"><i class="radio"></i><span id="label">Strict schemas</span><kbd>1</kbd></button>
 <div class="tabs"><button aria-selected="true">Kit</button><button aria-selected="false">Other</button></div>
 <div class="menu" style="width: 200px"><button><i class="icon-pencil"></i>Rename</button><small>Sort</small></div>`;
 async function kit(t3: T3Page, desk: import("../support/desk.ts").Desk): Promise<FrameLocator> {
   desk.write("kit", "index.html", `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="@base.css"><script src="@page.js"></script><body>${LIVE}</body>`);
-  desk.write("kit", "plugin.json", JSON.stringify({ api: 1, title: "Kit", icon: "layers", version: "1", places: { panel: "index.html" } }));
+  desk.write("kit", "mod.json", JSON.stringify({ api: 1, title: "Kit", icon: "layers", version: "1", places: { panel: "index.html" } }));
   await t3.entry("kit").click();
   const frame = t3.frame("panel", "kit");
   await expect(frame.locator(".option")).toBeVisible();
@@ -42,7 +42,7 @@ for (const scheme of ["light", "dark"] as const) test.describe(scheme, () => {
   });
   test(`a word to an icon is T3 Code's tooltip, ${scheme}`, async ({ desk, t3, page }) => {
     desk.write("tip", "index.html", `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="@base.css"><script src="@page.js"></script><body style="display: grid; place-items: center; height: 300px"><button class="ghost square small" aria-label="Look again" data-tip="Look again"><i class="icon-refresh-cw"></i></button></body>`);
-    desk.write("tip", "plugin.json", JSON.stringify({ api: 1, title: "Tip", icon: "layers", version: "1", places: { panel: "index.html" } }));
+    desk.write("tip", "mod.json", JSON.stringify({ api: 1, title: "Tip", icon: "layers", version: "1", places: { panel: "index.html" } }));
     await t3.entry("tip").click();
     const button = t3.frame("panel", "tip").getByRole("button", { name: "Look again" }), tip = () => button.evaluate((element) => { const own = getComputedStyle(element, "::before"); return Object.fromEntries(["content", "opacity", "fontSize", "lineHeight", "fontWeight", "color", "backgroundColor", "borderTopColor", "borderTopWidth", "borderTopLeftRadius", "paddingLeft", "paddingTop", "width"].map((name) => [name, (own as never)[name]])); });
     expect((await tip()).content).toBe("none");
@@ -57,7 +57,7 @@ for (const scheme of ["light", "dark"] as const) test.describe(scheme, () => {
     test.setTimeout(60_000);
     const NAMES = ["button small", "primary", "ghost", "danger", "input", "select", "checkbox", "switch on", "row, two lines", "row, two lines, chosen", "choice", "choice, chosen"], wrap = (parts: Readonly<Record<string, string>>) => NAMES.map((name) => `<div data-part="${name}" style="width: 240px; height: 64px; padding: 6px; font-size: .875rem; line-height: 1.25rem; display: flex; align-items: start">${parts[name]}</div>`).join("");
     desk.write("states", "index.html", `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="@base.css"><script src="@page.js"></script><body style="padding: 0">${wrap(OURS)}</body>`);
-    desk.write("states", "plugin.json", JSON.stringify({ api: 1, title: "States", icon: "layers", version: "1", places: { page: "index.html" } }));
+    desk.write("states", "mod.json", JSON.stringify({ api: 1, title: "States", icon: "layers", version: "1", places: { page: "index.html" } }));
     await t3.entry("states").click({ modifiers: ["ControlOrMeta"] });
     const frame = t3.frame("page", "states"), problems: string[] = [];
     await expect(frame.locator("[data-part=primary] > *")).toBeVisible();

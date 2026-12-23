@@ -18,7 +18,7 @@ export function seams(t3: string, host: string) {
   const byFile = new Map(POINTS.map((point) => [path.join(fs.realpathSync(t3), point.file), point]));
   const reached = new Set<string>();
   return {
-    name: "plugin-seams",
+    name: "mod-seams",
     enforce: "pre" as const,
     transform(this: Context, code: string, id: string) {
       const point = byFile.get(id);

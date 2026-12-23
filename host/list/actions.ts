@@ -1,4 +1,4 @@
-/** What T3 Code can do with a thread, except with one that a plugin's list says stays. */
+/** What T3 Code can do with a thread, except with one that a mod's list says stays. */
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";

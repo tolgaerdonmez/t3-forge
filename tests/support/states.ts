@@ -1,4 +1,4 @@
-/** What stands out in a plugin's page inside T3 Code, in every state it can be brought into: under the pointer, with the focus, chosen, beside its neighbours. */
+/** What stands out in a mod's page inside T3 Code, in every state it can be brought into: under the pointer, with the focus, chosen, beside its neighbours. */
 import type { FrameLocator, Page } from "@playwright/test";
 import { allowedLooks, walk } from "../../cli/design-walk.ts";
 

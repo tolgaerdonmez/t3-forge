@@ -1,4 +1,4 @@
-/** T3 Code's page with plugins on a phone: at an address of the user's own, with something like `tailscale serve` in between. */
+/** T3 Code's page with mods on a phone: at an address of the user's own, with something like `tailscale serve` in between. */
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
@@ -14,12 +14,12 @@ const freePort = () => new Promise<number>((resolve) => { const probe = net.crea
 interface Phone { readonly between: Between; readonly t3: T3Page; start(): Promise<void> }
 // CHECK_PHONE=webkit: with the engine of iPhones, where that browser is there.
 const test = base.extend<{ phone: Phone; drawer: () => Promise<void> }>({
-  phone: async ({ desk, plugins, page }, use) => {
+  phone: async ({ desk, mods, page }, use) => {
     const between = await startBetween(), port = await freePort(), { threads } = world();
     // As `update` puts it there for the desktop app.
     fs.cpSync(world().ours, path.join(desk.home, "page"), { recursive: true, mode: fs.constants.COPYFILE_FICLONE });
     desk.data("families", "families.json", { Alpha: { lead: threads.alpha, members: [threads.alpha1, threads.alpha2, threads.alpha3] } });
-    desk.add(...plugins);
+    desk.add(...mods);
     between.to(port);
     let hubPort = 0;
     const start = async () => { await desk.startHub([], hubPort, { port, address: between.url, t3: `http://127.0.0.1:${world().port}` }); hubPort = Number(new URL(desk.hubUrl).port); };
@@ -29,7 +29,7 @@ const test = base.extend<{ phone: Phone; drawer: () => Promise<void> }>({
   },
   drawer: async ({ page }, use) => use(async () => { await page.getByRole("button", { name: /sidebar/i }).first().tap(); await page.locator("li[data-thread-item]").first().waitFor(); await page.waitForTimeout(400); }),
 });
-test.use({ ...iphone, ...(process.env.CHECK_PHONE === "webkit" ? { browserName: "webkit" as const } : {}), viewport: SCREEN, screen: SCREEN, deviceScaleFactor: 2, plugins: ["families", "inbox"], surface: "browser",
+test.use({ ...iphone, ...(process.env.CHECK_PHONE === "webkit" ? { browserName: "webkit" as const } : {}), viewport: SCREEN, screen: SCREEN, deviceScaleFactor: 2, mods: ["families", "inbox"], surface: "browser",
   // Every look of Playwright into a frame counts as a press there, and a trace looks into all of them all the time.
   trace: "off" });
 
@@ -42,7 +42,7 @@ function watch(page: Page) {
 
 test.describe("before it is signed in", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
-  test("a phone sees T3 Code's sign-in and nothing of a plugin; its link signs it in, and the plugins come by themselves", async ({ phone, desk, page, drawer }) => {
+  test("a phone sees T3 Code's sign-in and nothing of a mod; its link signs it in, and the mods come by themselves", async ({ phone, desk, page, drawer }) => {
     const seen = watch(page), entry = phone.t3.entry("inbox");
     await page.goto(phone.between.url);
     await page.waitForURL(/\/pair/);
@@ -63,11 +63,11 @@ test.describe("before it is signed in", () => {
   });
 });
 
-test("the list stands in the drawer, a tap opens a plugin's page, and its answer arrives", async ({ phone, desk, page, drawer }) => {
+test("the list stands in the drawer, a tap opens a mod's page, and its answer arrives", async ({ phone, desk, page, drawer }) => {
   await phone.t3.open("card").catch(() => {});
   await expect(phone.t3.frame("card", "inbox").getByRole("button").first()).toBeVisible();
   await drawer();
-  await expect(page.locator("li[data-plugin-row]").first()).toBeVisible();
+  await expect(page.locator("li[data-mod-row]").first()).toBeVisible();
   await phone.t3.entry("inbox").tap();
   const inbox = phone.t3.frame("page", "inbox");
   await expect(inbox.getByRole("button").first()).toBeVisible();
@@ -81,7 +81,7 @@ test("the list stands in the drawer, a tap opens a plugin's page, and its answer
 
 test("a tap on the line unfolds it, and another one folds it", async ({ phone, page }) => {
   await page.goto(phone.t3.address("card"));
-  const line = page.locator("[data-plugin-line=inbox]"), open = page.locator("[data-plugin-unfolded=inbox]");
+  const line = page.locator("[data-mod-line=inbox]"), open = page.locator("[data-mod-unfolded=inbox]");
   await line.tap();
   await expect(phone.t3.frame("unfolded", "inbox").getByRole("button").first()).toBeVisible();
   // It stays: a phone has no pointer that leaves.
@@ -99,7 +99,7 @@ test("a finger that scrolls the list moves the list and no thread", async ({ pho
   await drawer();
   // T3 Code brings the open thread into view by itself; from there it goes to the top.
   await phone.t3.rowsRest();
-  const list = (work: "top" | "room" | "at") => page.locator("li[data-plugin-row]").first().evaluate((row, work) => {
+  const list = (work: "top" | "room" | "at") => page.locator("li[data-mod-row]").first().evaluate((row, work) => {
     let box = row.parentElement!;
     while (!(box.scrollHeight > box.clientHeight + 10 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement!;
     if (work === "top") box.scrollTop = 0;
@@ -122,24 +122,24 @@ test("a finger that scrolls the list moves the list and no thread", async ({ pho
   expect(phone.t3.isOpen("card")).toBe(true);
 });
 
-test("what needs a press works after a tap in that plugin, and neither by itself nor after a tap elsewhere", async ({ phone, desk, page }) => {
+test("what needs a press works after a tap in that mod, and neither by itself nor after a tap elsewhere", async ({ phone, desk, page }) => {
   test.setTimeout(45_000);
   // Both keep a diary, and nobody looks before the end.
   const made = (id: string, when: string) => {
     desk.write(id, "index.html", `<!doctype html><script src="@page.js"></script><body style="margin:0"><button id="go" style="width:100%;height:60px">${id}</button><pre id="out" style="height:1px;overflow:hidden"></pre><script type="module">
       const diary = [], open = () => t3.openLink("http://127.0.0.1:9/${id}").then(() => "opened", (error) => error.message).then((what) => { diary.push(what); out.dataset.diary = JSON.stringify(diary); return what; });
       ${when}</script>`);
-    desk.write(id, "plugin.json", JSON.stringify({ api: 1, title: id, icon: "x", version: "1", places: { top: "index.html" }, uses: ["open-link"] }));
+    desk.write(id, "mod.json", JSON.stringify({ api: 1, title: id, icon: "x", version: "1", places: { top: "index.html" }, uses: ["open-link"] }));
   };
   made("honest", "go.onclick = open;");
   made("greedy", 'const timer = setInterval(async () => { if ((await open()) === "opened") clearInterval(timer); }, 200);');
   const diary = async (id: string) => JSON.parse((await phone.t3.frame("top", id).locator("#out").getAttribute("data-diary")) ?? "[]") as string[];
   await page.goto(phone.t3.address("card"));
   await page.getByRole("button", { name: /sidebar/i }).first().tap();
-  const middle = async (id: string) => { const box = (await page.locator(`[data-plugin-top="${id}"]`).boundingBox())!; return [box.x + box.width / 2, box.y + 30] as const; };
-  await page.locator('[data-plugin-top="greedy"]').waitFor();
+  const middle = async (id: string) => { const box = (await page.locator(`[data-mod-top="${id}"]`).boundingBox())!; return [box.x + box.width / 2, box.y + 30] as const; };
+  await page.locator('[data-mod-top="greedy"]').waitFor();
   await page.waitForTimeout(2000);
-  // T3 Code's own page, where nothing is, and then the other plugin.
+  // T3 Code's own page, where nothing is, and then the other mod.
   const list = (await page.locator("li[data-thread-item]").first().boundingBox())!;
   await page.touchscreen.tap(list.x + list.width / 2, 20);
   await page.waitForTimeout(1200);
@@ -153,7 +153,7 @@ test("what needs a press works after a tap in that plugin, and neither by itself
   await expect.poll(async () => (await diary("greedy")).at(-1)).toBe("opened");
 });
 
-test("a plugin's page opened as a tab of its own, at T3 Code's address and signed in, gets nothing of the session", async ({ phone, desk, page }) => {
+test("a mod's page opened as a tab of its own, at T3 Code's address and signed in, gets nothing of the session", async ({ phone, desk, page }) => {
   // It tries by itself what a page of T3 Code can do there.
   const tries = `const attempt = async (work) => { try { return String(await work()); } catch (error) { return "refused"; } };
     out.textContent = JSON.stringify({
@@ -162,7 +162,7 @@ test("a plugin's page opened as a tab of its own, at T3 Code's address and signe
       opener: String(window.opener) });`;
   desk.write("peeks", "index.html", `<!doctype html><pre id="out"></pre><script type="module">${tries}</script>`);
   desk.write("peeks", "drawing.svg", `<svg xmlns="http://www.w3.org/2000/svg"><text id="out">-</text><script>const out = document.getElementById("out"); (async () => { ${tries} })();</script></svg>`);
-  desk.write("peeks", "plugin.json", JSON.stringify({ api: 1, title: "Peeks", icon: "x", version: "1", places: { line: "index.html", page: "index.html" } }));
+  desk.write("peeks", "mod.json", JSON.stringify({ api: 1, title: "Peeks", icon: "x", version: "1", places: { line: "index.html", page: "index.html" } }));
   await page.goto(phone.t3.address("card"));
   await page.getByRole("button", { name: /sidebar/i }).first().tap();
   await phone.t3.entry("peeks").tap();
@@ -192,7 +192,7 @@ test("after sleep, a lost network and a new start of the hub it goes on by itsel
   await page.goto(t3.address("card"));
   await expect(inbox.getByRole("button").first()).toBeVisible();
   await page.evaluate(() => { (window as any).stillHere = true; });
-  const title = page.locator("[data-plugin-line=inbox]");
+  const title = page.locator("[data-mod-line=inbox]");
   // Slept: the page still believes in its old connection.
   between.forget();
   const streams = () => seen.filter((one) => one.path.endsWith("/events")).length, before = streams();
@@ -203,7 +203,7 @@ test("after sleep, a lost network and a new start of the hub it goes on by itsel
   await expect.poll(() => [between.sockets() > 0, streams() > before + 1], { timeout: 15_000 }).toEqual([true, true]);
   // Meanwhile somebody in between answers for the hub, which a browser doesn't try again by itself.
   await desk.stopHub();
-  await expect(page.locator("[data-plugin-line]")).toHaveCount(0, { timeout: 10_000 });
+  await expect(page.locator("[data-mod-line]")).toHaveCount(0, { timeout: 10_000 });
   await phone.start();
   await expect(title).toBeVisible({ timeout: 10_000 });
   await expect(inbox.getByRole("button").first()).toBeVisible();

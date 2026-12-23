@@ -1,6 +1,6 @@
 // @ts-check
 /// <reference path="./types.d.ts" />
-// What a plugin's page gets as `t3`. The page runs in a sandboxed frame: this file is its only way out.
+// What a mod's page gets as `t3`. The page runs in a sandboxed frame: this file is its only way out.
 /** @param {string} base */
 function start(base) {
   /** @type {Map<number, { resolve: (value: any) => void, reject: (error: Error) => void }>} */
@@ -20,9 +20,9 @@ function start(base) {
   // It draws a thread's own window from its main one, and then speaks from there.
   const isHost = (/** @type {MessageEventSource | null} */ source) => source !== null && (source === host || source === host.opener);
   let calls = 0;
-  /** @param {import("../shared/protocol.ts").FromPlugin} message */
+  /** @param {import("../shared/protocol.ts").FromMod} message */
   const post = (message) => host.postMessage(message, { targetOrigin: "*", includeUserActivation: true });
-  /** The topic whose news the plugin is handling. @type {string | undefined} */
+  /** The topic whose news the mod is handling. @type {string | undefined} */
   let topic;
   const server = t3Link(base, post, (name, work) => {
     topic = name;
@@ -132,9 +132,9 @@ function start(base) {
     status: (status) => ask("status", status),
   };
 
-  // Whoever writes the plugin sees these in its log and beside its name.
+  // Whoever writes the mod sees these in its log and beside its name.
   const failed = (/** @type {unknown} */ message, about = topic) => void fetch(`${base}@error`, { method: "POST", body: JSON.stringify({ message: String(message), since: performance.timeOrigin, topic: about }) }).catch(() => {});
-  // A press the hub didn't take is no mistake of the plugin's. Where its page says nothing, T3 Code does.
+  // A press the hub didn't take is no mistake of the mod's. Where its page says nothing, T3 Code does.
   const rejected = (/** @type {any} */ reason, about = topic) => { if (reason?.name === "NotSentError") post({ t3: "lost" }); else failed(reason?.message ?? reason, about); };
   addEventListener("error", (event) => {
     // The browser's note that a size settled one frame later. Nothing is wrong.
@@ -149,7 +149,7 @@ function start(base) {
   post({ t3: "ready" });
 }
 // Run as the page's own code. From a script of another address, which this is to a sandboxed frame, browsers hide mistakes:
-// a plugin that forgets a right would hear nothing.
+// a mod that forgets a right would hear nothing.
 {
   const { src } = /** @type {HTMLScriptElement} */ (document.currentScript), inline = document.createElement("script");
   inline.textContent = `${t3Link}\n(${start})(${JSON.stringify(new URL(".", src).href)});`;

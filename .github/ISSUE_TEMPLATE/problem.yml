@@ -1,5 +1,5 @@
 name: Something doesn't work
-description: In the host, the commands, or a plugin from this repository
+description: In the host, the commands, or a mod from this repository
 labels: [bug]
 body:
   - type: textarea
@@ -10,7 +10,7 @@ body:
     id: status
     attributes:
       label: What `node cli/main.ts status` says
-      description: It names folders and your plugins. Take out what others shouldn't see. Never paste the files `key` or `page/t3-plugins.json`.
+      description: It names folders and your mods. Take out what others shouldn't see. Never paste the files `key` or `page/t3-forge.json`.
       render: text
     validations: { required: true }
   - type: dropdown
@@ -21,4 +21,4 @@ body:
     validations: { required: true }
   - type: textarea
     id: log
-    attributes: { label: Log, description: "From ~/.t3-plugins/log/, or update-failed.md, if there is something in it.", render: text }
+    attributes: { label: Log, description: "From ~/.t3-forge/log/, or update-failed.md, if there is something in it.", render: text }
