@@ -79,7 +79,7 @@ test("the reader's sentence stays the agent's, whenever it comes", async ({ t3, 
   const places = async () => [await line.boundingBox(), await box.boundingBox(), await page.locator("[data-timeline-root]").last().boundingBox()], before = await places();
   const typing = page.keyboard.type(TEXT, { delay: 45 });
   await page.waitForTimeout(500);
-  says(desk, { alpha1: one("new") });
+  says(desk, { alpha1: { ...one("new"), line: "nothing new" } });
   await expect(open).toBeVisible();
   await typing;
   await expect(box).toHaveText(TEXT);
@@ -118,7 +118,7 @@ test("it folds after its time, which stands still while T3 Code isn't in front",
 for (const [name, turn] of Object.entries({
   "the pointer on the line": async ({ line }, page) => { const at = (await line.boundingBox())!; await page.mouse.move(at.x + 20, at.y - 200); await page.mouse.move(at.x + 20, at.y + 5, { steps: 6 }); },
   "the pointer in it": async ({ open }, page) => { const at = (await open.boundingBox())!; await page.mouse.move(at.x + 200, at.y - 60); await page.mouse.move(at.x + 200, at.y + 60, { steps: 6 }); },
-  "the keys": async ({ here }) => { await here.locator("#pick").focus(); },
+  "the keys": async ({ line, here }, page) => { await line.focus(); await expect(async () => { await page.keyboard.press("Tab"); await expect(here.locator("#pick")).toBeFocused({ timeout: 300 }); }).toPass({ timeout: 2500 }); },
   "a press": async ({ here }) => { await here.locator("#pick").click(); },
 } satisfies Record<string, (parts: ReturnType<typeof parts>, page: Page) => Promise<void>>)) test(`${name} stops the time for good`, async ({ t3, desk, page }) => {
   news(desk, { alpha: { line: "nothing new" } });

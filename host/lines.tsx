@@ -117,8 +117,10 @@ function TimeLeft({ id, threadId, seconds }: { id: string; threadId: string; sec
     }, STEP_MS);
     // Under a pointer at rest it may just have appeared.
     const move = (event: PointerEvent) => { if (event.movementX !== 0 || event.movementY !== 0) hold(id, threadId); };
+    const come = () => hold(id, threadId);
     line?.addEventListener("pointermove", move);
-    return () => { clearInterval(timer); line?.removeEventListener("pointermove", move); };
+    line?.addEventListener("focusin", come);
+    return () => { clearInterval(timer); line?.removeEventListener("pointermove", move); line?.removeEventListener("focusin", come); };
   }, [id, threadId, seconds, view]);
   return <span ref={bar} data-plugin-time-left="" aria-hidden className="pointer-events-none absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-muted-foreground/40 motion-safe:transition-[scale] motion-safe:duration-200 motion-safe:ease-linear" style={{ transformOrigin: "left" }} />;
 }
@@ -149,7 +151,7 @@ function Above({ id, left, children }: { id: string; left: ReactNode; children: 
   }, [isKnown]);
   // Only unseen until then: a browser gives a page without any height no size either.
   return (
-    <div ref={box} data-plugin-above="" className={SURFACE} style={{ position: "absolute", left: 0, right: 0, bottom: "100%", isolation: "isolate", display: "grid", gridTemplateRows: "1fr", ...(isKnown ? {} : { opacity: 0 }) }}>
+    <div ref={box} data-plugin-above="" className={SURFACE} style={{ position: "absolute", left: 0, right: 0, bottom: "100%", isolation: "isolate", /* Its surface lets a little through, and a notice of T3 Code's may lie behind it. */ background: "var(--chat-composer-attached-surface)", borderRadius: "1rem 1rem 0 0", display: "grid", gridTemplateRows: "1fr", ...(isKnown ? {} : { opacity: 0 }) }}>
       <div style={{ minHeight: 0, minWidth: 0, overflow: "hidden", padding: "0 1px" }}>
         <div data-plugin-unfolded={id} style={{ minWidth: 0, paddingTop: 6 }}>{children(() => setIsKnown(true))}</div>
         {isKnown ? left : null}
