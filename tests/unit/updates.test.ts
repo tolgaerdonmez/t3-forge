@@ -123,7 +123,9 @@ describe("this project", { concurrency: true }, () => {
   });
   test("for a new T3 Code a newer one of ours comes before a try with this one", async () => {
     const { root, release } = project(), home = homeOf();
+    await json(root, home, ["update", "--by-timer"]);
     release("0.2.0");
+    // It looked a moment ago, and asks again.
     const said = await json(root, home, ["update", "--t3", "v0.1.18"]);
     assert.match(said.problem, /0\.2\.0 is out and made for T3 Code v0\.1\.18/);
     assert.match(said.next, /upgrade/);
