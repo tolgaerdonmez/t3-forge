@@ -30,6 +30,14 @@ for (const scheme of ["light", "dark"] as const)
       await page.addStyleTag({ content: '[slot="t3-time"] { display: inline-block !important; width: 3rem !important; visibility: hidden !important; }' });
       await t3.rowsRest();
       for (const [name, part] of Object.entries(PARTS)) await expect.soft(part(t3)).toHaveScreenshot(`${name}, ${scheme}.png`, CLOSE);
+      // The one surface we draw ourselves in T3 Code's colors, over the chat.
+      const line = page.locator('[data-mod-line="inbox"]'), above = page.locator("[data-mod-above]");
+      await line.click();
+      await expect(t3.frame("unfolded", "inbox").getByRole("button").first()).toBeVisible();
+      await page.mouse.move(640, 4);
+      await expect.soft(above).toHaveScreenshot(`line unfolded, ${scheme}.png`, CLOSE);
+      await line.click();
+      await expect(above).toHaveCount(0);
       // Unfolded, and with a choice that hides threads: then the button is marked.
       await t3.choose("Show", "Families");
       await expect.soft(page.locator("[data-mod-filter]")).toHaveScreenshot(`filter button, ${scheme}.png`, CLOSE);
