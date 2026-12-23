@@ -64,7 +64,8 @@ test.describe("a thread that answers", () => {
     // At once, at the line that says so, for the answer has no word yet.
     await expect(drawn(page)).toHaveText("working");
     await expect.poll(() => drawn(page).evaluate((one) => one.closest<HTMLElement>("[data-timeline-row-id]")!.dataset.timelineRowKind)).toBe("working");
-    const line = page.locator('[data-timeline-row-kind="working"]'), mark = (await drawn(page).boundingBox())!, box = (await line.boundingBox())!;
+    // Both in the same moment: the chat still moves up.
+    const { mark, box } = await drawn(page).evaluate((one) => { const [mark, box] = [one, one.closest("[data-timeline-row-id]")!].map((part) => { const { x, y, height } = part.getBoundingClientRect(); return { x, y, height }; }); return { mark: mark!, box: box! }; });
     expect(mark.x + 43).toBe(box.x);
     expect(mark.y + 30).toBeLessThanOrEqual(box.y + box.height);
     await expect(answers(page).filter({ hasText: "First I look at the notes" }).last()).toBeVisible({ timeout: 10_000 });

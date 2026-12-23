@@ -17,6 +17,9 @@ async function kit(t3: T3Page, desk: import("../support/desk.ts").Desk): Promise
   await t3.entry("kit").click();
   const frame = t3.frame("panel", "kit");
   await expect(frame.locator(".option")).toBeVisible();
+  // T3 Code's palette comes a moment after the page, and the colors fade over to it.
+  await expect.poll(() => frame.locator("html").evaluate((html) => html.style.getPropertyValue("--foreground"))).not.toBe("");
+  await frame.locator("html").evaluate(() => Promise.allSettled(document.getAnimations().map((one) => one.finished)));
   return frame;
 }
 const TEXT = ["font-size", "font-weight", "line-height", "color"], BOX = ["border-top-left-radius", "padding-left", "padding-top", "gap"];

@@ -182,3 +182,16 @@ test("server parts hear T3 Code's threads if they may, also one that starts late
   await until(async () => (await ask(`${(await plugin("hears")).base}/@call/again`, {}, "POST", "")).text === "1");
   await until(async () => (await all("hears")) === threads);
 });
+
+test("a plugin that comes in the moment the hub starts is found, also when it is the first one", async () => {
+  // Without the look after the start about half of these are missed on macOS.
+  await Promise.all(Array.from({ length: 8 }, async () => {
+    const empty = new Home(fs.mkdtempSync(path.join(os.tmpdir(), "empty-")));
+    fs.mkdirSync(empty.own, { recursive: true });
+    const other = await startHub(empty, { port: 0 });
+    try {
+      put(path.join(empty.own, "first"), { "plugin.json": manifest(), "index.html": "<p>first" });
+      await until(async () => other.plugins.list().some((one) => one.id === "first" && one.error === undefined));
+    } finally { await other.close(); fs.rmSync(empty.root, { recursive: true, force: true }); }
+  }));
+});
