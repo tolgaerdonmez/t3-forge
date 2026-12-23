@@ -53,7 +53,7 @@ export function openSettings(asked: Omit<Settings, "action" | "count"> | null) {
 }
 
 /** Attach point "drop". */
-export const drop = <Input extends { readonly activeKey: string }, Result extends Drop>(plan: (input: Input) => Result, input: Input): Result => { const own = plan(input); return state.items.size === 0 ? own : withoutOrder(own, state.items.get(input.activeKey)?.movable); };
+export const drop = <Input extends { readonly activeKey: string }, Result extends Drop>(plan: (input: Input) => Result, input: Input): Result => { const own = plan(input), item = state.items.get(input.activeKey); return state.items.size === 0 ? own : withoutOrder(own, item?.movable, item?.stays); };
 
 export const useList = () => useSyncExternalStore(subscribe, () => state);
 const PLAIN = {};

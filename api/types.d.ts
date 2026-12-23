@@ -1,6 +1,6 @@
 /** The plugin API, version 1. What is declared here keeps working while plugin.json says "api": 1. */
-import type { Context, Line, ListControl, ListItem, Move, Opened, Picture, RowEntry, Status, ThreadInfo, ThreadRef } from "../shared/protocol.ts";
-export type { Context, Line, ListControl, ListItem, Move, Opened, Picture, RowEntry, Status, ThreadInfo, ThreadRef };
+import type { Context, Line, ListControl, ListItem, Move, Opened, Picture, Question, RowEntry, Status, ThreadInfo, ThreadRef } from "../shared/protocol.ts";
+export type { Context, Line, ListControl, ListItem, Move, Opened, Picture, Question, RowEntry, Status, ThreadInfo, ThreadRef };
 
 /** Talks to the plugin's own server part. */
 export interface ServerLink {
@@ -8,6 +8,15 @@ export interface ServerLink {
   call(name: string, input?: unknown): Promise<any>;
   /** Hears a topic the server part sends. The last value arrives at once. Returns a function that stops it. */
   on(topic: string, watch: (value: any) => void): () => void;
+}
+
+export interface WritingAnswers {
+  /** Whether you have the box. Without it, T3 Code asks something itself: show a field of your own. */
+  change?(has: boolean): void;
+  /** What the reader sent, once your promise is done the box is empty. If it fails the words stay. */
+  send(text: string, key: string): unknown;
+  choose?(index: number, key: string): void;
+  back?(): void;
 }
 
 /** `t3` in a card, panel or page. Load it first: <script src="@page.js"></script> */
@@ -30,6 +39,15 @@ export interface PageApi extends ServerLink {
     open(thread: ThreadRef): Promise<void>;
     /** Writes to its agent as the reader would, after what it is doing now. Only on a press of the reader in your page, one message for each thread and press. Needs "send-messages" in "uses". */
     send(thread: ThreadRef, text: string): Promise<void>;
+  };
+  /** T3 Code's writing box, for a `line` file while it is unfolded. Needs "writing-box" in "uses". */
+  writingBox: {
+    /** Asks for the box, or tells what changed; null gives it back. It is yours once `change(true)` comes. */
+    take(question: { readonly key: string } & Partial<Question> | null, answers?: WritingAnswers): Promise<void>;
+    /** Puts the keys there. Only right after a press in your page. */
+    focus(): Promise<void>;
+    /** For Enter in your page: sends if nothing is written and the question is ready, else puts the keys into the box. Only right after a press in your page. */
+    send(): Promise<void>;
   };
   /** Opens a web address in T3 Code's browser, or in the system's where it has none. Only right after the reader pressed something in your page. Needs "open-link" in "uses". */
   openLink(url: string): Promise<void>;
@@ -58,7 +76,7 @@ export interface ListPlugin {
   /**
    * Gets T3 Code's own list and returns what should differ. A thread that isn't in the answer stays as it is.
    * In `html`, data-toggle="name" on an element flips view[name]; it stays flipped after a restart.
-   * data-t3="title", "harness", "device", "time" or "actions" marks the place where T3 Code draws its own: see docs/plugins.md.
+   * data-t3="title", "project", "harness", "device", "time" or "actions" marks the place where T3 Code draws its own: see docs/plugins.md.
    */
   list(threads: ThreadInfo[], view: Record<string, unknown>): ListItem[];
   /**

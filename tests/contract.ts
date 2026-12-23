@@ -7,11 +7,14 @@ import type { partitionThreadList } from "@t3tools/client-runtime/state/thread-l
 import type { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import type { AppRoot } from "~/AppRoot";
 import type { AppSidebarLayout } from "~/components/AppSidebarLayout";
+import type { ChatComposer } from "~/components/chat/ChatComposer";
+import type { usePendingUserInputDraft } from "~/components/chat/usePendingThreadRequests";
 import type { ComposerBannerStack, ComposerBannerStackItem } from "~/components/chat/ComposerBannerStack";
 import type { MarkdownCodeBlock } from "~/components/chat/MarkdownCodeBlock";
 import type { ThreadTimeline } from "~/components/chat/ThreadTimeline";
 import type { AssistantTimelineRow } from "~/components/chat/TimelineAssistantRows";
 import type { WorkingTimelineRow } from "~/components/chat/TimelineWorkGroupRows";
+import type { ProjectFavicon } from "~/components/ProjectFavicon";
 import type { SidebarChromeFooter } from "~/components/sidebar/SidebarChrome";
 import type { SidebarThreadHeader } from "~/components/sidebar/SidebarThreadHeader";
 import type { SidebarProjectScopeMenu } from "~/components/sidebar/SidebarProjectScopeMenu";
@@ -19,6 +22,8 @@ import type { planSidebarThreadDrop } from "~/components/Sidebar.logic";
 import type { ThreadHoverCardTrigger } from "~/components/ThreadHoverCard";
 import type { VirtualizedComboboxList } from "~/components/VirtualizedComboboxList";
 import type { createLocalApi } from "~/localApi";
+import type { useThreadActions } from "~/hooks/useThreadActions";
+import type { ThreadActionMenuId } from "~/components/threadActionMenu.logic";
 import type { RelativeTimeLabel, SidebarProviderStack, SidebarThreadRow } from "~/components/sidebar/SidebarThreadRow";
 import type { ExpandedImageDialog } from "~/components/chat/ExpandedImageDialog";
 import type { RightPanelSurfaceContent } from "~/components/chat/RightPanelSurfaceContent";
@@ -70,6 +75,18 @@ holds<Gives<ComponentProps<typeof MarkdownCodeBlock>, { code: string; language: 
 holds<Gives<ComponentProps<typeof ComposerBannerStack>, { items: ReadonlyArray<ComposerBannerStackItem>; detached?: boolean }>>();
 export const added: ComposerBannerStackItem = { id: "plugin:x", variant: "info", icon: null, title: null, actions: null };
 
+// @point composer
+type Box = ComponentProps<typeof ChatComposer>;
+holds<Gives<Box, { pendingUserInputs: { requestId: string; createdAt: string; questions: readonly { id: string; header: string; question: string; options: readonly { label: string }[] }[] }[]; activePendingApproval: unknown; pendingApprovals: unknown[]; activeThreadId: string | null; environmentId: string; activePendingIsResponding: boolean; supportsQuestionAttachments: boolean }>>();
+holds<Gives<Parameters<Box["onChangeActivePendingUserInputCustomAnswer"]>, [string, string, ...unknown[]]>>();
+holds<Gives<Parameters<Box["onSelectActivePendingUserInputOption"]>, [string, string]>>();
+
+// @point question
+type Draft = ReturnType<typeof usePendingUserInputDraft>;
+holds<Gives<{ questionIndex: number; activeQuestion: NonNullable<Draft["activePendingProgress"]>["activeQuestion"]; activeDraft: { customAnswer: string }; selectedOptionValues: string[]; customAnswer: string; resolvedAnswer: string | null; usingCustomAnswer: boolean; answeredQuestionCount: number; isLastQuestion: boolean; isComplete: boolean; canAdvance: boolean }, Draft["activePendingProgress"]>>();
+holds<Gives<{ activePendingDraftAnswers: Record<string, { customAnswer: string }>; activePendingResolvedAnswers: Record<string, string> | null; activePendingQuestionIndex: number }, Pick<Draft, "activePendingDraftAnswers" | "activePendingResolvedAnswers" | "activePendingQuestionIndex">>>();
+holds<Gives<Parameters<typeof usePendingUserInputDraft>[0], { activePendingUserInput: { requestId: string; questions: readonly { id: string }[] } | null }>>();
+
 // @point chat
 holds<Gives<ComponentProps<typeof ThreadTimeline>, { threadDetailRef: ScopedThreadRef | null; activeThreadKey: string | null }>>();
 type Turn = ReturnType<typeof useTimelineVisibleTurnItems>[number];
@@ -103,6 +120,9 @@ export const rowNames: ReadonlyArray<keyof Row> = ["preview", "section", "naviga
 export const shape: Pick<Row, "variant" | "layout"> = { variant: "card", layout: { top: [], middle: [], bottom: [], hidden: [], keepLines: [] } };
 holds<Gives<NonNullable<Row["sortable"]>, { isDragging: boolean; transform: { x: number; y: number; scaleX: number; scaleY: number } | null }>>();
 
+// The project's logo in a plugin's row, with T3 Code's own fallbacks.
+holds<Gives<Row, { project: ComponentProps<typeof ProjectFavicon>["project"] | null; projectIconFallbacks?: ComponentProps<typeof ProjectFavicon>["fallbackProjects"] }>>();
+
 // @point surface
 holds<Gives<ComponentProps<typeof ThreadHoverCardTrigger>, { card: ReactNode; children?: ReactNode }>>();
 export const surfaceNames: ReadonlyArray<keyof ComponentProps<typeof ThreadHoverCardTrigger>> = ["card", "render", "disabled"];
@@ -116,6 +136,14 @@ holds<Same<Parameters<typeof createLocalApi>["length"], 0>>();
 type Show = ReturnType<typeof createLocalApi>["contextMenu"]["show"];
 holds<Same<Parameters<Show>["length"], 1 | 2 | 3 | 4>>();
 export const entry: Parameters<Show>[0][number] = { id: "", label: "", disabled: true, separatorBefore: true };
+
+// @point actions
+type Actions = ReturnType<typeof useThreadActions>;
+holds<Same<Parameters<typeof useThreadActions>["length"], 0>>();
+holds<Gives<Awaited<ReturnType<Actions["settleThread"]>>, { _tag: "Success" | "Failure" | "Initial" }>>();
+// What isn't one of these would take a thread away that a plugin keeps.
+export const away: ReadonlyArray<ThreadActionMenuId> = ["settle", "snooze", "archive"];
+holds<Same<Extract<keyof Actions, `settle${string}` | `snooze${string}` | `archive${string}`>, "settleThread" | "snoozeThread" | "archiveThread">>();
 
 // @point drop
 type Plan = ReturnType<typeof planSidebarThreadDrop>;

@@ -9,6 +9,7 @@ import { checksum } from "../hub/lock.ts";
 import { describeRights, isPluginId, type Manifest, parseManifest, type Place, type Script, SCRIPTS } from "../shared/manifest.ts";
 import type { FromPlugin, ThreadInfo } from "../shared/protocol.ts";
 import { lookAt, lookAtStyles } from "./design-check.ts";
+import { allowedLooks, walk } from "./design-walk.ts";
 import { prepareBrowser } from "./checks.ts";
 import { pluginAddress, startStand, THEMES, thread } from "./stand/stand.ts";
 
@@ -54,6 +55,7 @@ export async function checkPlugin(folder: string, pictures: string, before: (rig
     try {
       fs.mkdirSync(pictures, { recursive: true });
       const pages = Object.entries(manifest.places).filter(([place]) => !(SCRIPTS as readonly string[]).includes(place)) as [Exclude<Place, Script>, string][];
+      const allowed = pages.length === 0 ? null : Object.fromEntries(await Promise.all((["light", "dark"] as const).map(async (theme) => [theme, await allowedLooks(browser, THEMES[theme].variables, theme)])));
       await Promise.all([
         ...pages.flatMap(([place, file]) => SIZES[place].flatMap(([size, width, height]) => (["light", "dark"] as const).map(async (theme) => {
           const page = await browser.newPage({ viewport: { width, height }, colorScheme: theme }), name = `${place}, ${size}, ${theme}`;
@@ -76,6 +78,7 @@ export async function checkPlugin(folder: string, pictures: string, before: (rig
           await page.screenshot({ path: file_, clip: { x: 0, y: 0, width, height: Math.max(40, Math.min(height, height_)) } });
           taken.push(file_);
           for (const warning of await frame.locator("html").evaluate(lookAt)) looks.set(warning, [...(looks.get(warning) ?? []), name]);
+          for (const warning of await walk(page, frame, allowed![theme]!)) looks.set(warning, [...(looks.get(warning) ?? []), name]);
           await page.close();
         }))),
         ...SCRIPTS.filter((place) => manifest.places[place] !== undefined).map(async (place) => {

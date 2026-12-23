@@ -101,12 +101,36 @@ export function cleanPictures(raw: unknown): { pictures: Picture[]; index: numbe
   return { pictures, index: Math.min(pictures.length - 1, Math.max(0, Math.floor(Number(given.index) || 0))) };
 }
 
+/** What a line asks through T3 Code's writing box. */
+export interface Question {
+  /** Tells one question from another. What was written for one and not sent is there again when it comes back. */
+  readonly key: string;
+  /** How many of your answers ⌥1 to ⌥9 can choose from the box. */
+  readonly options: number;
+  /** Can be sent without a word, since an answer is chosen for example. */
+  readonly ready: boolean;
+  /** Shows T3 Code's button "Previous". */
+  readonly back: boolean;
+  /** "2/3" on the line. */
+  readonly step: number;
+  readonly steps: number;
+}
+/** From whatever a page sent. */
+export function cleanQuestion(raw: unknown): Question {
+  const given = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
+  const whole = (value: unknown, least: number, most: number) => Math.min(most, Math.max(least, Math.floor(Number(value) || 0)));
+  if (typeof given.key !== "string" || given.key === "") throw new Error("A question for the writing box needs a key");
+  const steps = whole(given.steps, 1, 999);
+  return { key: given.key.slice(0, 200), options: whole(given.options, 0, 9), ready: given.ready === true, back: given.back === true, step: whole(given.step, 1, steps), steps };
+}
+
 /** Where a plugin's page may open its plugin. */
 export const OPEN_PLACES = ["panel", "page", "modal"] as const;
 export type OpenPlace = (typeof OPEN_PLACES)[number];
 
 export interface Connection {
   readonly hub: string;
+  /** Empty in a browser: there the session in T3 Code opens the hub. */
   readonly key: string;
   /** Where the project lies, for what the reader hands their agent. */
   readonly project?: string;
@@ -178,7 +202,7 @@ export interface Opened {
 }
 
 /** What T3 Code draws inside a plugin's row, where the markup says data-t3="…". */
-export const PARTS = ["title", "harness", "device", "time", "actions"] as const;
+export const PARTS = ["title", "project", "harness", "device", "time", "actions"] as const;
 
 /** One thread in a list plugin's answer. Whatever it leaves out stays as T3 Code has it. */
 export interface ListItem {
@@ -191,6 +215,8 @@ export interface ListItem {
   readonly color?: string | undefined;
   /** The reader can put it elsewhere among the others that are movable, by dragging, by Alt and the arrow keys, or in its menu. The plugin hears of it in onMove. */
   readonly movable?: boolean;
+  /** The reader can't settle, snooze or archive it here, in whatever way. Deleting asks first, and stays. */
+  readonly stays?: boolean;
   /** Entries of its own in the menu of the row, after T3 Code's. */
   readonly menu?: readonly RowEntry[];
 }
@@ -225,6 +251,8 @@ export type FromPlugin =
   | { readonly t3: "listen"; readonly topic: string }
   /** The hub didn't take a call, and the page doesn't say so itself. */
   | { readonly t3: "lost" }
+  /** What was written in T3 Code's writing box is dealt with, or why it isn't. */
+  | { readonly t3: "taken"; readonly id: number; readonly error?: string }
   | { readonly t3: "call"; readonly id: number; readonly method: string; readonly input: unknown }
   /** `view`: choices the plugin itself changed. */
   | { readonly t3: "list"; readonly value?: unknown; readonly view?: unknown; readonly error?: string };
@@ -235,6 +263,11 @@ export type ToPlugin =
   /** Did a press lead the keys to you? */
   | { readonly t3: "keys" }
   | { readonly t3: "topic"; readonly topic: string; /** JSON, or nothing. */ readonly value: string }
+  /** The writing box is the page's now, or T3 Code needs it itself. */
+  | { readonly t3: "writing"; readonly has: boolean }
+  | { readonly t3: "written"; readonly id: number; readonly key: string; readonly text: string }
+  | { readonly t3: "choose"; readonly key: string; readonly index: number }
+  | { readonly t3: "back" }
   /** `count` tells one from the next; the answer carries the last one it knows of. */
   | { readonly t3: "moved"; readonly value: Move; readonly count: number }
   | { readonly t3: "picked"; readonly entry: string; readonly thread: string }

@@ -5,6 +5,7 @@ import { CONNECTION_FILE, storageKey } from "../shared/brand.ts";
 import { type Connection, type Context, type Picture, type PluginInfo, spoken, type Status } from "../shared/protocol.ts";
 import { followTopics } from "./topics.ts";
 
+export interface Tabs { readonly tabs: readonly string[]; readonly front: string | null }
 /** The plugin whose line is unfolded, and above which thread's writing box. By the pointer alone it folds again when that leaves. */
 export interface Unfolded {
   readonly id: string;
@@ -21,9 +22,13 @@ interface State {
   /** The plugin that covers the main area, and the one in the window in the middle. */
   readonly page: string | null;
   readonly modal: string | null;
-  /** Plugins with a tab in T3 Code's right panel, and the one of them that is seen. tabs.ts brings them there. */
+  /** Plugins with a tab in the right panel of the thread on screen, and the one of them that is seen. tabs.ts brings them there. */
   readonly tabs: readonly string[];
   readonly front: string | null;
+  /** The same for each thread, by its key. A tab stays in the thread where it was opened, like T3 Code's own. */
+  readonly byThread: Readonly<Record<string, Tabs>>;
+  /** The key of the thread on screen, null where there is no right panel. */
+  readonly threadKey: string | null;
   /** The window shows a thread, so there is a right panel for them. */
   readonly hasPanel: boolean;
   readonly unfolded: Unfolded | null;
@@ -44,8 +49,9 @@ const VIEW = storageKey("view");
 const stored = <T>(key: string, fallback: T): T => {
   try { return { ...fallback, ...(JSON.parse(localStorage.getItem(key) ?? "{}") as Partial<T>) }; } catch { return fallback; }
 };
-const saved = stored<Pick<State, "page" | "tabs" | "front">>(VIEW, { page: null, tabs: [], front: null });
-let state: State = { plugins: [], off: null, page: saved.page, modal: null, tabs: saved.tabs, front: saved.front, hasPanel: false, unfolded: null, pictures: null, openedFrom: {}, opened: 0, revision: {}, statuses: {} };
+const saved = stored<Pick<State, "page" | "byThread">>(VIEW, { page: null, byThread: {} });
+const MOST_THREADS = 100;
+let state: State = { plugins: [], off: null, page: saved.page, modal: null, tabs: [], front: null, byThread: saved.byThread, threadKey: null, hasPanel: false, unfolded: null, pictures: null, openedFrom: {}, opened: 0, revision: {}, statuses: {} };
 
 const listeners = new Set<() => void>();
 export const subscribe = (listener: () => void) => { listeners.add(listener); return () => void listeners.delete(listener); };
@@ -68,7 +74,12 @@ export const besideOf = (plugins: readonly PluginInfo[]) => plugins.find((plugin
 export const usePlugin = (id: string | null) => useHub().plugins.find((plugin) => plugin.id === id) ?? null;
 export function update(patch: Partial<State>) {
   state = { ...state, ...patch };
-  if ("page" in patch || "tabs" in patch || "front" in patch) localStorage.setItem(VIEW, JSON.stringify({ page: state.page, tabs: state.tabs, front: state.front }));
+  if (state.threadKey !== null && !("threadKey" in patch) && ("tabs" in patch || "front" in patch)) {
+    const { [state.threadKey]: _before, ...others } = state.byThread, { tabs, front } = state;
+    // The one used last comes last, and the oldest are forgotten.
+    state = { ...state, byThread: Object.fromEntries([...Object.entries(others), ...(tabs.length > 0 ? [[state.threadKey, { tabs, front }] as const] : [])].slice(-MOST_THREADS)) };
+  }
+  if ("page" in patch || "tabs" in patch || "front" in patch) localStorage.setItem(VIEW, JSON.stringify({ page: state.page, byThread: state.byThread }));
   for (const listener of listeners) listener();
 }
 
@@ -98,34 +109,60 @@ export async function tellHub(route: string, body: string): Promise<boolean> {
   return answer?.ok === true;
 }
 
+/** A phone changes its network or sleeps for a moment, and what is open in a plugin should stay then. */
+const PATIENCE_MS = 3000;
+/** Asked again after this, when there was no answer or nobody is signed in to T3 Code yet. */
+const AGAIN_MS = 3000;
+
 export function follow(): () => void {
-  let events: EventSource | undefined;
-  let stopped = false;
+  let events: EventSource | undefined, stopped = false, off: number | undefined, again: number | undefined, hiddenAt = 0;
   // A plugin's page hears T3 Code's window and the one that opened it, see api/page.js. No other site may be that one.
   window.opener = null;
-  const isOff = () => { if (state.off === null) update({ plugins: [OFF], off: state.plugins }); };
+  const isOff = () => { if (state.off === null) off ??= window.setTimeout(() => { off = undefined; if (state.off === null) update({ plugins: [OFF], off: state.plugins }); }, PATIENCE_MS); };
+  const isOn = () => { clearTimeout(off); off = undefined; };
   const load = async (changed?: string) => {
     if (!connection) return;
     try {
       const response = await fetch(`${connection.hub}/plugins`, { headers: { authorization: `Bearer ${connection.key}` } });
       if (!response.ok) throw new Error(await response.text());
       const plugins = (await response.json()) as PluginInfo[];
+      isOn();
       update({ plugins, off: null, ...(changed === undefined ? {} : { revision: { ...state.revision, [changed]: (state.revision[changed] ?? 0) + 1 } }) });
     } catch { isOff(); }
   };
-  void (async () => {
+  const later = () => { clearTimeout(again); again = window.setTimeout(() => void connect(), AGAIN_MS); };
+  const connect = async () => {
+    clearTimeout(again);
+    events?.close();
     const response = await fetch(`/${CONNECTION_FILE}`).catch(() => null);
-    if (!response?.ok || !response.headers.get("content-type")?.includes("json")) return;
+    if (stopped) return;
+    if (response?.status === 401) {
+      // Signed out, or not signed in yet: what was here belongs to somebody who may see it.
+      connection = null; isOn();
+      if (state.plugins.length > 0 || state.off !== null) update({ plugins: [], off: null });
+      return later();
+    }
+    if (!response || response.status >= 500) { if (connection) isOff(); return later(); }
+    if (!response.ok || !response.headers.get("content-type")?.includes("json")) return;
     const given = (await response.json()) as Connection;
     if (stopped) return;
     connection = { ...given, hub: hubAddress(given.hub) };
     events = new EventSource(`${connection.hub}/events?key=${encodeURIComponent(connection.key)}`);
     followTopics(events);
     events.onopen = () => { reached++; void load(); };
-    events.onerror = isOff;
+    // It comes back by itself, except after an answer that says no: another session, or something in between without the hub behind it.
+    events.onerror = ({ target }) => { if (target !== events) return; isOff(); if (events?.readyState === EventSource.CLOSED) later(); };
     const id = (event: MessageEvent<string>) => (JSON.parse(event.data) as { id: string }).id;
     events.addEventListener("changed", (event) => void load(id(event)));
     events.addEventListener("status", () => void load());
-  })();
-  return () => { stopped = true; events?.close(); };
+  };
+  // A phone that slept may believe in a connection that is long gone.
+  const woke = () => {
+    if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
+    if (connection?.key === "" && hiddenAt > 0 && Date.now() - hiddenAt > PATIENCE_MS) void connect();
+    hiddenAt = 0;
+  };
+  document.addEventListener("visibilitychange", woke);
+  void connect();
+  return () => { stopped = true; clearTimeout(off); clearTimeout(again); document.removeEventListener("visibilitychange", woke); events?.close(); };
 }

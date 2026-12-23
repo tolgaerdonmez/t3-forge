@@ -6,6 +6,7 @@ import { useGT } from "gt-react";
 import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import { resolveThreadProviderStack } from "@t3tools/client-runtime/state/models";
 import { resolveThreadLastVisitedAt } from "~/components/Sidebar.logic";
+import { ProjectFavicon } from "~/components/ProjectFavicon";
 import { useLanguage } from "../language.ts";
 import { EnvironmentMachineIcon } from "~/components/EnvironmentMachineIcon";
 import { sidebarProviderEntriesAtom } from "~/components/Sidebar";
@@ -90,9 +91,10 @@ const NO_LINES: RowProps["layout"] = { top: [], middle: [], bottom: [], hidden: 
 
 export function PluginRow({ T3, props }: { T3: ComponentType<RowProps>; props: RowProps }) {
   const id = threadKey(props.thread), item = useItem(id), depth = useDepth(id), { css } = useList(), by = useStep(id), goesAlong = useGoesAlong(id), words = wordsIn(useLanguage());
-  const { sortable, onContextMenu } = props, isMovable = item.movable === true && depth === 0;
+  const { sortable, onContextMenu } = props, isMovable = item.movable === true && depth === 0, stays = item.stays === true;
+  const dropVerb = stays && props.dropVerb === "settle" ? null : props.dropVerb;
   // Where T3 Code itself has a use for the row, like settling it, that is what a release does.
-  useDrag(id, isMovable && sortable?.isDragging && props.dropVerb === null ? (sortable.transform?.y ?? 0) : null, sortable?.isDragging === true);
+  useDrag(id, isMovable && sortable?.isDragging && dropVerb === null ? (sortable.transform?.y ?? 0) : null, sortable?.isDragging === true);
   const moved = useMemo((): RowProps["sortable"] => {
     if (!sortable || by === null || sortable.isDragging) return sortable;
     return { ...sortable, isDragging: goesAlong, transform: { x: 0, y: by, scaleX: 1, scaleY: 1 }, transition: goesAlong ? "none" : "transform 200ms ease" };
@@ -105,11 +107,13 @@ export function PluginRow({ T3, props }: { T3: ComponentType<RowProps>; props: R
       ...(menu ?? []).map(({ id: entry, label, opens }) => ({ label, run: () => { pickEntry(entry, id); if (opens) openSettings({ thread: ref, entry }); } })),
       ...(isMovable ? ([[-1, words.up], [1, words.down]] as const).map(([to, label]) => ({ label, disabled: stepOf(id, to) === null, run: () => step(id, to) })) : []),
     ];
-    withEntries(entries, () => onContextMenu(ref, position, source));
-  }, [id, menu, isMovable, onContextMenu, words]);
+    withEntries(entries, stays && !isOneOfMany, () => onContextMenu(ref, position, source));
+  }, [id, menu, isMovable, stays, onContextMenu, words]);
   if (props.preview) return <T3 {...props} />;
   const indent = depth * INDENT, bar = isColor(item.color) ? `inset 2px 0 0 ${item.color}` : undefined;
-  const own = { ...props, sortable: moved, onContextMenu: openMenu };
+  const own = { ...props, sortable: moved, onContextMenu: openMenu, dropVerb,
+    // T3 Code's own row then has no buttons for it, and keeps its pin and the pen of a draft.
+    ...(stays ? { settlementSupported: false, snoozeSupported: false } : {}) };
   if (item.html !== undefined)
     return <Drawn value={{ props: own, html: item.html, indent, bar, isMovable, goesAlong }}><T3 {...own} variant="card" layout={NO_LINES} /></Drawn>;
   return (
@@ -161,14 +165,15 @@ function TimeOrDone({ props, at }: { props: RowProps; at: string }) {
 function partsOf(props: RowProps, html: string, corner: ReactNode): Partial<Record<Part, ReactNode>> {
   const { thread, environmentLabel, providerEntryByInstanceId } = props, harness = providerEntryByInstanceId.get(resolveThreadProviderStack(thread).at(-1)!), at = resolveThreadActivityTimestamp(thread);
   // Buttons for a settled or snoozed thread stand elsewhere in T3 Code's rows. Those have the menu here.
-  const hasActions = asksFor(html, "actions") && props.variantAction === "settle" && !props.isRenaming;
+  const hasActions = asksFor(html, "actions") && props.variantAction === "settle" && !props.isRenaming, takesTime = hasActions && props.settlementSupported;
   const named = (label: string, icon: ReactNode) => <SharedTooltipTrigger side="top" label={label} render={<span role="img" aria-label={label} className="inline-flex shrink-0 items-center" />}>{icon}</SharedTooltipTrigger>;
   return {
     ...(props.isRenaming && asksFor(html, "title") ? { title: <TitleField props={props} /> } : {}),
+    ...(props.project && asksFor(html, "project") ? { project: <ProjectFavicon project={props.project} fallbackProjects={props.projectIconFallbacks ?? []} className="size-4 shrink-0" /> } : {}),
     ...(harness && asksFor(html, "harness") ? { harness: named(harness.displayName, <SidebarProviderStack thread={thread} providerEntryByInstanceId={providerEntryByInstanceId} />) } : {}),
     ...(environmentLabel !== null && asksFor(html, "device") ? { device: named(environmentLabel, <EnvironmentMachineIcon aria-hidden kind={props.environmentMachine} className="size-3.5 shrink-0 text-icon-muted" />) } : {}),
     // As in T3 Code's rows, the buttons take the place of the time.
-    ...(at !== null && asksFor(html, "time") ? { time: <span className={hasActions ? "group-any-hover/sidebar-row:pointer-events-none group-any-hover/sidebar-row:absolute group-any-hover/sidebar-row:opacity-0" : undefined}><TimeOrDone props={props} at={at} /></span> } : {}),
+    ...(at !== null && asksFor(html, "time") ? { time: <span className={takesTime ? "group-any-hover/sidebar-row:pointer-events-none group-any-hover/sidebar-row:absolute group-any-hover/sidebar-row:opacity-0" : undefined}><TimeOrDone props={props} at={at} /></span> } : {}),
     // Two boxes around them make T3 Code's lines. Here they are as high as the plugin's line, so no row grows. Without the word "Settle", as in
     // T3 Code's rows of one line: beside a title it would take half the row, and a press in the middle would meet a button.
     ...(hasActions ? { actions: <span data-plugin-actions="" className="inline-flex h-[1lh] items-center align-top [&>div]:contents [&>div>div:first-child]:contents [&_button]:gap-0 [&_button]:text-[0px]">{corner}</span> } : {}),

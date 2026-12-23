@@ -46,9 +46,9 @@ All but `server`, `uses`, `conflicts` and `languages` is needed, with at least o
 
 `uses` names what the plugin asks T3 Code for. Anything else is refused, and the refusal says what to add.
 
-- **The tab** belongs to no thread. In front it stays in front when the reader opens another thread, behind other tabs it waits there. It is the same page all the time: nothing in it starts over, `t3.thread` changes.
+- **The tab** stays in the thread where the reader opened it, like T3 Code's own tabs. Open in several threads it is the same page in all of them: nothing in it starts over, `t3.thread` changes.
 - **The window** closes with Escape, ✕ and a click beside it. Its page has the keys from the start. Call `preventDefault()` on an Escape you use yourself, and leave the 44 pixels in the top right corner free for ✕. Text in fields with an `id` or `name` is there again next time.
-- A place you have no file for shows the nearest one: without `modal` the window shows `page` or `panel`. Where T3 Code has no right panel, as in its settings, the button opens the window.
+- A place you have no file for shows the nearest one: without `modal` the window shows `page` or `panel`. Where T3 Code has no right panel, as beside its list of pull requests, the button opens the page.
 
 ## Pages: card, panel, modal, line, page, top
 
@@ -138,6 +138,25 @@ t3.onOpen(({ thread, action }) => (action ? showFirst(thread) : showList(thread)
 
 Without a `line` file a press on the line or on the button opens the panel, and nothing unfolds. `thread` says for which thread, so you can show that part. Leave the reader a way to all of it: `t3.open("panel")` from a `line` file opens the tab for the same thread.
 
+### An answer in the writing box
+
+A question in a `line` file needs no field of its own: like T3 Code's own questions it can have the writing box below. With `"writing-box"` in `uses`:
+
+```js
+const ask = (question) => t3.writingBox.take({ key: question.id, options: question.options.length, ready: chosen !== null, back: hasOneBefore, step: 2, steps: 5 }, {
+  change(has) { /* false: T3 Code asks something itself. Show a field of your own until true comes */ },
+  async send(text, key) { await t3.call("answer", { key, option: chosen, text }); },   // empty box once this is done; if it throws, the words stay
+  choose(index) { /* ⌥1 to ⌥9 in the box */ },
+  back() { /* T3 Code's button "Previous" */ },
+});
+```
+
+- **Call `take` again whenever something changes**, with `null` when nothing is asked. `ready` says that it can be sent without a word. `step` and `steps` stand on the line as "2/5".
+- **The box says what it is for**, in T3 Code's own words, and its button reads "Submit answer". A message the reader had begun waits and is back afterwards. What they wrote for a question and didn't send waits for that `key`, until the window is loaded again.
+- **You never see the box**, only what the reader sends from it. `t3.writingBox.focus()` puts the keys there, `t3.writingBox.send()` is for Enter in your page: it sends if the box is empty and the question `ready`, and otherwise puts the keys there. Both only right after a press in your page.
+- **Unfolded by the pointer alone you don't have it yet**, and `change` comes with the press. T3 Code's own questions, approvals and a message that is being edited go first.
+- Pictures, files and `/side` don't go into an answer; T3 Code says so.
+
 ### Follow the threads
 
 With `"uses": ["threads"]` a server part hears what goes on in T3 Code, instead of asking by the clock:
@@ -190,14 +209,15 @@ export default {
 | `color` | a line at the row's edge |
 | `after` | markup below T3 Code's own row |
 | `html` | markup instead of the lines in T3 Code's row. The row stays T3 Code's: hover card, click, menu, renaming, choosing several, dropping files, dragging, keyboard |
-| `movable`, `menu` | [see below](#menu-and-order-of-the-rows) |
+| `movable`, `stays`, `menu` | [see below](#menu-and-order-of-the-rows) |
 
 - Markup is cleaned: no scripts, links or addresses. **Escape titles**, they can hold `<`. Its styles come from a `.css` file with the name of the list file, and reach only your markup.
 - `data-t3` marks where T3 Code draws its own things in your row. What you write inside stands there when it has nothing to draw:
   - `<b data-t3="title">…</b>`: the field for renaming, in your title's place, letters and height. Let the element take the free width. Without it the field lies over the row.
+  - `data-t3="project"`: the logo of the thread's project as in T3 Code's own rows, 16 pixels, with what T3 Code shows for a project without one. It has no name for screen readers; give the element around it one.
   - `data-t3="harness"`, `data-t3="device"`: the icons, with the name as tooltip.
   - `data-t3="time"`: how long ago something happened, in the reader's language, or T3 Code's Done mark for a thread that finished and wasn't looked at. Both go on by themselves.
-  - `data-t3="actions"`: under the mouse, T3 Code's buttons to snooze and settle, and always its pin and the pen of a draft. Put it right after the time: that goes while the buttons are there, and the title gives way.
+  - `data-t3="actions"`: under the mouse, T3 Code's buttons to snooze and settle, and always its pin and the pen of a draft. A row that `stays` has only the last two. Put it right after the time: that goes while the buttons are there, and the title gives way.
 - `data-toggle="closed:x"` on an element flips `view["closed:x"]` on a click. Both this and the choices in `controls` are kept.
 - `controls` are menus in T3 Code's filter button, beside the search; the choice is `view[id]`, the first option is where it starts. While another is chosen the button has T3 Code's mark, so nobody wonders where threads went. Say `marks: false` for a menu that hides none, like an order.
 - `t3.on`, `t3.call` and `t3.language` work here, too. For a `settings` page, save in `server.js` and `send` the result: the list follows at once. After new data, call `t3.refresh()`.
@@ -215,10 +235,11 @@ export default {
 ```
 
 - `movable: true` lets the reader put a row elsewhere among the movable ones of its section: by dragging, with Alt or Option and the arrow keys, or by "Move up" and "Move down" in its menu. Rows that stand `under` it go along. Let the movable ones stand together, others don't step aside.
+- `stays: true` keeps a thread from being settled, snoozed or archived by accident: T3 Code's entries for it leave the menu, its buttons the row, and its shortcut, a drag to Settled and several chosen threads leave that one out. Deleting stays, and so do other devices and agents: a thread they settled comes to `list` with `section: "settled"`, and stands where you say.
 - `onMove` gets the row's `id`, the one it now stands `before` and the one it stands `after`; one of them is null at an end. The order is yours to keep: change your own list there, save it with `t3.call`, and answer the next `list` in it.
 - `menu`: up to 8 entries in the menu of the row, as a group of their own. A press runs `onMenu`. With `opens: "settings"` it also opens your settings, whose page hears `entry` and `thread` in `t3.onOpen`.
 - What `onMove` or `onMenu` returns chooses in your own menus.
-- T3 Code's own drags stay: into the writing box, to Settled, and to Pinned for rows that aren't movable; those are pinned from their menu. Its own order can't be changed while a plugin arranges the list.
+- T3 Code's own drags stay: into the writing box, to Settled for rows that don't stay, and to Pinned for rows that aren't movable; those are pinned from their menu. Its own order can't be changed while a plugin arranges the list.
 
 ## Beside the latest answer
 
@@ -257,7 +278,7 @@ A plugin with a mistake shows a warning in the sidebar. Its panel, window or pag
 
 The warning goes with the next edit. A mistake your page makes while `t3.on` hands it a value goes with the next value of that topic, so damaged data can be repaired without an edit. A server part that gave up starts again when a file in its `dataDir` changes.
 
-Every type is in [api/types.d.ts](../api/types.d.ts). Samples to copy from: [inbox](../plugins/inbox) (card, panel, number, line), [plan](../plugins/plan) (a page an agent edits while you comment), [families](../plugins/families) (thread list), [branches](../plugins/branches) (follows threads, runs a program, writes to agents after a press).
+Every type is in [api/types.d.ts](../api/types.d.ts). Samples to copy from: [inbox](../plugins/inbox) (card, panel, number, line), [plan](../plugins/plan) (a page an agent edits while you comment), [families](../plugins/families) (thread list).
 
 ## Give it to others
 

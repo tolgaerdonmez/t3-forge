@@ -17,6 +17,8 @@ test.use({ plugins: [], deviceScaleFactor: 2, contextOptions: { reducedMotion: "
 const APART: Record<string, readonly string[]> = {
   // T3 Code's field is a frame around a field.
   input: ["height", "padding-left", "padding-top", "line-height"], "input small": ["height", "padding-left", "padding-top", "line-height"], textarea: ["height", "padding-left", "padding-top"],
+  // Its keys stand in a box of their own.
+  keys: ["gap"],
   // And its mark lies over the box.
   "checkbox on": ["background-color", "border-top-color"], "radio on": ["background-color", "border-top-color"],
 };
@@ -24,8 +26,8 @@ const APART: Record<string, readonly string[]> = {
 const TEXTLESS = /^(checkbox|radio|switch|skeleton|square|segmented|card|empty|notice)/, OF_TEXT = ["font-size", "font-weight", "line-height", "font-family", "color", "gap", "padding-left", "padding-top"];
 /** As wide as their place. */
 const WIDE = /^(card|empty|notice)/;
-/** An icon's edges differ this much between a drawing and a mask of it. Nobody sees it. The empty state has turned cards, too. */
-const SMOOTHING = (name: string) => (name === "empty" ? 450 : 110);
+/** An icon's edges differ this much between a drawing and a mask of it. Nobody sees it. The empty state has turned cards, too, and the rows are two with an icon each. */
+const SMOOTHING = (name: string) => (name === "empty" ? 450 : name === "rows" ? 2 * 110 : 110);
 const wrapped = (parts: Readonly<Record<string, string>>) => Object.entries(parts).map(([name, html]) => `<div data-part="${name}" style="width: 320px; min-height: 44px; padding: 6px; font-size: .875rem; line-height: 1.25rem; display: ${WIDE.test(name) ? "flow-root" : "flex; align-items: start"}">${html}</div>`).join("");
 const PLACES = { desktop: { width: 1280, height: 860 }, phone: { width: 390, height: 860 } } as const;
 for (const scheme of ["light", "dark"] as const) for (const [place, viewport] of Object.entries(PLACES)) for (const half of [0, 1])
@@ -46,6 +48,8 @@ for (const scheme of ["light", "dark"] as const) for (const [place, viewport] of
       if (process.env.CHECK_KIT_THEMES) fs.writeFileSync(`${process.env.CHECK_KIT_THEMES}/${scheme}.json`, JSON.stringify(real));
       else if (JSON.stringify(real) !== JSON.stringify(THEMES[scheme].variables)) problems.push(`cli/stand/themes.json is no longer what T3 Code has in ${scheme}`);
     }
+    // The press above left the pointer on a part.
+    await page.mouse.move(viewport.width - 1, 1);
     const pairs: Record<string, [string, string]> = {}, every = Object.keys(OURS), names = every.filter((_, index) => index < every.length / 2 === (half === 0)), real = (name: string) => page.locator(`#theirs [data-part="${name}"]`);
     for (const name of names) pairs[name] = [await pictureOf(real(name)), ""];
     await page.locator("#theirs").evaluate((box) => { (box as HTMLElement).style.visibility = "hidden"; });

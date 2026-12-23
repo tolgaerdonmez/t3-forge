@@ -65,10 +65,10 @@ export class Desk {
     fs.writeFileSync(target, after);
     return () => fs.writeFileSync(target, before);
   }
-  /** `port`: the same as before, after a stop. */
-  async startHub(origins: string[] = [], port = 0) {
+  /** `port`: the same as before, after a stop. `web`: the page for browsers. */
+  async startHub(origins: string[] = [], port = 0, web: { port: number; address: string; t3: string } | null = null) {
     fs.mkdirSync(this.own, { recursive: true });
-    fs.writeFileSync(path.join(this.home, "config.json"), JSON.stringify({ port, origins }));
+    fs.writeFileSync(path.join(this.home, "config.json"), JSON.stringify({ port, origins, web }));
     const hub = spawn(process.execPath, ["--import", WITH_PARENT, path.join(ROOT, "cli/main.ts"), "hub"], { env: { ...process.env, [envName("HOME")]: this.home, NODE_OPTIONS: "" }, stdio: ["pipe", "pipe", "pipe"] });
     this.#hub = hub;
     let printed = "";

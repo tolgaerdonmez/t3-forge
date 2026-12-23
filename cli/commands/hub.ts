@@ -9,6 +9,8 @@ export default async function hub(args: string[]) {
     throw error.code === "EADDRINUSE" ? new Failed(`${error.message}. Is a hub running already? Otherwise name another "port" in ${home.root}/config.json`) : error;
   });
   tell(`hub on 127.0.0.1:${running.port}, plugins in ${home.own}`);
+  const { web } = running;
+  if (web) tell("error" in web ? `no page for browsers: ${web.error}` : `page for browsers on 127.0.0.1:${web.port}, for ${home.config().web!.address}`);
   const stop = () => void running.close().then(() => process.exit(0));
   process.on("SIGTERM", stop);
   process.on("SIGINT", stop);
