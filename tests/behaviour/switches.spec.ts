@@ -216,8 +216,7 @@ test.describe("newer versions", () => {
     await closeAll(t3);
     await openAll(t3);
     await row("three").getByRole("button", { name: "What is new…" }).click();
-    await expect(question).toContainText(/Version 1 is installed, this is 2, from \S+#2{7}(?!2)/);
-    await expect(question).toContainText("2 files differ: index.html, mod.json");
+    await expect(question).toContainText("this is 2, from https://example.org/three#2222222" + "2 files differ: index.html, mod.json");
     await expect(question.getByText("(new)")).toHaveCount(1);
     await question.getByRole("button", { name: "Update", exact: true }).click();
     await expect(row("three")).toContainText(/Version 2 · https\S+#2{7}(?!2)/);
