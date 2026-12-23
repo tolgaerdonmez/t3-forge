@@ -8,6 +8,7 @@ import { EnvironmentMachineIcon } from "~/components/EnvironmentMachineIcon";
 import { sidebarProviderEntriesAtom } from "~/components/Sidebar";
 import { RelativeTimeLabel, SidebarProviderStack, type SidebarThreadRow } from "~/components/sidebar/SidebarThreadRow";
 import { contextMenuSourceOf } from "~/contextMenuSource";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "~/components/ui/select";
 import { useProjects } from "~/state/entities";
 import { useEnvironmentIdentities } from "~/state/environments";
 import type { ListItem, PluginInfo } from "../../shared/protocol.ts";
@@ -143,14 +144,12 @@ export function ListControls(): ReactNode {
   const settings = plugin?.places.settings;
   if (controls.length === 0 && !settings) return null;
   return (
-    <div data-plugin-controls="" style={{ display: "flex", gap: 4, padding: "2px 4px 4px" }}>
+    <div data-plugin-controls="" className="flex items-center gap-1 px-1 pt-0.5 pb-1">
       {controls.map((control) => (
-        <select
-          key={control.id} aria-label={control.label} title={control.label} value={String(view[control.id] ?? Object.keys(control.options)[0] ?? "")} onChange={(event) => setView(control.id, event.target.value)}
-          style={{ flex: 1, minWidth: 0, height: 26, fontSize: 12, borderRadius: 6, border: "1px solid var(--border)", background: "transparent", color: "var(--muted-foreground)", padding: "0 4px" }}
-        >
-          {Object.entries(control.options).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
+        <Select key={control.id} items={control.options} value={String(view[control.id] ?? Object.keys(control.options)[0] ?? "")} onValueChange={(value) => { if (typeof value === "string") setView(control.id, value); }}>
+          <SelectTrigger size="xs" className="min-w-0 flex-1" aria-label={control.label} title={control.label}><SelectValue /></SelectTrigger>
+          <SelectPopup alignItemWithTrigger={false}>{Object.entries(control.options).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectPopup>
+        </Select>
       ))}
       {plugin && settings ? <SettingsButton key={plugin.id} plugin={plugin} file={settings} /> : null}
     </div>

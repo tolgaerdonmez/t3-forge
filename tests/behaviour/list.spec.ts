@@ -113,14 +113,14 @@ test.describe("in two windows", () => {
     desk.write("speaks", "plugin.json", JSON.stringify({ api: 1, title: "Notes", icon: "1", version: "1", places: { panel: "index.html" }, languages: { de: { title: "Notizen" } } }));
     await t3.entry("speaks").click();
     await expect(t3.frame("panel", "speaks").locator("p")).toHaveText("en");
-    await expect(page.locator("[data-plugin-controls]").getByLabel("en", { exact: true })).toBeVisible();
+    await expect(t3.menu("en")).toBeVisible();
     // T3 Code hears of its settings from another window.
     const other = await context.newPage();
     await other.route("**/empty", (route) => route.fulfill({ contentType: "text/html", body: "" }));
     await other.goto(`${t3.url}/empty`);
     await other.evaluate(() => { const key = "t3code:client-settings:v1"; localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key) ?? "{}"), language: "de" })); });
     await expect(t3.frame("panel", "speaks").locator("p")).toHaveText("de");
-    await expect(page.locator("[data-plugin-controls]").getByLabel("de", { exact: true })).toBeVisible();
+    await expect(t3.menu("de")).toBeVisible();
     await expect(t3.entry("speaks")).toContainText("Notizen");
     expect(await t3.stillHere()).toBe(true);
   });
@@ -161,12 +161,12 @@ test("folding hides members but never one that waits for you, also after a reloa
 });
 
 test("its menus filter and sort", async ({ t3, page }) => {
-  await page.getByLabel("Show", { exact: true }).selectOption("families");
+  await t3.choose("Show", "Families");
   await expect.poll(async () => only(await t3.order(), OTHERS)).toEqual([]);
-  await page.getByLabel("Show", { exact: true }).selectOption("mine");
+  await t3.choose("Show", "Waiting for me");
   await expect.poll(() => t3.order()).toEqual(["alpha", "alpha2", "beta", "beta2"]);
-  await page.getByLabel("Show", { exact: true }).selectOption("all");
-  await page.getByLabel("Sort", { exact: true }).selectOption("name");
+  await t3.choose("Show", "All threads");
+  await t3.choose("Sort", "By name");
   await expect.poll(async () => only(await t3.order(), OTHERS)).toEqual(["libraries", "login", "notes", "card"]);
 });
 
