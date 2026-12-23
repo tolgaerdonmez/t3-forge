@@ -37,13 +37,15 @@ export async function lookAt(): Promise<string[]> {
   // One of each kind is enough.
   const kinds = new Map(targets.map((target) => [`${target.tagName}.${target.className}`, target] as const)), before = document.activeElement as HTMLElement | null;
   for (const target of [...kinds.values()].slice(0, 40)) {
-    const look = () => [target, target.parentElement!, target.parentElement?.parentElement ?? target].map((element) => { const own = getComputedStyle(element); return [own.outlineStyle === "none" ? "" : own.outline, own.boxShadow, own.borderColor, own.backgroundColor, own.textDecorationLine].join(); }).join();
+    const look = () => [target, target.parentElement!, target.parentElement?.parentElement ?? target].map((element) => { const own = getComputedStyle(element); return [own.outlineStyle === "none" ? "" : own.outline, own.boxShadow === "none" ? "" : own.boxShadow, own.borderColor, own.backgroundColor, own.textDecorationLine]; });
+    // A shadow or line that only goes away shows nothing.
+    const shows = (plain: string[][]) => look().some((parts, element) => parts.some((part, at) => part !== "" && part !== plain[element]![at]));
     before?.blur();
     const plain = look();
     target.focus({ preventScroll: true, focusVisible: true } as FocusOptions);
     // Colors that change slowly count when they have arrived.
-    if (look() === plain) await new Promise((resolve) => setTimeout(resolve, 220));
-    if (document.activeElement === target && look() === plain) warn("nobody sees the focus", nameOf(target));
+    if (!shows(plain)) await new Promise((resolve) => setTimeout(resolve, 220));
+    if (document.activeElement === target && !shows(plain)) warn("nobody sees the focus", nameOf(target));
     target.blur();
   }
   before?.focus?.();
@@ -56,9 +58,9 @@ export function lookAtStyles(css: string): string[] {
   for (const [, selector, body] of css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)) for (const [, name, value] of body!.matchAll(/([\w-]+)\s*:\s*([^;]+)/g)) {
     const where = selector!.trim(), warn = (what: string) => { if (!found.has(what)) found.set(what, where); };
     if (name!.startsWith("--")) continue;
-    if (/#[0-9a-f]{3,8}\b|\b(rgba?|hsla?|oklch|oklab)\((?!0 0 0)/i.test(value!)) warn(`a fixed color, ${name}: ${value}`);
+    if (/#[0-9a-f]{3,8}\b|\b(rgba?|hsla?|oklch|oklab)\((?!0 0 0)/i.test(value!)) warn(`a fixed color, ${name}: ${value!.trim()}`);
     if (name === "font-family") warn(`a font of its own: ${value}`);
-    const size = name === "font-size" ? /^([\d.]+)(px|rem)$/.exec(value!) : null, px = size && Number(size[1]) * (size[2] === "rem" ? 16 : 1);
+    const size = name === "font-size" ? /^([\d.]+)(px|rem)$/.exec(value!.trim()) : null, px = size && Number(size[1]) * (size[2] === "rem" ? 16 : 1);
     if (px && ![10, 11, 12, 14, 16, 18, 20, 24].includes(px)) warn(`text of ${px}px. T3 Code has 12 and 14 in its list`);
   }
   return [...found].map(([what, where]) => `${what} (${where})`);

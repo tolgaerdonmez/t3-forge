@@ -19,9 +19,13 @@
     --raised: light-dark(var(--popover), color-mix(in srgb, var(--input) 32%, transparent));
     --focus: inset 0 0 0 1px var(--background), inset 0 0 0 3px var(--ring);
     --edge: 0 1px 2px rgb(0 0 0 / .05);
+    /* In the dark a border lies on the color of its button, as in T3 Code. */
+    --clip: padding-box;
   }
   /* On a phone T3 Code is a step larger, and a field below 16px would make iOS zoom in. */
   :root[data-phone] { --height: 2.25rem; --height-small: 2rem; --height-tiny: 1.75rem; --icon: 1.125rem; --icon-tiny: 1rem; --text: 1rem; --text-line: 1.5rem; --text-tiny: .875rem; --text-tiny-line: 1.25rem; --mark: .875rem; --dot: .5rem; }
+
+  :root[data-dark] { --clip: border-box; }
 
   *, ::before, ::after { box-sizing: border-box; }
   html { font-size: var(--font-size, 16px); background: var(--background); -webkit-font-smoothing: var(--font-smoothing, auto); -webkit-text-size-adjust: 100%; }
@@ -52,7 +56,7 @@
   /* Buttons. Without a class: the one with a border. */
   button, .button {
     -webkit-tap-highlight-color: transparent; position: relative; display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; gap: .5rem;
-    height: var(--height); margin: 0; padding: 0 calc(.75rem - 1px); border: 1px solid var(--input); border-radius: var(--radius); background: var(--raised) padding-box; box-shadow: var(--edge);
+    height: var(--height); margin: 0; padding: 0 calc(.75rem - 1px); border: 1px solid var(--input); border-radius: var(--radius); background: var(--raised) var(--clip); box-shadow: var(--edge);
     font: 500 var(--text)/var(--text-line) var(--font-sans, system-ui, sans-serif); color: var(--foreground); text-decoration: none; white-space: nowrap; cursor: pointer; outline: 0; user-select: none; transition: box-shadow .15s cubic-bezier(.4, 0, .2, 1), scale .15s cubic-bezier(.4, 0, .2, 1);
   }
   @media (hover: hover) { button:hover, .button:hover { background-color: light-dark(color-mix(in srgb, var(--accent-surface) 50%, transparent), color-mix(in srgb, var(--input) 64%, transparent)); } }
@@ -71,7 +75,7 @@
   @media (hover: hover) { button.primary:hover, .button.primary:hover { background: color-mix(in srgb, var(--primary) 90%, transparent); } }
   button.primary:active, .button.primary:active { box-shadow: inset 0 1px rgb(0 0 0 / .08); }
   button.primary:disabled { box-shadow: none; }
-  button.primary:focus-visible, .button.primary:focus-visible { box-shadow: inset 0 0 0 1px var(--ring), inset 0 0 0 3px var(--primary-foreground); }
+  button.primary:focus-visible, .button.primary:focus-visible { box-shadow: inset 0 0 0 1px var(--ring), inset 0 0 0 3px var(--primary-foreground), inset 0 1px rgb(255 255 255 / .16), 0 1px 2px color-mix(in srgb, var(--primary) 24%, transparent); }
   button.ghost, .button.ghost { border-color: transparent; background: none; color: var(--muted-foreground); box-shadow: none; }
   @media (hover: hover) { button.ghost:hover, .button.ghost:hover { background: var(--accent-surface); color: var(--foreground); } }
   button.ghost:is([aria-pressed="true"], [aria-current]:not([aria-current="false"])) { background: var(--accent-surface); color: var(--foreground); }
@@ -91,15 +95,18 @@
   /* Fields */
   input, textarea, select { font: 400 var(--text)/var(--text-line) var(--font-sans, system-ui, sans-serif); color: var(--foreground); }
   input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), textarea, select {
-    width: 100%; min-width: 0; height: var(--height); margin: 0; padding: 0 calc(.75rem - 1px); border: 1px solid var(--input); border-radius: var(--radius); background: var(--field) padding-box; box-shadow: var(--edge); outline: 0; transition: box-shadow .15s cubic-bezier(.4, 0, .2, 1);
+    width: 100%; min-width: 0; height: var(--height); margin: 0; padding: 0 calc(.75rem - 1px); border: 1px solid var(--input); border-radius: var(--radius); background: var(--field) var(--clip); box-shadow: var(--edge); outline: 0; transition: box-shadow .15s cubic-bezier(.4, 0, .2, 1);
   }
-  input:not([type="checkbox"], [type="radio"]) { line-height: calc(var(--height) - 2px); }
+  /* The line makes the height, or the letters would sit a pixel lower than T3 Code's. */
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]) { height: auto; line-height: calc(var(--height) - 2px); }
   textarea { display: block; height: auto; min-height: calc(4.375rem + 2px); max-height: 16rem; padding-block: calc(.375rem - 1px); field-sizing: content; resize: vertical; }
   :root[data-phone] textarea { min-height: calc(5.125rem + 2px); }
   textarea[rows], :root[data-phone] textarea[rows] { min-height: calc(1lh + .75rem); }
   textarea[rows="2"], :root[data-phone] textarea[rows="2"] { min-height: calc(2lh + .75rem); }
   textarea[rows="3"], :root[data-phone] textarea[rows="3"] { min-height: calc(3lh + .75rem); }
-  :is(input, select).small { height: var(--height-small); line-height: calc(var(--height-small) - 2px); padding-inline: calc(.625rem - 1px); }
+  select.small { height: var(--height-small); }
+  input.small:not([type="checkbox"], [type="radio"]) { line-height: calc(var(--height-small) - 2px); }
+  :is(input, select).small { padding-inline: calc(.625rem - 1px); }
   textarea.small { min-height: calc(4.125rem + 2px); padding: calc(.25rem - 1px) calc(.625rem - 1px); }
   select.tiny { gap: .25rem; height: var(--height-tiny); padding-inline: calc(.5rem - 1px); border-radius: var(--radius-medium); font-size: var(--text-tiny); line-height: var(--text-tiny-line); }
   :is(input:not([type="checkbox"], [type="radio"]), textarea, select):focus-visible { border-color: var(--ring); box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--ring) 24%, transparent); }
@@ -112,7 +119,7 @@
   /* Where the browser lets a page draw the list too, it is T3 Code's menu. */
   @supports (appearance: base-select) {
     select, select::picker(select) { appearance: base-select; }
-    select { display: inline-flex; align-items: center; gap: .5rem; padding-right: calc(.75rem - 1px); background: var(--field) padding-box; white-space: nowrap; }
+    select { display: inline-flex; align-items: center; gap: .5rem; padding-right: calc(.75rem - 1px); background: var(--field) var(--clip); white-space: nowrap; }
     select.ghost { border-color: transparent; background: none; box-shadow: none; color: var(--muted-foreground); }
     select.ghost:is(:hover, :open) { background: var(--accent-surface); color: var(--foreground); }
     select::picker-icon { content: ""; flex: none; width: .875rem; height: .875rem; margin: 0 -.25rem 0 auto; background: var(--icon-muted); opacity: .7; mask: var(--icon-chevron-down) center / contain; }
@@ -123,7 +130,7 @@
     option::checkmark { display: none; }
   }
 
-  input:is([type="checkbox"], [type="radio"]) { appearance: none; position: relative; display: inline-grid; place-items: center; flex: none; width: var(--icon); height: var(--icon); margin: 0; border: 1px solid var(--input); border-radius: .25rem; background: var(--field) padding-box; box-shadow: var(--edge); cursor: pointer; }
+  input:is([type="checkbox"], [type="radio"]) { appearance: none; position: relative; display: inline-grid; place-items: center; flex: none; width: var(--icon); height: var(--icon); margin: 0; border: 1px solid var(--input); border-radius: .25rem; background: var(--field) var(--clip); box-shadow: var(--edge); cursor: pointer; }
   input[type="radio"], .radio { border-color: color-mix(in srgb, var(--foreground) 55%, transparent); border-radius: 50%; }
   input:is([type="checkbox"], [type="radio"]):checked { border-color: var(--primary); background: var(--primary); box-shadow: none; }
   input[type="checkbox"]:not(.switch):checked::before, :is([aria-pressed="true"], [aria-checked="true"]) > .check::before { content: ""; width: var(--mark); height: var(--mark); background: var(--primary-foreground); mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5.252 12.7 10.2 18.63 18.748 5.37"/></svg>') center / contain; }
@@ -133,6 +140,8 @@
   input.switch::before { content: ""; width: calc(var(--thumb) - 2px); height: calc(var(--thumb) - 2px); border-radius: 50%; background: light-dark(var(--background), var(--muted-foreground)); transition: translate .15s; }
   input[type="checkbox"].switch:checked { background: var(--primary); }
   input.switch:checked::before { translate: calc(var(--thumb) - 4px); background: var(--background); }
+  input[type="checkbox"].switch:focus-visible { outline: 0; box-shadow: var(--focus); }
+  input[type="checkbox"].switch:checked:focus-visible { box-shadow: inset 0 0 0 1px var(--ring), inset 0 0 0 3px var(--primary-foreground); }
   :root[data-phone] input.switch { --thumb: 1.25rem; }
 
   /* One of a few, always visible. Its buttons say aria-pressed or aria-selected. */
@@ -162,7 +171,7 @@
   button.option:active { scale: 1; }
   button.option:is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]) { color: var(--foreground); }
   button.option:focus-visible { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 25%, transparent); }
-  .radio, .check { display: grid; place-items: center; flex: none; width: var(--icon); height: var(--icon); margin-top: .125rem; border: 1px solid color-mix(in srgb, var(--foreground) 55%, transparent); background: var(--field) padding-box; box-shadow: var(--edge); }
+  .radio, .check { display: grid; place-items: center; flex: none; width: var(--icon); height: var(--icon); margin-top: .125rem; border: 1px solid color-mix(in srgb, var(--foreground) 55%, transparent); background: var(--field) var(--clip); box-shadow: var(--edge); }
   .check { border-radius: .25rem; }
   :is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]) > :is(.radio, .check) { border-color: var(--primary); background: var(--primary); box-shadow: none; }
 

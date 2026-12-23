@@ -9,8 +9,10 @@ const pictures = () => test.info().outputPath("pictures");
 
 for (const sample of ["plugins/inbox", "plugins/plan", "plugins/families", "plugins/openbot", "plugins/branches", "templates/plugin"])
   test(`${sample} is good, in every place and size`, async () => {
-    const { problems, pictures: taken } = await checkPlugin(path.join(ROOT, sample), pictures());
+    const { problems, warnings, pictures: taken } = await checkPlugin(path.join(ROOT, sample), pictures());
     expect(problems).toEqual([]);
+    // What others copy from looks like T3 Code.
+    expect(warnings).toEqual([]);
     expect(taken.length).toBe({ "plugins/inbox": 12, "plugins/plan": 8, "plugins/families": 0, "plugins/openbot": 12, "plugins/branches": 8, "templates/plugin": 12 }[sample]);
   });
 
@@ -46,6 +48,26 @@ test("a server part that follows the threads gets sample ones", async () => {
   // Without threads the page would stay empty, which is a problem of its own.
   expect((await checkPlugin(plugin, pictures())).problems).toEqual([]);
 });
+
+const page = (body: string, css = "") => ({ "index.html": `<!doctype html><link rel="stylesheet" href="@base.css"><script src="@page.js"></script><style>${css}</style>${body}` });
+for (const [what, files, warning] of [
+  ["a fixed color", page(`<p class="a">hello</p>`, ".a { color: #ff0000 }"), /a fixed color, color: rgb\(255, 0, 0\).*\(\.a\)/],
+  ["a font of its own", page(`<p>hello</p>`, "p { font-family: Georgia }"), /a font of its own: Georgia/],
+  ["text between the sizes", page(`<p style="font-size: 13px">hello</p>`), /text of 13px/],
+  ["a target that is too small", page(`<button style="width: 14px; height: 14px; padding: 0" aria-label="Close"></button>`), /a target of 14×14px/],
+  ["a character as an icon", page(`<button>✕</button>`), /the character ✕ as an icon/],
+  ["a focus nobody sees", page(`<button>Go</button>`, "button:focus-visible { box-shadow: none; outline: none }"), /nobody sees the focus \(<button> “Go”/],
+  ["a fixed color in a list", { "plugin.json": JSON.stringify({ api: 1, title: "One", icon: "list", version: "1", places: { list: "list.js" } }), "list.js": "export default { list: () => [] }", "list.css": ".row { background: #fff; font-size: 12.5px }" }, /list: a fixed color, background: #fff[\s\S]*text of 12\.5px/],
+] as const)
+  test(`it warns about ${what}, and only about that`, async () => {
+    const plugin = test.info().outputPath("plugin");
+    fs.mkdirSync(plugin);
+    for (const [file, text] of Object.entries({ "plugin.json": JSON.stringify({ api: 1, title: "One", icon: "inbox", version: "1", places: { panel: "index.html" } }), ...files })) fs.writeFileSync(path.join(plugin, file), text);
+    const { problems, warnings } = await checkPlugin(plugin, pictures());
+    expect(problems).toEqual([]);
+    expect(warnings.join("\n")).toMatch(warning);
+    expect(warnings.length).toBe(what.endsWith("in a list") ? 2 : 1);
+  });
 
 test("it runs nothing and shows nothing of a plugin with a link in it", async () => {
   const plugin = test.info().outputPath("plugin"), secret = test.info().outputPath("secret"), ran = test.info().outputPath("ran");
