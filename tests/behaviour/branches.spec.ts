@@ -1,9 +1,9 @@
 /** The Branches plugin with T3 Code's own server and worktrees, on an invented project. One after the other: they share it. */
 import fs from "node:fs";
 import path from "node:path";
-import { expect, type Page, test as base } from "@playwright/test";
+import { type Page, test as base } from "@playwright/test";
 import { openShop, type Shop } from "../support/shop.ts";
-import type { T3Page } from "../support/desk.ts";
+import { expect, type T3Page } from "../support/desk.ts";
 
 const test = base.extend<{ view: { page: Page; t3: T3Page; show(branch: string): Promise<void> } }, { shop: Shop }>({
   shop: [async ({}, use) => { const shop = await openShop(); await use(shop); await shop.close(); }, { scope: "worker", timeout: 180_000 }],
@@ -34,6 +34,19 @@ test("T3 Code tells which folder each agent works in, and the panel says what is
   expect(await frame.locator("html").evaluate((html) => html.scrollWidth - html.clientWidth)).toBe(0);
   await frame.row("checkout").getByRole("button", { name: "Checkout", exact: true }).click();
   await expect.poll(() => decodeURIComponent(view.page.url())).toContain(shop.threads.checkout);
+});
+
+test("only a thread that will collide has a line, and its button shows where", async ({ view }) => {
+  const line = view.page.locator("[data-plugin-line=branches]");
+  await view.show("dark-mode");
+  await expect(line).toHaveText("Will collide with Checkout: settings.tsx", SOON);
+  await view.page.locator("[data-composer-banner-stack]").getByRole("button", { name: "Show" }).click();
+  const row = view.t3.frame("panel", "branches").locator('[data-row="dark-mode"]');
+  await expect(row.locator(".text")).toHaveAttribute("aria-expanded", "true", SOON);
+  await expect(row.getByText("src/settings.tsx").first()).toBeVisible();
+  await view.show("old-search");
+  await expect(view.t3.entry("branches")).toContainText("2", SOON);
+  await expect(line).toHaveCount(0);
 });
 
 test("what an agent does shows by itself", async ({ shop, view }) => {
