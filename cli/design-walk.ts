@@ -110,6 +110,8 @@ const neighbours = (html: Element, [what, hovers]: readonly [string, Record<stri
   const chosen = seen.filter(({ one }) => isChosen(one) && !clear(getComputedStyle(one).backgroundColor)), found: [string, string][] = [];
   for (const { one, box } of chosen) for (const other of seen) {
     if (other.one === one || one.contains(other.one) || other.one.contains(one) || !colored.has(kindOf(other.one))) continue;
+    // A button lying in the corner of a card isn't beside it.
+    if (other.box.left >= box.left && other.box.right <= box.right && other.box.top >= box.top && other.box.bottom <= box.bottom) continue;
     const across = Math.min(box.right, other.box.right) - Math.max(box.left, other.box.left), down = Math.min(box.bottom, other.box.bottom) - Math.max(box.top, other.box.top);
     const gap = across > Math.min(box.width, other.box.width) * 0.6 ? Math.max(other.box.top - box.bottom, box.top - other.box.bottom) : down > Math.min(box.height, other.box.height) * 0.6 ? Math.max(other.box.left - box.right, box.left - other.box.right) : Infinity;
     if (gap < 3.5 * unit) found.push([`what is chosen and what is under the pointer run together: ${Math.round(gap * 10) / 10}px between them, T3 Code has 4. Put them into <ul class="rows">`, `<${one.tagName.toLowerCase()} class="${one.className}"> ${(one.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 24)}`]);
