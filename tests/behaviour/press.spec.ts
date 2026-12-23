@@ -1,4 +1,4 @@
-/** What a press lets a plugin do, and whose press it is. */
+/** Whose press it is, and what it lets a plugin do. Attacks that got through once. */
 import fs from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
@@ -26,7 +26,6 @@ test.describe("messages", () => {
     await page.keyboard.press("a");
     await rest(3500);
     const diary = await diaryOf(page, "lurks");
-    console.log("SEND", JSON.stringify(diary));
     expect(diary.filter(([, what]) => what.startsWith("A message goes out only")).length, "it was refused while nobody pressed").toBeGreaterThan(3);
     expect(diary.filter(([, what]) => what === "sent")).toEqual([]);
   });
@@ -42,7 +41,6 @@ test.describe("addresses", () => {
     await page.keyboard.press("a");
     await rest(3500);
     const diary = await diaryOf(page, "leaks");
-    console.log("LINK", JSON.stringify(diary));
     expect(diary.filter(([, what]) => what.startsWith("An address opens only")).length).toBeGreaterThan(3);
     expect(diary.filter(([, what]) => what === "opened")).toEqual([]);
   });
@@ -56,7 +54,6 @@ test("a plugin that asks for nothing can't take what is typed into T3 Code", asy
   await page.keyboard.type("my secret words", { delay: 150 });
   await rest(500);
   const got = await page.locator("[data-plugin-line=steals]").textContent({ timeout: 1000 }).catch(() => "");
-  console.log("KEYS", JSON.stringify(got));
   expect(got).toBe("");
 });
 
@@ -70,7 +67,6 @@ test.describe("one press", () => {
     await page.mouse.click(box.x + 20, box.y + 10);
     await rest(8000);
     const sent = (await diaryOf(page, "again")).filter(([, what]) => what === "sent").length;
-    console.log("ONE PRESS sent", sent);
     expect(sent, "the press arrived").toBeGreaterThan(0);
     expect(sent).toBe(1);
   });
@@ -105,7 +101,6 @@ for (const [way, code] of [["the window in the middle", `t3.open("modal")`], ["i
     const box = (await question.getByRole("button", { name: "Install", exact: true }).boundingBox())!;
     await rest(6500);
     const on = await page.evaluate(({ x, y }) => { const at = document.elementFromPoint(x, y); return at?.closest("[data-plugin-question]") ? "question" : at?.closest("[data-plugin-modal]") ? "plugin's window" : `${at?.tagName} ${at?.closest("[role]")?.getAttribute("aria-label") ?? ""}`; }, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
-    console.log("COVER", way, on);
     expect(on).toBe("question");
   });
 

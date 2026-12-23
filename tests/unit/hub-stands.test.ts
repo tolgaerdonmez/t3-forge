@@ -1,4 +1,4 @@
-/** Final review: what the hub should stand. Red until it is repaired. Run: node --test tests/review/*.test.ts */
+/** What the hub stands: odd words from a server part, a file saved half way, names that mean something to JavaScript. */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import fs from "node:fs";

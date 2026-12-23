@@ -81,9 +81,12 @@ export class Desk {
   }
   ask = (route: string, init: RequestInit = {}) => fetch(`${this.hubUrl}${route}`, { ...init, headers: { authorization: `Bearer ${this.key}`, ...init.headers } });
   plugin = async (id: string) => ((await (await this.ask("/plugins")).json()) as import("../../shared/protocol.ts").PluginInfo[]).find((one) => one.id === id);
-  async close() {
+  async stopHub() {
     const hub = this.#hub;
     if (hub && hub.exitCode === null) await new Promise((done) => { hub.once("exit", done); hub.kill(); });
+  }
+  async close() {
+    await this.stopHub();
     fs.rmSync(this.home, { recursive: true, force: true });
   }
 }

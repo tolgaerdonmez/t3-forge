@@ -60,6 +60,15 @@ test("install only asks: no command says the user's yes, and the yes counts for 
   decline(home, "word-count");
   assert.deepEqual([fs.readdirSync(home.incoming), readAsks(home), readLock(home.lockFile)["word-count"]!.version], [[], {}, "1"]);
 });
+test("a yes that comes after other files were asked for installs neither", () => {
+  const home = new Home(temp()), { folder, write } = source("word-count"), seen = json(home.root, "install", folder);
+  assert.deepEqual(seen.rights, []);
+  write("plugin.json", manifest({ server: "server.js" })); write("server.js", "export default () => {}");
+  const now = json(home.root, "install", folder);
+  assert.notDeepEqual(now.rights, []);
+  assert.throws(() => agree(home, "word-count", seen.checksum), /other ones than those that were shown/);
+  assert.deepEqual([fs.readdirSync(home.installed), readLock(home.lockFile), readAsks(home)["word-count"]?.checksum], [[], {}, now.checksum]);
+});
 test("an update says what is new in it", () => {
   const home = new Home(temp()), { folder, write } = source("word-count");
   agree(home, "word-count", json(home.root, "install", folder).checksum);

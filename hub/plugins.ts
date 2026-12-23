@@ -42,10 +42,11 @@ export class Plugins {
   readonly #home: Home;
   readonly #tell: (event: HubEvent) => void;
   readonly #key: string;
+  readonly #roots: readonly string[];
 
   constructor(home: Home, tell: (event: HubEvent) => void) {
-    this.#home = home; this.#tell = tell; this.#key = home.key();
-    for (const root of this.#roots()) {
+    this.#home = home; this.#tell = tell; this.#key = home.key(); this.#roots = [home.own, ...home.config().folders, home.installed];
+    for (const root of this.#roots) {
       if (!fs.existsSync(root)) continue;
       this.#watchers.push(fs.watch(root, () => this.#soon("", () => this.#scan())));
     }
@@ -58,7 +59,6 @@ export class Plugins {
     // A folder that came while these began to listen, see #recheck. Without any plugin nothing else would ask for it.
     this.#soon("@recheck", () => this.#recheck(), 400);
   }
-  #roots() { return [this.#home.own, ...this.#home.config().folders, this.#home.installed]; }
 
   #soon(what: string, run: () => void, ms = 60) {
     clearTimeout(this.#timers.get(what));
@@ -68,7 +68,7 @@ export class Plugins {
   /** Finds new and removed folders. The first folder with a name wins, so an installed plugin can't take the place of an own one. */
   #scan(recheckInstalled = false) {
     const found = new Map<string, { folder: string; installed: boolean }>();
-    for (const root of this.#roots()) {
+    for (const root of this.#roots) {
       if (!fs.existsSync(root)) continue;
       for (const id of fs.readdirSync(root)) {
         const folder = path.join(root, id);
