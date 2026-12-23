@@ -78,7 +78,8 @@ export default async (env) => { const base = await upstream(env); return { ...ba
     fs.rmSync(fresh, { recursive: true, force: true });
     const drift = output.split("\n").find((line) => line.includes("Attach point"));
     if (drift) throw new Drift(drift.replace(/^.*?(Attach point)/, "$1").trim(), POINTS.filter((point) => drift.includes(`"${point.key}"`)).map((point) => point.key));
-    throw new Failed(`The build failed:\n${output.slice(-3000)}`);
+    // As good as a point that is gone: the next hour's try would end the same way.
+    throw new Drift(`The build failed:\n${output.slice(-3000)}`, []);
   }
   fs.rmSync(target, { recursive: true, force: true });
   fs.renameSync(fresh, target);
