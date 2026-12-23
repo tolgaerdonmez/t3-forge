@@ -2,7 +2,11 @@
  * Walks through everything a page has to press or scroll, as a reader does: under the pointer, with the focus, chosen, and beside its neighbours.
  * What it sees there has to be what T3 Code's own parts show. Those are @base.css's, which tests/looks holds against the real ones.
  */
+import fs from "node:fs";
+import path from "node:path";
 import type { Browser, FrameLocator, Page } from "@playwright/test";
+import { iconStyles } from "../shared/icons.ts";
+import { ROOT } from "./run.ts";
 
 /** Every part that can be pressed, at rest and chosen. The only looks a plugin's own things may take on. */
 const PARTS = [
@@ -63,11 +67,13 @@ async function states(page: Page, root: FrameLocator | Page, most: number): Prom
 }
 
 export interface Allowed { readonly fills: ReadonlySet<string>; readonly rings: ReadonlySet<string>; readonly corners: ReadonlySet<number> }
-/** What T3 Code's own parts look like with these colors. `css`: @base.css, with its icons. */
-export async function allowedLooks(browser: Browser, css: string, variables: Readonly<Record<string, string>>, theme: "light" | "dark"): Promise<Allowed> {
+/** @base.css as a page gets it, with its icons. */
+const kitStyles = () => fs.readFileSync(path.join(ROOT, "api/base.css"), "utf8").replace(/@import[^;]*;/, `@layer t3 { ${iconStyles(JSON.parse(fs.readFileSync(path.join(ROOT, "shared/icons.json"), "utf8")) as Record<string, string>)} }`);
+/** What T3 Code's own parts look like with these colors. */
+export async function allowedLooks(browser: Browser, variables: Readonly<Record<string, string>>, theme: "light" | "dark"): Promise<Allowed> {
   const page = await browser.newPage({ colorScheme: theme });
   try {
-    await page.setContent(`<!doctype html><meta charset="utf-8"><style>${css}</style><body>${PARTS}</body>`);
+    await page.setContent(`<!doctype html><meta charset="utf-8"><style>${kitStyles()}</style><body>${PARTS}</body>`);
     await page.evaluate(([variables, dark]) => {
       const html = document.documentElement;
       for (const [name, value] of Object.entries(variables)) html.style.setProperty(name, value);
@@ -84,7 +90,8 @@ export async function walk(page: Page, frame: FrameLocator, allowed: Allowed): P
   const all = await states(page, frame, 60);
   for (const { rest, hover, focus } of all) {
     if (hover && hover.fill !== rest.fill && !allowed.fills.has(hover.fill)) warn("under the pointer it takes a color that none of T3 Code's parts takes. Use a part of @base.css, or its color", rest.name);
-    if (hover && !rest.field && !rest.chosen && [hover.fill, hover.line, hover.text, hover.ring].join() === [rest.fill, rest.line, rest.text, rest.ring].join()) warn("nothing changes under the pointer", rest.name);
+    // What is dragged only has another pointer, as in T3 Code.
+    if (hover && !rest.field && !rest.chosen && rest.cursor !== "grab" && [hover.fill, hover.line, hover.text, hover.ring].join() === [rest.fill, rest.line, rest.text, rest.ring].join()) warn("nothing changes under the pointer", rest.name);
     if (rest.chosen && rest.fill !== "rgba(0, 0, 0, 0)" && !allowed.fills.has(rest.fill)) warn("what is chosen has a color that none of T3 Code's parts has", rest.name);
     if (focus && focus.ring !== rest.ring && !allowed.rings.has(focus.ring)) warn("a focus ring of its own. @base.css has T3 Code's, and gives it to everything that can be pressed", rest.name);
     if (!rest.field && ["default", "auto", "text"].includes(rest.cursor)) warn(`the pointer stays ${rest.cursor === "auto" ? "an arrow" : `"${rest.cursor}"`} on what can be pressed`, rest.name);
