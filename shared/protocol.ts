@@ -16,6 +16,19 @@ export function cleanStatus(raw: unknown): Status {
   return { ...(Number.isFinite(count) && count > 0 ? { count: Math.floor(count) } : {}), ...(line ? { line } : {}), ...(action ? { action } : {}) };
 }
 
+/** Somebody else's plugin that waits for the user's yes, and what they should know before. */
+export interface Ask {
+  readonly id: string;
+  readonly title: string;
+  readonly version: string;
+  readonly source: string;
+  readonly rights: readonly string[];
+  /** Installed now. */
+  readonly before?: { readonly version: string; readonly rights: readonly string[] };
+  readonly warning: string;
+  readonly checksum: string;
+}
+
 export interface PluginInfo extends Pick<Manifest, "title" | "icon" | "version" | "places" | "uses"> {
   readonly id: string;
   /** Path of the plugin's files on the hub. It holds a secret of this plugin alone. */
@@ -23,6 +36,8 @@ export interface PluginInfo extends Pick<Manifest, "title" | "icon" | "version" 
   readonly rights: readonly string[];
   readonly status?: Status;
   readonly error?: string;
+  /** Not a plugin yet. */
+  readonly asks?: Ask;
 }
 
 export interface Connection {

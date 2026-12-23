@@ -49,6 +49,13 @@ let connection: Connection | null = null;
 const hubAddress = (hub: string) => (location.hostname === "127.0.0.1" ? hub.replace("//127.0.0.1:", "//localhost:") : hub);
 export const address = (plugin: PluginInfo, path: string) => `${connection?.hub ?? ""}${plugin.base}/${path}`;
 
+/** False when it didn't arrive. */
+export async function tellHub(route: string, body: string): Promise<boolean> {
+  if (!connection) return false;
+  const answer = await fetch(`${connection.hub}${route}`, { method: "POST", headers: { authorization: `Bearer ${connection.key}` }, body }).catch(() => null);
+  return answer?.ok === true;
+}
+
 export function follow(): () => void {
   let events: EventSource | undefined;
   let stopped = false;

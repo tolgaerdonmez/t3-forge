@@ -86,3 +86,9 @@ export function describeRights(manifest: Pick<Manifest, "uses" | "places" | "ser
     ...manifest.uses.map((use) => (Object.hasOwn(USES, use) ? USES[use as keyof typeof USES] : `talks to ${use.slice("network:".length)}`)),
   ];
 }
+/** What a user should know before the yes, whatever the plugin says about itself. */
+export function warning(manifest: Pick<Manifest, "uses" | "places" | "server">): string {
+  if (manifest.server) return "Its program can do everything you can do on this computer. Have all of it read first.";
+  if (manifest.uses.includes("threads") || manifest.places.list) return "It sees your threads' names, and can get them out to others whatever it asks for here. Have its files read first.";
+  return "It sees which thread is open, what an agent hands a card, and what you type into it, and can get that out to others.";
+}

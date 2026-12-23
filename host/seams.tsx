@@ -7,6 +7,7 @@ import type { MarkdownCodeBlock } from "~/components/chat/MarkdownCodeBlock";
 import type { SidebarChromeFooter } from "~/components/sidebar/SidebarChrome";
 import type { SidebarThreadHeader } from "~/components/sidebar/SidebarThreadHeader";
 import type { SidebarThreadRow } from "~/components/sidebar/SidebarThreadRow";
+import { Asks } from "./Asks.tsx";
 import { ListControls, ListPlugin, PluginRow } from "./list/List.tsx";
 import { Boundary, Card, Entries, Lines, Page, Panel, Services } from "./places.tsx";
 
@@ -16,7 +17,7 @@ export const root = (T3: typeof AppRoot, props: ComponentProps<typeof AppRoot>) 
 
 export const layout = (T3: typeof AppSidebarLayout, props: ComponentProps<typeof AppSidebarLayout>) => <T3 {...props}><Page>{props.children}</Page>{safe(<Panel />)}</T3>;
 
-export const entries = (T3: typeof SidebarChromeFooter, props: ComponentProps<typeof SidebarChromeFooter>) => <>{safe(<Entries />)}<T3 {...props} /></>;
+export const entries = (T3: typeof SidebarChromeFooter, props: ComponentProps<typeof SidebarChromeFooter>) => <>{safe(<Asks />)}{safe(<Entries />)}<T3 {...props} /></>;
 
 export const card = (T3: typeof MarkdownCodeBlock, props: ComponentProps<typeof MarkdownCodeBlock>) => {
   const own = <T3 {...props} />;

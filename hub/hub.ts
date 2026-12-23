@@ -7,6 +7,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { networkHosts } from "../shared/manifest.ts";
+import { agree, decline } from "./asks.ts";
 import { DESKTOP, type Home } from "./home.ts";
 import { type HubEvent, Plugins } from "./plugins.ts";
 
@@ -18,6 +19,15 @@ const API = path.join(import.meta.dirname, "../api");
 const API_FILES: Record<string, string> = { "@page.js": "page.js", "@base.css": "base.css", "@list.html": "list.html", "@list.js": "list.js" };
 const BODY_LIMIT = 5_000_000;
 const same = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
+
+/** As text only when it is whole: a letter can lie across two pieces. */
+async function bodyOf(request: http.IncomingMessage): Promise<string> {
+  const pieces: Buffer[] = [];
+  let size = 0;
+  for await (const piece of request) { size += piece.length; if (size > BODY_LIMIT) throw new TooLong(); pieces.push(piece); }
+  return Buffer.concat(pieces).toString("utf8");
+}
+class TooLong extends Error { constructor() { super("Too long"); } }
 
 export interface Hub { readonly port: number; readonly plugins: Plugins; readonly close: () => Promise<void> }
 
@@ -42,7 +52,7 @@ export async function startHub(home: Home, options: { port?: number } = {}): Pro
   };
 
   const server = http.createServer((request, response) => {
-    handle(request, response).catch((error) => { if (!response.headersSent) response.writeHead(500); response.end(String(error instanceof Error ? error.message : error)); });
+    handle(request, response).catch((error) => { if (!response.headersSent) response.writeHead(error instanceof TooLong ? 413 : 500); response.end(String(error instanceof Error ? error.message : error)); });
   });
   const handle = async (request: http.IncomingMessage, response: http.ServerResponse) => {
     const end = (status: number, text = "") => void response.writeHead(status, { "content-type": "text/plain; charset=utf-8" }).end(text);
@@ -78,13 +88,19 @@ export async function startHub(home: Home, options: { port?: number } = {}): Pro
     if (url.pathname === "/plugins") return json(plugins.list());
     if (url.pathname === "/folders") return json(Object.fromEntries(plugins.folders()));
     if (url.pathname === "/events") return open(response, null);
+    // Is anybody looking? Every window with our page keeps one of these open.
+    if (url.pathname === "/windows") return json([...streams].filter(({ plugin }) => plugin === null).length);
+    if (request.method === "POST" && (url.pathname === "/install" || url.pathname === "/decline")) {
+      const { id, checksum } = JSON.parse(await bodyOf(request)) as { id: unknown; checksum: unknown };
+      try { if (url.pathname === "/install") agree(home, String(id), String(checksum)); else decline(home, String(id)); } catch (error) { return end(409, error instanceof Error ? error.message : String(error)); }
+      return end(204);
+    }
     return end(404);
   };
 
   const handlePlugin = async (request: http.IncomingMessage, response: http.ServerResponse, url: URL, id: string, rest: string, { end, json }: { end: (status: number, text?: string) => void; json: (value: unknown) => void }) => {
     if (request.method === "POST") {
-      let body = "";
-      for await (const chunk of request) { body += chunk; if (body.length > BODY_LIMIT) return end(413); }
+      const body = await bodyOf(request);
       const input: unknown = body === "" ? undefined : JSON.parse(body);
       if (rest === "@error") { const { message, since } = input as { message?: unknown; since?: unknown }; plugins.pageFailed(id, String(message).slice(0, 500), Number(since)); return end(204); }
       const call = /^@call\/([\w-]+)$/.exec(rest)?.[1];

@@ -11,12 +11,12 @@ export interface Config {
   readonly folders: readonly string[];
   /** Pages that may ask the hub anything. T3 Code's desktop window always may. */
   readonly origins: readonly string[];
-  /** Where the installed T3 Code answers. Only asked for its version. */
-  readonly t3: string;
+  /** Where the installed T3 Code answers; null: look for the desktop app. Only asked for its version. */
+  readonly t3: string | null;
 }
 /** The desktop window's address. */
 export const DESKTOP = "t3code://app";
-const DEFAULTS: Config = { port: 4490, folders: [], origins: [DESKTOP], t3: "http://127.0.0.1:3773" };
+const DEFAULTS: Config = { port: 4490, folders: [], origins: [DESKTOP], t3: null };
 
 export class Home {
   readonly root: string;
@@ -27,8 +27,10 @@ export class Home {
   }
   get own() { return path.join(this.root, "own"); }
   get installed() { return path.join(this.root, "installed"); }
-  /** Fetched, but nobody agreed to it yet. The hub never looks here. */
+  /** Fetched, but nobody agreed to it yet. Nothing in here runs. */
   get incoming() { return path.join(this.root, "incoming"); }
+  /** What waits in there for the user's yes. */
+  get asks() { return path.join(this.root, "asks.json"); }
   get data() { return path.join(this.root, "data"); }
   get logs() { return path.join(this.root, "log"); }
   get lockFile() { return path.join(this.root, "installed.json"); }

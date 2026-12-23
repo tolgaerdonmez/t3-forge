@@ -6,7 +6,7 @@ import path from "node:path";
 import { type DesktopApp, desktopApp } from "../tests/support/desktop/app.ts";
 import { checkContract } from "./build.ts";
 import { pageFor } from "./pages.ts";
-import { CACHE, Failed, pnpm, ROOT, step } from "./run.ts";
+import { CACHE, Failed, pnpm, ROOT, step, tell } from "./run.ts";
 import { checkoutOf, fetchUpstream, type Upstream } from "./upstream.ts";
 
 export const GROUPS = ["unit", "contract", "api", "behaviour", "same", "looks"] as const;
@@ -81,8 +81,8 @@ export async function runChecks(upstream: Upstream, groups: readonly Group[] = G
   await sideBySide(has("behaviour") && step("T3 Code's desktop window", async () => { desktop = await desktopApp(checkoutOf(upstream.commit)); }), ...(os.totalmem() < 12e9 ? [inTurn()] : builds.map((one) => one())));
   // Pictures from another computer never match here: outside GitHub's Linux the first run makes its own.
   const first = has("looks") && process.platform !== "linux" && !fs.existsSync(LOOKS);
-  if (first) console.log("      first run on this computer: its pictures are kept to compare with from now on");
-  if (has("behaviour") && !desktop) console.log("      on Linux the behaviour checks run in a browser; GitHub runs them in the desktop window, too");
+  if (first) tell("      first run on this computer: its pictures are kept to compare with from now on");
+  if (has("behaviour") && !desktop) tell("      on Linux the behaviour checks run in a browser; GitHub runs them in the desktop window, too");
   await step(late.join(", "), () => inBrowser(late, { CHECK_DESKTOP_APP: JSON.stringify(desktop), CHECK_T3: checkoutOf(upstream.commit), CHECK_OURS: ours, CHECK_PLAIN: plain }, first ? ["--update-snapshots=missing"] : []));
 }
 /** The next run makes new ones. */
