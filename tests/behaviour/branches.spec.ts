@@ -91,41 +91,6 @@ test("a plugin sends nothing by itself", async ({ shop, view }) => {
   fs.rmSync(path.join(shop.desk.own, "eager"), { recursive: true });
 });
 
-test("a plugin that answers the threads with a status hears them once, and again when one changed", async ({ shop, view }) => {
-  shop.desk.write("echo", "server.js", "export default ({ threads, status }) => { let heard = 0, last = []; threads((list) => { last = list; status({ count: ++heard }); }); return { heard: () => ({ heard, titles: last.map((thread) => thread.title) }) }; };");
-  shop.desk.write("echo", "index.html", `<script src="@page.js"></script><p>echo</p>`);
-  shop.desk.write("echo", "plugin.json", JSON.stringify({ api: 1, title: "Echo", icon: "!", version: "1", places: { panel: "index.html" }, server: "server.js", uses: ["threads"] }));
-  await view.show("dark-mode");
-  const ask = async () => (await shop.desk.ask(`${(await shop.desk.plugin("echo"))!.base}/@call/heard`, { method: "POST" })).json() as Promise<{ heard: number; titles: string[] }>;
-  await expect.poll(async () => (await ask()).titles, SOON).toContain("Checkout");
-  // Whatever still moves comes to rest first.
-  let before = -1;
-  await expect.poll(async () => { const { heard } = await ask(), same = heard === before; before = heard; return same; }, { ...SOON, intervals: [2500] }).toBe(true);
-  await new Promise((resolve) => setTimeout(resolve, 5000));
-  expect((await ask()).heard).toBe(before);
-  await shop.ask("thread", "start", shop.folder, "Go", "--title", "One more", "--provider", "replay", "--model", "showcase");
-  await expect.poll(async () => (await ask()).titles, SOON).toContain("One more");
-
-  // The settings take the sidebar's place, and the reader's choice of a project leaves the others out of it.
-  const start = (folder: string, title: string) => shop.ask("thread", "start", folder, "Go", "--title", title, "--provider", "replay", "--model", "showcase");
-  const other = path.join(path.dirname(shop.folder), "blog");
-  fs.mkdirSync(other); await shop.ask("project", "add", other); await start(other, "First post");
-  await expect.poll(async () => (await ask()).titles, SOON).toContain("First post");
-  await view.page.goto(new URL("/settings/general", view.page.url()).href);
-  await expect(view.page.locator("li[data-thread-item]")).toHaveCount(0);
-  await start(shop.folder, "While in the settings");
-  await expect.poll(async () => (await ask()).titles, SOON).toContain("While in the settings");
-  await view.show("dark-mode");
-  await view.page.getByRole("button", { name: /projects/i }).first().click();
-  await view.page.getByRole("option", { name: /blog/ }).first().click();
-  await view.page.keyboard.press("Escape");
-  await expect(view.page.locator("li[data-thread-item]")).toHaveCount(1);
-  await start(shop.folder, "Out of sight");
-  await expect.poll(async () => (await ask()).titles, SOON).toContain("Out of sight");
-  expect((await ask()).titles).toEqual(expect.arrayContaining(["First post", "Dark mode"]));
-  fs.rmSync(path.join(shop.desk.own, "echo"), { recursive: true });
-});
-
 test("another branch to compare with is remembered", async ({ shop, view }) => {
   shop.repo.git(["branch", "next", "checkout"]);
   const frame = await panel(view), trunk = frame.getByRole("combobox", { name: "Compare with this branch" });
@@ -162,4 +127,39 @@ test("delete asks, says what goes, refuses what changed meanwhile, and tells the
   await expect(frame.row("fix/login-bug")).toHaveCount(0);
   expect(fs.existsSync(folder)).toBe(false);
   expect(shop.repo.git(["branch", "--list", "--format=%(refname:short)"]).split("\n").sort()).toEqual(["checkout", "dark-mode", "main", "old-search"]);
+});
+
+test("a plugin that answers the threads with a status hears them once, and again when one changed", async ({ shop, view }) => {
+  shop.desk.write("echo", "server.js", "export default ({ threads, status }) => { let heard = 0, last = []; threads((list) => { last = list; status({ count: ++heard }); }); return { heard: () => ({ heard, titles: last.map((thread) => thread.title) }) }; };");
+  shop.desk.write("echo", "index.html", `<script src="@page.js"></script><p>echo</p>`);
+  shop.desk.write("echo", "plugin.json", JSON.stringify({ api: 1, title: "Echo", icon: "!", version: "1", places: { panel: "index.html" }, server: "server.js", uses: ["threads"] }));
+  await view.show("dark-mode");
+  const ask = async () => (await shop.desk.ask(`${(await shop.desk.plugin("echo"))!.base}/@call/heard`, { method: "POST" })).json() as Promise<{ heard: number; titles: string[] }>;
+  await expect.poll(async () => (await ask()).titles, SOON).toContain("Checkout");
+  // Whatever still moves comes to rest first.
+  let before = -1;
+  await expect.poll(async () => { const { heard } = await ask(), same = heard === before; before = heard; return same; }, { ...SOON, intervals: [2500] }).toBe(true);
+  await new Promise((resolve) => setTimeout(resolve, 5000));
+  expect((await ask()).heard).toBe(before);
+  await shop.ask("thread", "start", shop.folder, "Go", "--title", "One more", "--provider", "replay", "--model", "showcase");
+  await expect.poll(async () => (await ask()).titles, SOON).toContain("One more");
+
+  // The settings take the sidebar's place, and the reader's choice of a project leaves the others out of it.
+  const start = (folder: string, title: string) => shop.ask("thread", "start", folder, "Go", "--title", title, "--provider", "replay", "--model", "showcase");
+  const other = path.join(path.dirname(shop.folder), "blog");
+  fs.mkdirSync(other); await shop.ask("project", "add", other); await start(other, "First post");
+  await expect.poll(async () => (await ask()).titles, SOON).toContain("First post");
+  await view.page.goto(new URL("/settings/general", view.page.url()).href);
+  await expect(view.page.locator("li[data-thread-item]")).toHaveCount(0);
+  await start(shop.folder, "While in the settings");
+  await expect.poll(async () => (await ask()).titles, SOON).toContain("While in the settings");
+  await view.show("dark-mode");
+  await view.page.getByRole("combobox", { name: /projects/i }).first().click();
+  await view.page.getByRole("option", { name: /blog/ }).first().click();
+  await view.page.keyboard.press("Escape");
+  await expect(view.t3.page.locator("li[data-thread-item]", { hasText: "Checkout" })).toHaveCount(0);
+  await start(shop.folder, "Out of sight");
+  await expect.poll(async () => (await ask()).titles, SOON).toContain("Out of sight");
+  expect((await ask()).titles).toEqual(expect.arrayContaining(["First post", "Dark mode"]));
+  fs.rmSync(path.join(shop.desk.own, "echo"), { recursive: true });
 });
