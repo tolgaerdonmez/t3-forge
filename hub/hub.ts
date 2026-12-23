@@ -62,7 +62,7 @@ export async function startHub(home: Home, options: { port?: number } = {}): Pro
   };
 
   const server = http.createServer((request, response) => {
-    handle(request, response).catch((error) => { if (!response.headersSent) response.writeHead(error instanceof TooLong ? 413 : 500); response.end(String(error instanceof Error ? error.message : error)); });
+    handle(request, response).catch((error) => { if (!response.headersSent) response.writeHead(error instanceof TooLong ? 413 : 500, { "content-type": "text/plain; charset=utf-8" }); response.end(String(error instanceof Error ? error.message : error)); });
   });
   const handle = async (request: http.IncomingMessage, response: http.ServerResponse) => {
     const { end } = answers(response);
