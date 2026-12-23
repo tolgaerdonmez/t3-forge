@@ -2,7 +2,7 @@
 
 When several agents work on one project, each has a branch of its own. This plugin shows them all beside your chat, and tells you **before anybody merges** which two will collide.
 
-![Two branches will collide in settings.tsx, one was forgotten, one can go](pictures/panel.png)
+![A thread says its branch will collide; the panel shows where; a message goes to both agents](pictures/branches.gif)
 
 | You see | It means |
 |---|---|
@@ -11,6 +11,8 @@ When several agents work on one project, each has a branch of its own. This plug
 | **Forgotten: 9 days old, 3 files never committed** | Nobody touched it for a week, and it isn't in main |
 | **Already in main. Safe to delete** | Everything in it arrived, also by a squash or a rebase |
 | **Not sure** | It looks merged, but git can't prove it. The plugin won't delete it |
+
+![Two branches will collide in settings.tsx, one was forgotten, one can go](pictures/panel.png)
 
 The number in the sidebar counts collisions and forgotten branches, over all projects you have open threads in. A thread whose branch will collide says so above its writing box; the others stay quiet. Press a row for its files, folder and threads.
 
@@ -34,8 +36,8 @@ You need git 2.40 or newer (tried with 2.40, 2.54 and 2.56). There is nothing to
 - It doesn't fetch. What was merged on a server shows after you or an agent fetched it.
 - Forgotten and very old branches aren't tested against each other: they collide with almost everything. Old ones without a worktree or an open thread are folded away at the end.
 - It knows only agents that run in T3 Code on this computer. One in a terminal isn't seen, so look before you delete its branch.
-- It looks when an agent or git did something, not by the clock. Files you change by hand show when you click into the plugin, or on ↻.
-- A look at an invented project with 50 branches, 15 worktrees and 8000 files takes about SPEED, and the next one waits five times as long.
+- It looks when an agent or git did something, not by the clock. Files you change by hand show when you click into the plugin, or press the round arrow.
+- An invented project with 50 branches, 15 worktrees and 8000 files took 9 seconds for the first look and 2 for the next ones, on a laptop busy with other work. After an agent did something, only its folder is asked again. The next look waits five times as long as the last one took, unless you ask for one.
 
 ## What it may do
 
