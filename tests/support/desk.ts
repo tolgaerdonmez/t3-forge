@@ -145,8 +145,8 @@ export const test = base.extend<{ desk: Desk; front: Front; t3: T3Page; plugins:
   // One page for all checks of a worker: these are thousands of files.
   ownFolder: [async ({}, use) => {
     let folder = "";
-    await use(() => { if (!folder) fs.cpSync(world().ours, (folder = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "page-")))), { recursive: true, mode: fs.constants.COPYFILE_FICLONE }); return folder; });
-    if (folder) fs.rmSync(folder, { recursive: true, force: true });
+    await use(() => { if (!folder) fs.cpSync(world().ours, (folder = path.join(fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "page-"))), "page")), { recursive: true, mode: fs.constants.COPYFILE_FICLONE }); return folder; });
+    if (folder) fs.rmSync(path.dirname(folder), { recursive: true, force: true });
   }, { scope: "worker" }],
   front: async ({ surface, ownFolder }, use) => { const front = surface === "desktop" ? openFolder(ownFolder()) : await startFront(world().ours, world().port); await use(front); await front.close(); },
   page: async ({ page, surface, front, viewport }, use) => {

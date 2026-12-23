@@ -63,8 +63,10 @@ export function Frame({ plugin, file, input = null, fit = false }: { plugin: Plu
         answer({ t3: "result", id: message.id, error: error instanceof Error ? error.message : String(error) });
       }
     };
-    window.addEventListener("message", listen);
-    return () => window.removeEventListener("message", listen);
+    // T3 Code draws a thread's own window from here, but what happens in it is told there.
+    const view = frame.current?.ownerDocument.defaultView ?? window;
+    view.addEventListener("message", listen);
+    return () => view.removeEventListener("message", listen);
   }, [draftKey, fit]);
   return (
     <iframe

@@ -21,6 +21,7 @@ export async function desktopApp(checkout: string): Promise<DesktopApp | null> {
     async resolveId(this: any, source: string, importer?: string) {
       if (source.startsWith("t3-desktop/")) return path.join(checkout, "apps/desktop/src", source.slice(11));
       if (source === "@clerk/electron/preload") return "\0clerk";
+      if (importer?.endsWith("/DesktopCustomFrontend.ts") && /\/(DesktopAppSettings|DesktopWindow|ElectronDialog)\.ts$/.test(source)) return path.join(import.meta.dirname, "stand-ins.ts");
       if (source === "electron" || source.startsWith("node:") || /^[./\0]/.test(source) || !importer || importer.includes("node_modules")) return null;
       for (const from of ["apps/web/src", "apps/server/src", "node_modules/.pnpm/node_modules"]) { const found = await this.resolve(source, path.join(checkout, from, "index.ts"), { skipSelf: true }); if (found) return found; }
       return null;
