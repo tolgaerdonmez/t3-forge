@@ -37,6 +37,16 @@ for (const [what, more, files, problem] of [
     expect((await checkPlugin(plugin, pictures())).problems.join("\n")).toMatch(problem);
   });
 
+test("a server part that follows the threads gets sample ones", async () => {
+  const plugin = test.info().outputPath("plugin");
+  fs.mkdirSync(plugin);
+  fs.writeFileSync(path.join(plugin, "plugin.json"), JSON.stringify({ api: 1, title: "One", icon: "1", version: "1", places: { panel: "index.html" }, server: "server.js", uses: ["threads"] }));
+  fs.writeFileSync(path.join(plugin, "index.html"), `<script src="@page.js"></script><p id="out"></p><script type="module">t3.on("titles", (titles) => { out.textContent = titles; if (!titles.includes("Plan the release")) throw new Error("no threads"); });</script>`);
+  fs.writeFileSync(path.join(plugin, "server.js"), `export default ({ threads, send }) => { threads((list) => send("titles", list.map((thread) => thread.title).join())); };`);
+  // Without threads the page would stay empty, which is a problem of its own.
+  expect((await checkPlugin(plugin, pictures())).problems).toEqual([]);
+});
+
 test("it runs nothing and shows nothing of a plugin with a link in it", async () => {
   const plugin = test.info().outputPath("plugin"), secret = test.info().outputPath("secret"), ran = test.info().outputPath("ran");
   fs.mkdirSync(plugin);

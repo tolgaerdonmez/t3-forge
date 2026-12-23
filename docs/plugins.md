@@ -122,7 +122,7 @@ export default ({ threads, status }) => {
 
 - You get the whole list each time, with the fields of [the thread list](#the-thread-list), at most once a second and only when something in it changed. Keep the last one to see what is new: a thread that began, ended or wrote has another `status` or `activeAt`.
 - It holds the threads of every project, whatever the sidebar shows at the moment: also those a tag hides, and those that agents started under another (`parent` names it). Of the settled ones it holds the last 200 that T3 Code has loaded; archived ones never.
-- It comes from T3 Code's window. While none is open nothing arrives, and the last list may be old. Before you do something that can't be undone, have the reader press a button: then a window is open.
+- It comes from T3 Code's window. While none is open nothing arrives: the last list stays as it was, and a part that starts then gets that old one. So silence doesn't mean that nobody works. Before you do something that can't be undone, have the reader press a button: then a window is open.
 
 ## The thread list
 

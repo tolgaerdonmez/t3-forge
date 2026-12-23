@@ -44,6 +44,7 @@ export async function checkPlugin(folder: string, pictures: string, before: (rig
   if (fs.existsSync(path.join(folder, "sample/data"))) fs.cpSync(path.join(folder, "sample/data"), path.join(home.data, id), { recursive: true });
   fs.cpSync(folder, path.join(home.own, id), { recursive: true, verbatimSymlinks: true });
   const hub = await startHub(home, { port: 0 });
+  hub.plugins.hearThreads(THREADS);
   try {
     if (manifest.server) { const failed = await serverStarts(hub, id); if (failed) { problems.push(failed); return done; } }
     const { chromium } = await import("@playwright/test"), browser = await chromium.launch();
