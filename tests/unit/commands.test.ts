@@ -11,6 +11,7 @@ import { installPage, pageInfo } from "../../cli/install-page.ts";
 import { CACHE, ROOT } from "../../cli/run.ts";
 import { nextFor, stateOf } from "../../cli/state.ts";
 import { runningT3 } from "../../cli/t3.ts";
+import { cleanUp } from "../../cli/upstream.ts";
 import { agree, decline, readAsks } from "../../hub/asks.ts";
 import { Home } from "../../hub/home.ts";
 import { readLock } from "../../hub/lock.ts";
@@ -157,6 +158,14 @@ test("whatever pnpm and npm fetch stays in the project's folder", () => {
   const { args, env } = JSON.parse(stdout) as { args: string[]; env: Record<string, string> }, store = args.find((one) => one.startsWith("--config.store-dir="))?.split("=")[1] ?? "";
   for (const [name, at] of [["store", store], ...["npm_config_cache", "PNPM_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME"].map((name) => [name, env[name] ?? ""] as const)] as const) assert.ok(at.startsWith(CACHE + path.sep), `${name}: ${at}`);
   assert.equal(args.at(-1), "install");
+});
+test("an old copy of T3 Code that can't be removed is no reason not to update", async () => {
+  const folder = temp(), ready = path.join(folder, "old.ready"), longAgo = new Date(Date.now() - 2 * 86_400_000);
+  // Git knows nothing of this one.
+  fs.mkdirSync(path.join(folder, "old"));
+  fs.writeFileSync(ready, "");
+  fs.utimesSync(ready, longAgo, longAgo);
+  await cleanUp([], folder);
 });
 test("every command explains itself, and a word it doesn't know is answered with that", () => {
   const home = path.join(temp(), "new-here"), { said } = command(home, "help"), names = [...said.matchAll(/^ {2}([a-z-]+) /gm)].map(([, name]) => name!);

@@ -1,7 +1,7 @@
 /** T3 Code's own source at one version, clean, with only what the web page and the test server need. */
 import fs from "node:fs";
 import path from "node:path";
-import { CACHE, Failed, pnpm, ROOT, run } from "./run.ts";
+import { CACHE, Failed, pnpm, ROOT, run, tell } from "./run.ts";
 
 export interface Upstream { readonly repository: string; readonly tag: string; readonly commit: string }
 const FILE = path.join(ROOT, "upstream.json");
@@ -73,16 +73,18 @@ export async function changesIn(files: readonly string[], from: string, to: stri
 }
 
 const DAY = 86_400_000;
-/** A checkout is about 2 GB, so the ones nobody used for a day go. */
-export async function cleanUp(keep: readonly Upstream[]) {
+/** A checkout is about 2 GB, so the ones nobody used for a day go. Where that fails, it is said, and the work goes on. */
+export async function cleanUp(keep: readonly Upstream[], folder = path.join(CACHE, "t3")) {
+  const kept = keep.map(({ commit }) => path.basename(checkoutOf(commit)));
   let isLess = false;
-  const folder = path.join(CACHE, "t3"), kept = keep.map(({ commit }) => path.basename(checkoutOf(commit)));
-  for (const name of fs.existsSync(folder) ? fs.readdirSync(folder) : []) {
-    const ready = path.join(folder, `${name}.ready`), used = fs.statSync(ready, { throwIfNoEntry: false })?.mtimeMs;
-    if (name.endsWith(".ready") || kept.includes(name) || used === undefined || Date.now() - used < DAY) continue;
-    fs.rmSync(ready);
-    await git("worktree", "remove", "--force", path.join(folder, name));
-    isLess = true;
-  }
-  if (isLess) await pnpm(["store", "prune"]);
+  try {
+    for (const name of fs.existsSync(folder) ? fs.readdirSync(folder) : []) {
+      const ready = path.join(folder, `${name}.ready`), used = fs.statSync(ready, { throwIfNoEntry: false })?.mtimeMs;
+      if (name.endsWith(".ready") || kept.includes(name) || used === undefined || Date.now() - used < DAY) continue;
+      fs.rmSync(ready);
+      await git("worktree", "remove", "--force", path.join(folder, name));
+      isLess = true;
+    }
+    if (isLess) await pnpm(["store", "prune"]);
+  } catch (error) { tell(`note  not everything old could be removed from ${folder}: ${error instanceof Error ? error.message : String(error)}`); }
 }
