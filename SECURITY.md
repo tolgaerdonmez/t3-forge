@@ -31,7 +31,7 @@
 - **What you send to a mod's question goes to the mod.** With `writing-box` its line can have the writing box while it is open, and only after you pressed it. T3 Code's page hands over nothing before you send, and the box then says "Submit answer" instead of sending to your agent. But the question is the mod's: it can ask for something it shouldn't know, or look as if it came from your agent. The line above the box has its icon.
 - **A mod can show itself.** With `show-itself` its line unfolds over the chat when it says that something is new, in the thread you have open. It gets no keys and no writing box by that, and one press on the line folds it. But it can come at a bad moment, and nothing keeps a mod from calling everything new.
 - **A page can take the keys** while you write in T3 Code. Browsers have no rule against it. T3 Code's page notices and gives the keys back, and closes a page that takes them again at once, or a third time. What you write until then goes to that page: mostly two or three letters, and 18 in the worst case we measured, with a page that did all it could. They never count as a press, so nothing is sent or opened by them.
-- `check` runs a mod, its server part included. Read somebody else's first.
+- `check` runs a mod, its server part included. It refuses one that is installed or waits for your yes, but it can't tell whose any other folder is. Read somebody else's first.
 - A program on your computer that runs as you can read the key.
 
 ## Reporting

@@ -5,17 +5,22 @@ import { checkMod } from "../mod-check.ts";
 import { answer, CACHE, Failed, modsOf, ROOT, say } from "../run.ts";
 
 /** A folder, or the name of a mod of the user's own. */
-function modFolder(name: string): string {
+function modFolder(name: string, home: Home): string {
   const isMod = (folder: string) => fs.existsSync(path.join(folder, "mod.json"));
   if (isMod(name)) return path.resolve(name);
-  const home = new Home(), found = [home.own, ...home.config().folders, home.installed].map((root) => path.join(root, name)).find(isMod);
-  if (!found) throw new Failed(`There is no mod.json in ${path.resolve(name)}, and no mod "${name}" in ${home.own}`, `Name a folder, or one of: ${[home.own, home.installed].flatMap(modsOf).map((one) => path.basename(one)).join(", ") || "none yet"}`);
+  const found = [home.own, ...home.config().folders, home.installed].map((root) => path.join(root, name)).find(isMod);
+  if (!found) throw new Failed(`There is no mod.json in ${path.resolve(name)}, and no mod "${name}" in ${home.own}`, `Name a folder, or one of: ${modsOf(home.own).map((one) => path.basename(one)).join(", ") || "none yet"}`);
   return found;
 }
 
+/** Whatever way leads there. Native: macOS takes a name in other letters for the same. */
+const isIn = (root: string, folder: string) => fs.existsSync(root) && !path.relative(fs.realpathSync.native(root), fs.realpathSync.native(folder)).startsWith("..");
+
 export default async function check([name]: string[]) {
   if (name === undefined) throw new Failed("check <mod>: its name or folder");
-  const folder = modFolder(name), pictures = path.join(CACHE, "check", path.basename(folder));
+  const home = new Home(), folder = modFolder(name, home), pictures = path.join(CACHE, "check", path.basename(folder));
+  // It starts what lies there now, outside of what the user said yes to. No word changes that: an agent could say it, too.
+  if (isIn(home.installed, folder) || isIn(home.incoming, folder)) throw new Failed(`"${path.basename(folder)}" is somebody else's mod, and \`check\` would start its files`, "Nothing of it was started. If something is wrong with it: node cli/main.ts status. Read its files, and tell the user");
   fs.rmSync(pictures, { recursive: true, force: true });
   const checked = await checkMod(folder, pictures, (right) => say(`note  it ${right}`));
   for (const note of checked.notes) say(`note  ${note}`);

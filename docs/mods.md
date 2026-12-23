@@ -291,6 +291,6 @@ Every type is in [api/types.d.ts](../api/types.d.ts). Samples to copy from: [inb
 
 Put the folder into a public git repository, at its top or in a folder. With `node cli/main.ts install <address> --folder <folder>` it reaches others; they, or their agent, paste that. Tell in its `README.md` what it is for, what an agent has to write for its card, and why it needs each entry in `uses`. Raise `version` with every change you publish: an update shows its readers what differs.
 
-An installed mod is locked: if one of its files changes later, it doesn't load. So it must keep nothing in its own folder. To change somebody else's, copy it to `own/`; it then wins over the installed one of the same name.
+An installed mod is locked: if one of its files changes later, it doesn't load. So it must keep nothing in its own folder. To change somebody else's, read all of it and copy it to `own/`: there it runs without a question, and wins over the installed one of the same name.
 
-Don't run `check` on a mod you haven't read, it starts it. How a mod comes in, and whose yes it needs, is in [for-agents.md](for-agents.md#install-a-mod).
+`check` starts a mod, so it refuses those that are installed or wait for a yes. Read any other that isn't yours first. How a mod comes in, and whose yes it needs, is in [for-agents.md](for-agents.md#install-a-mod).

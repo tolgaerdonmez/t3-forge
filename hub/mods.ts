@@ -177,8 +177,8 @@ export class Mods {
     if (!isModId(id)) return no("The folder's name may hold only small letters, digits and dashes");
     if (installed) {
       const locked = readLock(this.#home.lockFile)[id];
-      if (!locked) return no("Nobody agreed to this mod. Install it with the command, or move it to your own mods");
-      try { if (checksum(folder) !== locked.checksum) return no("Its files changed after it was installed. Install it again, or copy it to your own mods to edit it"); }
+      if (!locked) return no("Nobody agreed to this mod, so it doesn't run. Install it from where it came, or delete its folder");
+      try { if (checksum(folder) !== locked.checksum) return no("Its files changed after it was installed, so it doesn't run. Look at what changed, then install it again or remove it"); }
       catch (error) { return no(String(error)); }
     }
     let raw: unknown;

@@ -10,7 +10,7 @@ export function writeNotes(home: Home) {
 # T3 Code mods on this computer
 
 - \`own/\`: mods of the user's own. Write and change them here; a save is on screen at once. Read ${path.join(ROOT, "docs/mods.md")} first.
-- \`installed/\`: other people's. Never edit them: they stop loading. To change one, copy its folder to \`own/\`.
+- \`installed/\`: other people's. Never edit them: they stop loading. A copy in \`own/\` can be changed and runs without a question, so read all of it first and ask the user.
 - \`data/<mod>/\`: what a mod keeps. \`log/<mod>.log\`: what went wrong.
 - \`key\` and \`page/\` hold a secret. Leave them alone, and never copy them anywhere.
 
@@ -18,7 +18,7 @@ Commands, run in ${ROOT}:
 
     node cli/main.ts status --json          what works, and what to do next
     node cli/main.ts new <name>             start a mod
-    node cli/main.ts check <name>           find its mistakes, take pictures
+    node cli/main.ts check <name>           find its mistakes, take pictures; only for \`own/\`
     node cli/main.ts install <mod>       bring somebody else's; the user says yes in T3 Code
     node cli/main.ts service remove         stop what runs in the background
 

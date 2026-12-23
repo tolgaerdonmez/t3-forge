@@ -5,6 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, afterEach, beforeEach, test } from "node:test";
+import { nextFor, stateOf } from "../../cli/state.ts";
 import { ask } from "../../hub/asks.ts";
 import { Home } from "../../hub/home.ts";
 import { type Hub, startHub } from "../../hub/hub.ts";
@@ -174,7 +175,7 @@ test("the commands switch, and say what an agent has to ask", async () => {
   bring("mine", { ...LIST, ...PANEL }); await become({ mine: "on" });
   bring("other"); await become({ mine: "on", other: "asks" });
   const listed = await command("list"), other = listed.mods.find(({ id }: { id: string }) => id === "other");
-  assert.deepEqual({ ...other, folder: null }, { id: "other", key: "own/other", title: "OTHER", version: "1", on: false, places: [], folder: null, installed: false, problem: null, asks: true, note: "“MINE” draws the thread list already, and only one can. “MINE” would go off, and its list and its panel with it; nothing is deleted", command: "node cli/main.ts on own/other --instead" });
+  assert.deepEqual({ ...other, folder: null }, { id: "other", key: "own/other", title: "OTHER", version: "1", on: false, places: [], folder: null, installed: false, source: null, problem: null, asks: true, note: "“MINE” draws the thread list already, and only one can. “MINE” would go off, and its list and its panel with it; nothing is deleted", command: "node cli/main.ts on own/other --instead" });
   const refused = await command("on", "other");
   assert.deepEqual([refused.ok, refused.status, refused.clashes], [false, 1, [{ key: "own/mine", title: "MINE", over: "list" }]]);
   assert.match(refused.next, /Ask the user which one they want/);
@@ -183,6 +184,39 @@ test("the commands switch, and say what an agent has to ask", async () => {
   const [wrong, nothing, bare] = await Promise.all([command("on", "nobody"), command("on", "other", "--beside"), command("off")]);
   for (const one of [wrong, nothing, bare]) assert.equal(one.ok, false);
   assert.deepEqual([(await command("off", "other")).ok, now()], [true, { mine: "off", other: "off" }]);
+});
+
+test("no command that an agent is given starts files the user hasn't agreed to", async () => {
+  const from = path.join(home.root, ".new/theirs"), folder = path.join(home.installed, "theirs"), waits = path.join(home.incoming, "theirs"), ran = path.join(home.root, "ran"), link = path.join(home.root, ".new/linked");
+  files(from, "theirs", PANEL, { server: "server.js" });
+  fs.writeFileSync(path.join(from, "server.js"), `process.getBuiltinModule("fs").writeFileSync(${JSON.stringify(ran)}, ""); export default () => ({});`);
+  const refused = async (...ways: string[]) => { for (const { ok, problem } of await Promise.all(ways.map((way) => command("check", way)))) assert.deepEqual([ok, /somebody else's mod/.test(problem)], [false, true], `check ran, and said ${problem}`); assert.equal(fs.existsSync(ran), false, "it ran"); };
+  /** With everything set up. */
+  const next = async () => { const state = await stateOf(home); return nextFor({ ...state, computer: { ...state.computer, supported: true, git: true }, t3: { version: "v1", address: "", isDesktopApp: true, isChecked: true }, page: { ...state.page, madeFor: "v1", fits: true, failed: null }, hub: { runs: true, isSetUp: true, byItself: true, canLast: true, problems: [], freePort: null }, window: true, waiting: [] }, home)!; };
+  const leftToUser = async (what: RegExp) => { const said = await next(); assert.deepEqual([said.who, said.command], ["user", undefined]); assert.match(said.what, what); assert.doesNotMatch(said.what, /main\.ts check|own\//); };
+
+  const asked = ask(home, "theirs", from, "https://example.org");
+  await refused(waits);
+  await post("/install", { id: "theirs", checksum: asked.checksum });
+  await until("it runs after the yes", () => fs.existsSync(ran));
+  fs.rmSync(ran);
+  fs.symlinkSync(folder, link);
+  await refused("theirs", folder, link);
+  fs.rmSync(link);
+  fs.appendFileSync(path.join(folder, "server.js"), "// more");
+  await until("the change is seen", () => /files changed/.test(real()[0]?.error ?? ""));
+  await refused("theirs");
+  await leftToUser(/^“theirs” is somebody else's mod.*files changed after it was installed.*`install` it from https:\/\/example\.org.*remove theirs$/);
+  // Nobody said yes to this one at all, so nobody knows its origin either.
+  fs.rmSync(home.lockFile);
+  await until("the yes is gone", () => /Nobody agreed/.test(real()[0]?.error ?? ""));
+  await leftToUser(/without the user's yes.*may be deleted$/);
+  fs.rmSync(folder, { recursive: true });
+
+  bring("mine", { panel: "gone.html" }, { icon: 5 });
+  await until("the user's own is broken", () => real()[0]?.key === "own/mine" && real()[0]?.error !== undefined);
+  assert.deepEqual([(await next()).who, (await next()).command], ["agent", "node cli/main.ts check mine"]);
+  assert.match((await command("check", "mine")).problems.join(), /icon/, "their own is checked as before");
 });
 
 test("switching on is no way around the question before installing", async () => {
