@@ -27,6 +27,8 @@ export interface PageApi extends ServerLink {
     /** Needs "open-thread" in "uses". */
     open(thread: ThreadRef): Promise<void>;
   };
+  /** Opens a web address in T3 Code's browser, or in the system's where it has none. Only right after the reader pressed something. Needs "open-link" in "uses". */
+  openLink(url: string): Promise<void>;
   open(place: "panel" | "page"): Promise<void>;
   /** For plugins without a server part. */
   status(status: Status): Promise<void>;

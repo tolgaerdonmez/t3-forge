@@ -92,6 +92,7 @@ function start(base) {
       return () => void set.delete(watch);
     },
     threads: { list: () => ask("threads.list"), open: (thread) => ask("threads.open", thread) },
+    openLink: (url) => ask("openLink", String(url)),
     open: (place) => ask("open", place),
     status: (status) => ask("status", status),
   };

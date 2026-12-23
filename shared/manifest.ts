@@ -14,6 +14,7 @@ export type Place = keyof typeof PLACES;
 const USES = {
   threads: "reads your threads' names and states",
   "open-thread": "opens threads",
+  "open-link": "opens web addresses you press on, which can carry data away",
 } as const;
 
 export interface Manifest {

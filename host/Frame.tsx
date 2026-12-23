@@ -6,13 +6,14 @@ import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
 import type { AppRouter } from "~/router";
 import { cleanStatus, type Context, type FromPlugin, type PluginInfo, type ThreadRef, type ToPlugin } from "../shared/protocol.ts";
 import { address, getState, openPlugin, update, useHub } from "./hub.ts";
+import { useOpenLink } from "./links.ts";
 import { isThread, listedThreads } from "./threads.ts";
 
 let router: AppRouter | null = null;
 export const setRouter = (next: AppRouter) => { router = next; };
 
 /** One entry per call in api/types.d.ts. `use`: what the plugin must have named in "uses". */
-const CALLS: Record<string, { readonly use?: string; readonly run: (plugin: PluginInfo, input: never) => unknown }> = {
+const CALLS: Record<string, { readonly use?: string; readonly run: (plugin: PluginInfo, input: never, openLink: (url: unknown) => Promise<void>) => unknown }> = {
   "threads.list": { use: "threads", run: () => listedThreads() },
   "threads.open": {
     use: "open-thread",
@@ -22,6 +23,7 @@ const CALLS: Record<string, { readonly use?: string; readonly run: (plugin: Plug
       await router?.navigate({ to: "/$environmentId/$threadId", params: { environmentId: environmentId as never, threadId: threadId as never } });
     },
   },
+  openLink: { use: "open-link", run: (_plugin, url: unknown, openLink) => openLink(url) },
   open: { run: (plugin, place: "panel" | "page") => openPlugin(plugin.id, place === "page" ? "page" : "panel") },
   status: { run: (plugin, status: unknown) => update({ statuses: { ...getState().statuses, [plugin.id]: cleanStatus(status) } }) },
 };
@@ -50,11 +52,11 @@ export function Frame({ plugin, file, input = null, fit, blend = false }: { plug
   const [, environmentId, threadId] = /^\/([^/]+)\/([^/]+)$/.exec(pathname) ?? [];
   const isOpen = environmentId !== undefined && threadId !== undefined && !["settings", "draft"].includes(environmentId);
   const context: { -readonly [Key in keyof Context]: Context[Key] } = { theme, input, thread: isOpen ? { environmentId, threadId: decodeURIComponent(threadId) } : null, language: useLanguage() };
-  const latest = useRef({ plugin, context });
+  const openLink = useOpenLink(context.thread), latest = useRef({ plugin, context, openLink });
   useEffect(() => {
     const behind = blend && colorBehind(frame.current);
     if (behind) context.theme = { ...theme, variables: { ...theme.variables, "--background": behind } };
-    latest.current = { plugin, context };
+    latest.current = { plugin, context, openLink };
     pageIn(frame.current)?.postMessage({ t3: "context", value: context } satisfies ToPlugin, "*");
   });
   const draftKey = JSON.stringify([plugin.id, file, input]);
@@ -71,7 +73,7 @@ export function Frame({ plugin, file, input = null, fit, blend = false }: { plug
         const call = Object.hasOwn(CALLS, message.method) ? CALLS[message.method] : undefined;
         if (!call) throw new Error(`There is no "${message.method}"`);
         if (call.use && !latest.current.plugin.uses.includes(call.use)) throw new Error(`"${message.method}" needs "${call.use}" in the "uses" of plugin.json`);
-        answer({ t3: "result", id: message.id, value: await call.run(latest.current.plugin, message.input as never) });
+        answer({ t3: "result", id: message.id, value: await call.run(latest.current.plugin, message.input as never, latest.current.openLink) });
       } catch (error) {
         answer({ t3: "result", id: message.id, error: error instanceof Error ? error.message : String(error) });
       }
