@@ -6,7 +6,7 @@ import { timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { isScript, networkHosts } from "../shared/manifest.ts";
+import { networkHosts } from "../shared/manifest.ts";
 import { iconStyles } from "../shared/icons.ts";
 import { agree, decline } from "./asks.ts";
 import { DESKTOP, type Home } from "./home.ts";
@@ -88,20 +88,22 @@ export async function startHub(home: Home, options: { port?: number } = {}): Pro
     if (!same(shown, key)) return end(401, "Wrong key");
     if (url.pathname === "/plugins") return json(plugins.list());
     if (url.pathname === "/folders") return json(Object.fromEntries(plugins.folders()));
-    if (url.pathname === "/draws") {
-      if (request.method === "POST") {
-        const { place, by } = JSON.parse(await bodyOf(request)) as { place: unknown; by: unknown };
-        if (!isScript(place) || (by !== null && typeof by !== "string")) return end(400, "It takes a place and a plugin, or null for T3 Code");
-        try { plugins.choose(place, by); } catch (error) { return end(409, error instanceof Error ? error.message : String(error)); }
-      }
-      return json(plugins.drawers());
+    // Off, on, on instead of those it can't be on with, or on and the one that draws beside answers.
+    if (url.pathname === "/switch" && request.method === "POST") {
+      const { key: which, on, instead, beside } = JSON.parse(await bodyOf(request)) as { key: unknown; on: unknown; instead?: unknown; beside?: unknown };
+      if (typeof which !== "string" || typeof on !== "boolean") return end(400, "It takes a key, and on");
+      try {
+        const clashes = plugins.turn(which, on, instead === true);
+        if (on && beside === true && clashes.length === 0) plugins.beside(which);
+        return json({ clashes });
+      } catch (error) { return end(409, error instanceof Error ? error.message : String(error)); }
     }
     if (url.pathname === "/events") return open(response);
     // Is anybody looking?
     if (url.pathname === "/windows") return json(windows.size);
     if (request.method === "POST" && (url.pathname === "/install" || url.pathname === "/decline")) {
-      const { id, checksum } = JSON.parse(await bodyOf(request)) as { id: unknown; checksum: unknown };
-      try { if (url.pathname === "/install") agree(home, String(id), String(checksum)); else decline(home, String(id)); } catch (error) { return end(409, error instanceof Error ? error.message : String(error)); }
+      const { id, checksum, instead } = JSON.parse(await bodyOf(request)) as { id: unknown; checksum: unknown; instead?: unknown };
+      try { if (url.pathname === "/install") { const { before } = agree(home, String(id), String(checksum)); plugins.installed(String(id), before === undefined, instead === true); } else decline(home, String(id)); } catch (error) { return end(409, error instanceof Error ? error.message : String(error)); }
       return end(204);
     }
     if (url.pathname === "/threads" && request.method === "POST") {

@@ -82,3 +82,36 @@ test.describe("a hub that takes nothing", () => {
     await expect.poll(() => desk.readData("inbox", "name.json").answer).toBe("Second");
   });
 });
+
+test.describe("five that have the same places", () => {
+  test.use({ surface: "browser", plugins: [], thread: "card" });
+  const FIVE = IDS.slice(0, 5);
+  test("stand side by side: above the threads, as tabs, lines and cards", async ({ t3, desk, page }, info) => {
+    test.slow();
+    for (const id of FIVE) {
+      desk.write(id, "server.js", `export default ({ status }) => { status({ line: "Line of ${id}" }); };`);
+      desk.write(id, "page.html", `<!doctype html><link rel="stylesheet" href="@base.css"><p style="margin: 0">This is ${id}</p>`);
+      desk.write(id, "plugin.json", JSON.stringify({ api: 1, title: `Plugin ${id}`, icon: "star", version: "1", server: "server.js", places: { top: "page.html", panel: "page.html", line: "page.html", card: "page.html" } }));
+    }
+    // The sample's message has one card. On its way to the page it gets five; the server all checks share keeps the one.
+    const one = String.raw`{\"plugin\":\"inbox\",\"input\":{\"id\":\"name\"}}\n` + "```", five = FIVE.map((id) => String.raw`{\"plugin\":\"${id}\"}\n` + "```").join(String.raw`\n\n` + "```plugin" + String.raw`\n`);
+    await page.routeWebSocket(/\/ws/, (socket) => { const server = socket.connectToServer(); server.onMessage((said) => socket.send(typeof said === "string" ? said.replaceAll(one, five) : said)); });
+    await page.reload();
+    const says = (place: "top" | "card" | "panel" | "unfolded", id: string) => expect(t3.frame(place, id).locator("p")).toHaveText(`This is ${id}`);
+    for (const id of FIVE) { await says("top", id); await says("card", id); }
+    /** One under the other, none over another. */
+    const apart = async (what: string) => { const boxes = (await Promise.all(FIVE.map((id) => page.locator(`[data-plugin-${what}="${id}"]`).boundingBox()))).map((box) => box!).sort((a, b) => a.y - b.y); for (const [at, box] of boxes.entries()) { expect(box.height).toBeGreaterThan(8); if (at > 0) expect(box.y).toBeGreaterThanOrEqual(boxes[at - 1]!.y + boxes[at - 1]!.height - 1); } };
+    await apart("top");
+    await apart("card");
+    for (const id of FIVE) await t3.entry(id).click();
+    await says("panel", "five");
+    for (const id of FIVE) { await page.getByRole("tab", { name: `Plugin ${id}` }).click(); await says("panel", id); }
+    await page.screenshot({ path: info.outputPath("five.png") });
+    // T3 Code lays its notices one behind the other, and shows all of them under the pointer or with the keys.
+    const lines = page.locator("[data-composer-banner-stack]");
+    await lines.hover();
+    for (const id of FIVE) await expect(lines.getByRole("button", { name: `Line of ${id}` })).toBeVisible();
+    await page.screenshot({ path: info.outputPath("five-lines.png") });
+    for (const id of FIVE) { await lines.getByRole("button", { name: `Line of ${id}` }).click(); await says("unfolded", id); await lines.getByRole("button", { name: `Line of ${id}` }).click(); }
+  });
+});

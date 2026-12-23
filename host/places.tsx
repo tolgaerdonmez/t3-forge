@@ -1,5 +1,5 @@
 /** Where plugins appear in T3 Code, besides the thread list. */
-import { X } from "lucide-react";
+import { Blocks, X } from "lucide-react";
 import { Children, Component, type ComponentProps, type ComponentType, createContext, type MouseEvent, type ReactNode, use, useEffect, useRef } from "react";
 import { Button } from "~/components/ui/button";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
@@ -12,8 +12,9 @@ import type { PluginInfo } from "../shared/protocol.ts";
 import { type Fit, Frame, setRouter } from "./Frame.tsx";
 import { followThreads } from "./follow.ts";
 import { followHistory } from "./history.ts";
-import { follow, update, useHub, usePlugin } from "./hub.ts";
+import { ALL, follow, getState, update, useHub, usePlugin } from "./hub.ts";
 import { PluginIcon } from "./Icon.tsx";
+import { AllPlugins, useAll } from "./Plugins.tsx";
 import { openPlugin, togglePlugin } from "./tabs.ts";
 import { useLanguage } from "./language.ts";
 import { wordsIn } from "./words.ts";
@@ -35,7 +36,7 @@ const useStatus = (plugin: PluginInfo) => { const { statuses } = useHub(); retur
 const BAR = "var(--workspace-topbar-height, 44px)";
 
 /** `atStart`: at the window's left edge while the sidebar is folded away, where T3 Code puts the button that unfolds it. */
-function Bar({ plugin, atStart = false, onClose }: { plugin: PluginInfo; atStart?: boolean; onClose: () => void }) {
+function Bar({ plugin, atStart = false, onClose }: { plugin: Pick<PluginInfo, "title" | "version" | "rights" | "icon" | "error">; atStart?: boolean; onClose: () => void }) {
   return (
     <header className={`px-3 ${atStart ? COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS : ""}`} title={[plugin.error, plugin.rights.length > 0 ? `${plugin.title} ${plugin.version}: ${plugin.rights.join("; ")}` : ""].filter(Boolean).join("\n")} style={{ height: BAR, flexShrink: 0, display: "flex", alignItems: "center", gap: 6, fontSize: "var(--text-sm)", fontWeight: 500, borderBottom: "1px solid var(--border)" }}>
       {plugin.error ? <PluginIcon plugin={plugin} /> : null}
@@ -47,12 +48,18 @@ function Bar({ plugin, atStart = false, onClose }: { plugin: PluginInfo; atStart
 
 /** T3 Code's own page stays mounted under a plugin's page, so nothing in it starts over. */
 export function Page({ children }: { children: ReactNode }) {
-  const plugin = usePlugin(useHub().page);
+  const { page } = useHub(), plugin = usePlugin(page), isAll = useAll().length > 0 && page === ALL, title = wordsIn(useLanguage()).all;
   // A plugin without a page of its own shows its panel on a small screen.
   const file = plugin?.places.page ?? plugin?.places.panel;
   return (
     <>
-      <div style={{ display: file ? "none" : "contents" }}>{children}</div>
+      <div style={{ display: file || isAll ? "none" : "contents" }}>{children}</div>
+      {isAll ? (
+        <main data-plugins-page="" style={{ flex: 1, minWidth: 0, height: "100%", display: "flex", flexDirection: "column" }}>
+          <Bar plugin={{ title, version: "", rights: [], icon: "" }} atStart onClose={() => update({ page: null })} />
+          <AllPlugins />
+        </main>
+      ) : null}
       {plugin && file ? (
         <main data-plugin-page={plugin.id} style={{ flex: 1, minWidth: 0, height: "100%", display: "flex", flexDirection: "column" }}>
           <Bar plugin={plugin} atStart onClose={() => update({ page: null })} />
@@ -103,12 +110,24 @@ function useMakeRoom() {
     before.current = opened;
   }, [opened, isMobile, setOpenMobile]);
 }
+/** Where all of them are switched on and off. */
+function AllEntry({ isOff }: { isOff: boolean }) {
+  const { page } = useHub(), isOpen = page === ALL, label = wordsIn(useLanguage()).all;
+  return (
+    <SidebarMenuItem className="shrink-0">
+      <SharedTooltipTrigger
+        render={<SidebarMenuButton type="button" size="icon" data-plugins-entry="" aria-label={label} aria-pressed={isOpen} isActive={isOpen} disabled={isOff} onClick={() => update(isOpen ? { page: null } : { page: ALL, modal: null, opened: getState().opened + 1 })}><Blocks /></SidebarMenuButton>}
+        label={label}
+      />
+    </SidebarMenuItem>
+  );
+}
 export function Entries() {
   useMakeRoom();
-  const { plugins, off } = useHub(), entries = (all: readonly PluginInfo[]) => all.filter((plugin) => plugin.places.panel ?? plugin.places.page ?? plugin.places.modal ?? plugin.error), shown = entries(plugins);
-  if (shown.length === 0) return null;
+  const { plugins, off } = useHub(), hasAny = [...plugins, ...(off ?? [])].some(({ key }) => key !== undefined), entries = (all: readonly PluginInfo[]) => all.filter((plugin) => plugin.places.panel ?? plugin.places.page ?? plugin.places.modal ?? plugin.error), shown = entries(plugins);
+  if (shown.length === 0 && !hasAny) return null;
   // As one part of the row: with many of them, or in a narrow sidebar, they go on in a second line and T3 Code's own stay where they are.
-  return <SidebarMenuItem className="min-w-0"><ul aria-label="Plugins" className="flex min-w-0 flex-wrap items-center gap-1">{shown.map((plugin) => <Entry key={plugin.id} plugin={plugin} />)}{entries(off ?? []).map((plugin) => <Entry key={plugin.id} plugin={plugin} isOff />)}</ul></SidebarMenuItem>;
+  return <SidebarMenuItem className="min-w-0"><ul aria-label="Plugins" className="flex min-w-0 flex-wrap items-center gap-1">{shown.map((plugin) => <Entry key={plugin.id} plugin={plugin} />)}{entries(off ?? []).map((plugin) => <Entry key={plugin.id} plugin={plugin} isOff />)}{hasAny ? <AllEntry isOff={off !== null} /> : null}</ul></SidebarMenuItem>;
 }
 
 /** Only the row of buttons at the bottom of the sidebar; T3 Code uses the same list elsewhere. */
@@ -137,9 +156,11 @@ export function Top({ header }: { header: { readonly isSearching: boolean; reado
 const CARD: Fit = { first: 120, least: 40, most: 2000 };
 /** ```plugin with {"plugin":"<id>","input":…} in a message. Without that plugin it stays T3 Code's own code block. */
 export function Card({ code, own }: { code: string; own: ReactNode }) {
-  const { plugins } = useHub();
+  const { plugins } = useHub(), words = wordsIn(useLanguage());
   const named = (() => { try { return JSON.parse(code) as { plugin?: unknown; input?: unknown } | null; } catch { return null; } })();
   const plugin = plugins.find((one) => one.id === named?.plugin);
+  const off = plugins.find((one) => one.off?.id === named?.plugin);
+  if (!plugin && off) return <p data-plugin-card-off={off.key} className="my-2 text-muted-foreground text-sm">{words.isOff(off.title)}</p>;
   if (!plugin?.places.card) return own;
   return <div data-plugin-card={plugin.id} style={{ margin: "8px 0" }}><Frame plugin={plugin} file={plugin.places.card} input={named?.input ?? null} fit={CARD} /></div>;
 }

@@ -15,10 +15,10 @@ export const PLACES = {
   settings: "settings, beside the thread list",
 } as const;
 export type Place = keyof typeof PLACES;
-/** Places whose file only answers what to draw, and only one plugin at a time is asked: see hub/draws.ts. The others are pages. */
+/** Places whose file only answers what to draw, and only one plugin at a time is asked: see hub/switches.ts. The others are pages. */
 export const SCRIPTS = ["list", "beside"] as const;
 export type Script = (typeof SCRIPTS)[number];
-export const isScript = (place: unknown): place is Script => (SCRIPTS as readonly unknown[]).includes(place);
+const isScript = (place: string) => (SCRIPTS as readonly string[]).includes(place);
 
 const USES = {
   threads: "reads your threads' names, states and folders",
@@ -37,6 +37,8 @@ export interface Manifest {
   readonly server?: string;
   /** Keys of USES, or "network:<host>". */
   readonly uses: readonly string[];
+  /** The names of plugins that can't be on together with this one, where nobody could see it. Two with a "list" need no word here. */
+  readonly conflicts?: readonly string[];
   /** The title in other languages of T3 Code: { "de": { "title": "…" } }. */
   readonly languages?: Readonly<Record<string, { readonly title: string }>>;
 }
@@ -88,6 +90,8 @@ export function parseManifest(raw: unknown): { manifest: Manifest } | { problems
     for (const use of uses)
       if (typeof use !== "string" || !(Object.hasOwn(USES, use) || HOST.test(use)))
         problems.push(`"uses" has no ${JSON.stringify(use)}; it knows ${Object.keys(USES).join(", ")} and network:<host>`);
+  const { conflicts } = raw;
+  if (conflicts !== undefined && !(Array.isArray(conflicts) && conflicts.length <= 20 && conflicts.every((one) => typeof one === "string" && isPluginId(one)))) problems.push('"conflicts" must be a list of at most 20 names of other plugins, like ["inbox"]');
   const languages: Record<string, { title: string }> = {};
   if (raw.languages !== undefined && !isRecord(raw.languages)) problems.push('"languages" must be an object, like { "de": { "title": "…" } }');
   else
@@ -96,11 +100,11 @@ export function parseManifest(raw: unknown): { manifest: Manifest } | { problems
       else if (!isRecord(words) || Object.keys(words).some((key) => key !== "title")) problems.push(`"languages.${name}" may hold only a "title"`);
       else languages[name] = { title: text(`languages.${name}.title`, 40, words.title) };
     }
-  const known = Object.keys(raw).filter((key) => !["$schema", "api", "title", "icon", "version", "places", "server", "uses", "languages"].includes(key));
+  const known = Object.keys(raw).filter((key) => !["$schema", "api", "title", "icon", "version", "places", "server", "uses", "conflicts", "languages"].includes(key));
   if (known.length > 0) problems.push(`unknown: ${known.map((key) => JSON.stringify(key)).join(", ")}`);
 
   if (problems.length > 0) return { problems };
-  return { manifest: { api: API, title, icon, version, places, uses: uses as string[], ...(raw.server === undefined ? {} : { server: raw.server as string }), ...(raw.languages === undefined ? {} : { languages }) } };
+  return { manifest: { api: API, title, icon, version, places, uses: uses as string[], ...(raw.server === undefined ? {} : { server: raw.server as string }), ...(conflicts === undefined ? {} : { conflicts: conflicts as string[] }), ...(raw.languages === undefined ? {} : { languages }) } };
 }
 
 /** What a user agrees to, in words. The strongest rights come first. */
@@ -120,8 +124,8 @@ export function warning(manifest: Pick<Manifest, "uses" | "places" | "server">):
   return "It sees which thread is open, what an agent hands a card, and what you type into it, and can get that out to others.";
 }
 
-/** Why a plugin shows nothing in a place that only one can have. `by`: what the one that has it is called; null: nobody has it, by choice or because the chosen one is gone. */
-export function whyItWaits(place: Script, by: string | null): string {
-  if (by !== null) return place === "list" ? `“${by}” draws the thread list now, and keeps it.` : `“${by}” draws beside answers now, and keeps the place.`;
-  return place === "list" ? "T3 Code draws the thread list itself now, and that stays." : "Nothing is drawn beside answers now, and that stays.";
-}
+/** What a reader misses while a plugin is off. */
+const GONE: Record<Place, string> = { list: "its list", beside: "its drawings beside answers", top: "what it shows above the threads", panel: "its panel", page: "its page", modal: "its window", line: "its line", card: "its cards", settings: "" };
+export const goneWith = (places: readonly Place[]) => { const all = places.map((place) => GONE[place]).filter(Boolean), last = all.at(-1); return all.length > 1 ? `${all.slice(0, -1).join(", ")} and ${last}` : (last ?? "all it shows"); };
+/** Why another one can't be on beside this one. */
+export const OVER = { list: (title: string) => `“${title}” draws the thread list already, and only one can`, name: (title: string) => `“${title}” has the same name already, and the two would share their data`, named: (title: string) => `“${title}” and this one don't work together, says one of them` } as const;

@@ -82,7 +82,7 @@ More in [SECURITY.md](SECURITY.md).
 
 - T3 Code's phone app can't load it.
 - It doesn't change T3 Code's server, or the menus of the app.
-- One plugin at a time arranges the thread list. A new one doesn't take it over; you choose in T3 Code's filter button. While a plugin does it, T3 Code's own order can't be changed by dragging, only the plugin's, if it has one. While somebody edits that plugin, the list jumps for a moment.
+- One plugin at a time arranges the thread list. A second one asks first, and one of them is off. While a plugin does it, T3 Code's own order can't be changed by dragging, only the plugin's, if it has one. While somebody edits that plugin, the list jumps for a moment.
 - An update of T3 Code can break an attach point. Then the checks fail, the last good page stays, and a report says where to look.
 
 ## Taking part

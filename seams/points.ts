@@ -30,7 +30,7 @@ export const POINTS: readonly Point[] = [
   place("surface", "components/ThreadHoverCard.tsx", "ThreadHoverCardTrigger", "a plugin's drawing inside T3 Code's own row, with its hover card and buttons"),
   place("filter", "components/sidebar/SidebarProjectScopeMenu.tsx", "SidebarProjectScopeMenu", "the mark on the filter button, and whose menu is open"),
   place("filterlist", "components/VirtualizedComboboxList.tsx", "VirtualizedComboboxList", "the thread list's menus in the filter button"),
-  { key: "menu", file: "apps/web/src/localApi.ts", name: "createLocalApi", from: "list/menu.ts", wrapper: "menu", gives: "a plugin's entries in the menu of its rows" },
+  { key: "rowmenu", file: "apps/web/src/localApi.ts", name: "createLocalApi", from: "list/menu.ts", wrapper: "menu", gives: "a plugin's entries in the menu of its rows" },
   { key: "drop", file: "apps/web/src/components/Sidebar.logic.ts", name: "planSidebarThreadDrop", from: "list/state.ts", wrapper: "drop", gives: "dragging while a plugin orders the list" },
   { key: "list", file: "packages/client-runtime/src/state/threadList.ts", name: "partitionThreadList", from: "list/state.ts", wrapper: "list", gives: "order, groups and filters of the thread list" },
   { key: "signal", file: "apps/web/src/state/entities.ts", name: "useDelegatedUnderParent", from: "list/state.ts", wrapper: "useSignal", gives: "changes of the thread list while it is open" },

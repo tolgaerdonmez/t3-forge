@@ -2,8 +2,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Home } from "../hub/home.ts";
-import { type Script, SCRIPTS, whyItWaits } from "../shared/manifest.ts";
-import type { Ask, Drawers, PluginInfo } from "../shared/protocol.ts";
+import { goneWith, OVER } from "../shared/manifest.ts";
+import type { Ask, Clash, PluginInfo } from "../shared/protocol.ts";
 import { type PageInfo, pageInfo, waitsUntil } from "./install-page.ts";
 import { fingerprint } from "./pages.ts";
 import { ROOT, run } from "./run.ts";
@@ -17,17 +17,29 @@ export interface Next {
   readonly what: string;
   readonly command?: string;
 }
-export interface PluginState { readonly id: string; readonly title: string; readonly version: string; readonly folder: string | null; readonly installed: boolean; readonly problem: string | null; /** Places where it shows nothing, and that is no problem. */ readonly standsBack: readonly StandsBack[] }
-/** Only one plugin draws the list, and one beside answers. The others wait until they are chosen. */
-export interface StandsBack { readonly place: Script; readonly why: string; /** Gives it the place. The reader can do the same in T3 Code's filter button. */ readonly command: string }
-/** `names`: what plugins are called, by id. */
-export function standsBack(id: string, wants: readonly Script[], drawers: Drawers | null, names: ReadonlyMap<string, string>): StandsBack[] {
-  return wants.flatMap((place) => {
-    const { by, chosen, could } = drawers?.[place] ?? { by: null, chosen: null, could: [] };
-    // Chosen and not drawing: then it has a problem, and that is said elsewhere. Nobody there: it gets the place when it comes.
-    if (chosen === id || (chosen === null && could.length === 0)) return [];
-    return [{ place, why: `${whyItWaits(place, by && (names.get(by) ?? by))}${by === null && chosen !== null ? ` "${chosen}" was chosen, and ${names.has(chosen) ? "has a problem" : "is gone"}.` : ""}`, command: `node cli/main.ts draws ${place} ${id}` }];
-  });
+export interface PluginState {
+  readonly id: string;
+  /** Its folder as seen from the user's: names one of two with the same name. */
+  readonly key: string;
+  readonly title: string;
+  readonly version: string;
+  readonly on: boolean;
+  readonly places: readonly string[];
+  readonly folder: string | null;
+  readonly installed: boolean;
+  readonly problem: string | null;
+  /** It came or changed and can't be on beside another one. The user hasn't said which one they want. */
+  readonly asks: boolean;
+  /** What isn't as somebody may expect, and is no fault: why it can't simply be switched on, or who draws beside answers. */
+  readonly note: string | null;
+  /** For when the user wants it otherwise. */
+  readonly command: string | null;
+}
+export const describeClash = ({ title, over, places }: Clash) => `${OVER[over](title)}. “${title}” would go off, and ${goneWith(places)} with it; nothing is deleted`;
+function pluginState({ id, key = id, title, version, places, error, off, clashes = [], behind }: PluginInfo, where: { folder: string; installed: boolean } | undefined): PluginState {
+  const note = behind !== undefined ? `“${behind}” draws beside answers, so this one doesn't` : off && clashes.length > 0 ? clashes.map(describeClash).join(". ") : null;
+  const command = behind !== undefined ? `node cli/main.ts on ${key} --beside` : off ? `node cli/main.ts on ${key}${clashes.length > 0 ? " --instead" : ""}` : null;
+  return { id: off?.id ?? id, key, title, version, on: off === undefined, places: Object.keys(places), folder: where?.folder ?? null, installed: where?.installed ?? false, problem: error ?? null, asks: off?.asks ?? false, note, command };
 }
 export interface State {
   readonly ok: boolean;
@@ -52,13 +64,12 @@ export function renewalOf(made: PageInfo | null, version: string, byItself: bool
 
 const NEEDED_GB = 5;
 export async function stateOf(home: Home): Promise<State> {
-  const [t3, service, plugins, folders, windows, drawers, git, canLast] = await Promise.all([
-    runningT3(home), serviceState(home), askHub<PluginInfo[]>(home, "/plugins"), askHub<Record<string, { folder: string; installed: boolean }>>(home, "/folders"), askHub<number>(home, "/windows"), askHub<Drawers>(home, "/draws"),
+  const [t3, service, plugins, folders, windows, git, canLast] = await Promise.all([
+    runningT3(home), serviceState(home), askHub<PluginInfo[]>(home, "/plugins"), askHub<Record<string, { folder: string; installed: boolean }>>(home, "/folders"), askHub<number>(home, "/windows"),
     run("git", ["--version"], { allowFail: true }).then(({ code }) => code === 0, () => false), canKeepRunning(),
   ]);
   const made = pageInfo(home), stat = fs.statfsSync(ROOT), listed = Array.isArray(plugins) ? plugins : [], where = typeof folders === "object" && folders !== null ? folders : {};
   const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")) as { version: string };
-  const names = new Map(listed.map(({ id, title }) => [id, title]));
   const byItself = service.isInstalled && service.problems.length === 0, hasFailed = fs.existsSync(home.updateFailed);
   const state: Omit<State, "ok" | "next"> = {
     project: { version, folder: ROOT },
@@ -67,7 +78,7 @@ export async function stateOf(home: Home): Promise<State> {
     page: { folder: home.page, madeFor: made?.tag ?? null, fits: made !== null && made.fingerprint === fingerprint(made.commit) && (t3 === null || t3.version === made.tag), renewal: t3 && renewalOf(made, t3.version, byItself, hasFailed), failed: hasFailed ? home.updateFailed : null },
     hub: { runs: Array.isArray(plugins), isSetUp: service.isInstalled, byItself, canLast, problems: plugins === "another program" ? [`Another program answers on port ${home.config().port}`, ...service.problems] : service.problems },
     window: typeof windows === "number" && windows > 0,
-    plugins: listed.flatMap(({ id, title, version, error, asks, places }) => (asks || id.startsWith("@") ? [] : [{ id, title, version, folder: where[id]?.folder ?? null, installed: where[id]?.installed ?? false, problem: error ?? null, standsBack: standsBack(id, SCRIPTS.filter((place) => places[place] !== undefined), typeof drawers === "object" ? drawers : null, names) }])),
+    plugins: listed.flatMap((one) => (one.asks || one.key === undefined ? [] : [pluginState(one, where[one.id])])),
     waiting: listed.flatMap(({ asks }) => (asks ? [asks] : [])),
   };
   const next = nextFor(state, home);
@@ -93,5 +104,7 @@ export function nextFor({ computer, t3, page, hub, window, plugins, waiting }: O
   const broken = plugins.find(({ problem }) => problem !== null);
   if (broken) return agent(`"${broken.title}" has a problem: ${broken.problem}. If it is the user's own, repair it in ${broken.folder ?? home.own}; if it is installed, tell the user`, `node cli/main.ts check ${broken.id}`);
   if (waiting.length > 0) return user(`${waiting.map(({ title }) => `“${title}”`).join(", ")} ${waiting.length === 1 ? "waits" : "wait"} in T3 Code's sidebar, at the bottom, for the user's yes. Tell them what it may do and let them press; nobody else should`);
+  const asking = plugins.find(({ asks }) => asks);
+  if (asking) return user(`“${asking.title}” is switched off and waits for the user's answer, at the bottom of T3 Code's sidebar. ${asking.note ?? "The one it couldn't be on with has gone"}. Ask them which one they want${asking.command ? `. For this one: ${asking.command}` : ""}. To leave it off: node cli/main.ts off ${asking.key}`);
   return null;
 }

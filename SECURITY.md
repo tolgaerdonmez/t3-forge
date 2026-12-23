@@ -12,7 +12,7 @@
 
 **A list plugin** runs in a worker and answers with data. Its markup is cleaned before it enters T3 Code's page, and gets 3 seconds. The same holds for a drawing beside an answer. That one learns only the threads whose chats are open, never what is said in them.
 
-**An installed plugin** is bound to a checksum over all its files. `install` only fetches it. It then waits in a folder where nothing runs, until you press Install in T3 Code's window. No command does that for you, so that an agent can't by mistake. The yes counts for exactly the files that were shown. `install` and `check` refuse a plugin with links in it.
+**An installed plugin** is bound to a checksum over all its files. `install` only fetches it. It then waits in a folder where nothing runs, until you press Install in T3 Code's window. No command does that for you, so that an agent can't by mistake. The yes counts for exactly the files that were shown. `install` and `check` refuse a plugin with links in it. One with the name of a plugin you have would get that one's data. The two are never on together, and the question before Install says so.
 
 ## What doesn't
 

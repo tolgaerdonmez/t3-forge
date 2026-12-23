@@ -15,7 +15,7 @@ export default async function status() {
   line(hub.runs && hub.problems.length === 0, "hub", `${hub.runs ? "runs" : "is off"}${hub.byItself ? ", by itself" : hub.runs ? ", started by hand" : ""}`);
   for (const problem of hub.problems) say(`      ${problem.replace(/\n/g, "\n      ")}`);
   line(window, "window", window ? "shows the plugins" : "doesn't show them");
-  for (const plugin of plugins) { line(plugin.problem === null, "plugin", `${plugin.id} ${plugin.version}${plugin.installed ? ", installed" : ""}`); if (plugin.problem) say(`      ${plugin.problem}`); for (const { why, command } of plugin.standsBack) say(`      ${why} To change that: ${command}`); }
+  for (const plugin of plugins) { line(plugin.problem === null, "plugin", `${plugin.id} ${plugin.version}${plugin.installed ? ", installed" : ""}${plugin.on ? "" : ", off"}`); if (plugin.problem) say(`      ${plugin.problem}`); if (plugin.note) say(`      ${plugin.note}. To change that: ${plugin.command}`); }
   for (const ask of waiting) line(false, "waits", `${ask.id} ${ask.version}, for a yes in T3 Code's sidebar`);
   say(next ? `\nNext${next.who === "user" ? ", by the user" : ""}: ${next.what}${next.command ? `\n  ${next.command}` : ""}` : "\nEverything is set up.");
   answer(state);

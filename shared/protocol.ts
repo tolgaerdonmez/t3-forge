@@ -1,5 +1,5 @@
 /** What the hub, the host in T3 Code's page, and a plugin's own page tell each other. */
-import type { Manifest, Script } from "./manifest.ts";
+import type { Manifest, Place } from "./manifest.ts";
 
 /** A short state a plugin shows without being open: a number in the sidebar, a line above the writing box. */
 export interface Status extends Line {
@@ -51,8 +51,9 @@ export interface Ask {
   readonly warning: string;
   /** Somebody else's, and it wants a program or the network. */
   readonly isRisky?: boolean;
-  /** The places it has something for that only one plugin can have. */
-  readonly wants?: readonly Script[];
+  /** What others may want, too, see hub/switches.ts. */
+  readonly places?: Manifest["places"];
+  readonly conflicts?: readonly string[];
   readonly checksum: string;
 }
 
@@ -63,24 +64,29 @@ export interface PluginInfo extends Pick<Manifest, "title" | "icon" | "version" 
   readonly rights: readonly string[];
   /** Its server part hears about threads. */
   readonly follows?: boolean;
-  /** The places only one plugin can have that are this one's now. */
-  readonly draws?: readonly Script[];
+  /** Which folder it is, for the hub. */
+  readonly key?: string;
+  /** Installed, and from here. */
+  readonly source?: string;
+  /** It has something to draw beside answers, and this one draws there: its title. */
+  readonly behind?: string;
   readonly status?: Status;
   readonly error?: string;
   /** Not a plugin yet. */
   readonly asks?: Ask;
+  /** Switched off: nothing of it runs or shows. `asks`: it couldn't be on, and the reader hasn't answered yet. */
+  readonly off?: { readonly id: string; readonly asks: boolean };
+  /** Those that are on and would have to go off for it. */
+  readonly clashes?: readonly Clash[];
 }
-
-/** Who has a place that only one plugin can have. */
-export interface Drawer {
-  /** Null: T3 Code alone. */
-  readonly by: string | null;
-  /** Stays while that one is broken or gone. Null: T3 Code, or nobody wants the place. */
-  readonly chosen: string | null;
-  /** All that have something for it. */
-  readonly could: readonly string[];
+/** Two plugins that can't be on together. */
+export interface Clash {
+  readonly key: string;
+  readonly title: string;
+  readonly over: "list" | "name" | "named";
+  /** What goes with it. */
+  readonly places: readonly Place[];
 }
-export type Drawers = Readonly<Record<Script, Drawer>>;
 
 export interface Picture { readonly src: string; readonly name: string }
 const MOST_PICTURES = 100;

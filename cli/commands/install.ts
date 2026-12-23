@@ -5,10 +5,10 @@ import { parseArgs } from "node:util";
 import { ask } from "../../hub/asks.ts";
 import { Home } from "../../hub/home.ts";
 import { isInnerPath, isPluginId } from "../../shared/manifest.ts";
-import type { Ask, Drawers, PluginInfo } from "../../shared/protocol.ts";
+import type { Ask, PluginInfo } from "../../shared/protocol.ts";
 import { answer, Failed, pluginsOf, ROOT, run, say } from "../run.ts";
 import { askHub } from "../service/service.ts";
-import { standsBack } from "../state.ts";
+import { describeClash } from "../state.ts";
 
 const USAGE = "install <name | ./folder | git address>. More: node cli/main.ts install --help";
 export default async function install(args: string[]) {
@@ -29,14 +29,12 @@ async function question(home: Home, asked: Ask) {
   say(`${asked.title}, version ${asked.version}\nfrom ${asked.source}\n${asked.rights.map((right) => `  ${asked.before && !asked.before.rights.includes(right) ? "NEW: " : ""}${right}`).join("\n") || "  asks for nothing"}\n\n${asked.warning}`);
   if (asked.before && fs.existsSync(target)) say(`\n${(await run("git", ["diff", "--no-index", "--no-ext-diff", "--no-textconv", "--no-color", "--", target, files], { allowFail: true })).output.trim() || "No file differs from the installed one."}`);
   say(`\nIts files, not installed yet: ${files}`);
-  if (fs.existsSync(path.join(home.own, asked.id))) say(`note  your own plugin "${asked.id}" hides this one`);
-  const [drawers, listed] = await Promise.all([askHub<Drawers>(home, "/draws"), askHub<PluginInfo[]>(home, "/plugins")]);
-  const waits = standsBack(asked.id, asked.wants ?? [], typeof drawers === "object" ? drawers : null, new Map(Array.isArray(listed) ? listed.map(({ id, title }) => [id, title]) : []));
-  for (const { why, command } of waits) say(`note  ${why} So it shows nothing there after the yes, until the user chooses it in T3 Code's filter button, or: ${command}`);
+  const listed = await askHub<PluginInfo[]>(home, "/plugins"), clashes = (Array.isArray(listed) ? listed : []).find(({ asks }) => asks?.id === asked.id)?.clashes ?? [];
+  if (clashes.length > 0) say(`\nnote  ${clashes.map(describeClash).join(". ")}. The question in T3 Code lets the user choose; without a choice this one comes switched off`);
   const windows = await askHub<number>(home, "/windows"), isSeen = typeof windows === "number" && windows > 0;
   const next = { who: "user", what: `Read the files in ${files} and tell the user in plain words what this plugin does and may do. ${isSeen ? "" : "T3 Code's window doesn't show the page with the plugins yet: `status` says what is missing. "}Then the user presses "${asked.before ? "Update" : "Install"} “${asked.title}”?" at the bottom of T3 Code's sidebar. There is no command for that yes: it is theirs. \`status\` tells whether they pressed; if it neither waits nor is installed, they said no`, command: "node cli/main.ts status --json" };
   say(`\nNext, by the user: ${next.what}`);
-  answer({ ok: true, state: "waiting", files, ...asked, standsBack: waits, next });
+  answer({ ok: true, state: "waiting", files, ...asked, clashes: clashes.map(({ key, title, over }) => ({ key, title, over })), next });
 }
 
 interface Found { readonly folder: string; readonly source: string; readonly isOurs?: boolean; readonly id: string; readonly clear: () => void }
