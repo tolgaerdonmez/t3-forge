@@ -110,6 +110,9 @@ export class T3Page {
   }
   /** T3 Code ignores a press on a row that moved less than half a second ago (Sidebar.shiftGuard.ts), so nobody opens the wrong one. */
   rowsRest = () => this.page.waitForTimeout(550);
+  /** One of the menus above the thread list. */
+  menu = (label: string) => this.page.locator("[data-plugin-controls]").getByRole("combobox", { name: label, exact: true });
+  async choose(label: string, option: string) { await this.menu(label).click(); await this.page.getByRole("option", { name: option, exact: true }).click(); }
   writingBox = () => this.page.locator("[data-chat-composer-form] [contenteditable=true]").first();
 }
 

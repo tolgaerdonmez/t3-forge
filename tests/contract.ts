@@ -10,7 +10,7 @@ import type { AppSidebarLayout } from "~/components/AppSidebarLayout";
 import type { ComposerBannerStack, ComposerBannerStackItem } from "~/components/chat/ComposerBannerStack";
 import type { MarkdownCodeBlock } from "~/components/chat/MarkdownCodeBlock";
 import type { SidebarChromeFooter } from "~/components/sidebar/SidebarChrome";
-import type { SidebarThreadHeader } from "~/components/sidebar/SidebarThreadHeader";
+import type { SidebarHeaderIconButton, SidebarThreadHeader } from "~/components/sidebar/SidebarThreadHeader";
 import type { RelativeTimeLabel, SidebarProviderStack, SidebarThreadRow } from "~/components/sidebar/SidebarThreadRow";
 import type { ExpandedImageDialog } from "~/components/chat/ExpandedImageDialog";
 import type { RightPanelSurfaceContent } from "~/components/chat/RightPanelSurfaceContent";
@@ -49,6 +49,9 @@ export type Footer = ComponentProps<typeof SidebarChromeFooter>;
 // @point controls
 // With recent searches in the count, or the top of the sidebar would stand above them.
 holds<Gives<ComponentProps<typeof SidebarThreadHeader>, { isSearching: boolean; searchResultCount: number }>>();
+
+// Our settings button is one of its own.
+export const opener: ComponentProps<typeof SidebarHeaderIconButton> = { label: "", onClick: () => {} };
 
 // @point card
 holds<Gives<ComponentProps<typeof MarkdownCodeBlock>, { code: string; language: string; isStreaming: boolean }>>();
