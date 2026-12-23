@@ -9,7 +9,7 @@ import { type PageInfo, pageInfo, waitsUntil } from "./install-page.ts";
 import { knownForge, ownVersion } from "./news.ts";
 import { fingerprint } from "./pages.ts";
 import { freePort, howToMove } from "./ports.ts";
-import { ROOT, run } from "./run.ts";
+import { ROOT, run, SIZE } from "./run.ts";
 import { askHub, canKeepRunning, isSupported, serviceState } from "./service/service.ts";
 import { runningT3 } from "./t3.ts";
 import { checkoutOf, pinned } from "./upstream.ts";
@@ -107,7 +107,7 @@ export function nextFor({ project: { news, upgrades }, computer, t3, page, hub, 
   }
   if (page.failed && !page.fits) return user(`${NAME} doesn't fit T3 Code ${t3.version} yet, and there is no newer version of it${page.madeFor ? `. The page for ${page.madeFor} stays` : ""}. A fix has to come from the project; it is looked for every hour. ${page.failed} says what broke. Tell the user, and that T3 Code's own page always works: View → Restore Bundled Frontend`);
   if (page.madeFor === null && computer.freeGB < NEEDED_GB && !fs.existsSync(`${checkoutOf(pinned().commit)}.ready`)) return user(`Building the page needs about ${NEEDED_GB} GB, and ${computer.freeGB} are free`);
-  if (!hub.canLast && page.madeFor === null) return agent("Build the page. It fetches T3 Code's source, about 2 GB with what it needs, and takes up to 10 minutes, so tell the user first", "node cli/main.ts update");
+  if (!hub.canLast && page.madeFor === null) return agent(`Build the page. It fetches T3 Code's source and what it needs, about ${SIZE.fetched}, keeps about ${SIZE.kept}, and takes up to 10 minutes, so tell the user first`, "node cli/main.ts update");
   if (!hub.canLast && !hub.runs) return agent("Nothing here can keep a program running for the user (no systemd session). Ask them whether you may start the hub in the background, and tell them that it ends with the computer and has to be started again", "node cli/main.ts hub");
   // Everything was agreed to and built before.
   if (page.madeFor !== null && !hub.runs && hub.isSetUp) return agent(`The hub is off, so T3 Code shows no mods. Everything else is set up. This starts it again, which takes a moment${hub.problems.length > 0 ? `. ${hub.problems.join("\n")}` : ""}`, "node cli/main.ts service install --yes");

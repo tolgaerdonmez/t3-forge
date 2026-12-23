@@ -62,7 +62,7 @@ node cli/main.ts service install --json
 
 It answers `"wantsYes": true`, with `does` and `files`. Tell the user, for example:
 
-> I'd set up two things that start when you log in. One hands your mods to T3 Code, only on this computer. The other looks once an hour whether T3 Code got a new version, and then builds a new page for it; once a day it also looks for new versions of the project and of mods, and only tells you. The first time I build that page now: about 2 GB of downloads and up to 10 minutes. T3 Code itself, its server and your threads stay as they are, and all of it can be taken away again. Shall I?
+> This is an unofficial project, not from T3 Code's makers. It builds T3 Code's own interface once more on your computer, with places added where mods can appear; I call that the page. I'd set up two things that start when you log in. One hands your mods to that page, only on this computer. The other looks once an hour whether T3 Code got a new version, and then builds the page anew; once a day it also looks for new versions of the project and of mods, and only tells you. The first time I build it now: about 1 GB to download, about 4 GB on your disk, and up to 10 minutes. T3 Code itself, its server and your threads stay as they are, and all of it can be taken away again. Shall I?
 
 Ask the question in `alsoAsk` with it, in your own words. If they want that, too, add `--upgrades` to the next command. If they don't care, leave it out.
 

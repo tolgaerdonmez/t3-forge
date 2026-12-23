@@ -9,7 +9,7 @@ import { pageInfo } from "../install-page.ts";
 import { NAME } from "../../shared/brand.ts";
 import { writeNotes } from "../notes.ts";
 import { freePort, howToMove } from "../ports.ts";
-import { answer, confirm, Failed, ROOT, tell } from "../run.ts";
+import { answer, confirm, Failed, ROOT, SIZE, tell } from "../run.ts";
 import type { Job, Manager } from "../service/jobs.ts";
 import { canKeepRunning, hubAnswers, serviceOf, tail } from "../service/service.ts";
 
@@ -37,13 +37,13 @@ async function install(home: Home, jobs: readonly Job[], manager: Manager, yes: 
   hub      hands your mods to T3 Code, all the time, on 127.0.0.1:${port}
   update   looks once an hour whether T3 Code got a new version, and fits the page to it.
            Once a day it asks the project's address for a newer ${NAME}${upgrades || home.config().upgrades ? ", and brings it if its checks pass here" : " and tells you; it brings none by itself"}
-${isFirst ? "\nFirst it builds the page for the T3 Code you have. That fetches T3 Code's source, about 2 GB with what it needs, and takes some minutes.\n" : ""}
+${isFirst ? `\nFirst it builds the page for the T3 Code you have. That fetches T3 Code's source and what it needs, about ${SIZE.fetched}, keeps about ${SIZE.kept} in this folder, and takes some minutes.\n` : ""}
 They run ${command}, so leave this folder where it is. \`service remove\` takes them away.
 It writes these files:
 ${[...manager.files].map(([file, text]) => `\n${file}\n${text.trimEnd().replace(/^/gm, "    ")}`).join("\n")}
 ${notes.map((note) => `\nnote  ${note}\n`).join("")}`);
   if (!yes && !(await confirm("Go on?"))) {
-    answer({ ok: false, wantsYes: true, does: ["starts a program at login that hands mods to T3 Code, only on this computer", "looks every hour whether T3 Code got a new version, and then builds and checks a page for it", `asks once a day whether there is a newer ${NAME}, and only tells`, ...(isFirst ? ["first fetches T3 Code's source and builds that page: about 2 GB and some minutes"] : [])], files, undo: UNDO, notes, alsoAsk: { question: MORE, ifYes: "--upgrades", now: home.config().upgrades }, next: { who: "user", what: "Tell the user what this does and ask. After their yes repeat it with --yes", command: "node cli/main.ts service install --yes" } });
+    answer({ ok: false, wantsYes: true, does: ["starts a program at login that hands mods to T3 Code, only on this computer", "looks every hour whether T3 Code got a new version, and then builds and checks a page for it", `asks once a day whether there is a newer ${NAME}, and only tells`, ...(isFirst ? [`first fetches T3 Code's source and builds that page: about ${SIZE.fetched} to download, about ${SIZE.kept} on the disk, and some minutes`] : [])], files, undo: UNDO, notes, alsoAsk: { question: MORE, ifYes: "--upgrades", now: home.config().upgrades }, next: { who: "user", what: "Tell the user what this does and ask. After their yes repeat it with --yes", command: "node cli/main.ts service install --yes" } });
     throw new Failed("Nothing was written", "Ask the user, then: node cli/main.ts service install --yes");
   }
   home.make();

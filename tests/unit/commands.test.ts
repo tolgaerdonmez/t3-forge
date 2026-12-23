@@ -11,7 +11,7 @@ import { build, Drift } from "../../cli/build.ts";
 import { installPage, pageInfo, waitsUntil } from "../../cli/install-page.ts";
 import { fingerprint } from "../../cli/pages.ts";
 import { freePort, PHONE_PORT } from "../../cli/ports.ts";
-import { CACHE, ROOT } from "../../cli/run.ts";
+import { CACHE, ROOT, SIZE } from "../../cli/run.ts";
 import { nextFor, renewalOf, stateOf } from "../../cli/state.ts";
 import { runningT3 } from "../../cli/t3.ts";
 import { cleanUp } from "../../cli/upstream.ts";
@@ -297,4 +297,17 @@ test("the installed version is asked, and nothing odd is taken for one", async (
   answer = JSON.stringify({ serverVersion: "0.1.17", capabilities: { serverSelfUpdate: "desktop-managed" } });
   assert.equal((await runningT3(home))?.isApp, true);
   for (const odd of ["", "{}", '{"serverVersion":"--upload-pack=x"}']) { answer = odd; assert.equal(await runningT3(home), null); }
+});
+test("the user is asked for the same sizes everywhere", () => {
+  const read = (file: string) => fs.readFileSync(path.join(ROOT, file), "utf8"), sizes = (text: string) => [...new Set([...text.matchAll(/about (\d[\d.]* GB)/g)].map(([, size]) => size!))].sort();
+  assert.deepEqual(sizes(read("docs/for-agents.md")), [SIZE.fetched, SIZE.kept].sort());
+  assert.deepEqual(sizes(read("README.md")), [SIZE.kept]);
+  const home = temp();
+  fs.writeFileSync(path.join(home, "config.json"), JSON.stringify({ port: 9 }));
+  const { out, said } = command(home, "service", "install", "--json");
+  // Where nothing can keep a program running, it doesn't get that far.
+  if (/no session of this user/.test(said)) return;
+  assert.match(out, /wantsYes/);
+  assert.deepEqual(sizes(said.replace(out, "")), [SIZE.fetched, SIZE.kept].sort());
+  assert.deepEqual(sizes(out), [SIZE.fetched, SIZE.kept].sort());
 });

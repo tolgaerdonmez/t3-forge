@@ -17,7 +17,7 @@ Agents write most of the code here, and yours is welcome to. Let it read [AGENTS
 
 ## Before you send it
 
-`node cli/main.ts self-check` runs everything; the first time it fetches about 3 GB into `.cache/`. Say in the pull request how you know that it works, and add a picture for what one can see. A security problem goes to [private reporting](SECURITY.md#reporting) instead.
+`node cli/main.ts self-check` runs everything; the first time it fetches T3 Code, a browser and Electron into `.cache/`, some GB. Say in the pull request how you know that it works, and add a picture for what one can see. A security problem goes to [private reporting](SECURITY.md#reporting) instead.
 
 What you send is under this project's [MIT license](LICENSE).
 
