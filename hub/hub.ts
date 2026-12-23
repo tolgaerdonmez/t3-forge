@@ -142,9 +142,9 @@ export async function startHub(home: Home, options: { port?: number } = {}): Pro
     const api = Object.hasOwn(API_FILES, rest) ? API_FILES[rest] : undefined, file = api ? null : plugins.file(id, rest);
     if (!api && !file) return end(404, "No such file");
     // The frame may load its own files and the hosts its manifest names, nothing else.
-    const net = networkHosts(plugins.manifest(id)!).map((host) => `https://${host}`).join(" ");
+    const hosts = networkHosts(plugins.manifest(id)!), net = hosts.map((host) => `https://${host}`).join(" "), sockets = hosts.map((host) => `wss://${host}`).join(" ");
     response.setHeader("content-security-policy", [
-      "default-src 'none'", `script-src ${home} blob: 'unsafe-inline'`, `style-src ${home} 'unsafe-inline'`, `connect-src ${home} ${net}`, `img-src ${home} data: blob: ${net}`, `font-src ${home} data:`,
+      "default-src 'none'", `script-src ${home} blob: 'unsafe-inline'`, `style-src ${home} 'unsafe-inline'`, `connect-src ${home} ${net} ${sockets}`, `img-src ${home} data: blob: ${net}`, `font-src ${home} data:`,
       `media-src ${home} data: blob: ${net}`, "worker-src blob:", "frame-src 'none'", "form-action 'none'", "base-uri 'none'", "sandbox allow-scripts allow-forms",
     ].join("; "));
     response.writeHead(200, { "content-type": TYPES[path.extname(file ?? rest)] ?? "application/octet-stream" });

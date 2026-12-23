@@ -91,6 +91,21 @@ test("an address the manifest doesn't name is out of reach, and the error says w
   await expect.poll(async () => (await desk.plugin("one"))?.error).toMatch(/Not allowed: connect from https:\/\/api\.example\.org.*network:<host>/);
 });
 
+test("a named host is reached by a lasting connection, too, but only an encrypted one, and no other host", async ({ desk, stand, page }) => {
+  // Names that never lead anywhere. A connection the browser lets out fails there; one it doesn't is told as such.
+  const tried = ["wss://named.invalid/a", "wss://other.invalid/a", "wss://sub.named.invalid/a", "wss://named.invalid:8443/a", "ws://named.invalid/a"], opened: string[] = [];
+  page.on("websocket", (socket) => opened.push(socket.url()));
+  desk.write("one", "index.html", page_(`const blocked = []; addEventListener("securitypolicyviolation", ({ blockedURI }) => blocked.push(blockedURI));
+    await Promise.all(${JSON.stringify(tried)}.map((url) => new Promise((done) => { try { new WebSocket(url).onerror = done; } catch { done(); } }))); await new Promise((done) => setTimeout(done, 200)); out.textContent = JSON.stringify(blocked);`));
+  desk.write("one", "plugin.json", plugin({ server: undefined, uses: ["network:named.invalid"] }));
+  await expect.poll(async () => (await desk.plugin("one"))?.uses).toEqual(["network:named.invalid"]);
+  await stand.show("one", "index.html");
+  await expect(stand.frame.locator("#out")).toHaveText(/^\[/);
+  const blocked = (JSON.parse((await stand.frame.locator("#out").textContent())!) as string[]).map((url) => url.replace(/\/a?$/, "")).sort();
+  expect(blocked).toEqual(tried.slice(1).map((url) => url.slice(0, -2)).sort());
+  expect(opened).toEqual([tried[0]]);
+});
+
 test("a mistake is told with its file and line, and forgotten after the next edit", async ({ desk, stand }) => {
   desk.write("one", "index.html", `<!doctype html><script src="@page.js"></script><script src="code.js" crossorigin></script>`);
   desk.write("one", "code.js", "\n\nmissing();");
