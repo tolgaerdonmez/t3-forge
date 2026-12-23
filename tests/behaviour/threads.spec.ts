@@ -24,6 +24,25 @@ test("a message goes to the thread it names after a press, and to no other", asy
   fs.rmSync(path.join(apart.desk.own, "writes"), { recursive: true });
 });
 
+test("a message sent while something new shows itself goes to the agent, not into its question", async ({ apart, view }) => {
+  const id = apart.threads["dark-mode"]!, TEXT = "This one is for you, not for the question";
+  apart.desk.data("news", "says.json", { threads: { [id]: { line: "nothing new" } } });
+  apart.desk.write("news", "line.html", `<script src="@page.js"></script><p id="heard"></p><script type="module">void t3.writingBox.take({ key: "q", ready: true }, { send: (text) => { heard.textContent += "sent:" + text; } });</script>`);
+  apart.desk.write("news", "server.js", 'import fs from "node:fs"; export default ({ dataDir, status, watch }) => { const tell = () => { try { status(JSON.parse(fs.readFileSync(dataDir + "/says.json", "utf8"))); } catch { /* half written */ } }; tell(); watch(dataDir, tell); };');
+  apart.desk.write("news", "plugin.json", JSON.stringify({ api: 1, title: "News", icon: "inbox", version: "1", places: { line: "line.html" }, server: "server.js", uses: ["show-itself", "writing-box"] }));
+  await view.show("dark-mode");
+  await expect(view.page.locator("[data-plugin-line=news]")).toBeVisible(SOON);
+  await view.t3.writingBox().click();
+  const typing = view.page.keyboard.type(TEXT, { delay: 45 });
+  apart.desk.data("news", "says.json", { threads: { [id]: { line: "new", show: { id: "new", seconds: 60 } } } });
+  await expect(view.page.locator("[data-plugin-unfolded=news]")).toBeVisible(SOON);
+  await typing;
+  await view.page.keyboard.press("Enter");
+  await expect.poll(() => apart.ask("thread", "show", id, "--json"), SOON).toContain(TEXT);
+  await expect(view.t3.frame("unfolded", "news").locator("#heard")).toHaveText("");
+  fs.rmSync(path.join(apart.desk.own, "news"), { recursive: true });
+});
+
 test("a plugin sends nothing by itself", async ({ apart, view }) => {
   // A press counts for 5 seconds, and so does every look Playwright takes into the page. So the page tries while nobody looks.
   apart.desk.write("eager", "index.html", `<script src="@page.js"></script><p id="out">…</p><script type="module">setTimeout(() => t3.threads.send(t3.thread, "by itself").then(() => { out.textContent = "sent"; }, (error) => { out.textContent = error.message; }), 9000);</script>`);

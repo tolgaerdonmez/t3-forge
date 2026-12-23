@@ -106,7 +106,7 @@ function colorBehind(element: Element | null): string | null {
 /** For a place as high as its content: the height it starts with, and the borders. Never 0: a browser stops drawing a frame without a height, and it would never grow again. */
 export interface Fit { readonly first: number; readonly least: number; readonly most: number }
 
-export function Frame({ plugin, file, input = null, fit, blend = false, from, opened, times = 1, isAction = false, isQuiet = false, onHeight, onPress, onEscape, writes }: { plugin: PluginInfo; file: string; input?: unknown; fit?: Fit; blend?: boolean; from?: ThreadRef | null; opened?: Context["opened"]; /** How often it was opened, and whether by the button at the line. */ times?: number; isAction?: boolean; /** The pointer alone opened it, so it gets no keys. */ isQuiet?: boolean; onHeight?: () => void; onPress?: () => void; onEscape?: () => void; /** The thread whose writing box this stands above. */ writes?: ThreadRef }) {
+export function Frame({ plugin, file, input = null, fit, blend = false, from, opened, times = 1, isAction = false, isQuiet = false, onHeight, onPress, onMove, onEscape, writes }: { plugin: PluginInfo; file: string; input?: unknown; fit?: Fit; blend?: boolean; from?: ThreadRef | null; opened?: Context["opened"]; /** How often it was opened, and whether by the button at the line. */ times?: number; isAction?: boolean; /** The pointer alone opened it, so it gets no keys. */ isQuiet?: boolean; onHeight?: () => void; onPress?: () => void; /** The pointer or the wheel is used in one that showed itself. */ onMove?: () => void; onEscape?: () => void; /** The thread whose writing box this stands above. */ writes?: ThreadRef }) {
   const { revision, openedFrom } = useHub(), paletteAt = usePalette(), phone = useMediaQuery("max-sm"), pathname = useLocation({ select: (location) => location.pathname });
   const frame = useRef<HTMLIFrameElement>(null), view = useOwnerWindow();
   const [height, setHeight] = useState(fit?.first ?? 0);
@@ -117,13 +117,13 @@ export function Frame({ plugin, file, input = null, fit, blend = false, from, op
   // The address is the main window's. A thread's own window shows another one.
   const apart = useApartThread();
   const context: { -readonly [Key in keyof Context]: Context[Key] } = { theme: paletteAt(null), input, thread: apart ?? (isOpen ? { environmentId, threadId: decodeURIComponent(threadId) } : null), opened: opened ?? (from !== undefined ? { thread: from, action: isAction, count: times } : fit ? null : (openedFrom[plugin.id] ?? null)), language: useLanguage(), phone };
-  const openLink = useOpenLink(context.thread), latest = useRef({ plugin, context, openLink, onEscape, from, isQuiet, onHeight, onPress });
+  const openLink = useOpenLink(context.thread), latest = useRef({ plugin, context, openLink, onEscape, from, isQuiet, onHeight, onPress, onMove });
   useEffect(() => {
     const behind = blend && colorBehind(frame.current);
     // The sidebar has colors of its own, so the palette is read where the page stands.
     const theme = paletteAt(frame.current);
     context.theme = behind ? { ...theme, variables: { ...theme.variables, "--background": behind } } : theme;
-    latest.current = { plugin, context, openLink, onEscape, from, isQuiet, onHeight, onPress };
+    latest.current = { plugin, context, openLink, onEscape, from, isQuiet, onHeight, onPress, onMove };
     pageIn(frame.current)?.postMessage({ t3: "context", value: context, through: blend } satisfies ToPlugin, "*");
   });
   useEffect(() => {
@@ -151,6 +151,7 @@ export function Frame({ plugin, file, input = null, fit, blend = false, from, op
       // Also for "keys", which must not overtake the word of a press before it.
       const asked = ["pressed", "keys", "call"].includes(message.t3) ? isPress(event, view, frame.current) : false, isPressed = typeof asked === "boolean" ? asked : await asked;
       if (message.t3 === "pressed" && isPressed && frame.current) { pressedIn(frame.current); setIsLost(false); latest.current.onPress?.(); }
+      if (message.t3 === "moved") latest.current.onMove?.();
       if (message.t3 === "keys" && frame.current) answered(frame.current);
       if (message.t3 === "listen") topics.current?.listen(message.topic);
       if (message.t3 === "lost") setIsLost(true);

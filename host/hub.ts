@@ -6,15 +6,19 @@ import { type Connection, type Context, type Picture, type PluginInfo, spoken, t
 import { followTopics } from "./topics.ts";
 
 export interface Tabs { readonly tabs: readonly string[]; readonly front: string | null }
-/** The plugin whose line is unfolded, and above which thread's writing box. By the pointer alone it folds again when that leaves. */
+/** The plugin whose line is unfolded, and above which thread's writing box. By the pointer alone it folds again when that leaves, and one that showed itself after a while. */
 export interface Unfolded {
   readonly id: string;
   readonly threadId: string;
-  readonly by: "hover" | "press" | "action";
+  readonly by: "hover" | "show" | "press" | "action";
+  /** What it showed itself for. `seconds`: until it folds, null once the reader turned to it. */
+  readonly show?: { readonly id: string; readonly seconds: number | null } | undefined;
   /** The button at the line's right was pressed since it is open. `count` tells one press from the next. */
   readonly isStarted: boolean;
   readonly count: number;
 }
+/** The reader has pressed nothing in it: it gets no keys, and no writing box. */
+export const isQuiet = ({ by }: Unfolded) => by === "hover" || by === "show";
 interface State {
   readonly plugins: readonly PluginInfo[];
   /** While the hub gives no answer: what was there before. */

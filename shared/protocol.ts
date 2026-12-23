@@ -12,7 +12,10 @@ export interface Line {
   readonly action?: string;
   /** The same words in other languages of T3 Code: { de: { line: "…", action: "…" } }. */
   readonly languages?: Readonly<Record<string, { readonly line?: string; readonly action?: string }>>;
+  /** Something new that shows itself: the line unfolds for `seconds`, if the reader has this thread open when a new `id` comes. Needs "show-itself" in "uses". */
+  readonly show?: { readonly id: string; readonly seconds: number };
 }
+const LEAST_SECONDS = 3, MOST_SECONDS = 300;
 const MOST_LINES = 1000;
 
 /** From whatever a plugin sent. It is drawn in T3 Code's own page, where a wrong shape would take our part of it down. */
@@ -27,7 +30,11 @@ export function cleanStatus(raw: unknown): Status {
   /** With its other languages. */
   const spokenLine = (raw: unknown): Line => {
     const languages = entries((raw as { languages?: unknown } | null)?.languages, 50).map(([name, words]) => [name, lineOf(words)] as const).filter(([, words]) => Object.keys(words).length > 0);
-    return { ...lineOf(raw), ...(languages.length > 0 ? { languages: Object.fromEntries(languages) } : {}) };
+    const show = (raw as { show?: { id?: unknown; seconds?: unknown } | null } | null)?.show, id = text(show?.id, 200), seconds = Number(show?.seconds);
+    return {
+      ...lineOf(raw), ...(languages.length > 0 ? { languages: Object.fromEntries(languages) } : {}),
+      ...(id && Number.isFinite(seconds) && seconds > 0 ? { show: { id, seconds: Math.min(MOST_SECONDS, Math.max(LEAST_SECONDS, seconds)) } } : {}),
+    };
   };
   const count = typeof given.count === "number" || typeof given.count === "string" ? Number(given.count) : 0;
   const threads = entries(given.threads, MOST_LINES).map(([id, line]) => [id, spokenLine(line)] as const);
@@ -197,6 +204,8 @@ export interface Opened {
   readonly thread: ThreadRef | null;
   /** The reader pressed the button at the line's right, the one `action` names. */
   readonly action: boolean;
+  /** It showed itself, for what came just now: the `id` of `show` in the status. The reader has pressed nothing. */
+  readonly show?: string;
   /** The entry in the menu of a row that opened the settings. */
   readonly entry?: string;
 }
@@ -245,6 +254,8 @@ export type FromPlugin =
   | { readonly t3: "draft"; readonly value: unknown }
   | { readonly t3: "escape" }
   | { readonly t3: "pressed" }
+  /** The pointer moved or a wheel turned in a page that showed itself. */
+  | { readonly t3: "moved" }
   /** The answer to the same question. */
   | { readonly t3: "keys" }
   /** Wants to hear a topic of its plugin's server part from now on. */
