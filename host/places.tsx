@@ -100,12 +100,14 @@ export function Entries() {
 
 const TOP: Fit = { first: 40, least: 1, most: 240 };
 /** Above the threads, one plugin under the other. It steps aside while T3 Code shows what a search found, or the searches before. */
-export function Top({ header }: { header: { readonly isSearching: boolean; readonly searchResultCount: number } }) {
+export function Top({ header }: { header: { readonly isSearching: boolean; readonly searchResultCount?: number; readonly searchResultKeys?: readonly string[] } }) {
   const shown = useHub().plugins.filter((plugin) => plugin.places.top !== undefined);
   if (shown.length === 0) return null;
+  // T3 Code 0.1.17 gives the number, later ones the results.
+  const found = header.searchResultKeys?.length ?? header.searchResultCount ?? 0;
   // Hidden, not gone: it would start over after every search.
   return (
-    <div data-plugin-tops="" style={{ display: header.isSearching || header.searchResultCount > 0 ? "none" : "block", paddingTop: 4 }}>
+    <div data-plugin-tops="" style={{ display: header.isSearching || found > 0 ? "none" : "block", paddingTop: 4 }}>
       {shown.map((plugin) => <div key={plugin.id} data-plugin-top={plugin.id}><Frame plugin={plugin} file={plugin.places.top!} fit={TOP} blend /></div>)}
     </div>
   );

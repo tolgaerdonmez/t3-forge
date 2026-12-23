@@ -34,7 +34,8 @@ test("also when the pointer lies over it, and when it waits for a pause", async 
   await place.hover();
   await page.keyboard.type(WORDS.repeat(2), { delay: 90 });
   await expect(page.locator("[data-plugin-shut=keys]")).toBeVisible();
-  expect(((await t3.writingBox().textContent()) ?? "").length).toBeGreaterThanOrEqual(WORDS.length * 2 - 6);
+  // Three quarters of a second, as above: 12 letters there, 8 at this pace.
+  expect(((await t3.writingBox().textContent()) ?? "").length).toBeGreaterThanOrEqual(WORDS.length * 2 - 8);
 });
 
 test("a page that takes the keys once by mistake has to give them back, and stays open", async ({ t3, desk, page }) => {

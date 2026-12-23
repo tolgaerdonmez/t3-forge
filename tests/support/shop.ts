@@ -24,7 +24,9 @@ export interface Shop { readonly folder: string; readonly trees: Record<string, 
 const ASKED: Record<string, string> = { "fix/login-bug": "Names with a space at the end can't log in", "dark-mode": "Add a dark theme that follows the system", checkout: "Let people pay by card", "old-search": "Try a better search" };
 /** `answer`: what the agents say, for pictures. */
 export async function openShop({ answer }: { answer?: string } = {}): Promise<Shop> {
-  const { commit } = pinned(), checkout = checkoutOf(commit), ours = await pageFor(commit), plain = await pageFor(commit, { plain: true });
+  // In a run of the checks, the version under check: building another one here would push its page out of the cache.
+  const { CHECK_T3, CHECK_OURS, CHECK_PLAIN } = process.env, { commit } = pinned();
+  const checkout = CHECK_T3 ?? checkoutOf(commit), ours = CHECK_OURS ?? (await pageFor(commit)), plain = CHECK_PLAIN ?? (await pageFor(commit, { plain: true }));
   const t3 = await startT3(checkout, (fresh, home) => signIn(checkout, plain, fresh, home), { first: ["Ideas for spring", "showcase"] });
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "shop-"))), repo = start(root), desk = new Desk(), ask = (...args: string[]) => t3Command(checkout, t3.home, args);
   if (answer) {

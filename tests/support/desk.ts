@@ -155,7 +155,15 @@ export class T3Page {
     return ids.map((id) => names.get(id.slice(id.indexOf(":") + 1)) ?? id);
   }
   /** T3 Code ignores a press on a row that moved less than half a second ago (Sidebar.shiftGuard.ts), so nobody opens the wrong one. */
-  rowsRest = () => this.page.waitForTimeout(550);
+  rowsRest = () => this.page.evaluate(() => new Promise<void>((resolve) => {
+    let last = "", since = performance.now(), looks = 0;
+    const end = since + 6000, look = setInterval(() => {
+      const now = [...document.querySelectorAll("li[data-thread-item]")].map((row) => `${(row as HTMLElement).dataset.threadItem} ${Math.round(row.getBoundingClientRect().y)}`).join();
+      if (now !== last) { last = now; since = performance.now(); looks = 0; }
+      // Looks count, too: while a busy page stands still nothing moves either.
+      if ((++looks > 20 && performance.now() - since > 550) || performance.now() > end) { clearInterval(look); resolve(); }
+    }, 25);
+  }));
   /** One of the menus above the thread list. */
   menu = (label: string) => this.page.locator("[data-plugin-controls]").getByRole("combobox", { name: label, exact: true });
   async choose(label: string, option: string) { await this.menu(label).click(); await this.page.getByRole("option", { name: option, exact: true }).click(); }
@@ -164,6 +172,13 @@ export class T3Page {
     const modal = this.page.locator("[data-plugin-modal]"), place = async () => JSON.stringify([await modal.boundingBox(), await modal.evaluate((element) => element.getAnimations({ subtree: true }).length)]);
     await modal.waitFor();
     await expect.poll(async () => { const before = await place(); await this.page.waitForTimeout(100); return before === (await place()) && before.endsWith(",0]"); }).toBe(true);
+  }
+  /** The keys go to a new window's page a moment after its content is there. Waits until one is heard in there. */
+  async hearsKeys(place: Parameters<T3Page["frame"]>[0], id: string) {
+    const inside = this.frame(place, id).locator("html");
+    await inside.evaluate(() => addEventListener("keydown", () => { (window as any).hasHeard = true; }, true));
+    // A key that does nothing by itself.
+    await expect.poll(async () => { await this.page.keyboard.press("Shift"); return inside.evaluate(() => (window as any).hasHeard === true); }, { intervals: [50] }).toBe(true);
   }
   /** Presses it, and gives back what would have been copied. Never the computer's own clipboard: somebody may be using it. */
   async copies(button: Locator): Promise<string> {

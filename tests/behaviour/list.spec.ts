@@ -84,7 +84,9 @@ test.describe("renaming", () => {
   });
   test("starts from T3 Code's menu, and works for a row that names no place for its title", async ({ t3, desk, page }) => {
     desk.edit("families", "threads.js", (code) => code.replace('<span data-t3="title">', "<span>"));
+    // Until the edited file has answered, T3 Code's own rows stand there. They have no such place either, and are taller.
     await expect(t3.row("alpha1").locator('[data-t3="title"]')).toHaveCount(0);
+    await expect(drawn(t3)).toHaveCount(7);
     await t3.rowsRest();
     const before = await t3.row("alpha1").boundingBox();
     // On a busy computer the row may just have moved after all, and T3 Code ignores the press.

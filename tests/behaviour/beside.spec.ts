@@ -46,7 +46,8 @@ test.describe("a thread that answers", () => {
     test.slow();
     await start(t3, desk);
     await expect(drawn(page)).toHaveText("idle");
-    const rowOf = () => drawn(page).evaluate((one) => one.closest("[data-timeline-row-id]")!.getAttribute("data-timeline-row-id"));
+    // Nothing while it moves from one line to the next.
+    const at = () => drawn(page).evaluate((one) => { const { timelineRowId: id, timelineRowKind: kind } = one.closest<HTMLElement>("[data-timeline-row-id]")?.dataset ?? {}; return { id, kind }; }), rowOf = async () => (await at()).id;
     const before = await rowOf();
     // Every frame: where each answer's text begins, and how wide it may be.
     await page.evaluate(() => {
@@ -57,13 +58,14 @@ test.describe("a thread that answers", () => {
     const send = async (text: string) => { await t3.writingBox().click(); await page.keyboard.type(text); await page.keyboard.press("Enter"); };
     // The sample agent begins with the answer that is there already; the next one takes its time.
     await send("Once more");
-    await expect.poll(rowOf, { timeout: 10_000 }).not.toBe(before);
+    // At the answer, not at the line before it: a message sent too early would belong to the same turn.
+    await expect.poll(async () => { const { id, kind } = await at(); return kind === "message" && id !== before; }, { timeout: 10_000 }).toBe(true);
     await expect(drawn(page)).toHaveText("idle", { timeout: 10_000 });
     const first = await rowOf();
     await send("Go on");
     // At once, at the line that says so, for the answer has no word yet.
     await expect(drawn(page)).toHaveText("working");
-    await expect.poll(() => drawn(page).evaluate((one) => one.closest<HTMLElement>("[data-timeline-row-id]")!.dataset.timelineRowKind)).toBe("working");
+    await expect.poll(async () => (await at()).kind).toBe("working");
     // Both in the same moment: the chat still moves up.
     const { mark, box } = await drawn(page).evaluate((one) => { const [mark, box] = [one, one.closest("[data-timeline-row-id]")!].map((part) => { const { x, y, height } = part.getBoundingClientRect(); return { x, y, height }; }); return { mark: mark!, box: box! }; });
     expect(mark.x + 43).toBe(box.x);
@@ -96,6 +98,8 @@ test.describe("opened before", () => {
     }, world().threads.login);
     await expect(async () => { await t3.rowsRest(); await t3.row("login").locator("[data-sidebar-row]").click(); await expect(drawn(page)).toBeVisible({ timeout: 1500 }); }).toPass();
     const at = await left(answers(page).last());
+    // The answer can be read before the window has drawn it once.
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     expect(await page.evaluate(() => [...((window as any).seen as Set<number>)])).toEqual([at]);
   });
 });
