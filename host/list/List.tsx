@@ -2,15 +2,18 @@
 import { type ComponentProps, type ComponentType, type CSSProperties, type MouseEvent, type ReactNode, useEffect, useMemo, useRef } from "react";
 import { TriangleAlert } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
+import { useGT } from "gt-react";
 import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import { resolveThreadProviderStack } from "@t3tools/client-runtime/state/models";
+import { resolveThreadLastVisitedAt } from "~/components/Sidebar.logic";
 import { useLanguage } from "../language.ts";
 import { EnvironmentMachineIcon } from "~/components/EnvironmentMachineIcon";
 import { sidebarProviderEntriesAtom } from "~/components/Sidebar";
-import { RelativeTimeLabel, SidebarProviderStack, type SidebarThreadRow } from "~/components/sidebar/SidebarThreadRow";
+import { RelativeTimeLabel, resolveSidebarThreadStatus, SidebarProviderStack, type SidebarThreadRow, ThreadTopStatusLabel } from "~/components/sidebar/SidebarThreadRow";
 import { contextMenuSourceOf } from "~/contextMenuSource";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "~/components/ui/select";
 import { useProjects } from "~/state/entities";
+import { useUiStateStore } from "~/uiStateStore";
 import { useEnvironmentIdentities } from "~/state/environments";
 import type { ListItem, PluginInfo } from "../../shared/protocol.ts";
 import { useHub } from "../hub.ts";
@@ -110,6 +113,12 @@ function TitleField({ props, style }: { props: RowProps; style?: CSSProperties }
     />
   );
 }
+/** As in T3 Code's own rows: a thread that finished and wasn't looked at since has its Done mark in the place of the time. It is one line high, so no row grows. */
+function TimeOrDone({ props, at }: { props: RowProps; at: string }) {
+  const { thread } = props, local = useUiStateStore((state) => state.threadLastVisitedAtById[threadKey(thread)]);
+  const { status, topStatus } = resolveSidebarThreadStatus(thread, resolveThreadLastVisitedAt(thread.lastVisitedAt, local), props.wokeAt, useGT());
+  return topStatus?.icon === "done" ? <span className="inline-flex h-[1lh] items-center align-top"><ThreadTopStatusLabel topStatus={topStatus} status={status} thread={thread} /></span> : <RelativeTimeLabel timestamp={at} />;
+}
 /** What T3 Code draws in the places the plugin named. A part it has nothing for keeps what the plugin wrote there. */
 function partsOf(props: RowProps, html: string): Partial<Record<Part, ReactNode>> {
   const { thread, environmentLabel, providerEntryByInstanceId } = props, harness = providerEntryByInstanceId.get(resolveThreadProviderStack(thread).at(-1)!), at = resolveThreadActivityTimestamp(thread);
@@ -117,7 +126,7 @@ function partsOf(props: RowProps, html: string): Partial<Record<Part, ReactNode>
     ...(props.isRenaming && asksFor(html, "title") ? { title: <TitleField props={props} /> } : {}),
     ...(harness && asksFor(html, "harness") ? { harness: <span role="img" aria-label={harness.displayName} title={harness.displayName} className="inline-flex shrink-0 items-center"><SidebarProviderStack thread={thread} providerEntryByInstanceId={providerEntryByInstanceId} /></span> } : {}),
     ...(environmentLabel !== null && asksFor(html, "device") ? { device: <span role="img" aria-label={environmentLabel} title={environmentLabel} className="inline-flex shrink-0 items-center"><EnvironmentMachineIcon aria-hidden kind={props.environmentMachine} className="size-3.5 shrink-0 text-icon-muted" /></span> } : {}),
-    ...(at !== null && asksFor(html, "time") ? { time: <RelativeTimeLabel timestamp={at} /> } : {}),
+    ...(at !== null && asksFor(html, "time") ? { time: <TimeOrDone props={props} at={at} /> } : {}),
   };
 }
 

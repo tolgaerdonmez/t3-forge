@@ -44,7 +44,7 @@ test("a page covers the chat and gives it back, with what was typed there", asyn
   await t3.entry("inbox").click({ modifiers: ["ControlOrMeta"] });
   await expect(t3.frame("page", "inbox").getByText("Release today or on Monday?")).toBeVisible();
   await expect(t3.writingBox()).toBeHidden();
-  await page.getByRole("button", { name: "Close Questions" }).click();
+  await page.getByRole("button", { name: "Close Inbox" }).click();
   await expect(t3.writingBox()).toContainText("half a message");
   expect(await t3.stillHere()).toBe(true);
 });

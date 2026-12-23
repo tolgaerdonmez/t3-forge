@@ -105,6 +105,24 @@ test("T3 Code's own icons and time stand where the plugin wants them", async ({ 
   await expect(t3.row("alpha1").locator('[slot="t3-time"]')).toHaveText(/^(now|\d+[a-z]+)$/);
 });
 
+test("a thread that finished and wasn't looked at has T3 Code's Done mark, until it is opened", async ({ t3, page }) => {
+  const row = t3.row("alpha3"), press = row.locator("[data-sidebar-row]"), size = async () => { const { width, height } = (await row.boundingBox())!; return { width, height }; };
+  await expect(row).not.toContainText("Done");
+  await t3.rowsRest();
+  const before = await size();
+  await expect(async () => { await press.click({ button: "right" }); await expect(page.getByRole("menuitem", { name: "Mark unread" })).toBeVisible({ timeout: 1000 }); }).toPass({ timeout: 8000 });
+  await page.getByRole("menuitem", { name: "Mark unread" }).click();
+  // It comes and goes by itself: the plugin draws nothing anew, and nothing moves.
+  await expect(row.getByText("Done", { exact: true })).toBeVisible();
+  await expect(row.locator('[slot="t3-time"] svg')).toBeVisible();
+  expect(await size()).toEqual(before);
+  expect(await row.evaluate((one) => one.scrollWidth - one.clientWidth)).toBeLessThanOrEqual(0);
+  await t3.rowsRest();
+  await press.click();
+  await expect(row).not.toContainText("Done");
+  expect(await size()).toEqual(before);
+});
+
 test.describe("in two windows", () => {
   // The desktop window here keeps no settings, and there is only one.
   test.use({ surface: "browser" });

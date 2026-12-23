@@ -17,7 +17,7 @@ node cli/main.ts list              # what the running hub says about every plugi
 ```json
 {
   "api": 1,
-  "title": "Questions",
+  "title": "Inbox",
   "icon": "inbox",
   "version": "1.0.0",
   "places": { "card": "card.html", "panel": "inbox.html", "page": "inbox.html", "list": "threads.js" },
@@ -177,7 +177,7 @@ export default {
 - `data-t3` marks where T3 Code draws its own things in your row. What you write inside stands there when it has nothing to draw:
   - `<b data-t3="title">…</b>`: the field for renaming, in your title's place, letters and height. Let the element take the free width. Without it the field lies over the row.
   - `data-t3="harness"`, `data-t3="device"`: the icons, with the name as tooltip.
-  - `data-t3="time"`: how long ago something happened, in the reader's language. It goes on by itself.
+  - `data-t3="time"`: how long ago something happened, in the reader's language, or T3 Code's Done mark for a thread that finished and wasn't looked at. Both go on by themselves.
 - `data-toggle="closed:x"` on an element flips `view["closed:x"]` on a click. `controls` are menus above the list; the choice is `view[id]`. Both are kept.
 - `t3.on`, `t3.call` and `t3.language` work here, too. For a `settings` page, save in `server.js` and `send` the result: the list follows at once. After new data, call `t3.refresh()`.
 - One plugin arranges the list, the first by name.

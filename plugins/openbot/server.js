@@ -35,7 +35,21 @@ export default ({ dataDir, send, status }) => {
   const file = path.join(dataDir, "chats.json");
   const readJson = (name, fallback) => { try { return { ...fallback, ...JSON.parse(fs.readFileSync(path.join(dataDir, name), "utf8")) }; } catch { return fallback; } };
   /** `agents`: as they were seen last. `chats`: what was written here, by agent. */
-  const kept = readJson("chats.json", { agents: [], shown: null, chats: {} });
+  const kept = { agents: [], shown: null, chats: {} };
+  const DAMAGED = "chats.json can't be read, so your chats aren't shown and nothing is sent. Repair the file, or delete it to start anew.";
+  /** While it is damaged nothing is written: that would lose what can still be repaired. */
+  let damaged = false;
+  function load() {
+    damaged = false;
+    try {
+      const { agents, shown, chats } = JSON.parse(fs.readFileSync(file, "utf8")), isChat = (one) => Array.isArray(one) && one.every((message) => typeof message?.text === "string");
+      if (typeof chats !== "object" || chats === null || !Object.values(chats).every(isChat)) throw new Error("no chats");
+      Object.assign(kept, { agents: list(agents).filter((one) => isId(one?.id)), shown: isId(shown) ? shown : null, chats });
+      // A message on its way when the hub stopped: nobody knows.
+      for (const messages of Object.values(chats)) for (const message of messages) if (message.status === "sending") message.status = "unsure";
+    } catch (error) { damaged = error.code !== "ENOENT"; }
+  }
+  load();
   const { folder } = readJson("settings.json", { folder: "" });
   const openbot = connect(folder ? path.resolve(dataDir, folder) : usualFolder());
   let problem = "", pending = new Map(), timer, running = null, again = false;
@@ -47,6 +61,7 @@ export default ({ dataDir, send, status }) => {
   const isOpen = (message) => message.delivery && !ENDED.includes(message.status);
 
   function save() {
+    if (damaged) return;
     // Whole or not at all: a half written file would lose every chat.
     fs.writeFileSync(`${file}.new`, JSON.stringify(kept), { mode: 0o600 });
     fs.renameSync(`${file}.new`, file);
@@ -70,6 +85,7 @@ export default ({ dataDir, send, status }) => {
   }
 
   async function look() {
+    if (damaged) load();
     try {
       const agents = list(await openbot.agents()).filter((one) => isId(one?.id)).map(({ id, name }) => ({ id, name: cleanName(name) }));
       const next = new Map();
@@ -86,6 +102,7 @@ export default ({ dataDir, send, status }) => {
       problem = error instanceof Refused ? (error.away ? NOT_RUNNING : error.message) : String(error);
       if (!(error instanceof Refused)) console.error(error);
     }
+    if (damaged) problem = DAMAGED;
     if (JSON.stringify(kept) !== look.saved) { save(); look.saved = JSON.stringify(kept); }
     show();
   }
@@ -111,14 +128,15 @@ export default ({ dataDir, send, status }) => {
     save(); void soon();
   }
 
-  // A message on its way when the hub stopped: nobody knows.
-  for (const messages of Object.values(kept.chats)) for (const message of messages) if (message.status === "sending") message.status = "unsure";
+  if (damaged) problem = DAMAGED;
   show();
   void soon();
 
   return {
     /** Which agent the panel shows; null for all of them. */
     show(agent) { kept.shown = agent === null ? null : known(agent); save(); show(); },
+    /** The reader chose this one, here or among the tiles, and wants to write. */
+    pick(agent) { kept.shown = known(agent); save(); show(); send("picked", { agent, at: Date.now() }); },
     seen(agent) {
       const fresh = chat(known(agent)).filter((message) => ENDED.includes(message.status) && !message.seen);
       if (fresh.length === 0) return;
@@ -126,6 +144,7 @@ export default ({ dataDir, send, status }) => {
       save(); show();
     },
     async say({ agent, text: words }) {
+      if (damaged) throw new Error(DAMAGED);
       if (typeof words !== "string" || words.trim() === "") throw new Error("There is nothing to send");
       if (words.length > 100_000) throw new Error("OpenBot takes at most 100,000 characters");
       const message = { id: randomUUID(), text: words, at: Date.now() };

@@ -1,5 +1,13 @@
-/** One question with its options to pick. */
-export function draw({ id, question, note = "", options, answer }) {
+/** One question with its options to pick, or why its file shows none. */
+export function draw({ id, question, note, options, answer, broken }) {
+  if (broken) {
+    const box = document.createElement("div"), text = document.createElement("p");
+    box.className = "notice warning";
+    box.innerHTML = `<i class="icon-triangle-alert"></i>`;
+    text.textContent = `${id}.json can't be shown: ${broken}. Your agent can repair it.`;
+    box.append(text);
+    return box;
+  }
   const box = document.createElement("section"), title = document.createElement("h3"), choices = document.createElement("div");
   box.className = "card";
   box.dataset.question = id;
@@ -16,7 +24,7 @@ export function draw({ id, question, note = "", options, answer }) {
     choices.append(button);
   }
   box.append(title);
-  if (note) { const text = document.createElement("small"); text.textContent = note; box.append(text); }
+  if (typeof note === "string" && note) { const text = document.createElement("small"); text.textContent = note; box.append(text); }
   box.append(choices);
   return box;
 }

@@ -6,8 +6,14 @@
 <body></body>
 <script type="module">
 import { draw } from "./question.js";
+// Kept, so that what the reader unfolded stays unfolded.
+const fold = document.createElement("details"), many = document.createElement("summary"), empty = document.createElement("div");
+empty.className = "empty";
+empty.innerHTML = `<i class="icon-inbox"></i><h2>No open questions</h2><p>What your agents ask appears here.</p>`;
 t3.on("questions", (questions) => {
-  document.body.replaceChildren(...questions.map(draw));
-  if (questions.length === 0) document.body.innerHTML = `<div class="empty"><i class="icon-inbox"></i><h2>No questions</h2><p>What your agents ask appears here.</p></div>`;
+  const answered = questions.filter((one) => one.answer), open = questions.filter((one) => !one.answer && !one.broken), broken = questions.filter((one) => one.broken);
+  many.textContent = `${answered.length} answered`;
+  fold.replaceChildren(many, ...answered.map(draw));
+  document.body.replaceChildren(...(open.length > 0 ? open.map(draw) : [empty]), ...broken.map(draw), ...(answered.length > 0 ? [fold] : []));
 });
 </script>

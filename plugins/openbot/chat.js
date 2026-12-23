@@ -17,7 +17,7 @@ const agent = () => state.agents.find((one) => one.id === open);
 function drawAgents() {
   at("agents").classList.toggle("off", state.problem !== "");
   at("agents").replaceChildren(...(state.problem && !open ? [warning(state.problem)] : []), ...state.agents.map((one) => {
-    const button = press("", () => void t3.call("show", one.id), "row");
+    const button = press("", () => void t3.call("pick", one.id), "row");
     button.ariaCurrent = String(one.id === open);
     button.append(face(one), make("span", one.name, "name"), make("small", state.problem ? "" : says(one)));
     return button;
@@ -78,7 +78,7 @@ function drawQuestion(question) {
   if (question.elsewhere) return needsApp("A question that can only be answered in OpenBot itself.");
   const box = make("section", "", "card ask"), picked = new Map(question.parts.map((part) => [part.id, new Set()])), typed = new Map();
   const answers = () => Object.fromEntries(question.parts.map(({ id }) => [id, typed.has(id) ? [typed.get(id).value.trim()].filter(Boolean) : [...picked.get(id)]]));
-  const failed = make("p", "", "wrong"), go = press("Answer", () => void act(box, failed, "reply", { request: question.id, answers: answers() }), "primary small");
+  const failed = make("p", "", "wrong"), go = press("Answer", () => void act(box, failed, "reply", { request: question.id, answers: answers() }, `You answered: ${Object.values(answers()).flat().join(", ")}`), "primary small");
   const check = () => { go.disabled = Object.values(answers()).some((answer) => answer.length === 0); };
   for (const part of question.parts) {
     if (part.header) box.append(make("small", part.header));
@@ -116,24 +116,28 @@ const FACTS = { kind: "What", command: "Command", cwd: "Folder", reason: "Why", 
 function drawPermission({ id, facts }) {
   const box = make("section", "", "card ask"), list = make("dl", "", "facts"), failed = make("p", "", "wrong"), row = make("div", "", "actions");
   for (const { name, value } of facts) { const fact = document.createElement("dd"); fact.append(make("pre", value)); list.append(make("dt", FACTS[name] ?? name), fact); }
-  const decide = (decision) => () => void act(box, failed, "decide", { request: id, decision });
+  const what = facts.find(({ name }) => name === "command") ?? facts[0];
+  const decide = (decision) => () => void act(box, failed, "decide", { request: id, decision }, `You ${decision === "accept" ? "allowed" : "declined"}${what ? `: ${what.value.slice(0, 200)}` : ""}`);
   row.append(press("Decline", decide("decline"), "small"), press("Allow", decide("accept"), "primary small"));
   box.append(make("p", `${agent()?.name} asks for your permission. It is given on this computer, with your rights.`), list, row, failed);
   return box;
 }
-async function act(box, failed, name, input) {
+/** What the reader said last to each agent: the card it was said on is gone by then. */
+const said = new Map();
+async function act(box, failed, name, input, words) {
   const buttons = [...box.querySelectorAll("button")].filter((button) => !button.disabled);
   for (const button of buttons) button.disabled = true;
   failed.textContent = "";
-  try { await t3.call(name, { agent: open, ...input }); } catch (error) { failed.textContent = error.message; for (const button of buttons) button.disabled = false; }
+  const to = open;
+  try { await t3.call(name, { agent: to, ...input }); said.set(to, words); drawAsks(); } catch (error) { failed.textContent = error.message; for (const button of buttons) button.disabled = false; }
 }
 let asked = "";
 /** Only when they change, or a half made answer would be gone. */
 function drawAsks() {
-  const { questions = [], permissions = [], handovers = 0 } = (!state.problem && agent()) || {}, now = JSON.stringify([open, questions, permissions, handovers]);
+  const { questions = [], permissions = [], handovers = 0 } = (!state.problem && agent()) || {}, told = said.get(open), now = JSON.stringify([open, questions, permissions, handovers, told]);
   if (now === asked) return;
   asked = now;
-  at("asks").replaceChildren(...questions.map(drawQuestion), ...permissions.map(drawPermission), ...(handovers > 0 ? [needsApp("The agent wants you to take over its browser. That works in OpenBot itself.")] : []));
+  at("asks").replaceChildren(...(told ? [make("small", told, "told")] : []), ...questions.map(drawQuestion), ...permissions.map(drawPermission), ...(handovers > 0 ? [needsApp("The agent wants you to take over its browser. That works in OpenBot itself.")] : []));
 }
 
 // ---- Writing
@@ -203,6 +207,13 @@ function fieldFor(id) {
   fields.set(id, field);
   return field;
 }
+/** The agent the reader chose just now. Its field gets the cursor, unless that would open a phone's keyboard. */
+let picked = null;
+function takeCursor() {
+  if (!picked || picked.agent !== open || Date.now() - picked.at > 3000 || matchMedia("(pointer: coarse)").matches) return;
+  picked = null;
+  fields.get(open).focus();
+}
 let sending = false;
 function drawWriting() {
   const text = fields.get(open)?.value ?? "", links = new Set(cut(text).filter(([, link]) => link).map(([word]) => word.slice(1)));
@@ -244,9 +255,10 @@ function show() {
     at("problem").hidden = state.problem === "";
     at("problem").lastElementChild.textContent = state.problem;
   }
-  drawAgents(); drawAsks(); drawWriting(); look();
+  drawAgents(); drawAsks(); drawWriting(); look(); takeCursor();
 }
 at("back").onclick = () => void t3.call("show", null);
 document.addEventListener("visibilitychange", look);
 t3.on("state", (value) => { state = value; show(); });
+t3.on("picked", (value) => { picked = value; takeCursor(); });
 t3.threads.list().then((all) => { threads = all; if (open) drawMessages(); }, () => {});

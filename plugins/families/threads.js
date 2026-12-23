@@ -5,17 +5,20 @@ const WORDS = { working: "working", "waiting-for-you": "waits for you", failed: 
 const esc = (text) => String(text).replace(/[&<>"]/g, (char) => `&#${char.charCodeAt(0)};`);
 const dot = (thread) => `<i class="dot ${thread.status}"></i>`;
 let families = {};
+let problem = "";
+const HINT = "No families yet: give your agent the ids of the threads that belong together, each from its menu under Copy, Thread ID.";
 
 function lead(name, thread, members, color, closed) {
   const count = (status) => members.filter((member) => member.status === status).length;
   const parts = [count("waiting-for-you") && `${count("waiting-for-you")} waiting for you`, count("working") && `${count("working")} working`].filter(Boolean);
   return `<div class="lead" style="--color: ${color}">
     <b>${esc(name[0].toUpperCase())}</b>
-    <span><strong><em data-t3="title">${esc(name)}</em>${dot(thread)}</strong><small>${parts.join(" · ") || `${members.length} threads`}</small></span>
+    <span><strong><em data-t3="title">${esc(thread.title)}</em>${dot(thread)}</strong><small>${esc(name)} · ${parts.join(" · ") || `${members.length} threads`}</small></span>
+    <small data-t3="time"></small>
     ${members.length > 0 ? `<button data-toggle="closed:${esc(name)}" aria-expanded="${!closed}" aria-label="Threads of ${esc(name)}">${CHEVRON}</button>` : ""}
   </div>`;
 }
-const member = (thread) => `<div class="member">${dot(thread)}<span data-t3="title">${esc(thread.title)}</span><small>${WORDS[thread.status]}</small><u data-t3="harness"></u></div>`;
+const member = (thread) => `<div class="member">${dot(thread)}<span data-t3="title">${esc(thread.title)}</span><small>${WORDS[thread.status] || `<b data-t3="time"></b>`}</small><u data-t3="harness"></u></div>`;
 
 /** @type {import("../../api/types.d.ts").ListPlugin} */
 export default {
@@ -42,7 +45,10 @@ export default {
       for (const thread of sorted(members)) answer.push({ id: thread.id, under: head.id, hidden: !wanted(thread) || (closed && thread.status !== "waiting-for-you"), html: member(thread) });
     }
     for (const thread of sorted(open.filter((one) => !taken.has(one.id)))) answer.push({ id: thread.id, hidden: view.show === "families" || !wanted(thread) });
+    // Under the first row, where it is seen.
+    const first = problem && answer.find((item) => !item.hidden);
+    if (first) first.after = `<p class="hint">${esc(problem === "none" ? HINT : problem)}</p>`;
     return answer;
   },
 };
-t3.on("families", (value) => { families = value; t3.refresh(); });
+t3.on("families", (value) => { ({ families, problem } = value); t3.refresh(); });
