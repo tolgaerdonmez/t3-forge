@@ -140,16 +140,20 @@ test.describe("in two windows", () => {
     desk.edit("families", "threads.js", (code) => code.replace('label: "Show"', "label: t3.language").replace("  controls: [", "  get controls() { return [").replace(/\n  \],\n  list/, "\n  ]; },\n  list"));
     desk.write("speaks", "index.html", `<!doctype html><script src="@page.js"></script><p></p><script type="module">t3.onContext(() => { document.querySelector("p").textContent = t3.language; });</script>`);
     desk.write("speaks", "plugin.json", JSON.stringify({ api: 1, title: "Notes", icon: "1", version: "1", places: { panel: "index.html" }, languages: { de: { title: "Notizen" } } }));
+    await t3.openMenus();
+    await expect(t3.menu("en")).toBeVisible();
+    await page.keyboard.press("Escape");
     await t3.entry("speaks").click();
     await expect(t3.frame("panel", "speaks").locator("p")).toHaveText("en");
-    await expect(t3.menu("en")).toBeVisible();
     // T3 Code hears of its settings from another window.
     const other = await context.newPage();
     await other.route("**/empty", (route) => route.fulfill({ contentType: "text/html", body: "" }));
     await other.goto(`${t3.url}/empty`);
     await other.evaluate(() => { const key = "t3code:client-settings:v1"; localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key) ?? "{}"), language: "de" })); });
     await expect(t3.frame("panel", "speaks").locator("p")).toHaveText("de");
+    await t3.openMenus();
     await expect(t3.menu("de")).toBeVisible();
+    await page.keyboard.press("Escape");
     await expect(t3.entry("speaks")).toContainText("Notizen");
     expect(await t3.stillHere()).toBe(true);
   });
@@ -160,11 +164,14 @@ test("settings open beside the list, change it at once, and leave it usable", as
   desk.edit("families", "server.js", (code) => code.replace(/\}\s*;?\s*$/, '  return { louder() { send("loud", true); } };\n};\n'));
   desk.edit("families", "threads.js", (code) => code.replace("${esc(thread.title)}</span><small>", "${esc(thread.title)}${loud}</span><small>").replace("let families = {};", 'let families = {}, loud = "";') + '\nt3.on("loud", () => { loud = "!"; t3.refresh(); });\n');
   desk.edit("families", "plugin.json", (text) => text.replace('"list":', '"settings": "settings.html", "list":'));
-  const opener = page.locator("[data-plugin-settings-button]"), box = page.locator("[data-plugin-settings]");
+  const opener = t3.filter(), box = page.locator("[data-plugin-settings]");
   await expect(opener).toBeVisible();
   await expect(drawn(t3)).toHaveCount(7);
-  await opener.click();
+  await t3.openMenus();
+  await page.locator("[data-plugin-settings-button]").click();
   await expect(box).toBeVisible();
+  // One press, one thing on screen.
+  await expect(t3.menus()).toHaveCount(0);
   const button = (await opener.boundingBox())!, at = (await box.boundingBox())!;
   expect(at.x).toBeGreaterThanOrEqual(button.x + button.width);
   // The edits above may still give the page a new frame, and a press in the old one goes nowhere.
@@ -174,7 +181,7 @@ test("settings open beside the list, change it at once, and leave it usable", as
   await t3.row("alpha3").locator("[data-sidebar-row]").click();
   await expect.poll(() => t3.isOpen("alpha3")).toBe(true);
   await expect(box).toBeVisible();
-  await opener.focus();
+  await box.focus();
   await page.keyboard.press("Escape");
   await expect(box).toHaveCount(0);
   await expect(opener).toBeFocused();
@@ -200,7 +207,7 @@ test("its menus filter and sort", async ({ t3, page }) => {
   await expect.poll(async () => only(await t3.order(), OTHERS)).toEqual(["libraries", "login", "notes", "card"]);
 });
 
-test("dragging is off while a plugin orders the list", async ({ t3, page }) => {
+test("T3 Code's order isn't touched by dragging while a plugin orders the list", async ({ t3, page }) => {
   const before = await t3.order(), from = (await t3.row("login").boundingBox())!;
   await page.mouse.move(from.x + 60, from.y + 20);
   await page.mouse.down();

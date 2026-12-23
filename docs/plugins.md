@@ -38,7 +38,7 @@ All but `server`, `uses` and `languages` is needed, with at least one place. `ic
 | `top` | at the top of the sidebar, above the threads; it steps aside while the reader searches | 240 wide, 190 at the narrowest, as high as its content, 240 at most |
 | `list` | arranges and draws the thread list | see below |
 | `beside` | a drawing beside a thread's latest answer | 43 wide, 34 high at most: [see below](#beside-the-latest-answer) |
-| `settings` | beside the thread list, from a button above it; for a plugin with a `list` | up to 440 wide, as high as its content |
+| `settings` | beside the thread list, from **Customize…** in T3 Code's filter button or from [the menu of a row](#menu-and-order-of-the-rows); for a plugin with a `list` | up to 440 wide, as high as its content |
 
 **Languages.** `"languages": { "de": { "title": "Fragen" } }` gives the title in other languages of T3 Code. `status` takes the same: `languages: { de: { line: "…", action: "…" } }`. Pages and list files read `t3.language`; it is always one of the languages T3 Code itself has.
 
@@ -78,7 +78,7 @@ t3.on("questions", (questions) => { title.textContent = `${questions.length} ope
 | `t3.open("panel")`, `"modal"`, `"page"` | opens this plugin there |
 | `t3.close()` | closes the window, tab, page or line this runs in |
 | `t3.pictures([{ src, name }], index)` | shows pictures large over the whole window, with zoom and the next one. `src` is a `data:image/…` address |
-| `t3.onOpen(({ thread }) => …)` | runs when the reader opens the plugin, also when it is open already. `thread` is the one whose line was pressed, or null from the sidebar |
+| `t3.onOpen(({ thread, entry }) => …)` | runs when the reader opens the plugin, also when it is open already. `thread` is the one whose line was pressed, or null from the sidebar. In `settings`, `entry` is the entry of the row's menu that opened them, and `thread` that row's |
 | `t3.status({ count, line, action })` | see below, for a plugin without `server.js` |
 
 - A call that isn't taken within 6 seconds is never run, so no press works minutes later. It fails with an error whose `name` is `NotSentError`. Catch it and say so in your page; if you don't, T3 Code writes "Not sent" at the page's end. A call that was taken has 30 seconds.
@@ -173,16 +173,36 @@ export default {
 | `hidden`, `section` | |
 | `color` | a line at the row's edge |
 | `after` | markup below T3 Code's own row |
-| `html` | markup instead of T3 Code's row. Click, menu, renaming and keyboard still work |
+| `html` | markup instead of the lines in T3 Code's row. The row stays T3 Code's: hover card, click, menu, renaming, choosing several, dropping files, dragging, keyboard |
+| `movable`, `menu` | [see below](#menu-and-order-of-the-rows) |
 
 - Markup is cleaned: no scripts, links or addresses. **Escape titles**, they can hold `<`. Its styles come from a `.css` file with the name of the list file, and reach only your markup.
 - `data-t3` marks where T3 Code draws its own things in your row. What you write inside stands there when it has nothing to draw:
   - `<b data-t3="title">…</b>`: the field for renaming, in your title's place, letters and height. Let the element take the free width. Without it the field lies over the row.
   - `data-t3="harness"`, `data-t3="device"`: the icons, with the name as tooltip.
   - `data-t3="time"`: how long ago something happened, in the reader's language, or T3 Code's Done mark for a thread that finished and wasn't looked at. Both go on by themselves.
-- `data-toggle="closed:x"` on an element flips `view["closed:x"]` on a click. `controls` are menus above the list; the choice is `view[id]`. Both are kept.
+  - `data-t3="actions"`: under the mouse, T3 Code's buttons to snooze and settle, and always its pin and the pen of a draft. Put it right after the time: that goes while the buttons are there, and the title gives way.
+- `data-toggle="closed:x"` on an element flips `view["closed:x"]` on a click. Both this and the choices in `controls` are kept.
+- `controls` are menus in T3 Code's filter button, beside the search; the choice is `view[id]`, the first option is where it starts. While another is chosen the button has T3 Code's mark, so nobody wonders where threads went. Say `marks: false` for a menu that hides none, like an order.
 - `t3.on`, `t3.call` and `t3.language` work here, too. For a `settings` page, save in `server.js` and `send` the result: the list follows at once. After new data, call `t3.refresh()`.
-- One plugin arranges the list, the first by name.
+- One plugin arranges the list, the first by name. When it fails, a line above the list says so.
+
+### Menu and order of the rows
+
+```js
+export default {
+  controls: [{ id: "sort", label: "Sort", marks: false, options: { t3: "T3's order", mine: "My order" } }],
+  list: (threads, view) => inOrder(threads, view.sort).map(({ id }) => ({ id, movable: true, menu: [{ id: "color", label: "Color…", opens: "settings" }] })),
+  onMove({ id, before, after }) { /* keep it, then */ return { sort: "mine" }; },
+  onMenu(entry, id) { /* "color" was chosen on that thread */ },
+};
+```
+
+- `movable: true` lets the reader put a row elsewhere among the movable ones of its section: by dragging, with Alt or Option and the arrow keys, or by "Move up" and "Move down" in its menu. Rows that stand `under` it go along. Let the movable ones stand together, others don't step aside.
+- `onMove` gets the row's `id`, the one it now stands `before` and the one it stands `after`; one of them is null at an end. The order is yours to keep: change your own list there, save it with `t3.call`, and answer the next `list` in it.
+- `menu`: up to 8 entries in the menu of the row, as a group of their own. A press runs `onMenu`. With `opens: "settings"` it also opens your settings, whose page hears `entry` and `thread` in `t3.onOpen`.
+- What `onMove` or `onMenu` returns chooses in your own menus.
+- T3 Code's own drags stay: into the writing box, to Settled, and to Pinned for rows that aren't movable; those are pinned from their menu. Its own order can't be changed while a plugin arranges the list.
 
 ## Beside the latest answer
 

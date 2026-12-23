@@ -89,7 +89,7 @@ function colorBehind(element: Element | null): string | null {
 /** For a place as high as its content: the height it starts with, and the borders. Never 0: a browser stops drawing a frame without a height, and it would never grow again. */
 export interface Fit { readonly first: number; readonly least: number; readonly most: number }
 
-export function Frame({ plugin, file, input = null, fit, blend = false, from, onEscape }: { plugin: PluginInfo; file: string; input?: unknown; fit?: Fit; blend?: boolean; from?: ThreadRef | null; onEscape?: () => void }) {
+export function Frame({ plugin, file, input = null, fit, blend = false, from, opened, onEscape }: { plugin: PluginInfo; file: string; input?: unknown; fit?: Fit; blend?: boolean; from?: ThreadRef | null; opened?: Context["opened"]; onEscape?: () => void }) {
   const { revision, openedFrom } = useHub(), paletteAt = usePalette(), phone = useMediaQuery("max-sm"), pathname = useLocation({ select: (location) => location.pathname });
   const frame = useRef<HTMLIFrameElement>(null), view = useOwnerWindow();
   const [height, setHeight] = useState(fit?.first ?? 0);
@@ -99,7 +99,7 @@ export function Frame({ plugin, file, input = null, fit, blend = false, from, on
   const isOpen = environmentId !== undefined && threadId !== undefined && !["settings", "draft"].includes(environmentId);
   // The address is the main window's. A thread's own window shows another one.
   const apart = useApartThread();
-  const context: { -readonly [Key in keyof Context]: Context[Key] } = { theme: paletteAt(null), input, thread: apart ?? (isOpen ? { environmentId, threadId: decodeURIComponent(threadId) } : null), opened: from !== undefined ? { thread: from, count: 1 } : fit ? null : (openedFrom[plugin.id] ?? null), language: useLanguage(), phone };
+  const context: { -readonly [Key in keyof Context]: Context[Key] } = { theme: paletteAt(null), input, thread: apart ?? (isOpen ? { environmentId, threadId: decodeURIComponent(threadId) } : null), opened: opened ?? (from !== undefined ? { thread: from, count: 1 } : fit ? null : (openedFrom[plugin.id] ?? null)), language: useLanguage(), phone };
   const openLink = useOpenLink(context.thread), latest = useRef({ plugin, context, openLink, onEscape, from });
   useEffect(() => {
     const behind = blend && colorBehind(frame.current);

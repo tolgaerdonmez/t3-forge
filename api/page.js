@@ -12,7 +12,7 @@ function start(base) {
   /** @type {Set<(opened: any) => void>} */
   const openers = new Set();
   let timesOpened = 0;
-  const opened = () => ({ thread: context.opened.thread });
+  const opened = () => ({ thread: context.opened.thread, ...(context.opened.entry === undefined ? {} : { entry: context.opened.entry }) });
   // The page around this one belongs to the hub; T3 Code is above it.
   const host = parent.parent;
   // It draws a thread's own window from its main one, and then speaks from there.
