@@ -8,7 +8,7 @@ node cli/main.ts service remove    # stops both and deletes those files, nothing
 node cli/main.ts status            # does everything run? If not, what to do
 ```
 
-It uses launchd on macOS and systemd on Linux, for your user only and while you are logged in. Without a page it builds one first. Run `service install` again after you pulled a newer version of this project, moved its folder, or removed that Node. Both write into `~/.t3-plugins/log/`.
+It uses launchd on macOS and systemd on Linux, for your user only and while you are logged in. Without a page it builds one first. Run `service install` again after you pulled a newer version of this project, moved its folder, or removed that Node. `status` says when one of these is due, and T3 Code's sidebar says "Plugins are off" when the hub doesn't run. Both write into `~/.t3-plugins/log/`.
 
 The hourly look is quick when there is nothing to do, says nothing while T3 Code is closed, and never tries the same failure twice. A new page takes the old one's place only when it fits. The version this project was made for has passed every check already, so building it takes about a minute; for any other one the checks run here, too, and the first time they fetch a browser. It then reloads T3 Code's window once: agents go on, but a text you are typing at that moment may be lost.
 

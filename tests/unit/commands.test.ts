@@ -8,7 +8,8 @@ import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 import { installPage, pageInfo } from "../../cli/install-page.ts";
-import { ROOT } from "../../cli/run.ts";
+import { CACHE, ROOT } from "../../cli/run.ts";
+import { nextFor, stateOf } from "../../cli/state.ts";
 import { runningT3 } from "../../cli/t3.ts";
 import { agree, decline, readAsks } from "../../hub/asks.ts";
 import { Home } from "../../hub/home.ts";
@@ -147,6 +148,47 @@ test("with --json stdout is one value, also when something goes wrong, and says 
   fs.writeFileSync(notes, "my own");
   assert.equal(json(home, "new", "hello-again").status, 0);
   assert.equal(fs.readFileSync(notes, "utf8"), "my own");
+});
+test("whatever pnpm and npm fetch stays in the project's folder", () => {
+  // Stands in for the user's own pnpm and says where it was told to put things.
+  const bin = temp(), user = temp();
+  fs.writeFileSync(path.join(bin, "pnpm"), `#!${process.execPath}\nif (process.argv.includes("--version")) console.log("12.9.0"); else console.log(JSON.stringify({ args: process.argv.slice(2), env: process.env }));\n`, { mode: 0o755 });
+  const { stdout } = spawnSync(process.execPath, ["--input-type=module", "-e", `import { pnpm } from ${JSON.stringify(path.join(ROOT, "cli/run.ts"))}; console.log((await pnpm(["install"])).output);`], { env: { PATH: `${bin}:${process.env.PATH}`, HOME: user, PNPM_HOME: path.join(user, "pnpm") }, encoding: "utf8" });
+  const { args, env } = JSON.parse(stdout) as { args: string[]; env: Record<string, string> }, store = args.find((one) => one.startsWith("--config.store-dir="))?.split("=")[1] ?? "";
+  for (const [name, at] of [["store", store], ...["npm_config_cache", "PNPM_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME"].map((name) => [name, env[name] ?? ""] as const)] as const) assert.ok(at.startsWith(CACHE + path.sep), `${name}: ${at}`);
+  assert.equal(args.at(-1), "install");
+});
+test("every command explains itself, and a word it doesn't know is answered with that", () => {
+  const home = path.join(temp(), "new-here"), { said } = command(home, "help"), names = [...said.matchAll(/^ {2}([a-z-]+) /gm)].map(([, name]) => name!);
+  assert.ok(names.length > 8);
+  for (const name of names) {
+    const { status, said } = command(home, name, "--help");
+    assert.deepEqual([status, said.startsWith(`node cli/main.ts ${name}`)], [0, true], said);
+  }
+  const wrong = command(home, "service", "remove", "--all");
+  assert.equal(wrong.status, 1);
+  assert.match(wrong.said, /Unknown option '--all'[^]*Next: node cli\/main\.ts service --help/);
+  assert.ok(!wrong.said.includes("    at "), wrong.said);
+  assert.equal(fs.existsSync(home), false);
+});
+test("status tells a hub that is off from a setup that never was", async (t) => {
+  const home = new Home(temp()), from = temp(), server = http.createServer((_request, response) => response.end(JSON.stringify({ serverVersion: "1.2.3", capabilities: { serverSelfUpdate: "desktop-managed" } })));
+  const { port } = await new Promise<AddressInfo>((resolve) => server.listen(0, "127.0.0.1", () => resolve(server.address() as AddressInfo)));
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  fs.writeFileSync(path.join(home.root, "config.json"), JSON.stringify({ port: 4498, t3: `http://127.0.0.1:${port}` }));
+  // Not the command: it would hold this process, which plays T3 Code, still.
+  const next = async () => (await stateOf(home)).next!;
+  const { canLast } = (await stateOf(home)).hub;
+  if (!canLast) return t.skip("nothing here can keep a hub running");
+  assert.match((await next()).what, /^Set it up/);
+  fs.writeFileSync(path.join(from, "index.html"), "a page");
+  installPage(home, from, { repository: "", tag: "v1.2.3", commit: "c" }, "x");
+  assert.match((await next()).what, /^The hub is off/);
+  assert.equal((await next()).command, "node cli/main.ts service install");
+  // Its files are there, nothing runs. (Writing real ones would leave this computer with a login item if this stopped here.)
+  const state = await stateOf(home), stopped = nextFor({ ...state, hub: { ...state.hub, isSetUp: true, problems: ["hub is off. Its log, x:\n"] } }, home)!;
+  assert.match(stopped.what, /^The hub is off.*starts it again/s);
+  assert.equal(stopped.command, "node cli/main.ts service install --yes");
 });
 test("the page changes in one move and carries the key for the user alone", () => {
   const home = new Home(temp()), from = temp(), upstream = { repository: "", tag: "v1.2.3", commit: "c" };

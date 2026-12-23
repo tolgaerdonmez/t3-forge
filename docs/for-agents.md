@@ -37,7 +37,7 @@ ls ~/.t3-plugins/t3-plugins/cli/main.ts # already set up once?
 
 Without Node 26, use the tool this computer gets Node from: `fnm install 26`, `nvm install 26`, `mise use -g node@26`, `brew install node@26`, or Nix. If there is none, ask the user which they want. An older Node fails with riddles.
 
-**2. Get the project.** It stays there: what runs later runs from this folder.
+**2. Get the project.** It stays there: what runs later runs from this folder. If you cloned it somewhere else to read this, clone it here and delete the other one.
 
 ```sh
 git clone https://github.com/tolgaerdonmez/t3-plugins.git ~/.t3-plugins/t3-plugins
@@ -62,7 +62,7 @@ node cli/main.ts service install --json
 
 It answers `"wantsYes": true`, with `does` and `files`. Tell the user, for example:
 
-> I'd set up two things that start when you log in. One hands your plugins to T3 Code, only on this computer. The other looks once an hour whether T3 Code got a new version, and then builds a new page for it. The first time I build that page now: about 2 GB of downloads and up to 10 minutes. T3 Code itself, its server and your threads stay as they are, and one command takes it all away again. Shall I?
+> I'd set up two things that start when you log in. One hands your plugins to T3 Code, only on this computer. The other looks once an hour whether T3 Code got a new version, and then builds a new page for it. The first time I build that page now: about 2 GB of downloads and up to 10 minutes. T3 Code itself, its server and your threads stay as they are, and all of it can be taken away again. Shall I?
 
 **5. After their yes:**
 
@@ -95,7 +95,13 @@ node cli/main.ts install https://github.com/someone/repo --folder plugins/clock 
 node cli/main.ts install https://github.com/someone/repo/tree/main/plugins/clock --json
 ```
 
-Without the right folder the answer names the plugins it found. The same command brings an update.
+Without the right folder the answer names the plugins it found. If somebody sent the user a folder, name it with a slash in it:
+
+```sh
+node cli/main.ts install ./clock --json
+```
+
+The same command brings an update.
 
 It answers `"state": "waiting"`. The files are here, in `files`, but nothing of them runs. Now:
 
@@ -122,15 +128,17 @@ Say what you built it on. A plugin with a `server.js` runs all the time as a pro
 
 | | |
 |---|---|
+| A plugin for a while | put a dot before its folder's name, `~/.t3-plugins/installed/clock` to `.clock` (the user's own are in `own/`). Without the dot it is back, and nobody is asked again |
 | One plugin of somebody else's | `node cli/main.ts remove <name> --json` |
 | One of the user's own | ask, then delete its folder in `~/.t3-plugins/own/` |
 | What runs in the background | `node cli/main.ts service remove --json` |
 | The page | the user: **View → Restore Bundled Frontend** |
-| Everything | the last two in this order: the menu item, then `service remove`. Then ask whether `~/.t3-plugins` may be deleted; the user's plugins and their data are in it, unless you save them |
+| Everything | the last two in this order: the menu item, then `service remove`. Then ask whether `~/.t3-plugins` may be deleted, with this project and its downloads in it; so are the user's plugins and their data, unless you save them. Nothing else is left |
 
 ## When something fails
 
-- **`status` first.** Its `next` knows most cases: no T3 Code open, a taken port, a page for an older version, a hub that stopped.
+- **`status` first.** Its `next` knows most cases: no T3 Code open, a taken port, a page for an older version, a hub that stopped. The user may paste you what a plugin's panel says; it asks for the same.
+- **T3 Code's sidebar says "Plugins are off".** The hub stopped. `status` names the command that starts it again.
 - **T3 Code is newer than this project.** `next` says to pull the newest version and to run `update --again`. If that fails, too, stop. The last good page stays in use if there is one; otherwise the user keeps T3 Code's own page. `~/.t3-plugins/update-failed.md` says what broke. Look whether [an issue](https://github.com/tolgaerdonmez/t3-plugins/issues) is open for it. Don't repair the project in the user's copy, and don't open an issue without asking them.
 - **A plugin shows ⚠.** `status --json` has the `problem`, `~/.t3-plugins/log/<name>.log` the rest. The user's own: repair it. Somebody else's: tell the user.
 - **The window shows no plugins, but `status` says all is well.** The user chooses **View → Reload** in T3 Code's menu.

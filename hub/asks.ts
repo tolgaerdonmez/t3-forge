@@ -1,7 +1,7 @@
 /** Somebody else's plugins on their way in. They lie in `incoming`, where nothing runs, until the user says yes in T3 Code's window. */
 import fs from "node:fs";
 import path from "node:path";
-import { describeRights, isPluginId, type Manifest, parseManifest, warning } from "../shared/manifest.ts";
+import { describeRights, isPluginId, type Manifest, networkHosts, parseManifest, warning } from "../shared/manifest.ts";
 import type { Ask } from "../shared/protocol.ts";
 import type { Home } from "./home.ts";
 import { checksum, readLock, writeLock } from "./lock.ts";
@@ -22,14 +22,14 @@ export function readManifest(folder: string): Manifest {
 }
 
 /** Copies the files first and looks at the copy: what is asked for is what will be installed. */
-export function ask(home: Home, id: string, from: string, source: string): Ask {
+export function ask(home: Home, id: string, from: string, source: string, isOurs = false): Ask {
   const folder = path.join(home.incoming, id), fresh = path.join(home.incoming, `.${id}`);
   fs.rmSync(fresh, { recursive: true, force: true });
   fs.mkdirSync(home.incoming, { recursive: true, mode: 0o700 });
   try {
     fs.cpSync(from, fresh, { recursive: true, verbatimSymlinks: true, filter: (file) => path.basename(file) !== ".git" });
     const manifest = readManifest(fresh), rights = describeRights(manifest), lock = readLock(home.lockFile), before = Object.hasOwn(lock, id) ? lock[id] : undefined;
-    const asked: Ask = { id, title: manifest.title, version: manifest.version, source, rights, ...(before ? { before: { version: before.version, rights: before.rights } } : {}), warning: warning(manifest), checksum: checksum(fresh) };
+    const asked: Ask = { id, title: manifest.title, version: manifest.version, source, rights, ...(before ? { before: { version: before.version, rights: before.rights } } : {}), warning: warning(manifest), ...(!isOurs && (manifest.server !== undefined || networkHosts(manifest).length > 0) ? { isRisky: true } : {}), checksum: checksum(fresh) };
     fs.rmSync(folder, { recursive: true, force: true });
     fs.renameSync(fresh, folder);
     writeAsks(home, { ...readAsks(home), [id]: asked });

@@ -102,13 +102,14 @@ export function parseManifest(raw: unknown): { manifest: Manifest } | { problems
   return { manifest: { api: API, title, icon, version, places, uses: uses as string[], ...(raw.server === undefined ? {} : { server: raw.server as string }), ...(raw.languages === undefined ? {} : { languages }) } };
 }
 
-/** What a user agrees to, in words. The strongest right comes first. */
+/** What a user agrees to, in words. The strongest rights come first. */
 export function describeRights(manifest: Pick<Manifest, "uses" | "places" | "server">): string[] {
   return [
     ...(manifest.server ? ["runs a program on this computer with all your rights"] : []),
+    ...networkHosts(manifest).map((host) => `talks to ${host}`),
     ...(manifest.places.list ? ["reads and rearranges the thread list"] : []),
     ...(manifest.places.beside ? ["reads the names and states of the threads you open, and draws beside their answers"] : []),
-    ...manifest.uses.map((use) => (Object.hasOwn(USES, use) ? USES[use as keyof typeof USES] : `talks to ${use.slice("network:".length)}`)),
+    ...manifest.uses.flatMap((use) => (Object.hasOwn(USES, use) ? [USES[use as keyof typeof USES]] : [])),
   ];
 }
 /** What a user should know before the yes, whatever the plugin says about itself. */

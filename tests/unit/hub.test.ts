@@ -8,7 +8,7 @@ import { after, before, test } from "node:test";
 import { ask as askFor } from "../../hub/asks.ts";
 import { Home } from "../../hub/home.ts";
 import { type Hub, startHub } from "../../hub/hub.ts";
-import { checksum, writeLock } from "../../hub/lock.ts";
+import { checksum, readLock, writeLock } from "../../hub/lock.ts";
 import type { PluginInfo } from "../../shared/protocol.ts";
 
 let home: Home, hub: Hub, key: string;
@@ -184,6 +184,46 @@ test("one that writes and then stops gets its three tries, no more, until somebo
   put(folder, { "server.js": "export default () => ({ fine: () => 1 });" });
   await until(async () => (await callOf((await plugin("crash")).base, "fine")).value === 1);
   assert.equal((await plugin("crash")).error, undefined);
+});
+test("one that gave up over damaged data starts again when somebody repairs it, and its own last words don't count", async () => {
+  const folder = path.join(home.own, "damaged"), data = path.join(home.data, "damaged"), starts = () => fs.readFileSync(path.join(home.root, "starts"), "utf8").length;
+  put(data, { "state.json": '{"half' });
+  put(folder, { "index.html": "<p>damaged", "server.js": `import fs from "node:fs"; import path from "node:path";
+    export default ({ dataDir }) => { fs.appendFileSync(${JSON.stringify(path.join(home.root, "starts"))}, "x"); fs.appendFileSync(path.join(dataDir, "last-words"), "x"); const state = JSON.parse(fs.readFileSync(path.join(dataDir, "state.json"), "utf8")); return { state: () => state }; };` });
+  put(folder, { "plugin.json": manifest({ title: "Damaged", server: "server.js" }) });
+  await until(async () => /JSON/.test((await plugin("damaged"))?.error ?? ""));
+  // It gives up after its third try more, seven seconds in.
+  for (const end = Date.now() + 12_000; starts() < 4 && Date.now() < end; ) await new Promise((resolve) => setTimeout(resolve, 200));
+  await new Promise((resolve) => setTimeout(resolve, 1200));
+  assert.equal(starts(), 4);
+  put(data, { "state.json": '{"whole":true}' });
+  await until(async () => JSON.stringify((await callOf((await plugin("damaged")).base, "state")).value) === '{"whole":true}');
+  assert.equal((await plugin("damaged")).error, undefined);
+  assert.equal(starts(), 5);
+});
+test("a page's mistake about one topic is forgotten with the next word on it, any other stays", async () => {
+  put(path.join(home.own, "topical"), { "index.html": "<p>topical", "server.js": "export default ({ send }) => ({ say: () => void send('questions', 1) });", "plugin.json": manifest({ title: "Topical", server: "server.js" }) });
+  await until(async () => (await callOf((await plugin("topical"))?.base ?? "", "say")).value === null);
+  const { base } = await plugin("topical"), says = (message: string, topic?: string) => ask(`${base}/@error`, {}, "POST", JSON.stringify({ message, since: Date.now(), topic })), error = async () => (await plugin("topical")).error;
+  await says("no options", "questions");
+  assert.equal(await error(), "no options");
+  await callOf(base, "say");
+  assert.equal(await error(), undefined);
+  for (const topic of [undefined, "other"]) {
+    await says(`a mistake about ${topic}`, topic);
+    await callOf(base, "say");
+    assert.equal(await error(), `a mistake about ${topic}`);
+  }
+});
+test("a plugin with a dot before its folder's name is off, and on again without a new question", async () => {
+  const at = (name: string) => path.join(home.installed, name);
+  put(at("calm"), { "plugin.json": manifest({ title: "Calm" }), "index.html": "<p>calm" });
+  writeLock(home.lockFile, { ...readLock(home.lockFile), calm: { source: "a test", version: "1", rights: [], checksum: checksum(at("calm")) } });
+  await until(async () => (await plugin("calm"))?.title === "Calm" && (await plugin("calm")).error === undefined);
+  fs.renameSync(at("calm"), at(".calm"));
+  await until(async () => (await plugin("calm")) === undefined);
+  fs.renameSync(at(".calm"), at("calm"));
+  await until(async () => (await plugin("calm"))?.title === "Calm" && (await plugin("calm")).error === undefined);
 });
 test("server parts hear T3 Code's threads if they may, also one that starts later", async () => {
   const hears = "export default ({ threads }) => { let all = null; threads((list) => { all = list; }); return { all: () => all }; };";

@@ -109,7 +109,7 @@ export async function startHub(home: Home, options: { port?: number } = {}): Pro
     if (request.method === "POST") {
       const body = await bodyOf(request);
       const input: unknown = body === "" ? undefined : JSON.parse(body);
-      if (rest === "@error") { const { message, since } = input as { message?: unknown; since?: unknown }; plugins.pageFailed(id, String(message).slice(0, 500), Number(since)); return end(204); }
+      if (rest === "@error") { const { message, since, topic } = input as { message?: unknown; since?: unknown; topic?: unknown }; plugins.pageFailed(id, String(message).slice(0, 500), Number(since), typeof topic === "string" ? topic : null); return end(204); }
       const call = /^@call\/([\w-]+)$/.exec(rest)?.[1];
       if (!call) return end(404);
       const part = plugins.server(id);

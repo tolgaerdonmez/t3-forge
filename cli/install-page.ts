@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { connection, type Home } from "../hub/home.ts";
 import { CONNECTION_FILE } from "../shared/brand.ts";
+import { ROOT } from "./run.ts";
 import type { Upstream } from "./upstream.ts";
 
 export interface PageInfo { readonly tag: string; readonly commit: string; readonly fingerprint: string; readonly builtAt: string }
@@ -14,7 +15,7 @@ export function installPage(home: Home, from: string, upstream: Upstream, finger
   for (const folder of [fresh, old]) fs.rmSync(folder, { recursive: true, force: true });
   fs.cpSync(from, fresh, { recursive: true, mode: fs.constants.COPYFILE_FICLONE });
   fs.chmodSync(fresh, 0o700);
-  fs.writeFileSync(path.join(fresh, CONNECTION_FILE), JSON.stringify(connection(home)), { mode: 0o600 });
+  fs.writeFileSync(path.join(fresh, CONNECTION_FILE), JSON.stringify({ ...connection(home), project: ROOT }), { mode: 0o600 });
   // T3 Code tells a new page by the time of this file.
   const now = new Date();
   fs.utimesSync(path.join(fresh, "index.html"), now, now);

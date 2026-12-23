@@ -159,7 +159,10 @@ export default {
 | `section` | `pinned`, `active`, `working`, `snoozed`, `settled` |
 | `folder`, `projectFolder` | where its agent works, a worktree or the project's own folder, and the project's. Null for a thread on another computer |
 | `parent` | the `id` of the thread whose agent started it, or null |
-| `createdAt`, `askedAt`, `activeAt`, `pinned` | |
+| `createdAt` | when it was started |
+| `askedAt` | when the reader last wrote in it, or null |
+| `activeAt` | when something last happened in it. One that is `waiting-for-you` has waited since then, one that is `idle` has been done since then |
+| `pinned` | |
 
 | An answer may have | |
 |---|---|
@@ -197,7 +200,9 @@ export default {
 
 ## When something is wrong
 
-A plugin with a mistake shows a warning in the sidebar; the message is in its tooltip, in `list` and in the log. T3 Code and the other plugins go on.
+A plugin with a mistake shows a warning in the sidebar. Its panel, window or page says what is wrong, with a button that copies it for the reader's agent; `list` and the log have it, too. T3 Code and the other plugins go on.
+
+The warning goes with the next edit. A mistake your page makes while `t3.on` hands it a value goes with the next value of that topic, so damaged data can be repaired without an edit. A server part that gave up starts again when a file in its `dataDir` changes.
 
 Every type is in [api/types.d.ts](../api/types.d.ts). Samples to copy from: [inbox](../plugins/inbox) (card, panel, number, line), [plan](../plugins/plan) (a page an agent edits while you comment), [families](../plugins/families) (thread list), [openbot](../plugins/openbot) (top of the sidebar, another program on the computer), [branches](../plugins/branches) (follows threads, runs a program, writes to agents after a press).
 

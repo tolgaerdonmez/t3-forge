@@ -49,6 +49,8 @@ export interface Ask {
   /** Installed now. */
   readonly before?: { readonly version: string; readonly rights: readonly string[] };
   readonly warning: string;
+  /** Somebody else's, and it wants a program or the network. */
+  readonly isRisky?: boolean;
   readonly checksum: string;
 }
 
@@ -85,6 +87,8 @@ export type OpenPlace = (typeof OPEN_PLACES)[number];
 export interface Connection {
   readonly hub: string;
   readonly key: string;
+  /** Where the project lies, for what the reader hands their agent. */
+  readonly project?: string;
 }
 
 export interface ThreadRef {
