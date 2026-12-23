@@ -45,14 +45,14 @@ const CALLS: Record<string, { readonly use?: string; readonly run: (mod: ModInfo
   openLink: { use: "open-link", run: (_mod, url: unknown, { openLink, isPressed }) => openLink(url, isPressed) },
   // From a line above a writing box it opens for that thread.
   open: {
-    run: (mod, input: OpenPlace | { place: OpenPlace; mod?: unknown; thread?: ThreadRef | null }, { from, isPressed }) => {
-      const { place, mod: other, thread } = typeof input === "object" && input !== null ? input : { place: input, mod: undefined, thread: undefined }, where = OPEN_PLACES.includes(place) ? place : "panel";
+    run: (mod, input: OpenPlace | { place: OpenPlace; mod?: unknown; thread?: ThreadRef | null; entry?: unknown }, { from, isPressed }) => {
+      const { place, mod: other, thread, entry } = typeof input === "object" && input !== null ? input : { place: input, mod: undefined, thread: undefined, entry: undefined }, where = OPEN_PLACES.includes(place) ? place : "panel";
       if (other === undefined || other === mod.id) return openMod(mod.id, where, from);
       if (!mod.uses.includes("open-mods")) throw new Error('Opening another mod needs "open-mods" in the "uses" of mod.json');
       if (!isPressed) throw new Error("Another mod opens only after the reader pressed something in this one");
       if (!getState().mods.some((one) => one.id === other && one.key !== undefined && !one.off)) throw new Error("There is no such mod, or it is off");
       // As if the reader had pressed the line of that thread.
-      openMod(other as string, where, thread && isThread(thread.environmentId, thread.threadId) ? { environmentId: thread.environmentId, threadId: thread.threadId } : null);
+      openMod(other as string, where, thread && isThread(thread.environmentId, thread.threadId) ? { environmentId: thread.environmentId, threadId: thread.threadId } : null, false, typeof entry === "string" && entry.length <= 200 ? entry : undefined);
     },
   },
   // From the window in the middle, that one; what is behind it stays.

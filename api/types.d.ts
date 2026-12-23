@@ -54,7 +54,7 @@ export interface PageApi extends ServerLink {
   /** Without a file for that place, the nearest one opens. */
   open(place: "panel" | "page" | "modal"): Promise<void>;
   /** Opens another mod, which hears `thread` in its `t3.onOpen` as if its line there had been pressed. Only right after a press in your page. Needs "open-mods" in "uses". */
-  open(place: "panel" | "page" | "modal", other: { mod: string; thread?: ThreadRef | null }): Promise<void>;
+  open(place: "panel" | "page" | "modal", other: { mod: string; thread?: ThreadRef | null; entry?: string }): Promise<void>;
   /** Closes the window, tab or page this is shown in. Does nothing in a card. */
   close(): Promise<void>;
   /** Shows pictures large, over the whole window, with zoom and the way to the next. Each src is a data:image/… address. */
