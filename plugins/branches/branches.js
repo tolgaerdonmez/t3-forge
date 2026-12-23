@@ -66,7 +66,7 @@ function item(row, at, rows) {
   return make("li", { class: "branch", "data-row": row.branch ?? row.title, "data-kind": row.kind, style: { "--own": color(row) } },
     drawing(row), row.linked ? make("div", { class: "link", "aria-hidden": "true" }, make("span", {}, make("i", { class: "icon-x" }))) : null,
     make("button", { class: "text", "aria-expanded": String(isOpen), "data-key": row.key, onclick: () => { if (!folds.delete(row.key)) folds.add(row.key); draw(); } },
-      make("span", { class: "title" }, row.title), make("i", { class: "icon-chevron-right" }), sentences(row, view.trunk).map(([tone, text]) => make("span", { class: tone }, text))),
+      make("span", { class: "title" }, row.title), sentences(row, view.trunk).map(([tone, text]) => make("span", { class: tone }, text))),
     button(row, told), isOpen ? details(row) : null);
 }
 
