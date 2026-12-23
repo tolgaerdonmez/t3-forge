@@ -1,7 +1,7 @@
 /** Somebody else's plugins on their way in. They lie in `incoming`, where nothing runs, until the user says yes in T3 Code's window. */
 import fs from "node:fs";
 import path from "node:path";
-import { describeRights, isPluginId, type Manifest, networkHosts, parseManifest, warning } from "../shared/manifest.ts";
+import { describeRights, isPluginId, type Manifest, networkHosts, parseManifest, SCRIPTS, warning } from "../shared/manifest.ts";
 import type { Ask } from "../shared/protocol.ts";
 import type { Home } from "./home.ts";
 import { checksum, readLock, writeLock } from "./lock.ts";
@@ -29,7 +29,7 @@ export function ask(home: Home, id: string, from: string, source: string, isOurs
   try {
     fs.cpSync(from, fresh, { recursive: true, verbatimSymlinks: true, filter: (file) => path.basename(file) !== ".git" });
     const manifest = readManifest(fresh), rights = describeRights(manifest), lock = readLock(home.lockFile), before = Object.hasOwn(lock, id) ? lock[id] : undefined;
-    const asked: Ask = { id, title: manifest.title, version: manifest.version, source, rights, ...(before ? { before: { version: before.version, rights: before.rights } } : {}), warning: warning(manifest), ...(!isOurs && (manifest.server !== undefined || networkHosts(manifest).length > 0) ? { isRisky: true } : {}), checksum: checksum(fresh) };
+    const asked: Ask = { id, title: manifest.title, version: manifest.version, source, rights, ...(before ? { before: { version: before.version, rights: before.rights } } : {}), warning: warning(manifest), ...(!isOurs && (manifest.server !== undefined || networkHosts(manifest).length > 0) ? { isRisky: true } : {}), wants: SCRIPTS.filter((place) => manifest.places[place] !== undefined), checksum: checksum(fresh) };
     fs.rmSync(folder, { recursive: true, force: true });
     fs.renameSync(fresh, folder);
     writeAsks(home, { ...readAsks(home), [id]: asked });

@@ -2,9 +2,10 @@
 import { createHmac } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { describeRights, isInnerPath, isPluginId, type Manifest, parseManifest } from "../shared/manifest.ts";
-import { cleanStatus, type PluginInfo, type Status } from "../shared/protocol.ts";
+import { describeRights, isInnerPath, isPluginId, type Manifest, parseManifest, type Script, SCRIPTS } from "../shared/manifest.ts";
+import { cleanStatus, type Drawers, type PluginInfo, type Status } from "../shared/protocol.ts";
 import { readAsks } from "./asks.ts";
+import { type Chosen, readChosen, settle, writeChosen } from "./draws.ts";
 import type { Home } from "./home.ts";
 import { checksum, readLock } from "./lock.ts";
 import { ServerPart } from "./server-part.ts";
@@ -34,7 +35,7 @@ export type HubEvent = { readonly kind: "changed" | "status" | /** What its serv
 
 const LOG_LIMIT = 200_000, ASKED_LIMIT = 5000;
 /** Not a name a plugin can have. */
-const UPDATE = "@update", ASKS = "@asks";
+const UPDATE = "@update", ASKS = "@asks", DRAWS = "@draws";
 
 export class Plugins {
   #plugins = new Map<string, Plugin>();
@@ -42,13 +43,14 @@ export class Plugins {
   /** What T3 Code's page told last, for parts that start later. */
   #threads: unknown[] | null = null;
   #timers = new Map<string, NodeJS.Timeout>();
+  #chosen: Chosen;
   readonly #home: Home;
   readonly #tell: (event: HubEvent) => void;
   readonly #key: string;
   readonly #roots: readonly string[];
 
   constructor(home: Home, tell: (event: HubEvent) => void) {
-    this.#home = home; this.#tell = tell; this.#key = home.key(); this.#roots = [home.own, ...home.config().folders, home.installed];
+    this.#home = home; this.#chosen = readChosen(home); this.#tell = tell; this.#key = home.key(); this.#roots = [home.own, ...home.config().folders, home.installed];
     for (const root of this.#roots) {
       if (!fs.existsSync(root)) continue;
       this.#watchers.push(fs.watch(root, () => this.#soon("", () => this.#scan())));
@@ -82,6 +84,29 @@ export class Plugins {
     for (const [id, plugin] of this.#plugins)
       if (found.get(id)?.folder !== plugin.folder) { this.#close(plugin); this.#plugins.delete(id); this.#tell({ kind: "changed", id }); this.#soon("@recheck", () => this.#recheck(), 400); }
     for (const [id, { folder, installed }] of found) if (!this.#plugins.has(id) || (installed && recheckInstalled)) this.#load(id, folder, installed);
+    // All of them first: of two that come together none is there before the other.
+    this.#settle();
+  }
+
+  #able(place: Script) { return [...this.#plugins.values()].filter(({ manifest }) => manifest?.places[place] !== undefined).map(({ id }) => id).sort(); }
+  #settle() {
+    const before = JSON.stringify(this.#chosen), chosen: Chosen = {};
+    for (const place of SCRIPTS) {
+      const by = settle(this.#chosen[place], this.#able(place), (id) => this.#plugins.get(id)?.manifest === null);
+      if (by !== undefined) chosen[place] = by;
+    }
+    this.#chosen = chosen;
+    if (JSON.stringify(chosen) !== before) writeChosen(this.#home, chosen);
+  }
+  drawers(): Drawers {
+    return Object.fromEntries(SCRIPTS.map((place) => { const could = this.#able(place), chosen = this.#chosen[place] ?? null; return [place, { by: chosen !== null && could.includes(chosen) ? chosen : null, chosen, could }]; })) as unknown as Drawers;
+  }
+  /** The reader's choice, or an agent's for them. Null: T3 Code alone. */
+  choose(place: Script, by: string | null) {
+    if (by !== null && !this.#able(place).includes(by)) throw new Error(`"${by}" has nothing for "${place}"`);
+    this.#chosen = { ...this.#chosen, [place]: by };
+    writeChosen(this.#home, this.#chosen);
+    this.#tell({ kind: "changed", id: DRAWS });
   }
 
   #close(plugin: Plugin) { plugin.server?.stop(); plugin.watcher?.close(); plugin.dataWatcher?.close(); }
@@ -186,7 +211,10 @@ export class Plugins {
 
   /** A plugin may write into its own folder as often as it likes: only a file somebody uses starts anything again. */
   #apply(plugin: Plugin, files: readonly string[]) {
-    if (plugin.installed || plugin.refused || files.includes("plugin.json")) return void (fs.existsSync(plugin.folder) && this.#load(plugin.id, plugin.folder, plugin.installed));
+    if (plugin.installed || plugin.refused || files.includes("plugin.json")) {
+      if (fs.existsSync(plugin.folder)) this.#load(plugin.id, plugin.folder, plugin.installed);
+      return this.#settle();
+    }
     plugin.stamp = stampOf(plugin.folder);
     const root = fs.realpathSync(plugin.folder), { server } = plugin, stopped = server?.stoppedAt ?? null;
     // One that stopped may have missed any file; what it wrote itself before that doesn't count.
@@ -203,15 +231,16 @@ export class Plugins {
   token(id: string) { return createHmac("sha256", this.#key).update(id).digest("base64url"); }
 
   list(): PluginInfo[] {
+    const drawers = this.drawers();
     const failed = fs.existsSync(this.#home.updateFailed) ? fs.readFileSync(this.#home.updateFailed, "utf8").split("\n", 1)[0]!.replace(/^# /, "") : null;
     const note: PluginInfo[] = failed === null ? [] : [{ id: UPDATE, base: "", title: "Plugins need an update", icon: "⚠", version: "", places: {}, uses: [], rights: [], error: `${failed}. Your agent finds the details in ${this.#home.updateFailed}` }];
     const asks = Object.values(readAsks(this.#home)).map((ask): PluginInfo => ({ id: `${ASKS}/${ask.id}`, base: "", title: ask.title, icon: "", version: ask.version, places: {}, uses: [], rights: [], asks: ask }));
     return [...note, ...asks, ...[...this.#plugins.values()].sort((a, b) => (a.id < b.id ? -1 : 1)).map((plugin) => {
-      const error = plugin.refused ?? plugin.serverError ?? plugin.pageError?.message, { manifest } = plugin;
+      const error = plugin.refused ?? plugin.serverError ?? plugin.pageError?.message, { manifest } = plugin, draws = SCRIPTS.filter((place) => drawers[place].by === plugin.id);
       return {
         id: plugin.id, base: `/p/${this.token(plugin.id)}/${plugin.id}`, title: manifest?.title ?? plugin.id, icon: manifest?.icon ?? "⚠", version: manifest?.version ?? "",
         places: manifest?.places ?? {}, uses: manifest?.uses ?? [], rights: manifest ? describeRights(manifest) : [], ...(manifest?.languages ? { languages: manifest.languages } : {}),
-        ...(follows(manifest) ? { follows: true } : {}), ...(plugin.status ? { status: plugin.status } : {}), ...(error ? { error } : {}),
+        ...(follows(manifest) ? { follows: true } : {}), ...(draws.length > 0 ? { draws } : {}), ...(plugin.status ? { status: plugin.status } : {}), ...(error ? { error } : {}),
       };
     })];
   }

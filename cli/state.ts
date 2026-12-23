@@ -2,7 +2,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Home } from "../hub/home.ts";
-import type { Ask, PluginInfo } from "../shared/protocol.ts";
+import { type Script, SCRIPTS, whyItWaits } from "../shared/manifest.ts";
+import type { Ask, Drawers, PluginInfo } from "../shared/protocol.ts";
 import { type PageInfo, pageInfo, waitsUntil } from "./install-page.ts";
 import { fingerprint } from "./pages.ts";
 import { ROOT, run } from "./run.ts";
@@ -16,7 +17,18 @@ export interface Next {
   readonly what: string;
   readonly command?: string;
 }
-export interface PluginState { readonly id: string; readonly title: string; readonly version: string; readonly folder: string | null; readonly installed: boolean; readonly problem: string | null }
+export interface PluginState { readonly id: string; readonly title: string; readonly version: string; readonly folder: string | null; readonly installed: boolean; readonly problem: string | null; /** Places where it shows nothing, and that is no problem. */ readonly standsBack: readonly StandsBack[] }
+/** Only one plugin draws the list, and one beside answers. The others wait until they are chosen. */
+export interface StandsBack { readonly place: Script; readonly why: string; /** Gives it the place. The reader can do the same in T3 Code's filter button. */ readonly command: string }
+/** `names`: what plugins are called, by id. */
+export function standsBack(id: string, wants: readonly Script[], drawers: Drawers | null, names: ReadonlyMap<string, string>): StandsBack[] {
+  return wants.flatMap((place) => {
+    const { by, chosen, could } = drawers?.[place] ?? { by: null, chosen: null, could: [] };
+    // Chosen and not drawing: then it has a problem, and that is said elsewhere. Nobody there: it gets the place when it comes.
+    if (chosen === id || (chosen === null && could.length === 0)) return [];
+    return [{ place, why: `${whyItWaits(place, by && (names.get(by) ?? by))}${by === null && chosen !== null ? ` "${chosen}" was chosen, and ${names.has(chosen) ? "has a problem" : "is gone"}.` : ""}`, command: `node cli/main.ts draws ${place} ${id}` }];
+  });
+}
 export interface State {
   readonly ok: boolean;
   readonly next: Next | null;
@@ -40,12 +52,13 @@ export function renewalOf(made: PageInfo | null, version: string, byItself: bool
 
 const NEEDED_GB = 5;
 export async function stateOf(home: Home): Promise<State> {
-  const [t3, service, plugins, folders, windows, git, canLast] = await Promise.all([
-    runningT3(home), serviceState(home), askHub<PluginInfo[]>(home, "/plugins"), askHub<Record<string, { folder: string; installed: boolean }>>(home, "/folders"), askHub<number>(home, "/windows"),
+  const [t3, service, plugins, folders, windows, drawers, git, canLast] = await Promise.all([
+    runningT3(home), serviceState(home), askHub<PluginInfo[]>(home, "/plugins"), askHub<Record<string, { folder: string; installed: boolean }>>(home, "/folders"), askHub<number>(home, "/windows"), askHub<Drawers>(home, "/draws"),
     run("git", ["--version"], { allowFail: true }).then(({ code }) => code === 0, () => false), canKeepRunning(),
   ]);
   const made = pageInfo(home), stat = fs.statfsSync(ROOT), listed = Array.isArray(plugins) ? plugins : [], where = typeof folders === "object" && folders !== null ? folders : {};
   const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")) as { version: string };
+  const names = new Map(listed.map(({ id, title }) => [id, title]));
   const byItself = service.isInstalled && service.problems.length === 0, hasFailed = fs.existsSync(home.updateFailed);
   const state: Omit<State, "ok" | "next"> = {
     project: { version, folder: ROOT },
@@ -54,7 +67,7 @@ export async function stateOf(home: Home): Promise<State> {
     page: { folder: home.page, madeFor: made?.tag ?? null, fits: made !== null && made.fingerprint === fingerprint(made.commit) && (t3 === null || t3.version === made.tag), renewal: t3 && renewalOf(made, t3.version, byItself, hasFailed), failed: hasFailed ? home.updateFailed : null },
     hub: { runs: Array.isArray(plugins), isSetUp: service.isInstalled, byItself, canLast, problems: plugins === "another program" ? [`Another program answers on port ${home.config().port}`, ...service.problems] : service.problems },
     window: typeof windows === "number" && windows > 0,
-    plugins: listed.flatMap(({ id, title, version, error, asks }) => (asks || id.startsWith("@") ? [] : [{ id, title, version, folder: where[id]?.folder ?? null, installed: where[id]?.installed ?? false, problem: error ?? null }])),
+    plugins: listed.flatMap(({ id, title, version, error, asks, places }) => (asks || id.startsWith("@") ? [] : [{ id, title, version, folder: where[id]?.folder ?? null, installed: where[id]?.installed ?? false, problem: error ?? null, standsBack: standsBack(id, SCRIPTS.filter((place) => places[place] !== undefined), typeof drawers === "object" ? drawers : null, names) }])),
     waiting: listed.flatMap(({ asks }) => (asks ? [asks] : [])),
   };
   const next = nextFor(state, home);

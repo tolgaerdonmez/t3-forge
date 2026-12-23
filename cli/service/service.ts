@@ -17,9 +17,9 @@ export function serviceOf(home: Home): { jobs: readonly Job[]; manager: Manager 
 /** Not every Linux has systemd, and a container has no session. */
 export const canKeepRunning = async () => isSupported && (process.platform !== "linux" || (await run("systemctl", ["--user", "show-environment"], { allowFail: true }).then(({ code }) => code === 0, () => false)));
 
-/** Asked with the key, so another program on that port isn't taken for ours. */
-export async function askHub<T>(home: Home, route: string): Promise<T | "another program" | null> {
-  const { hub, key } = fs.existsSync(home.root) ? connection(home) : { hub: `http://127.0.0.1:${home.config().port}`, key: "" }, response = await fetch(`${hub}${route}`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(3000) }).catch(() => null);
+/** Asked with the key, so another program on that port isn't taken for ours. With `told` it changes something there. */
+export async function askHub<T>(home: Home, route: string, told?: unknown): Promise<T | "another program" | null> {
+  const { hub, key } = fs.existsSync(home.root) ? connection(home) : { hub: `http://127.0.0.1:${home.config().port}`, key: "" }, response = await fetch(`${hub}${route}`, { ...(told === undefined ? {} : { method: "POST", body: JSON.stringify(told) }), headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(3000) }).catch(() => null);
   if (!response) return null;
   const said = response.ok && response.headers.get("content-type")?.includes("json") ? ((await response.json().catch(() => undefined)) as T | undefined) : undefined;
   return said === undefined ? "another program" : said;
