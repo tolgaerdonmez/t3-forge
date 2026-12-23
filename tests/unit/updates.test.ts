@@ -204,6 +204,18 @@ describe("installed mods", { concurrency: true }, () => {
     fs.renameSync(root, `${root}-away`); made.push(`${root}-away`);
     assert.deepEqual([(await json(ROOT, home, ["outdated"], env)).unreachable, Object.keys(readAsks(home))], [["counter"], []]);
   });
+  test("a newer one that can't be installed here says why, and comes once it can", async () => {
+    const { env, commit } = repository(), { root, release } = project(), home = homeOf(), look = () => json(root, home, ["outdated"], env);
+    agree(home, "counter", (await json(root, home, ["install", ADDRESS, "--folder", "counter"], env)).checksum);
+    commit({ "mod.json": manifest({ version: "2", forge: ">=0.2" }) });
+    const { updates, unreachable, refused, stderr } = await look();
+    assert.deepEqual([updates, unreachable, Object.keys(refused)], [[], [], ["counter"]]);
+    assert.match(refused.counter, /it needs t3-forge 0\.2 or newer/);
+    assert.match(stderr, /counter: [^\n]*it needs t3-forge 0\.2/);
+    release("0.2.0", "v0.1.17");
+    await json(root, home, ["upgrade"]);
+    assert.equal((await look()).updates[0].version, "2");
+  });
   test("the timer looks once a day", async () => {
     const { env, commit } = repository(), home = homeOf(), { root } = project(), timer = () => json(root, home, ["update", "--by-timer"], env);
     await bring(home, env);

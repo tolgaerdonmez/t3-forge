@@ -28,9 +28,9 @@ async function placeOf({ source, ref }: Locked) {
   return at === undefined || at === commit ? null : { at, fetch: (home: Home) => fetchMod(`${address}${ref ? `#${ref}` : ""}`, inner, home) };
 }
 
-/** `quiet`: found by itself, so it is only told in T3 Code's settings. Gives back whom it couldn't ask. */
-export async function lookForMods(home: Home, quiet: boolean): Promise<string[]> {
-  const seen: Record<string, string> = { ...readNews(home)?.mods }, unreachable: string[] = [];
+/** `quiet`: found by itself, so it is only told in T3 Code's settings. `refused`: why a newer one can't be installed here. */
+export async function lookForMods(home: Home, quiet: boolean): Promise<{ readonly unreachable: readonly string[]; readonly refused: Readonly<Record<string, string>> }> {
+  const seen: Record<string, string> = { ...readNews(home)?.mods }, unreachable: string[] = [], refused: Record<string, string> = {};
   for (const [id, locked] of Object.entries(readLock(home.lockFile))) {
     try {
       const place = await placeOf(locked);
@@ -38,7 +38,9 @@ export async function lookForMods(home: Home, quiet: boolean): Promise<string[]>
       if (place === null || seen[id] === place.at) continue;
       const found = await place.fetch(home);
       try {
-        const asked = ask(home, id, found.folder, found.source, found.isOurs);
+        let asked: Ask;
+        // Looked at again the next time: a newer version of this project may take it.
+        try { asked = ask(home, id, found.folder, found.source, found.isOurs); } catch (error) { refused[id] = error instanceof Error ? error.message : String(error); continue; }
         if (asked.checksum === locked.checksum) decline(home, id);
         else mark(home, id, { quiet, files: changed(path.join(home.installed, id), path.join(home.incoming, id)), ...(locked.ref ? { ref: locked.ref } : {}) });
       } finally { found.clear(); }
@@ -48,5 +50,5 @@ export async function lookForMods(home: Home, quiet: boolean): Promise<string[]>
   if (!quiet) for (const { id } of updatesIn(home)) mark(home, id, { quiet });
   // Offline isn't the day's look.
   writeNews(home, { mods: seen, ...(unreachable.length === 0 || unreachable.length < Object.keys(readLock(home.lockFile)).length ? { modsLookedAt: new Date().toISOString() } : {}) });
-  return unreachable;
+  return { unreachable, refused };
 }
