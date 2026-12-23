@@ -25,7 +25,7 @@ export default ({ dataDir, send, status, watch }) => {
   watch(dataDir, () => {
     const questions = all(), open = questions.filter((one) => !one.broken && !one.answer).length;
     send("questions", questions);
-    status({ count: open, line: open === 0 ? "" : open === 1 ? "1 question waits for you" : `${open} questions wait for you`, action: "Show" });
+    status({ count: open, line: open === 0 ? "" : open === 1 ? "1 question waits for you" : `${open} questions wait for you` });
   });
   return {
     answer({ id, option }) {

@@ -8,6 +8,7 @@ import type { ThreadTimeline } from "~/components/chat/ThreadTimeline";
 import type { AssistantTimelineRow } from "~/components/chat/TimelineAssistantRows";
 import type { WorkingTimelineRow } from "~/components/chat/TimelineWorkGroupRows";
 import type { SidebarChromeFooter } from "~/components/sidebar/SidebarChrome";
+import type { SidebarMenu } from "~/components/ui/sidebar";
 import type { SidebarThreadHeader } from "~/components/sidebar/SidebarThreadHeader";
 import type { SidebarThreadRow } from "~/components/sidebar/SidebarThreadRow";
 import type { RightPanelSurfaceContent } from "~/components/chat/RightPanelSurfaceContent";
@@ -15,7 +16,8 @@ import type { PanelTabCloseButton } from "~/components/ui/panel-tab-close-button
 import { Asks } from "./Asks.tsx";
 import { Answer, BesidePlugins, Chat, Working } from "./beside.tsx";
 import { ListControls, ListPlugin, PluginRow } from "./list/List.tsx";
-import { Boundary, Card, Entries, Lines, Page, Services, Top } from "./places.tsx";
+import { Lines } from "./lines.tsx";
+import { Boundary, Card, FooterMenu, InFooter, Page, Services, Top } from "./places.tsx";
 import { pluginOf } from "./tabs.ts";
 import { Modal, PicturesAlone, SideThread, TabContent, TabFrames, TabIcon } from "./windows.tsx";
 
@@ -25,7 +27,10 @@ export const root = (T3: typeof AppRoot, props: ComponentProps<typeof AppRoot>) 
 
 export const layout = (T3: typeof AppSidebarLayout, props: ComponentProps<typeof AppSidebarLayout>) => <T3 {...props}><Page>{props.children}</Page>{safe(<TabFrames />)}{safe(<Modal />)}{safe(<PicturesAlone />)}</T3>;
 
-export const entries = (T3: typeof SidebarChromeFooter, props: ComponentProps<typeof SidebarChromeFooter>) => <>{safe(<Asks />)}{safe(<Entries />)}<T3 {...props} /></>;
+export const entries = (T3: typeof SidebarChromeFooter, props: ComponentProps<typeof SidebarChromeFooter>) => <>{safe(<Asks />)}<InFooter value><T3 {...props} /></InFooter></>;
+
+/** T3 Code's list of buttons. Its row at the bottom of the sidebar is one, and isn't exported itself. */
+export const menu = (T3: typeof SidebarMenu, props: ComponentProps<typeof SidebarMenu>) => <FooterMenu T3={T3} props={props} />;
 
 export const tab = (T3: typeof RightPanelSurfaceContent, props: ComponentProps<typeof RightPanelSurfaceContent>) => {
   const id = pluginOf(props.surface?.id);

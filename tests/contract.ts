@@ -19,7 +19,7 @@ import type { ExpandedImageDialog } from "~/components/chat/ExpandedImageDialog"
 import type { RightPanelSurfaceContent } from "~/components/chat/RightPanelSurfaceContent";
 import type { PanelTabCloseButton } from "~/components/ui/panel-tab-close-button";
 import type { RightPanelSurface, ThreadRightPanelState, useRightPanelStore } from "~/rightPanelStore";
-import type { useSidebarMobile } from "~/components/ui/sidebar";
+import type { SidebarMenu, useSidebarMobile } from "~/components/ui/sidebar";
 import type { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
 import type { useDelegatedUnderParent, useQuietThreadShell, useTimelineVisibleTurnItems } from "~/state/entities";
 import type { SECTIONS } from "./shared/protocol.ts";
@@ -48,6 +48,9 @@ holds<Same<keyof ThreadRightPanelState, "isOpen" | "activeSurfaceId" | "surfaces
 // @point entries
 holds<Gives<ReturnType<typeof useSidebarMobile>, { isMobile: boolean; setOpenMobile: (open: boolean) => void }>>();
 export type Footer = ComponentProps<typeof SidebarChromeFooter>;
+
+// @point menu
+holds<Gives<ComponentProps<typeof SidebarMenu>, { children?: ReactNode }>>();
 
 // @point controls
 // With recent searches in the count, or the top of the sidebar would stand above them.

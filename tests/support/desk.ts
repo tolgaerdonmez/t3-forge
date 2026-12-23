@@ -146,6 +146,11 @@ export class T3Page {
   stillHere = () => this.page.evaluate(() => (window as any).stillHere === true);
   isOpen = (thread: ThreadName) => decodeURIComponent(this.page.url()).endsWith(world().threads[thread]);
   entry = (id: string) => this.page.locator(`[data-plugin-entry="${id}"]`);
+  /** By the menu of its button, like T3 Code's own menus: with the right mouse button. */
+  async openIn(id: string, where: "in the panel" | "in a window" | "as a page") {
+    await this.entry(id).click({ button: "right" });
+    await this.page.getByRole("menuitem", { name: `Open ${where}`, exact: true }).click();
+  }
   frame = (place: "card" | "panel" | "page" | "modal" | "unfolded" | "top", id: string): FrameLocator => this.page.frameLocator(`[data-plugin-${place}="${id}"] iframe`).frameLocator("iframe");
   row = (thread: ThreadName) => this.page.locator(`li[data-thread-item$="${world().threads[thread]}"]`);
   /** The order of the threads in the sidebar, by their names here. */

@@ -144,6 +144,8 @@ export interface Context {
 export interface Opened {
   /** The thread whose line above the writing box was pressed; null from the sidebar. */
   readonly thread: ThreadRef | null;
+  /** The reader pressed the button at the line's right, the one `action` names. */
+  readonly action: boolean;
 }
 
 /** What T3 Code draws inside a plugin's row, where the markup says data-t3="…". */

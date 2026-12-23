@@ -5,6 +5,15 @@ import { CONNECTION_FILE, storageKey } from "../shared/brand.ts";
 import { type Connection, type Context, type Picture, type PluginInfo, spoken, type Status } from "../shared/protocol.ts";
 import { followTopics } from "./topics.ts";
 
+/** The plugin whose line is unfolded, and above which thread's writing box. By the pointer alone it folds again when that leaves. */
+export interface Unfolded {
+  readonly id: string;
+  readonly threadId: string;
+  readonly by: "hover" | "press" | "action";
+  /** The button at the line's right was pressed since it is open. `count` tells one press from the next. */
+  readonly isStarted: boolean;
+  readonly count: number;
+}
 interface State {
   readonly plugins: readonly PluginInfo[];
   /** While the hub gives no answer: what was there before. */
@@ -17,8 +26,7 @@ interface State {
   readonly front: string | null;
   /** The window shows a thread, so there is a right panel for them. */
   readonly hasPanel: boolean;
-  /** The plugin whose line is unfolded, and above which thread's writing box. */
-  readonly unfolded: { readonly id: string; readonly threadId: string } | null;
+  readonly unfolded: Unfolded | null;
   /** Pictures a plugin shows large. `back` gives its page the keys again. */
   readonly pictures: { readonly images: readonly Picture[]; readonly index: number; readonly back: () => void } | null;
   /** From where each plugin was opened last. */

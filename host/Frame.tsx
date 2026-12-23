@@ -89,7 +89,7 @@ function colorBehind(element: Element | null): string | null {
 /** For a place as high as its content: the height it starts with, and the borders. Never 0: a browser stops drawing a frame without a height, and it would never grow again. */
 export interface Fit { readonly first: number; readonly least: number; readonly most: number }
 
-export function Frame({ plugin, file, input = null, fit, blend = false, from, onEscape }: { plugin: PluginInfo; file: string; input?: unknown; fit?: Fit; blend?: boolean; from?: ThreadRef | null; onEscape?: () => void }) {
+export function Frame({ plugin, file, input = null, fit, blend = false, from, times = 1, isAction = false, isQuiet = false, onHeight, onPress, onEscape }: { plugin: PluginInfo; file: string; input?: unknown; fit?: Fit; blend?: boolean; from?: ThreadRef | null; /** How often it was opened, and whether by the button at the line. */ times?: number; isAction?: boolean; /** The pointer alone opened it, so it gets no keys. */ isQuiet?: boolean; onHeight?: () => void; onPress?: () => void; onEscape?: () => void }) {
   const { revision, openedFrom } = useHub(), paletteAt = usePalette(), phone = useMediaQuery("max-sm"), pathname = useLocation({ select: (location) => location.pathname });
   const frame = useRef<HTMLIFrameElement>(null), view = useOwnerWindow();
   const [height, setHeight] = useState(fit?.first ?? 0);
@@ -99,14 +99,14 @@ export function Frame({ plugin, file, input = null, fit, blend = false, from, on
   const isOpen = environmentId !== undefined && threadId !== undefined && !["settings", "draft"].includes(environmentId);
   // The address is the main window's. A thread's own window shows another one.
   const apart = useApartThread();
-  const context: { -readonly [Key in keyof Context]: Context[Key] } = { theme: paletteAt(null), input, thread: apart ?? (isOpen ? { environmentId, threadId: decodeURIComponent(threadId) } : null), opened: from !== undefined ? { thread: from, count: 1 } : fit ? null : (openedFrom[plugin.id] ?? null), language: useLanguage(), phone };
-  const openLink = useOpenLink(context.thread), latest = useRef({ plugin, context, openLink, onEscape, from });
+  const context: { -readonly [Key in keyof Context]: Context[Key] } = { theme: paletteAt(null), input, thread: apart ?? (isOpen ? { environmentId, threadId: decodeURIComponent(threadId) } : null), opened: from !== undefined ? { thread: from, action: isAction, count: times } : fit ? null : (openedFrom[plugin.id] ?? null), language: useLanguage(), phone };
+  const openLink = useOpenLink(context.thread), latest = useRef({ plugin, context, openLink, onEscape, from, isQuiet, onHeight, onPress });
   useEffect(() => {
     const behind = blend && colorBehind(frame.current);
     // The sidebar has colors of its own, so the palette is read where the page stands.
     const theme = paletteAt(frame.current);
     context.theme = behind ? { ...theme, variables: { ...theme.variables, "--background": behind } } : theme;
-    latest.current = { plugin, context, openLink, onEscape, from };
+    latest.current = { plugin, context, openLink, onEscape, from, isQuiet, onHeight, onPress };
     pageIn(frame.current)?.postMessage({ t3: "context", value: context, through: blend } satisfies ToPlugin, "*");
   });
   useEffect(() => {
@@ -125,7 +125,7 @@ export function Frame({ plugin, file, input = null, fit, blend = false, from, on
       const source = pageIn(frame.current);
       if (!source || event.source !== source || typeof event.data !== "object" || event.data === null) return;
       const message = event.data, answer = (reply: ToPlugin) => source.postMessage(reply, "*");
-      if (message.t3 === "pressed" && isPress(event) && frame.current) { pressedIn(frame.current); setIsLost(false); }
+      if (message.t3 === "pressed" && isPress(event) && frame.current) { pressedIn(frame.current); setIsLost(false); latest.current.onPress?.(); }
       if (message.t3 === "keys" && frame.current) answered(frame.current);
       if (message.t3 === "listen") topics.current?.listen(message.topic);
       if (message.t3 === "lost") setIsLost(true);
@@ -133,13 +133,13 @@ export function Frame({ plugin, file, input = null, fit, blend = false, from, on
         topics.current?.again();
         setIsLost(false);
         // It starts again after each edit of the plugin. Then the reader may be writing in T3 Code, and the keys stay there.
-        const isWriting = isField(view.document.activeElement), focus = latest.current.onEscape !== undefined && !isWriting, draft = drafts.get(draftKey);
+        const isWriting = isField(view.document.activeElement), focus = latest.current.onEscape !== undefined && !latest.current.isQuiet && !isWriting, draft = drafts.get(draftKey);
         if (focus) handKeys();
         answer({ t3: "context", value: latest.current.context, through: blend, draft: draft && isWriting ? { ...draft, focus: "" } : draft, focus });
       }
       if (message.t3 === "escape") latest.current.onEscape?.();
       if (message.t3 === "draft") drafts.set(draftKey, message.value);
-      if (message.t3 === "height" && fit) setHeight(Math.min(fit.most, Math.max(fit.least, Number(message.value) || 0)));
+      if (message.t3 === "height" && fit) { setHeight(Math.min(fit.most, Math.max(fit.least, Number(message.value) || 0))); latest.current.onHeight?.(); }
       if (message.t3 !== "call") return;
       try {
         const call = Object.hasOwn(CALLS, message.method) ? CALLS[message.method] : undefined;

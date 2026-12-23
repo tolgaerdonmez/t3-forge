@@ -14,7 +14,7 @@ const PARTS: Record<string, (t3: T3Page) => Locator> = {
   "member, open": (t3) => t3.row("alpha1"),
   "member, waiting": (t3) => t3.row("alpha2"),
   line: ({ page }) => page.locator("[data-composer-banner-stack]"),
-  entries: ({ page }) => page.getByRole("navigation", { name: "Plugins" }),
+  entries: ({ page }) => page.getByRole("list", { name: "Plugins" }),
   card: ({ page }) => page.locator("[data-plugin-card]"),
   panel: ({ page }) => page.locator("[data-plugin-panel]"),
 };
