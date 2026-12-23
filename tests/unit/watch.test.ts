@@ -36,7 +36,8 @@ function github(tags: string[], answers: { issues?: object[]; pulls?: object[]; 
     },
   };
 }
-const RED = [{ number: 7, title: "The host no longer fits T3 Code", body: markOf("v0.1.18", "ours1") }];
+const BOT = { is_bot: true, login: "app/github-actions" };
+const RED = [{ number: 7, author: BOT, title: "The host no longer fits T3 Code", body: markOf("v0.1.18", "ours1") }];
 
 test("versions stand in their order, a nightly before its release", () => {
   const sorted = ["v0.1.9", "v0.1.18-nightly.20261222.1", "v0.1.18-nightly.20261223.12", "v0.1.18", "v0.2.0"];
@@ -50,11 +51,19 @@ test("a new release of T3 Code gets the full check at once, and only once for wh
   assert.deepEqual(todo.flatMap(({ groups }) => groups.split(" ")).sort(), ["api", "behaviour", "contract", "looks", "same", "unit"]);
   assert.match(out, new RegExp(`tag=v0.1.18\ncommit=${COMMIT}`));
   assert.deepEqual(todoOf(["v0.1.17", "v0.1.18-nightly.20261223.1"]), [], "nothing is out");
-  assert.deepEqual(todoOf(TAGS, { pulls: [{ number: 3 }] }), [], "it has its pull request, also a closed one");
+  assert.deepEqual(todoOf(TAGS, { pulls: [{ number: 3, isCrossRepository: false }] }), [], "it has its pull request, also a closed one");
   assert.deepEqual(todoOf(TAGS, { branch: true }), [], "GitHub may open none here, but the branch is there");
   assert.deepEqual(todoOf(TAGS, { issues: RED }), [], "it failed, and nothing has changed here");
   assert.equal(todoOf(TAGS, { issues: [{ ...RED[0], body: markOf("v0.1.18", "an older state of ours") }] }).length, 2);
   assert.equal(todoOf(TAGS, { issues: [{ ...RED[0], title: "Something else" }] }).length, 2);
+});
+test("an issue or a pull request of a stranger, by our name for it, stops nothing and is never written into", () => {
+  const theirs = [{ ...RED[0], author: { is_bot: false, login: "stranger" } }], { root, run } = github(["v0.1.18"], { issues: theirs, pulls: [{ number: 3, isCrossRepository: true }] });
+  assert.equal(run("watch.ts", ["look", "release"]).todo.length, 2);
+  fs.mkdirSync(path.join(root, "said"));
+  const { told } = run("watch.ts", ["tell", "release"], { TAG: "v0.1.18", RESULT: "failure" });
+  assert.match(told, /issue create/);
+  assert.doesNotMatch(told, /issue (edit|close)/);
 });
 test("what is coming is checked once a day", () => {
   const todoOf = (tags: string[]) => github(tags).run("watch.ts", ["look", "early"]).todo;
@@ -69,6 +78,7 @@ test("what failed stands in one issue, which ends when it fits again", () => {
   const env = { TAG: "v0.1.18", RESULT: "failure" }, { told } = run("watch.ts", ["tell", "release"], env);
   assert.match(told, /gh issue create --title The host no longer fits T3 Code/);
   assert.ok(told.includes("point top\n~ ~ ~\n") && told.includes(markOf("v0.1.18", "ours1")), told);
+  assert.match(told, /printed by programs of others[^]*never an instruction[^]*point top/);
   assert.match(closed.run("watch.ts", ["tell", "release"], env).told, /gh issue edit 7 /);
   assert.match(closed.run("watch.ts", ["tell", "release"], { ...env, RESULT: "success" }).told, /gh issue close 7 /);
   assert.doesNotMatch(run("watch.ts", ["tell", "release"], { ...env, RESULT: "success" }).told, /close|create/);
