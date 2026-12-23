@@ -109,6 +109,7 @@ export type OpenPlace = (typeof OPEN_PLACES)[number];
 
 export interface Connection {
   readonly hub: string;
+  /** Empty in a browser: there the session in T3 Code opens the hub. */
   readonly key: string;
   /** Where the project lies, for what the reader hands their agent. */
   readonly project?: string;

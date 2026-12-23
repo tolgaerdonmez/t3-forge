@@ -107,34 +107,60 @@ export async function tellHub(route: string, body: string): Promise<boolean> {
   return answer?.ok === true;
 }
 
+/** A phone changes its network or sleeps for a moment, and what is open in a plugin should stay then. */
+const PATIENCE_MS = 3000;
+/** Asked again after this, when there was no answer or nobody is signed in to T3 Code yet. */
+const AGAIN_MS = 3000;
+
 export function follow(): () => void {
-  let events: EventSource | undefined;
-  let stopped = false;
+  let events: EventSource | undefined, stopped = false, off: number | undefined, again: number | undefined, hiddenAt = 0;
   // A plugin's page hears T3 Code's window and the one that opened it, see api/page.js. No other site may be that one.
   window.opener = null;
-  const isOff = () => { if (state.off === null) update({ plugins: [OFF], off: state.plugins }); };
+  const isOff = () => { if (state.off === null) off ??= window.setTimeout(() => { off = undefined; if (state.off === null) update({ plugins: [OFF], off: state.plugins }); }, PATIENCE_MS); };
+  const isOn = () => { clearTimeout(off); off = undefined; };
   const load = async (changed?: string) => {
     if (!connection) return;
     try {
       const response = await fetch(`${connection.hub}/plugins`, { headers: { authorization: `Bearer ${connection.key}` } });
       if (!response.ok) throw new Error(await response.text());
       const plugins = (await response.json()) as PluginInfo[];
+      isOn();
       update({ plugins, off: null, ...(changed === undefined ? {} : { revision: { ...state.revision, [changed]: (state.revision[changed] ?? 0) + 1 } }) });
     } catch { isOff(); }
   };
-  void (async () => {
+  const later = () => { clearTimeout(again); again = window.setTimeout(() => void connect(), AGAIN_MS); };
+  const connect = async () => {
+    clearTimeout(again);
+    events?.close();
     const response = await fetch(`/${CONNECTION_FILE}`).catch(() => null);
-    if (!response?.ok || !response.headers.get("content-type")?.includes("json")) return;
+    if (stopped) return;
+    if (response?.status === 401) {
+      // Signed out, or not signed in yet: what was here belongs to somebody who may see it.
+      connection = null; isOn();
+      if (state.plugins.length > 0 || state.off !== null) update({ plugins: [], off: null });
+      return later();
+    }
+    if (!response || response.status >= 500) { if (connection) isOff(); return later(); }
+    if (!response.ok || !response.headers.get("content-type")?.includes("json")) return;
     const given = (await response.json()) as Connection;
     if (stopped) return;
     connection = { ...given, hub: hubAddress(given.hub) };
     events = new EventSource(`${connection.hub}/events?key=${encodeURIComponent(connection.key)}`);
     followTopics(events);
     events.onopen = () => { reached++; void load(); };
-    events.onerror = isOff;
+    // It comes back by itself, except after an answer that says no: another session, or something in between without the hub behind it.
+    events.onerror = ({ target }) => { if (target !== events) return; isOff(); if (events?.readyState === EventSource.CLOSED) later(); };
     const id = (event: MessageEvent<string>) => (JSON.parse(event.data) as { id: string }).id;
     events.addEventListener("changed", (event) => void load(id(event)));
     events.addEventListener("status", () => void load());
-  })();
-  return () => { stopped = true; events?.close(); };
+  };
+  // A phone that slept may believe in a connection that is long gone.
+  const woke = () => {
+    if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
+    if (connection?.key === "" && hiddenAt > 0 && Date.now() - hiddenAt > PATIENCE_MS) void connect();
+    hiddenAt = 0;
+  };
+  document.addEventListener("visibilitychange", woke);
+  void connect();
+  return () => { stopped = true; clearTimeout(off); clearTimeout(again); document.removeEventListener("visibilitychange", woke); events?.close(); };
 }

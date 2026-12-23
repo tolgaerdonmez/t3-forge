@@ -5,6 +5,15 @@ import os from "node:os";
 import path from "node:path";
 import { envName, NAME } from "../shared/brand.ts";
 
+/** T3 Code's page with plugins for a browser. */
+export interface Web {
+  /** Where it listens, on this computer only. */
+  readonly port: number;
+  /** The one address browsers know it by, given by what the user puts in front of that port. */
+  readonly address: string;
+  /** The T3 Code server behind it. */
+  readonly t3: string;
+}
 export interface Config {
   readonly port: number;
   /** Folders with plugins of your own, besides `own/`. */
@@ -13,10 +22,20 @@ export interface Config {
   readonly origins: readonly string[];
   /** Where the installed T3 Code answers; null: look for the desktop app. Only asked for its version. */
   readonly t3: string | null;
+  /** Null: only the desktop app has the page. */
+  readonly web: Web | null;
 }
 /** The desktop window's address. */
 export const DESKTOP = "t3code://app";
-const DEFAULTS: Config = { port: 4490, folders: [], origins: [DESKTOP], t3: null };
+const DEFAULTS: Config = { port: 4490, folders: [], origins: [DESKTOP], t3: null, web: null };
+
+function webOf({ port, address, t3 }: Partial<Web>, usual: string | null): Web {
+  const at = typeof address === "string" && URL.canParse(address) ? new URL(address) : null;
+  // A cookie and a session in the clear are for this computer alone.
+  if (at === null || (at.protocol !== "https:" && !(at.protocol === "http:" && at.hostname === "127.0.0.1"))) throw new Error(`config.json: "web" needs an "address" that begins with https://`);
+  if (!Number.isInteger(port)) throw new Error(`config.json: "web" needs a "port"`);
+  return { port: port!, address: at.origin, t3: t3 ?? usual ?? "http://127.0.0.1:3773" };
+}
 
 export class Home {
   readonly root: string;
@@ -49,7 +68,7 @@ export class Home {
     const file = path.join(this.root, "config.json");
     if (!fs.existsSync(file)) return DEFAULTS;
     const given = JSON.parse(fs.readFileSync(file, "utf8")) as Partial<Config>;
-    return { ...DEFAULTS, ...given, origins: [DESKTOP, ...(given.origins ?? [])], folders: (given.folders ?? []).map((folder) => path.resolve(this.root, folder.replace(/^~(?=\/)/, os.homedir()))) };
+    return { ...DEFAULTS, ...given, web: given.web ? webOf(given.web, given.t3 ?? null) : null, origins: [DESKTOP, ...(given.origins ?? [])], folders: (given.folders ?? []).map((folder) => path.resolve(this.root, folder.replace(/^~(?=\/)/, os.homedir()))) };
   }
 
   /** Stays the same over restarts, because the built page carries it. */
