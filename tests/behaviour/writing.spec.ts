@@ -151,6 +151,29 @@ test("the pointer alone never takes the box, and a message sent meanwhile is one
   await expect(page.getByRole("button", { name: /^Submit( answers?)?$/ })).toHaveCount(0);
 });
 
+// An honest plugin does this, too: the question was answered elsewhere, for example.
+for (const [name, change] of [["another one comes", `at = 1; void ask();`], ["it is withdrawn", `void t3.writingBox.take(null);`], ["its line closes", `void t3.close();`]] as const)
+  test(`the rest of an answer goes nowhere when the question goes away while it is written: ${name}`, async ({ t3, desk, page }) => {
+    asks(desk, PAGE.replace("void ask();\n</script>", `void ask(); setTimeout(() => { ${change} }, 4000);\n</script>`));
+    const { start, box, line } = parts(t3, page);
+    await expect(line).toBeVisible();
+    await expect.poll(() => messages(page)).toBeGreaterThan(0);
+    const before = await messages(page);
+    await start.click();
+    await expect(page.locator("[data-plugin-step]")).toHaveText("1/2");
+    await box.click();
+    await page.keyboard.type("this is my answer to the question and not a message to the agent at all, so it goes on for a while", { delay: 70 });
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Not sent: you began this")).toBeVisible();
+    await expect(page.getByText(/You had written:/)).toBeVisible();
+    await expect(page.getByText(/^this is my answer/)).toBeVisible();
+    await page.waitForTimeout(700);
+    expect(await messages(page)).toBe(before);
+    // The rest is still there, for the reader to send or to delete.
+    await expect(box).toHaveText(/goes on for a while$/);
+    expect(await t3.frame("unfolded", "asks").locator("#heard").textContent({ timeout: 300 }).catch(() => "")).toBe("");
+  });
+
 test("only a line with the right gets it, and only in its own thread", async ({ t3, desk, page }) => {
   asks(desk, PAGE, []);
   const { start, here, box } = parts(t3, page);
