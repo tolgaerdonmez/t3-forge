@@ -72,3 +72,59 @@ test("a click into a page counts also while T3 Code is busy", async ({ t3, desk,
   await page.keyboard.type("yours");
   await expect.poll(() => has(t3)).toBe("yours");
 });
+
+test("a page that starts again keeps what was written in it, and leaves the keys where the reader writes now", async ({ t3, desk, page }) => {
+  page_(desk, "");
+  const place = page.locator("[data-plugin-top=keys] iframe");
+  await expect(t3.frame("top", "keys").locator("#box")).toBeVisible();
+  const { x, y } = (await place.boundingBox())!;
+  await page.mouse.click(x + 30, y + 15);
+  await page.keyboard.type("a note");
+  await expect.poll(() => has(t3)).toBe("a note");
+  await t3.writingBox().click();
+  await page.keyboard.type("one ");
+  // Longer than a press counts.
+  await page.waitForTimeout(3500);
+  const before = await place.elementHandle();
+  desk.edit("keys", "index.html", (text) => `${text}<p id="new">new</p>`);
+  await expect.poll(() => before!.evaluate((frame) => frame.isConnected)).toBe(false);
+  await page.keyboard.type("two three four five", { delay: 80 });
+  await page.waitForTimeout(1000);
+  await expect(page.locator("[data-plugin-shut]")).toHaveCount(0);
+  await expect(t3.frame("top", "keys").locator("#new")).toBeAttached();
+  await expect(t3.writingBox()).toContainText("one two three four five");
+  await expect.poll(() => has(t3)).toBe("a note");
+});
+
+test("what unfolds above the writing box starts again without taking the keys from it", async ({ t3, desk, page }) => {
+  desk.write("folds", "server.js", 'export default ({ status }) => { status({ line: "Something waits", action: "Unfold" }); return {}; };');
+  desk.write("folds", "index.html", '<!doctype html><script src="@page.js"></script><input id="box">');
+  desk.write("folds", "plugin.json", JSON.stringify({ api: 1, title: "Folds", icon: "x", version: "0", places: { line: "index.html" }, server: "server.js" }));
+  await page.locator("[data-composer-banner-stack]").getByRole("button", { name: "Unfold" }).click();
+  const place = page.locator("[data-plugin-unfolded=folds] iframe");
+  await expect(place).toBeVisible();
+  // It has the keys as it opens.
+  await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe("IFRAME");
+  await t3.writingBox().click();
+  await page.waitForTimeout(3500);
+  const before = await place.elementHandle();
+  desk.edit("folds", "index.html", (text) => `${text}<p id="new">new</p>`);
+  await expect.poll(() => before!.evaluate((frame) => frame.isConnected)).toBe(false);
+  await page.keyboard.type("two three four five", { delay: 80 });
+  await expect(t3.writingBox()).toContainText("two three four five");
+  await expect(place).toBeVisible();
+});
+
+test("T3 Code's own search gives the keys back, and nobody is closed for it", async ({ t3, desk, page }) => {
+  page_(desk, "");
+  const place = page.locator("[data-plugin-top=keys] iframe");
+  await expect(t3.frame("top", "keys").locator("#box")).toBeVisible();
+  const { x, y } = (await place.boundingBox())!;
+  await page.mouse.click(x + 30, y + 15);
+  await page.waitForTimeout(3500);
+  await page.getByRole("combobox", { name: "Search threads" }).click();
+  await page.keyboard.type("Notes");
+  await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+  await page.waitForTimeout(1500);
+  await expect(page.locator("[data-plugin-shut]")).toHaveCount(0);
+});

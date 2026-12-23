@@ -14,7 +14,7 @@ let handedAt = -Infinity;
 export const handKeys = () => { handedAt = performance.now(); };
 
 const SOON_MS = 500, PRESS_MS = 3000, LOOK_MS = 50, LOOKS = 3, LOOKS_UNANSWERED = 12;
-const isField = (element: Element | null): element is HTMLElement => element !== null && (element.matches("input, textarea, select") || (element as HTMLElement).isContentEditable);
+export const isField = (element: Element | null): element is HTMLElement => element !== null && (element.matches("input, textarea, select") || (element as HTMLElement).isContentEditable);
 
 const looks = new WeakMap<Window, () => void>();
 /** A letter meant for T3 Code is no press in the page that took it. */

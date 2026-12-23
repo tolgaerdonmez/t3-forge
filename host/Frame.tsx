@@ -9,7 +9,7 @@ import { useOwnerWindow } from "~/lib/ownerWindow";
 import type { AppRouter } from "~/router";
 import { cleanPictures, cleanStatus, type Context, type FromPlugin, OPEN_PLACES, type OpenPlace, type PluginInfo, type ThreadRef, type ToPlugin } from "../shared/protocol.ts";
 import { address, getState, showMain, update, useHub } from "./hub.ts";
-import { answered, guardKeys, handKeys, isTaking, pressedIn, watchPage } from "./keys.ts";
+import { answered, guardKeys, handKeys, isField, isTaking, pressedIn, watchPage } from "./keys.ts";
 import { closePlugin, openPlugin } from "./tabs.ts";
 import { useOpenLink } from "./links.ts";
 import { usePalette } from "./palette.ts";
@@ -121,8 +121,12 @@ export function Frame({ plugin, file, input = null, fit, blend = false, from, on
       const message = event.data, answer = (reply: ToPlugin) => source.postMessage(reply, "*");
       if (message.t3 === "pressed" && isPress(event) && frame.current) pressedIn(frame.current);
       if (message.t3 === "keys" && frame.current) answered(frame.current);
-      if (message.t3 === "ready" && latest.current.onEscape) handKeys();
-      if (message.t3 === "ready") answer({ t3: "context", value: latest.current.context, through: blend, draft: drafts.get(draftKey), focus: latest.current.onEscape !== undefined });
+      if (message.t3 === "ready") {
+        // It starts again after each edit of the plugin. Then the reader may be writing in T3 Code, and the keys stay there.
+        const isWriting = isField(view.document.activeElement), focus = latest.current.onEscape !== undefined && !isWriting, draft = drafts.get(draftKey);
+        if (focus) handKeys();
+        answer({ t3: "context", value: latest.current.context, through: blend, draft: draft && isWriting ? { ...draft, focus: "" } : draft, focus });
+      }
       if (message.t3 === "escape") latest.current.onEscape?.();
       if (message.t3 === "draft") drafts.set(draftKey, message.value);
       if (message.t3 === "height" && fit) setHeight(Math.min(fit.most, Math.max(fit.least, Number(message.value) || 0)));
