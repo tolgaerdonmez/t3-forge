@@ -55,6 +55,8 @@ export class Plugins {
       for (const [file, id] of [[home.updateFailed, UPDATE], [home.asks, ASKS]] as const) if (name === path.basename(file)) this.#soon(id, () => this.#tell({ kind: "changed", id }));
     }));
     this.#scan();
+    // A folder that came while these began to listen, see #recheck. Without any plugin nothing else would ask for it.
+    this.#soon("@recheck", () => this.#recheck(), 400);
   }
   #roots() { return [this.#home.own, ...this.#home.config().folders, this.#home.installed]; }
 
