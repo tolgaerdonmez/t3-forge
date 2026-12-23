@@ -59,12 +59,15 @@ export async function startFront(first: string, t3Port: number): Promise<Front> 
     up.on("error", () => socket.destroy());
     socket.on("error", () => up.destroy());
   });
+  // Also the ones handed over to the test server: closeAllConnections() doesn't count those, and close() would wait for them.
+  const open = new Set<net.Socket>();
+  server.on("connection", (socket) => { open.add(socket); socket.once("close", () => open.delete(socket)); });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const url = `http://127.0.0.1:${(server.address() as net.AddressInfo).port}`;
   return {
     url, folder: page, origins: [url],
     connect: (next) => { connection = next; },
     show: (next) => { page = next; },
-    close: () => { server.closeAllConnections(); return new Promise((resolve) => server.close(() => resolve())); },
+    close: () => new Promise((resolve) => { server.close(() => resolve()); for (const socket of open) socket.destroy(); }),
   };
 }

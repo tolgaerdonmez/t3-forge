@@ -8,7 +8,9 @@ import { ROOT } from "../../cli/run.ts";
 import { envName } from "../../shared/brand.ts";
 import type { DesktopApp } from "./desktop/app.ts";
 import { type Front, openFolder, startFront } from "./front.ts";
+import { NO_OPEN, OPENED, triedToOpen } from "./no-open.ts";
 import { type T3, type ThreadName, WITH_PARENT } from "./t3.ts";
+export { triedToOpen };
 
 /**
  * An edited plugin gets a new frame. When that happens in the moment Playwright looks into the old one, it takes the
@@ -87,7 +89,8 @@ export class T3Page {
   readonly url: string;
   constructor(page: Page, url: string) { this.page = page; this.url = url; }
   /** The desktop app keeps its routes behind a "#". */
-  address = (thread: ThreadName) => `${this.url}${this.url.startsWith("http") ? "" : "/#"}/${world().environmentId}/${encodeURIComponent(world().threads[thread])}`;
+  at = (route: string) => `${this.url}${this.url.startsWith("http") ? "" : "/#"}${route}`;
+  address = (thread: ThreadName) => this.at(`/${world().environmentId}/${encodeURIComponent(world().threads[thread])}`);
   async open(thread: ThreadName) {
     await this.page.goto(this.address(thread));
     await this.page.locator("li[data-thread-item]").first().waitFor();
@@ -118,7 +121,7 @@ async function openDesktop(folder: string, viewport: { width: number; height: nu
     executablePath: desktop.electron, cwd: own,
     // Many Linuxes let Electron's own sandbox start only after setup as root. The page's frames are kept in by the browser either way.
     args: [desktop.main, `--user-data-dir=${own}`, "--use-mock-keychain", ...(process.platform === "linux" ? ["--no-sandbox"] : [])],
-    env: { PATH: "/usr/bin:/bin", HOME: own, LANG: "en_US.UTF-8", ...(process.env.DISPLAY ? { DISPLAY: process.env.DISPLAY } : {}), CHECK_DESKTOP: JSON.stringify({ page: folder, preload: desktop.preload, server: `http://127.0.0.1:${port}`, token: desktop.token }) },
+    env: { PATH: `${NO_OPEN}:/usr/bin:/bin`, CHECK_OPENED: OPENED, HOME: own, LANG: "en_US.UTF-8", ...(process.env.DISPLAY ? { DISPLAY: process.env.DISPLAY } : {}), CHECK_DESKTOP: JSON.stringify({ page: folder, preload: desktop.preload, server: `http://127.0.0.1:${port}`, token: desktop.token }) },
   });
   const page = await app.firstWindow();
   if (viewport) await page.setViewportSize(viewport);
@@ -126,14 +129,15 @@ async function openDesktop(folder: string, viewport: { width: number; height: nu
 }
 
 export type Surface = "browser" | "desktop";
-export const test = base.extend<{ desk: Desk; front: Front; t3: T3Page; plugins: string[]; thread: ThreadName; surface: Surface }, { ownFolder: () => string }>({
+export const test = base.extend<{ desk: Desk; front: Front; t3: T3Page; plugins: string[]; thread: ThreadName; surface: Surface; nothingOpened: void }, { ownFolder: () => string }>({
   /** Where T3 Code's page stands: a browser, or the window of its desktop app. */
   surface: ["browser", { option: true }],
   /** test.use({ plugins: [...] }): what is in the user's folder before the hub starts. */
   plugins: [["inbox"], { option: true }],
   thread: ["card", { option: true }],
+  nothingOpened: [async ({}, use) => { triedToOpen(); await use(); baseExpect(triedToOpen(), "opened outside the test's browser").toEqual([]); }, { auto: true }],
   storageState: async ({}, use) => use(world()?.state),
-  desk: async ({}, use) => { const desk = new Desk(); await use(desk); await desk.close(); },
+  desk: async ({ nothingOpened: _first }, use) => { const desk = new Desk(); await use(desk); await desk.close(); },
   // One page for all checks of a worker: these are thousands of files.
   ownFolder: [async ({}, use) => {
     let folder = "";
