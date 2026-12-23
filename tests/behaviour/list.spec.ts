@@ -213,7 +213,7 @@ test("removing the plugin gives T3 Code's list back", async ({ t3, desk, page })
   (await import("node:fs")).rmSync(`${desk.own}/families`, { recursive: true });
   await expect(drawn(t3)).toHaveCount(0);
   await expect(page.locator("[data-plugin-controls]")).toHaveCount(0);
-  expect(await t3.order()).toHaveLength(11);
+  expect(await t3.order()).toHaveLength(Object.keys(world().threads).length);
 });
 
 test.describe("a low window", () => {

@@ -13,6 +13,8 @@ import { NO_OPEN } from "./no-open.ts";
 
 const THREADS = {
   card: ["Pick a name", "showcase"], notes: ["Notes for Monday", "showcase"], libraries: ["Compare two libraries", "showcase"], login: ["Fix the login page", "showcase"],
+  // The only one that gets messages. All checks share the server, and a new answer or a working agent would be in the others' way.
+  replies: ["Answer once more", "showcase"],
   alpha: ["Alpha lead", "showcase"], alpha1: ["Research", "showcase"], alpha2: ["Tidy the docs", "question"], alpha3: ["Update the backlog", "showcase"],
   beta: ["Beta lead", "showcase"], beta1: ["Write release notes", "showcase"], beta2: ["Check the mail template", "question"],
 } as const;

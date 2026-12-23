@@ -5,14 +5,14 @@ import { expect, type T3Page, test, world } from "../support/desk.ts";
 test.use({ plugins: ["inbox"], thread: "libraries" });
 const plugin = (more: object = {}) => JSON.stringify({ api: 1, title: "Beside", icon: "x", version: "0", places: { beside: "beside.js" }, ...more });
 /** Draws in the threads named, and says how the thread stands. */
-const drawing = (...threads: ("libraries" | "alpha2" | "login")[]) => `export default { beside: ({ threadId, status }) => (${JSON.stringify(threads.map((name) => world().threads[name]))}.includes(threadId) ? \`<b class="box">\${status}</b>\` : null) };`;
+const drawing = (...threads: ("libraries" | "alpha2" | "login" | "replies")[]) => `export default { beside: ({ threadId, status }) => (${JSON.stringify(threads.map((name) => world().threads[name]))}.includes(threadId) ? \`<b class="box">\${status}</b>\` : null) };`;
 const BOX = ".box { display: block; width: 32px; height: 32px; margin: 2px 4px; overflow: hidden; font-size: 9px; background: rgb(200, 0, 0); }";
 const drawn = (page: Page) => page.locator("[data-plugin-drawing=beside]"), answers = (page: Page) => page.locator('[data-timeline-row-kind="message"][data-message-role="assistant"]');
 const words = (row: Locator) => row.locator("[data-thread-find-text]");
 const left = async (row: Locator) => (await words(row).boundingBox())!.x;
-/** A check beside this one sends a message, which moves the rows, and T3 Code ignores a press on a row that just moved. */
+/** Rows move while a check beside this one sends a message, and T3 Code ignores a press on a row that just moved. */
 const go = (t3: T3Page, name: "notes" | "alpha2") => expect(async () => { await t3.rowsRest(); await t3.row(name).locator("[data-sidebar-row]").click(); await expect.poll(() => t3.isOpen(name), { timeout: 1000 }).toBe(true); }).toPass();
-async function start(t3: T3Page, desk: import("../support/desk.ts").Desk, code = drawing("libraries", "alpha2", "login"), css = BOX) {
+async function start(t3: T3Page, desk: import("../support/desk.ts").Desk, code = drawing("libraries", "alpha2", "login", "replies"), css = BOX) {
   await expect(answers(t3.page).first()).toBeVisible();
   const before = await left(answers(t3.page).last());
   desk.write("beside", "beside.css", css);
@@ -39,46 +39,48 @@ test("it stands beside the answer's first line, the chat makes room, and other c
   await expect(page.locator('[data-plugin-room="beside"]')).toHaveCount(1);
 });
 
-test("it moves to the next answer, shows how the thread stands, and no word moves", async ({ t3, desk, page }) => {
-  // Two whole turns of the sample agent.
-  test.slow();
-  await start(t3, desk);
-  await expect(drawn(page)).toHaveText("idle");
-  const rowOf = () => drawn(page).evaluate((one) => one.closest("[data-timeline-row-id]")!.getAttribute("data-timeline-row-id"));
-  const before = await rowOf();
-  // Every frame: where each answer's text begins, and how wide it may be.
-  await page.evaluate(() => {
-    const seen = ((window as any).seen = {} as Record<string, string[]>);
-    const look = () => { for (const row of document.querySelectorAll('[data-timeline-row-kind="message"][data-message-role="assistant"]')) { const box = row.querySelector("[data-thread-find-text]")!.getBoundingClientRect(), all = (seen[row.getAttribute("data-timeline-row-id")!] ??= []), now = `${box.x} ${box.width}`; if (all.at(-1) !== now) all.push(now); } requestAnimationFrame(look); };
-    look();
+test.describe("a thread that answers", () => {
+  test.use({ thread: "replies" });
+  test("it moves to the next answer, shows how the thread stands, and no word moves", async ({ t3, desk, page }) => {
+    // Two whole turns of the sample agent.
+    test.slow();
+    await start(t3, desk);
+    await expect(drawn(page)).toHaveText("idle");
+    const rowOf = () => drawn(page).evaluate((one) => one.closest("[data-timeline-row-id]")!.getAttribute("data-timeline-row-id"));
+    const before = await rowOf();
+    // Every frame: where each answer's text begins, and how wide it may be.
+    await page.evaluate(() => {
+      const seen = ((window as any).seen = {} as Record<string, string[]>);
+      const look = () => { for (const row of document.querySelectorAll('[data-timeline-row-kind="message"][data-message-role="assistant"]')) { const box = row.querySelector("[data-thread-find-text]")!.getBoundingClientRect(), all = (seen[row.getAttribute("data-timeline-row-id")!] ??= []), now = `${box.x} ${box.width}`; if (all.at(-1) !== now) all.push(now); } requestAnimationFrame(look); };
+      look();
+    });
+    const send = async (text: string) => { await t3.writingBox().click(); await page.keyboard.type(text); await page.keyboard.press("Enter"); };
+    // The sample agent begins with the answer that is there already; the next one takes its time.
+    await send("Once more");
+    await expect.poll(rowOf, { timeout: 10_000 }).not.toBe(before);
+    await expect(drawn(page)).toHaveText("idle", { timeout: 10_000 });
+    const first = await rowOf();
+    await send("Go on");
+    // At once, at the line that says so, for the answer has no word yet.
+    await expect(drawn(page)).toHaveText("working");
+    await expect.poll(() => drawn(page).evaluate((one) => one.closest<HTMLElement>("[data-timeline-row-id]")!.dataset.timelineRowKind)).toBe("working");
+    const line = page.locator('[data-timeline-row-kind="working"]'), mark = (await drawn(page).boundingBox())!, box = (await line.boundingBox())!;
+    expect(mark.x + 43).toBe(box.x);
+    expect(mark.y + 30).toBeLessThanOrEqual(box.y + box.height);
+    await expect(answers(page).filter({ hasText: "First I look at the notes" }).last()).toBeVisible({ timeout: 10_000 });
+    await expect.poll(rowOf).not.toBe(first);
+    const second = await rowOf();
+    await expect(answers(page).filter({ hasText: "This is the second answer" }).last()).toBeVisible({ timeout: 10_000 });
+    await expect.poll(rowOf).not.toBe(second);
+    await expect(drawn(page)).toHaveText("idle", { timeout: 10_000 });
+    await expect(drawn(page)).toHaveCount(1);
+    expect(await answers(page).last().locator("[data-plugin-drawing]").count()).toBe(1);
+    const seen = Object.values(await page.evaluate(() => (window as any).seen as Record<string, string[]>));
+    expect(seen.length).toBeGreaterThanOrEqual(2);
+    expect(seen.filter((places) => places.length > 1)).toEqual([]);
   });
-  const send = async (text: string) => { await t3.writingBox().click(); await page.keyboard.type(text); await page.keyboard.press("Enter"); };
-  // The sample agent begins with the answer that is there already; the next one takes its time.
-  await send("Once more");
-  await expect.poll(rowOf, { timeout: 10_000 }).not.toBe(before);
-  await expect(drawn(page)).toHaveText("idle", { timeout: 10_000 });
-  const first = await rowOf();
-  await send("Go on");
-  // At once, at the line that says so, for the answer has no word yet.
-  await expect(drawn(page)).toHaveText("working");
-  await expect.poll(() => drawn(page).evaluate((one) => one.closest<HTMLElement>("[data-timeline-row-id]")!.dataset.timelineRowKind)).toBe("working");
-  const line = page.locator('[data-timeline-row-kind="working"]'), mark = (await drawn(page).boundingBox())!, box = (await line.boundingBox())!;
-  expect(mark.x + 43).toBe(box.x);
-  expect(mark.y + 30).toBeLessThanOrEqual(box.y + box.height);
-  await expect(answers(page).filter({ hasText: "First I look at the notes" }).last()).toBeVisible({ timeout: 10_000 });
-  await expect.poll(rowOf).not.toBe(first);
-  const second = await rowOf();
-  await expect(answers(page).filter({ hasText: "This is the second answer" }).last()).toBeVisible({ timeout: 10_000 });
-  await expect.poll(rowOf).not.toBe(second);
-  await expect(drawn(page)).toHaveText("idle", { timeout: 10_000 });
-  await expect(drawn(page)).toHaveCount(1);
-  expect(await answers(page).last().locator("[data-plugin-drawing]").count()).toBe(1);
-  const seen = Object.values(await page.evaluate(() => (window as any).seen as Record<string, string[]>));
-  expect(seen.length).toBeGreaterThanOrEqual(2);
-  expect(seen.filter((places) => places.length > 1)).toEqual([]);
 });
 
-// Not the thread that answers in the check above: while it works, T3 Code folds its row away.
 test.describe("opened before", () => {
   test.use({ thread: "login" });
   test("an open chat gets its room at once when it opens again", async ({ t3, desk, page }) => {

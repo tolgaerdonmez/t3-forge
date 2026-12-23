@@ -23,7 +23,7 @@ test("what a plugin didn't name in its manifest is refused, what it named works"
   const out = t3.frame("panel", "edge").locator("#out");
   await expect(out).toHaveText(/refused: "threads.list" needs "threads".*\nrefused: "threads.open" needs "open-thread"/);
   desk.write("edge", "plugin.json", plugin(["threads", "open-thread"]));
-  await expect(out).toHaveText("11\nundefined");
+  await expect(out).toHaveText(`${Object.keys(world().threads).length}\nundefined`);
 });
 
 // T3 Code's server keeps a thread's browser tabs, and all checks share it. So this thread is nobody else's.
