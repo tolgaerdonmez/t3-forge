@@ -1,6 +1,6 @@
 /** The plugin API, version 1. What is declared here keeps working while plugin.json says "api": 1. */
-import type { Context, Line, ListControl, ListItem, Opened, Picture, Status, ThreadInfo, ThreadRef } from "../shared/protocol.ts";
-export type { Context, Line, ListControl, ListItem, Opened, Picture, Status, ThreadInfo, ThreadRef };
+import type { Context, Line, ListControl, ListItem, Move, Opened, Picture, RowEntry, Status, ThreadInfo, ThreadRef } from "../shared/protocol.ts";
+export type { Context, Line, ListControl, ListItem, Move, Opened, Picture, RowEntry, Status, ThreadInfo, ThreadRef };
 
 /** Talks to the plugin's own server part. */
 export interface ServerLink {
@@ -53,14 +53,21 @@ export interface ListApi extends ServerLink {
 }
 /** What a list file exports as default. */
 export interface ListPlugin {
-  /** Menus above the list. The user's choice comes back as view[id]. Read again with every list(), so a getter can follow the language. */
+  /** Menus in T3 Code's filter button, beside the search. The user's choice comes back as view[id]. Read again with every list(), so a getter can follow the language. */
   controls?: ListControl[];
   /**
    * Gets T3 Code's own list and returns what should differ. A thread that isn't in the answer stays as it is.
    * In `html`, data-toggle="name" on an element flips view[name]; it stays flipped after a restart.
-   * data-t3="title", "harness", "device" or "time" marks the place where T3 Code draws its own: see docs/plugins.md.
+   * data-t3="title", "harness", "device", "time" or "actions" marks the place where T3 Code draws its own: see docs/plugins.md.
    */
   list(threads: ThreadInfo[], view: Record<string, unknown>): ListItem[];
+  /**
+   * The reader moved a row that is `movable`. Keep the order yourself; list() runs right after, and has to answer in it.
+   * What it returns chooses in your own menus: { sort: "mine" }.
+   */
+  onMove?(move: Move, view: Record<string, unknown>): Record<string, string> | void;
+  /** The reader chose an entry of `menu` on the row of this thread. What it returns chooses in your menus, too. */
+  onMenu?(entry: string, id: string, view: Record<string, unknown>): Record<string, string> | void;
 }
 
 /** What the file for `beside` exports as default. Its `t3` is the same as a list file's. */

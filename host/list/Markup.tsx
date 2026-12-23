@@ -26,7 +26,8 @@ function sheetsOf(at: Document) {
   const known = documents.get(at);
   if (known) return known;
   const base = new (at.defaultView ?? window).CSSStyleSheet();
-  base.replaceSync(":host { display: block; }");
+  // T3 Code fades a row away as a copy, and a copy has no shadow tree: what stands in slots would lie there loose. So it shows only in one.
+  base.replaceSync(":host { display: block; } ::slotted([slot]) { display: contents !important; }");
   const own = { base, sheets: new Map<string, CSSStyleSheet>() };
   documents.set(at, own);
   return own;
@@ -89,6 +90,6 @@ export function Markup({ html, css, parts = {} }: { html: string; css: string; p
   }, [html]);
   // The fence stands around the shadow tree: against `:host` rules inside it, one of ours could lose.
   return <div style={{ contain: "content" }}><div ref={host} data-plugin-markup="">
-    {PARTS.map((part) => (parts[part] == null ? null : <span key={part} slot={slotOf(part)} style={{ display: "contents" }}>{parts[part]}</span>))}
+    {PARTS.map((part) => (parts[part] == null ? null : <span key={part} slot={slotOf(part)} style={{ display: "none" }}>{parts[part]}</span>))}
   </div></div>;
 }

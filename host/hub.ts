@@ -61,6 +61,8 @@ export function useHub(): State {
     statuses: Object.fromEntries(Object.entries(known.statuses).map(([id, status]) => [id, inLanguage(status, language)])),
   }), [known, language]);
 }
+/** One plugin arranges the thread list: the first by name. */
+export const useListPlugin = () => useHub().plugins.find((plugin) => plugin.places.list !== undefined);
 export const usePlugin = (id: string | null) => useHub().plugins.find((plugin) => plugin.id === id) ?? null;
 export function update(patch: Partial<State>) {
   state = { ...state, ...patch };

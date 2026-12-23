@@ -1,28 +1,33 @@
 /** A list plugin's settings: a box beside the sidebar. It covers no part of the list, so the reader sees there what they change. */
-import { SlidersHorizontalIcon, XIcon } from "lucide-react";
+import { XIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { SidebarHeaderIconButton } from "~/components/sidebar/SidebarThreadHeader";
 import { Button } from "~/components/ui/button";
 import type { PluginInfo } from "../../shared/protocol.ts";
 import { type Fit, Frame } from "../Frame.tsx";
+import { openSettings, type Settings, useSettings } from "./state.ts";
 
 const WIDTH = 440, GAP = 8, HIGH: Fit = { first: 420, least: 40, most: 2000 };
 
-export function SettingsButton({ plugin, file }: { plugin: PluginInfo; file: string }) {
-  const [isOpen, setOpen] = useState(false), opener = useRef<HTMLSpanElement>(null);
-  const close = () => { setOpen(false); opener.current?.querySelector("button")?.focus(); };
+/** Opened from T3 Code's filter button, or from the menu of a row. */
+export function SettingsBox({ plugin, file }: { plugin: PluginInfo; file: string }) {
+  const opened = useSettings(), anchor = useRef<HTMLSpanElement>(null), before = useRef<Element | null>(null);
+  useEffect(() => () => openSettings(null), []);
+  const close = () => {
+    openSettings(null);
+    // Back to the row it came from. A menu that opened it is gone.
+    const back = before.current?.closest("[data-sidebar-row]") ?? document.querySelector("[data-plugin-filter] button");
+    if (back instanceof HTMLElement) back.focus({ preventScroll: true });
+  };
   return (
     <>
-      <span ref={opener} className="inline-flex shrink-0">
-        <SidebarHeaderIconButton label={`Settings of ${plugin.title}`} data-plugin-settings-button="" aria-expanded={isOpen} className={isOpen ? "bg-accent text-foreground" : undefined} onClick={() => setOpen(!isOpen)}><SlidersHorizontalIcon /></SidebarHeaderIconButton>
-      </span>
-      {isOpen ? createPortal(<Box plugin={plugin} file={file} beside={opener} onClose={close} />, document.body) : null}
+      <span ref={anchor} aria-hidden className="block h-0 w-full" />
+      {opened ? createPortal(<Box plugin={plugin} file={file} opened={opened} beside={anchor} onOpen={() => { before.current = opened.entry === undefined ? null : document.querySelector(`[data-sidebar-row="${CSS.escape(`${opened.thread?.environmentId}:${opened.thread?.threadId}`)}"]`); }} onClose={close} />, document.body) : null}
     </>
   );
 }
 
-function Box({ plugin, file, beside, onClose }: { plugin: PluginInfo; file: string; beside: { readonly current: HTMLElement | null }; onClose: () => void }) {
+function Box({ plugin, file, opened, beside, onOpen, onClose }: { plugin: PluginInfo; file: string; opened: Settings; onOpen: () => void; beside: { readonly current: HTMLElement | null }; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null), [place, setPlace] = useState({ left: GAP, top: GAP });
   useLayoutEffect(() => {
     const measure = () => {
@@ -34,8 +39,10 @@ function Box({ plugin, file, beside, onClose }: { plugin: PluginInfo; file: stri
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
   }, [beside]);
+  useEffect(() => { onOpen(); box.current?.focus();
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [opened.count]);
   useEffect(() => {
-    box.current?.focus();
     const key = (event: KeyboardEvent) => { if (event.key === "Escape" && !event.defaultPrevented && !(event.target instanceof HTMLInputElement)) onClose(); };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -50,7 +57,7 @@ function Box({ plugin, file, beside, onClose }: { plugin: PluginInfo; file: stri
         <span className="flex-1">{plugin.title}</span>
         <Button type="button" size="icon-sm" variant="ghost" aria-label={`Close settings of ${plugin.title}`} onClick={onClose}><XIcon /></Button>
       </header>
-      <div style={{ overflowY: "auto" }}><Frame plugin={plugin} file={file} fit={HIGH} blend /></div>
+      <div style={{ overflowY: "auto" }}><Frame plugin={plugin} file={file} fit={HIGH} blend opened={opened} onEscape={onClose} /></div>
     </div>
   );
 }
