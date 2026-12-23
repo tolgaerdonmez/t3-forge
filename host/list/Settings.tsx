@@ -57,7 +57,7 @@ function Box({ plugin, file, opened, beside, onOpen, onClose }: { plugin: Plugin
         <span className="flex-1">{plugin.title}</span>
         <Button type="button" size="icon-sm" variant="ghost" aria-label={`Close settings of ${plugin.title}`} onClick={onClose}><XIcon /></Button>
       </header>
-      <div style={{ overflowY: "auto" }}><Frame plugin={plugin} file={file} fit={HIGH} blend opened={opened} /></div>
+      <div style={{ overflowY: "auto" }}><Frame plugin={plugin} file={file} fit={HIGH} blend opened={opened} onEscape={onClose} /></div>
     </div>
   );
 }

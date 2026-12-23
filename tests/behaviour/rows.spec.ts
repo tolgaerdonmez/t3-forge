@@ -139,7 +139,8 @@ test.describe("the menu of a row", () => {
     await open(t3, "alpha");
     await page.getByRole("menuitem", { name: "Look…" }).click();
     await expect(said).toContainText(world().threads.alpha);
-    await box.focus();
+    // Also with the keys in the settings' own page.
+    await said.click();
     await page.keyboard.press("Escape");
     await expect(box).toHaveCount(0);
     await expect(surface(t3, "alpha")).toBeFocused();
@@ -228,6 +229,18 @@ test.describe("the filter button", () => {
     await page.getByPlaceholder("Search projects...").fill("nothing like that");
     await expect(page.getByText("No matching projects.")).toBeVisible();
     await expect(t3.menus()).toBeVisible();
+  });
+  test("rows that go leave nothing loose behind while they fade", async ({ t3, page }) => {
+    await page.evaluate(() => {
+      const loose: string[] = ((window as any).loose = []);
+      // T3 Code's copies of rows: they have the box of a plugin's drawing, without the drawing.
+      new MutationObserver(() => { for (const box of document.querySelectorAll<HTMLElement>("[data-plugin-markup]")) if (!box.shadowRoot) loose.push(box.innerText.trim() || (box.querySelector("svg")?.getClientRects().length ? "icon" : "")); }).observe(document.body, { childList: true, subtree: true });
+    });
+    await t3.choose("Show", "Waiting for me");
+    await expect.poll(() => t3.order()).toEqual(["alpha", "alpha2", "beta", "beta2"]);
+    const loose: string[] = await page.evaluate(() => (window as any).loose);
+    expect(loose.length).toBeGreaterThan(0);
+    expect(loose.filter((one) => one !== "")).toEqual([]);
   });
   test("takes the keyboard", async ({ t3, page }) => {
     await t3.filter().focus();

@@ -101,7 +101,7 @@ export function PluginRow({ T3, props }: { T3: ComponentType<RowProps>; props: R
     // Its menu for several threads is about all of them.
     const { hasSelection, selectedThreadKeys } = useThreadSelectionStore.getState(), isOneOfMany = hasSelection() && selectedThreadKeys.has(id);
     const entries: Entry[] = isOneOfMany ? [] : [
-      ...(menu ?? []).map(({ id: entry, label, opens }) => ({ label, ...(opens ? { icon: "settings" } : {}), run: () => { pickEntry(entry, id); if (opens) openSettings({ thread: ref, entry }); } })),
+      ...(menu ?? []).map(({ id: entry, label, opens }) => ({ label, run: () => { pickEntry(entry, id); if (opens) openSettings({ thread: ref, entry }); } })),
       ...(isMovable ? ([[-1, words.up], [1, words.down]] as const).map(([to, label]) => ({ label, disabled: stepOf(id, to) === null, run: () => step(id, to) })) : []),
     ];
     withEntries(entries, () => onContextMenu(ref, position, source));

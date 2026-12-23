@@ -112,7 +112,7 @@ holds<Gives<ComponentProps<typeof VirtualizedComboboxList>, { items: readonly st
 holds<Same<Parameters<typeof createLocalApi>["length"], 0>>();
 type Show = ReturnType<typeof createLocalApi>["contextMenu"]["show"];
 holds<Same<Parameters<Show>["length"], 1 | 2 | 3 | 4>>();
-export const entry: Parameters<Show>[0][number] = { id: "", label: "", icon: "settings", disabled: true, separatorBefore: true };
+export const entry: Parameters<Show>[0][number] = { id: "", label: "", disabled: true, separatorBefore: true };
 
 // @point drop
 type Plan = ReturnType<typeof planSidebarThreadDrop>;
