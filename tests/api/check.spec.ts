@@ -14,7 +14,7 @@ for (const sample of ["plugins/inbox", "plugins/plan", "plugins/families", "plug
     expect(taken.length).toBe({ "plugins/inbox": 10, "plugins/plan": 6, "plugins/families": 0, "plugins/openbot": 10, "templates/plugin": 10 }[sample]);
   });
 
-const LIST = { places: { list: "list.js" } };
+const LIST = { places: { list: "list.js" } }, BESIDE = { places: { beside: "beside.js" } };
 for (const [what, more, files, problem] of [
   ["a file that isn't there", {}, {}, /names index\.html, which isn't there/],
   ["a page without @page.js", {}, { "index.html": "<p>hello" }, /never answered. Does it load <script src="@page\.js">/],
@@ -28,6 +28,8 @@ for (const [what, more, files, problem] of [
   ["a server part that stops", { server: "server.js" }, { "index.html": `<script src="@page.js"></script><p>hello`, "server.js": "\n\nthrow new TypeError('no')" }, /server part stopped: TypeError: no \(server\.js:3\)/],
   ["a list that throws", LIST, { "list.js": "export default { list() { throw new Error('boom') } }" }, /list: Error: boom/],
   ["a list with made-up threads", LIST, { "list.js": "export default { list: () => [{ id: 'nobody' }] }" }, /1 of 1 answers name no thread/],
+  ["a drawing that throws", BESIDE, { "beside.js": "export default { beside() { throw new Error('boom') } }" }, /beside: Error: boom/],
+  ["a drawing that is no text", BESIDE, { "beside.js": "export default { beside: () => ({}) }" }, /beside: 5 of 5 answers are no text/],
   ["a list that hangs", LIST, { "list.js": "export default { list() { for (;;); } }" }, /no answer in 3 seconds/],
 ] as const)
   test(`it names ${what}`, async () => {

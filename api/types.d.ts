@@ -32,12 +32,12 @@ export interface PageApi extends ServerLink {
   status(status: Status): Promise<void>;
 }
 
-/** `t3` in a list file. */
+/** `t3` in a list file, and in the one for `beside`. */
 export interface ListApi extends ServerLink {
   readonly api: 1;
-  /** T3 Code's own language, like "en", "de" or "pt-BR". list() runs again when it changes. */
+  /** T3 Code's own language, like "en", "de" or "pt-BR". list() or beside() runs again when it changes. */
   readonly language: string;
-  /** Asks list() again, after the plugin's own data changed. */
+  /** Asks list() or beside() again, after the plugin's own data changed. */
   refresh(): void;
 }
 /** What a list file exports as default. */
@@ -50,6 +50,15 @@ export interface ListPlugin {
    * data-t3="title", "harness", "device" or "time" marks the place where T3 Code draws its own: see docs/plugins.md.
    */
   list(threads: ThreadInfo[], view: Record<string, unknown>): ListItem[];
+}
+
+/** What the file for `beside` exports as default. Its `t3` is the same as a list file's. */
+export interface BesidePlugin {
+  /**
+   * Runs for every thread whose chat is open, now and when something about it changes. Returns markup that stands beside its latest answer,
+   * 43 pixels wide and at most 36 high; nothing leaves this chat as T3 Code has it.
+   */
+  beside(thread: ThreadInfo): string | null | undefined;
 }
 
 /** What a server part's default function gets. It returns the functions that call() reaches. */

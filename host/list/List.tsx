@@ -1,5 +1,5 @@
 /** Runs the list plugin and draws its rows. */
-import { type ComponentProps, type ComponentType, type CSSProperties, type MouseEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ComponentProps, type ComponentType, type CSSProperties, type MouseEvent, type ReactNode, useEffect, useMemo, useRef } from "react";
 import { useAtomValue } from "@effect/atom-react";
 import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import { resolveThreadProviderStack } from "@t3tools/client-runtime/state/models";
@@ -10,9 +10,10 @@ import { RelativeTimeLabel, SidebarProviderStack, type SidebarThreadRow } from "
 import { contextMenuSourceOf } from "~/contextMenuSource";
 import { useProjects } from "~/state/entities";
 import { useEnvironmentIdentities } from "~/state/environments";
-import type { FromPlugin, ListItem, PluginInfo, ToPlugin } from "../../shared/protocol.ts";
-import { address, useHub } from "../hub.ts";
+import type { ListItem, PluginInfo } from "../../shared/protocol.ts";
+import { useHub } from "../hub.ts";
 import { listedThreads } from "../threads.ts";
+import { PluginWorker, usePluginStyles } from "../Worker.tsx";
 import { readAnswer, threadKey } from "./arrange.ts";
 import { asksFor, Markup, type Part } from "./Markup.tsx";
 import { SettingsButton } from "./Settings.tsx";
@@ -26,53 +27,21 @@ export function ListPlugin() {
   return plugin ? <Runner key={`${plugin.id}:${revision[plugin.id] ?? 0}`} plugin={plugin} /> : null;
 }
 
-const ANSWER_LIMIT_MS = 3000;
 function Runner({ plugin }: { plugin: PluginInfo }) {
-  const view = useView(), projects = useProjects(), devices = useEnvironmentIdentities(), harnesses = useAtomValue(sidebarProviderEntriesAtom), language = useLanguage();
-  const frame = useRef<HTMLIFrameElement>(null);
-  const [failed, setFailed] = useState(false);
-  const { id, base } = plugin, file = plugin.places.list!;
-  const ask = useRef(() => {});
-
-  useEffect(() => {
-    let sent = "", known = new Set<string>(), late: ReturnType<typeof setTimeout> | undefined, soon: ReturnType<typeof setTimeout> | undefined, ready = false;
-    const fail = (error: string) => {
-      console.error(`[plugins] ${id}: ${error}`);
-      setList(null);
-      setList({ error: `${id}: ${error}` });
-      setFailed(true);
-    };
-    const send = () => {
-      if (!ready) return;
-      const threads = listedThreads(), value = JSON.stringify({ threads, ...now.current });
-      if (value === sent) return;
-      sent = value;
-      known = new Set(threads.map((thread) => thread.id));
-      frame.current?.contentWindow?.postMessage({ t3: "threads", value: JSON.parse(value) } satisfies ToPlugin, "*");
-      late ??= setTimeout(() => fail(`no answer in ${ANSWER_LIMIT_MS / 1000} seconds`), ANSWER_LIMIT_MS);
-    };
-    ask.current = send;
-    // Threads change many times a second while agents work.
-    const stopWatching = watchThreads(() => { soon ??= setTimeout(() => { soon = undefined; send(); }, 200); });
-    const listen = (event: MessageEvent<FromPlugin>) => {
-      if (!frame.current || event.source !== frame.current.contentWindow || typeof event.data !== "object") return;
-      if (event.data.t3 === "ready") { ready = true; send(); }
-      if (event.data.t3 !== "list") return;
-      clearTimeout(late); late = undefined;
-      if (event.data.error !== undefined) fail(event.data.error);
-      else setList({ ...readAnswer(event.data.value, known), error: null });
-    };
-    window.addEventListener("message", listen);
-    return () => { stopWatching(); clearTimeout(soon); clearTimeout(late); window.removeEventListener("message", listen); };
-  }, [id]);
-  const now = useRef({ view, language });
-  useEffect(() => { now.current = { view, language }; ask.current(); }, [view, language, projects, devices, harnesses]);
+  const view = useView(), language = useLanguage(), { id } = plugin;
+  // Their names are part of what the plugin hears, so a new one asks again.
+  useProjects(); useEnvironmentIdentities(); useAtomValue(sidebarProviderEntriesAtom);
   useEffect(() => () => setList(null), []);
-  useEffect(() => {
-    void fetch(address({ ...plugin, base }, file.replace(/\.js$/, ".css"))).then(async (response) => setList({ css: response.ok ? await response.text() : "" })).catch(() => {});
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [base, file]);
-  return failed ? null : <iframe ref={frame} hidden data-plugin-list={id} title={`${plugin.title}, thread list`} sandbox="allow-scripts" src={address(plugin, `@list.html?file=${encodeURIComponent(file)}`)} />;
+  usePluginStyles(plugin, "list", (css) => setList({ css }));
+  return (
+    <PluginWorker
+      // Threads change many times a second while agents work.
+      plugin={plugin} place="list" pause={200} watch={watchThreads}
+      data={() => ({ threads: listedThreads(), view, language })}
+      onAnswer={(value, known) => setList({ ...readAnswer(value, known), error: null })}
+      onFail={(error) => { setList(null); setList({ error: `${id}: ${error}` }); }}
+    />
+  );
 }
 
 /** data-toggle="name" in a plugin's markup flips view[name]. */
@@ -90,7 +59,7 @@ const INDENT = 14;
 const isColor = (color: string | undefined): color is string => color !== undefined && CSS.supports("color", color);
 
 export function PluginRow({ T3, props }: { T3: ComponentType<RowProps>; props: RowProps }) {
-  const id = threadKey(props.thread), item = useItem(id), depth = useDepth(id), arranged = useList().items.size > 0;
+  const id = threadKey(props.thread), item = useItem(id), depth = useDepth(id), { items, css } = useList(), arranged = items.size > 0;
   // Dragging would save an order on the server that means nothing while a plugin orders the list.
   const { sortable } = props;
   const still = useMemo(() => (arranged && sortable ? { ...sortable, listeners: undefined } : sortable), [arranged, sortable]);
@@ -101,7 +70,7 @@ export function PluginRow({ T3, props }: { T3: ComponentType<RowProps>; props: R
   return (
     <>
       <T3 {...props} sortable={still} />
-      {item.after !== undefined ? <li role="presentation" className="list-none" style={{ marginInlineStart: indent }} onClick={toggled}><Markup html={item.after} /></li> : null}
+      {item.after !== undefined ? <li role="presentation" className="list-none" style={{ marginInlineStart: indent }} onClick={toggled}><Markup html={item.after} css={css} /></li> : null}
       {indent > 0 || bar ? <style>{`li[data-thread-item="${CSS.escape(id)}"]{margin-inline-start:${indent}px;${bar ? `box-shadow:${bar};` : ""}}`}</style> : null}
     </>
   );
@@ -144,7 +113,7 @@ function partsOf(props: RowProps, html: string): Partial<Record<Part, ReactNode>
 
 /** The plugin's drawing in T3 Code's row. Open, select, menu, rename, keyboard and scrolling into view stay T3 Code's. */
 function OwnRow({ html, style, ...props }: RowProps & { html: NonNullable<ListItem["html"]>; style: CSSProperties }) {
-  const id = threadKey(props.thread), ref = { environmentId: props.thread.environmentId, threadId: props.thread.id };
+  const id = threadKey(props.thread), ref = { environmentId: props.thread.environmentId, threadId: props.thread.id }, { css } = useList();
   return (
     <li data-thread-item={id} data-plugin-row="" data-sidebar-section={props.section} ref={props.sortable?.setNodeRef} className="list-none py-0.5" style={style}>
       <div
@@ -160,7 +129,7 @@ function OwnRow({ html, style, ...props }: RowProps & { html: NonNullable<ListIt
           if (event.key === "Enter" || event.key === " ") { event.preventDefault(); props.onThreadActivate(ref); }
         }}
       >
-        <Markup html={html} parts={partsOf(props, html)} />
+        <Markup html={html} css={css} parts={partsOf(props, html)} />
         {/* A plugin that names no place for the title gets the field over its row, in the middle. */}
         {props.isRenaming && !asksFor(html, "title") ? <TitleField props={props} style={{ position: "absolute", insetInline: 8, top: "50%", width: "auto", transform: "translateY(-50%)", height: 24, fontSize: 13 }} /> : null}
       </div>

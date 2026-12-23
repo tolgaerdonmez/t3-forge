@@ -1,10 +1,10 @@
-// What a plugin's list file gets as `t3`. The file exports { controls, list(threads, view) }.
-async function start([base, file]) {
+// What a plugin's list file gets as `t3`. The file exports { controls, list(threads, view) }. The one for beside an answer exports { beside(thread) }.
+async function start([base, file, place]) {
   let plugin = null, given = null, events = null;
   const topics = new Map();
   const run = () => {
     if (!plugin || !given) return;
-    try { postMessage({ t3: "list", value: { controls: plugin.controls ?? [], items: plugin.list(given.threads, given.view) } }); }
+    try { postMessage({ t3: "list", value: place === "beside" ? { items: given.threads.map((thread) => ({ id: thread.id, html: plugin.beside(thread) })) } : { controls: plugin.controls ?? [], items: plugin.list(given.threads, given.view) } }); }
     catch (error) { postMessage({ t3: "list", error: String(error) }); }
   };
   addEventListener("message", ({ data }) => { if (data?.t3 === "threads") { given = data.value; run(); } });
@@ -29,7 +29,7 @@ async function start([base, file]) {
   };
   try {
     plugin = (await import(`${base}${file}`)).default;
-    if (typeof plugin?.list !== "function") throw new TypeError(`${file} must export default { list(threads, view) }`);
+    if (typeof plugin?.[place] !== "function") throw new TypeError(`${file} must export default { ${place === "beside" ? "beside(thread)" : "list(threads, view)"} }`);
     run();
   } catch (error) { postMessage({ t3: "list", error: String(error) }); }
 }

@@ -93,6 +93,8 @@ export interface ListItem {
   readonly after?: string | undefined;
   readonly color?: string | undefined;
 }
+/** The room beside an answer, in pixels. The shortest answer is one line, and a drawing must not reach into what follows it. */
+export const BESIDE = { width: 43, height: 36 } as const;
 export interface ListControl {
   readonly id: string;
   readonly label: string;

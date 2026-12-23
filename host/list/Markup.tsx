@@ -2,7 +2,6 @@
 import createDOMPurify from "dompurify";
 import { type ReactNode, useEffect, useRef } from "react";
 import { PARTS } from "../../shared/protocol.ts";
-import { useList } from "./state.ts";
 
 // An own instance: hooks on the shared one would change how T3 Code cleans its messages.
 const purify = createDOMPurify(window);
@@ -30,7 +29,7 @@ function cleanSheet(css: string) {
   sheet.replaceSync(css);
   for (let index = sheet.cssRules.length - 1; index >= 0; index--)
     if (/\\|@import|image-set|src\(|url\((?!\s*["']?(data:|#))/i.test(sheet.cssRules[index]!.cssText)) sheet.deleteRule(index);
-  sheets.clear();
+  if (sheets.size > 20) sheets.clear();
   sheets.set(css, sheet);
   return sheet;
 }
@@ -69,8 +68,8 @@ function morph(from: ParentNode & Node, to: ParentNode & Node) {
   }
 }
 
-export function Markup({ html, parts = {} }: { html: string; parts?: Partial<Record<Part, ReactNode>> }) {
-  const { css } = useList();
+/** `css`: the plugin's styles. They reach this markup and nothing else. */
+export function Markup({ html, css, parts = {} }: { html: string; css: string; parts?: Partial<Record<Part, ReactNode>> }) {
   const host = useRef<HTMLDivElement>(null);
   const root = () => host.current!.shadowRoot ?? host.current!.attachShadow({ mode: "open" });
   useEffect(() => { root().adoptedStyleSheets = [base, cleanSheet(css)]; }, [css]);

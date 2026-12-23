@@ -19,6 +19,8 @@ export const POINTS: readonly Point[] = [
   place("entries", "components/sidebar/SidebarChrome.tsx", "SidebarChromeFooter", "entries in the sidebar"),
   place("card", "components/chat/MarkdownCodeBlock.tsx", "MarkdownCodeBlock", "cards in messages"),
   place("line", "components/chat/ComposerBannerStack.tsx", "ComposerBannerStack", "the line above the writing box"),
+  place("chat", "components/chat/ThreadTimeline.tsx", "ThreadTimeline", "the room for a drawing beside the answers, and which answer is the latest"),
+  place("answer", "components/chat/TimelineAssistantRows.tsx", "AssistantTimelineRow", "drawings beside the latest answer"),
   place("controls", "components/sidebar/SidebarThreadHeader.tsx", "SidebarThreadHeader", "the top of the sidebar, and the thread list's menus"),
   place("row", "components/sidebar/SidebarThreadRow.tsx", "SidebarThreadRow", "redrawn threads"),
   { key: "list", file: "packages/client-runtime/src/state/threadList.ts", name: "partitionThreadList", from: "list/state.ts", wrapper: "list", gives: "order, groups and filters of the thread list" },

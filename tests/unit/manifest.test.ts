@@ -16,8 +16,9 @@ test("each mistake is named", () => {
   assert.match(problems([]), /object/);
   assert.match(problems({ ...good, api: 2 }), /"api" must be 1/);
   assert.match(problems({ ...good, title: "" }), /"title"/);
-  assert.match(problems({ ...good, places: { window: "a.html" } }), /no "window"; it knows card, panel, page, top, list, settings/);
+  assert.match(problems({ ...good, places: { window: "a.html" } }), /no "window"; it knows card, panel, page, top, beside, list, settings/);
   assert.match(problems({ ...good, places: { list: "a.html" } }), /\.js file/);
+  assert.match(problems({ ...good, places: { beside: "a.html" } }), /"places\.beside" must be a \.js file/);
   assert.match(problems({ ...good, uses: ["everything"] }), /no "everything"/);
   assert.match(problems({ ...good, permissions: [] }), /unknown: "permissions"/);
 });
@@ -40,6 +41,7 @@ test("a title can come in other languages", () => {
 });
 test("the strongest right comes first", () => {
   assert.match(describeRights({ ...good, uses: ["threads"], server: "s.js" })[0]!, /all your rights/);
+  assert.match(describeRights({ ...good, uses: [], places: { beside: "a.js" } }).join(), /threads you open/);
 });
 test("the project's name is written in one place", () => {
   const root = path.join(import.meta.dirname, "../..");

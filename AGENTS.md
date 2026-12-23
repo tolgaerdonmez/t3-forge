@@ -2,7 +2,7 @@
 
 Writing a plugin? You need only [docs/plugins.md](docs/plugins.md). This page is about the host.
 
-**The idea.** T3 Code's code is never edited and not kept here. `upstream.json` names one commit; a build fetches it into `.cache/`, wraps nine exports while Vite reads them, and leaves its files as they were. So there is nothing to merge, and following T3 Code stays cheap.
+**The idea.** T3 Code's code is never edited and not kept here. `upstream.json` names one commit; a build fetches it into `.cache/`, wraps eleven exports while Vite reads them, and leaves its files as they were. So there is nothing to merge, and following T3 Code stays cheap.
 
 | Folder | What it is | May use |
 |---|---|---|

@@ -35,12 +35,15 @@ const names = () => ({
   harnesses: appAtomRegistry.get(sidebarProviderEntriesAtom),
 });
 
+const sectionOf = (thread: EnvironmentThreadShell): Section => (thread.settledOverride === "settled" ? "settled" : thread.pinnedAt != null ? "pinned" : "active");
+/** One thread, wherever the sidebar has it. */
+export const infoOf = (thread: EnvironmentThreadShell) => threadInfo(thread, seenThreads()?.find(([, threads]) => threads.some((one) => one.id === thread.id && one.environmentId === thread.environmentId))?.[0] ?? sectionOf(thread), names());
 /** Settled threads can be thousands; a plugin gets the newest of them. */
 const PER_SECTION = 1000;
 export function listedThreads(): ThreadInfo[] {
   const known = names(), seen = seenThreads();
   // The sidebar isn't there on a small screen.
-  if (!seen) return readVisibleThreadShells().map((thread) => threadInfo(thread, thread.settledOverride === "settled" ? "settled" : thread.pinnedAt != null ? "pinned" : "active", known));
+  if (!seen) return readVisibleThreadShells().map((thread) => threadInfo(thread, sectionOf(thread), known));
   return seen.flatMap(([section, threads]) => threads.slice(0, PER_SECTION).map((thread) => threadInfo(thread, section, known)));
 }
 export const isThread = (environmentId: unknown, threadId: unknown) =>

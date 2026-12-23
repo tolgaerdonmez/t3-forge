@@ -9,12 +9,14 @@ import type { AppRoot } from "~/AppRoot";
 import type { AppSidebarLayout } from "~/components/AppSidebarLayout";
 import type { ComposerBannerStack, ComposerBannerStackItem } from "~/components/chat/ComposerBannerStack";
 import type { MarkdownCodeBlock } from "~/components/chat/MarkdownCodeBlock";
+import type { ThreadTimeline } from "~/components/chat/ThreadTimeline";
+import type { AssistantTimelineRow } from "~/components/chat/TimelineAssistantRows";
 import type { SidebarChromeFooter } from "~/components/sidebar/SidebarChrome";
 import type { SidebarThreadHeader } from "~/components/sidebar/SidebarThreadHeader";
 import type { RelativeTimeLabel, SidebarProviderStack, SidebarThreadRow } from "~/components/sidebar/SidebarThreadRow";
 import type { useSidebarMobile } from "~/components/ui/sidebar";
 import type { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
-import type { useDelegatedUnderParent } from "~/state/entities";
+import type { useDelegatedUnderParent, useQuietThreadShell, useTimelineVisibleTurnItems } from "~/state/entities";
 import type { SECTIONS } from "./shared/protocol.ts";
 
 /** T gives at least Shape; otherwise the error names what is missing. */
@@ -42,6 +44,16 @@ holds<Gives<ComponentProps<typeof MarkdownCodeBlock>, { code: string; language: 
 // @point line
 holds<Gives<ComponentProps<typeof ComposerBannerStack>, { items: ReadonlyArray<ComposerBannerStackItem>; detached?: boolean }>>();
 export const added: ComposerBannerStackItem = { id: "plugin:x", variant: "info", icon: null, title: null, actions: null };
+
+// @point chat
+holds<Gives<ComponentProps<typeof ThreadTimeline>, { threadDetailRef: ScopedThreadRef | null; activeThreadKey: string | null }>>();
+type Turn = ReturnType<typeof useTimelineVisibleTurnItems>[number];
+holds<Gives<Extract<Turn["item"], { type: "assistant_message" }>, { id: string; text: string }>>();
+holds<Gives<NonNullable<ReturnType<typeof useQuietThreadShell>>, EnvironmentThreadShell>>();
+
+// @point answer
+// The same item as in the thread, or nobody knows which answer is the latest.
+holds<Gives<ComponentProps<typeof AssistantTimelineRow>["row"], { projectedItem?: Turn }>>();
 
 // @point row
 type Row = ComponentProps<typeof SidebarThreadRow>;
