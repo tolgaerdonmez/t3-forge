@@ -33,7 +33,7 @@ export const t3Command = async (checkout: string, home: string, args: string[]) 
   (await promisify(execFile)(process.execPath, [bin(checkout), ...args], { cwd: PROJECT, env: clean(home), maxBuffer: 10_000_000 })).stdout.trim();
 
 const freePort = () => new Promise<number>((resolve) => { const probe = net.createServer().listen(0, "127.0.0.1", () => { const { port } = probe.address() as net.AddressInfo; probe.close(() => resolve(port)); }); });
-const until = async (what: string, test: () => Promise<unknown>, child: ChildProcess, ms = 90_000) => {
+const until = async (what: string, test: () => Promise<unknown>, child: ChildProcess, ms = 30_000) => {
   const end = Date.now() + ms;
   while (Date.now() < end && child.exitCode === null) { if (await test().catch(() => false)) return; await new Promise((resolve) => setTimeout(resolve, 100)); }
   throw new Error(child.exitCode === null ? `${what} took longer than ${ms / 1000} s` : `${what}: the server stopped, see server.log in .cache/test`);

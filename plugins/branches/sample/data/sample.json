@@ -8,6 +8,7 @@
     "trunk": "main",
     "empty": false,
     "more": 0,
+    "unknown": 0,
     "choices": [
       "dark-mode",
       "checkout",

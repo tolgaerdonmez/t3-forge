@@ -181,3 +181,17 @@ test("one disagreement is told once, with the branch it comes from", async () =>
   repo.branch("both", { from: "two" }); repo.git(["switch", "-q", "both"]); repo.git(["merge", "-q", "-X", "ours", "-m", "both", "mine"]); repo.git(["switch", "-q", "main"]);
   assert.deepEqual(await pairs(), [0, []]);
 });
+
+test("what git can't compare is said, not taken for good", async () => {
+  const repo = repository(path.join(place(), "one"));
+  repo.commit("start", { "a.txt": "1\n" });
+  for (const name of ["one", "two"]) { repo.branch(name); repo.on(name, name, { "a.txt": `${name}\n` }); }
+  repo.git(["switch", "-q", "--orphan", "alone"]); repo.commit("another start", { "a.txt": "alone\n" }); repo.git(["switch", "-q", "main"]);
+  const { view, row } = await see(repo.folder);
+  assert.deepEqual([view.unknown, view.pairs, row("alone").kind, row("alone").can], [2, 1, "open", null]);
+  // An older git doesn't know how to try a merge on paper.
+  const old = place(), before = process.env.PATH;
+  fs.writeFileSync(path.join(old, "git"), `#!/bin/sh\nfor word; do [ "$word" = --version ] && echo "git version 2.39.5" && exit; done\nPATH="${before}" exec git "$@"\n`, { mode: 0o755 });
+  process.env.PATH = `${old}:${before}`;
+  try { await assert.rejects(see(repo.folder), /Git 2\.40 or newer is needed to compare branches, this is 2\.39\.5/); } finally { process.env.PATH = before; }
+});

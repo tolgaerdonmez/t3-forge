@@ -54,6 +54,9 @@ export function openPlugin(id: string, place: "panel" | "page") {
 }
 
 let connection: Connection | null = null;
+/** Counts how often the hub was reached anew: it may be another one, which knows nothing yet. */
+let reached = 0;
+export const timesReached = () => reached;
 /**
  * Browsers give frames of another site a process of their own. A page on 127.0.0.1 would share its site
  * with the hub, so it asks for the hub under its other name.
@@ -87,7 +90,7 @@ export function follow(): () => void {
     if (stopped) return;
     connection = { hub: hubAddress(given.hub), key: given.key };
     events = new EventSource(`${connection.hub}/events?key=${encodeURIComponent(connection.key)}`);
-    events.onopen = () => void load();
+    events.onopen = () => { reached++; void load(); };
     events.onerror = () => { if (state.plugins.length > 0) update({ plugins: [] }); };
     const id = (event: MessageEvent<string>) => (JSON.parse(event.data) as { id: string }).id;
     events.addEventListener("changed", (event) => void load(id(event)));

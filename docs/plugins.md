@@ -64,7 +64,7 @@ t3.on("questions", (questions) => { title.textContent = `${questions.length} ope
 | `t3.thread` | `{ environmentId, threadId }` of the open thread, or null |
 | `t3.language` | T3 Code's own language, like `en`, `de` or `pt-BR` |
 | `t3.onContext(watch)` | runs now and when colors, input, language or the open thread change |
-| `t3.threads.list()` | all threads. Uses `threads` |
+| `t3.threads.list()` | the threads of every project, in T3 Code's order; of the settled ones those it has loaded. Uses `threads` |
 | `t3.threads.open(thread)` | opens one. Uses `open-thread` |
 | `t3.threads.send(thread, text)` | writes to its agent as the reader would; an agent that works reads it afterwards. Only right after the reader pressed something, so show the text first. Uses `send-messages` |
 | `t3.open("panel")`, `t3.open("page")` | opens this plugin there |
@@ -101,12 +101,28 @@ export default ({ dataDir, send, status, watch }) => {
 
 - `dataDir` is the plugin's own folder, `~/.t3-plugins/data/<id>/`. It outlives updates. Files there are the simplest way for agents to talk to a plugin: the agent writes one, `watch` brings it on screen.
 - `status`: `count` is the number in the sidebar, `line` a line above the writing box with a button named `action` that opens the panel. Leave a part out to clear it.
-- `threads((list) => …)`, with `threads` in `uses`: T3 Code's threads, now and after every change, at most once a second. Of the settled ones it holds the last 200, and besides the listed ones those that agents started under them. It stays quiet until T3 Code's window is open. Use it instead of asking by the clock: a thread that began, ended or wrote has a new `status` or `activeAt`.
+- `threads((list) => …)`: T3 Code's threads, see [below](#follow-the-threads).
 - Throw an `Error` in a function and the page gets its message. A call has 30 seconds.
 - Check what comes in: a card's input was written by an agent.
 - It starts again when its file, or one it imports, changes. Data belongs into `dataDir`; `watch` tells you about that.
 - Bring what you need as plain files. `check` and `install` refuse links, and npm puts some into `node_modules/.bin`.
 - If it stops, it starts again up to three times, and ⚠ says why, with file and line. What it prints goes to `~/.t3-plugins/log/<id>.log`.
+
+### Follow the threads
+
+With `"uses": ["threads"]` a server part hears what goes on in T3 Code, instead of asking by the clock:
+
+```js
+export default ({ threads, status }) => {
+  threads((list) => {                          // now, and after every change
+    status({ count: list.filter((thread) => thread.status === "waiting-for-you").length });
+  });
+};
+```
+
+- You get the whole list each time, with the fields of [the thread list](#the-thread-list), at most once a second and only when something in it changed. Keep the last one to see what is new: a thread that began, ended or wrote has another `status` or `activeAt`.
+- It holds the threads of every project, whatever the sidebar shows at the moment: also those a tag hides, and those that agents started under another (`parent` names it). Of the settled ones it holds the last 200 that T3 Code has loaded; archived ones never.
+- It comes from T3 Code's window. While none is open nothing arrives, and the last list may be old. Before you do something that can't be undone, have the reader press a button: then a window is open.
 
 ## The thread list
 

@@ -70,7 +70,7 @@ export function judge(facts, threads, now = Date.now()) {
     rows[at].linked = true;
   }
   const pairs = facts.collisions.length + rows.filter(({ kind, withTrunk }) => kind === "collides" && withTrunk.length > 0).length, forgotten = rows.filter(({ kind }) => kind === "forgotten").length;
-  return { trunk: facts.trunk === null ? null : clean(facts.trunk), empty: facts.empty === true, more: facts.more, choices: facts.names.map((name) => clean(name, 250) === name ? name : null).filter(Boolean), rows, count: pairs + forgotten, pairs, forgotten };
+  return { trunk: facts.trunk === null ? null : clean(facts.trunk), empty: facts.empty === true, more: facts.more, unknown: facts.unknown ?? 0, choices: facts.names.map((name) => clean(name, 250) === name ? name : null).filter(Boolean), rows, count: pairs + forgotten, pairs, forgotten };
 }
 
 const list = (files) => (files.length === 1 ? files[0] : `${files[0]} and ${files.length - 1} more`);

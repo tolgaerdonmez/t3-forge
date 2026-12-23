@@ -26,9 +26,14 @@ const watchers = new Set<() => void>();
 export const watchThreads = (watch: () => void) => { watchers.add(watch); return () => void watchers.delete(watch); };
 export const seenThreads = (): ReadonlyArray<readonly [Section, readonly EnvironmentThreadShell[]]> | null => seen && SECTIONS.map((section) => [section, seen![`${section}Threads`]] as const);
 
+/** Threads we have sorted by T3 Code's own rules without drawing them: nothing of ours happens to those. */
+const asides = new WeakSet<object>();
+export const aside = <Input extends object>(input: Input): Input => { asides.add(input); return input; };
+
 /** Attach point "list". A plugin always gets what T3 Code found, never its own last answer. */
-export function list<Input, Result extends Sections<EnvironmentThreadShell>>(partition: (input: Input) => Result, input: Input): Result {
+export function list<Input extends object, Result extends Sections<EnvironmentThreadShell>>(partition: (input: Input) => Result, input: Input): Result {
   const own = partition(input);
+  if (asides.has(input)) return own;
   seen = own;
   if (watchers.size > 0) queueMicrotask(() => { for (const watch of watchers) watch(); });
   return arrange<EnvironmentThreadShell, Result>(own, state, (threads) => adjacentGroupMembers(threads));

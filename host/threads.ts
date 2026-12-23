@@ -7,15 +7,18 @@ import { sidebarProviderEntriesAtom } from "~/components/Sidebar";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { DEFAULT_INTERACTION_MODE } from "~/types";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
-import { readProjects, readThreadShells, readVisibleThreadShells } from "~/state/entities";
+import { partitionThreadList } from "@t3tools/client-runtime/state/thread-list";
+import { getClientSettings } from "~/hooks/useSettings";
+import { readDelegatedUnderParent, readProjects, readThreadShells, readVisibleThreadShells } from "~/state/entities";
+import { environmentShell } from "~/state/shell";
 import { localEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { startComposerTurn } from "~/state/threads";
 import { newMessageId } from "~/lib/utils";
 import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { environmentSummaries } from "~/state/presentation";
-import type { Section, ThreadInfo, ThreadRef } from "../shared/protocol.ts";
+import { type Section, SECTIONS, type ThreadInfo, type ThreadRef } from "../shared/protocol.ts";
 import { threadKey } from "./list/arrange.ts";
-import { seenThreads } from "./list/state.ts";
+import { aside, seenThreads } from "./list/state.ts";
 
 const STATUS: Record<ReturnType<typeof resolveThreadListStatus>, ThreadInfo["status"]> = {
   approval: "waiting-for-you", input: "waiting-for-you", action: "waiting-for-you", request: "waiting-for-you",
@@ -45,23 +48,38 @@ const names = () => ({
 
 /** Settled threads can be thousands; a plugin gets the newest of them. */
 const PER_SECTION = 1000;
-export function listedThreads(): ThreadInfo[] {
-  const known = names(), seen = seenThreads();
-  // The sidebar isn't there on a small screen.
-  if (!seen) return readVisibleThreadShells().map((thread) => threadInfo(thread, thread.settledOverride === "settled" ? "settled" : thread.pinnedAt != null ? "pinned" : "active", known));
+/** What the sidebar shows, for a plugin that arranges it: with the reader's choice of projects, and as old as its last drawing. */
+export function drawnThreads(): ThreadInfo[] {
+  const known = names(), seen = seenThreads() ?? partitioned(readVisibleThreadShells());
   return seen.flatMap(([section, threads]) => threads.slice(0, PER_SECTION).map((thread) => threadInfo(thread, section, known)));
+}
+/** T3 Code's own sections and order, asked of its store: of every project, and right also while no sidebar is drawn. */
+function partitioned(threads: ReturnType<typeof readThreadShells>) {
+  const found = partitionThreadList(aside({ threads, now: new Date().toISOString(), delegatedUnderParent: readDelegatedUnderParent(), workingShelfEnabled: getClientSettings().sidebarWorkingShelfEnabled }));
+  return SECTIONS.map((section) => [section, found[`${section}Threads`]] as const);
+}
+export function listedThreads(): ThreadInfo[] {
+  const known = names();
+  return partitioned(readVisibleThreadShells()).flatMap(([section, threads]) => threads.slice(0, PER_SECTION).map((thread) => threadInfo(thread, section, known)));
 }
 export const isThread = (environmentId: unknown, threadId: unknown) =>
   [...readVisibleThreadShells(), ...(seenThreads() ?? []).flatMap(([, threads]) => threads)].some((thread) => thread.environmentId === environmentId && thread.id === threadId);
 
 /** For server parts. A settled thread can be of use for a while; thousands of them would travel with every change. */
 const SETTLED = 200;
-/** The listed threads, and those that agents started under them, which T3 Code lists nowhere but which work in folders of their own. */
-export function followedThreads(): ThreadInfo[] {
-  const listed = listedThreads(), known = names(), ids = new Set(listed.map(({ id }) => id));
-  const under = readThreadShells().filter((thread) => thread.lineage.parentThreadId !== null && thread.settledOverride !== "settled" && !ids.has(threadKey(thread))).map((thread) => threadInfo(thread, "active", known));
-  let settled = 0;
-  return [...listed.filter(({ section }) => section !== "settled" || settled++ < SETTLED), ...under.slice(0, PER_SECTION)];
+/**
+ * Every thread that isn't archived: also those a tag hides, and those that agents started under another, which T3 Code
+ * lists nowhere but which work in folders of their own. Null while this computer's threads aren't known for sure: to a
+ * plugin, a list without them would mean that nobody works.
+ */
+export function followedThreads(): ThreadInfo[] | null {
+  const local = appAtomRegistry.get(localEnvironmentIdAtom);
+  if (local !== null && appAtomRegistry.get(environmentShell.statusAtom(local)) !== "live") return null;
+  const known = names(), shells = readThreadShells(), sections = partitioned(shells), listed = new Set(sections.flatMap(([, threads]) => threads.map(threadKey)));
+  return [
+    ...sections.flatMap(([section, threads]) => threads.slice(0, section === "settled" ? SETTLED : PER_SECTION).map((thread) => threadInfo(thread, section, known))),
+    ...shells.filter((thread) => thread.archivedAt === null && thread.settledOverride !== "settled" && !listed.has(threadKey(thread))).slice(0, PER_SECTION).map((thread) => threadInfo(thread, "active", known)),
+  ];
 }
 
 const MOST = 20_000;

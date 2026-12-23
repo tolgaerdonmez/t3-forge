@@ -25,7 +25,7 @@ Nothing else is ever changed. The plugin never fetches, pushes, merges, checks o
 
 ## Set up
 
-You need git 2.40 or newer. There is nothing to configure: open a thread of a project that is in git. If your work goes into another branch than main, choose it at the top of the line.
+You need git 2.40 or newer (tried with 2.40, 2.54 and 2.56). There is nothing to configure: open a thread of a project that is in git. If your work goes into another branch than main, choose it at the top of the line.
 
 ## Good to know
 

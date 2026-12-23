@@ -63,8 +63,8 @@ export interface ServerApi {
   /** Runs `changed` once now and again after changes in a file or folder. */
   watch(target: string, changed: () => void): () => void;
   /**
-   * Hears T3 Code's threads, now and after changes, at most once a second: the listed ones, of the settled ones the last 200,
-   * and those agents started under them. Quiet until T3 Code's window is open. Needs "threads" in "uses".
+   * Hears T3 Code's threads, now and after changes, at most once a second: those of every project, of the settled ones the last 200,
+   * and those agents started under others. Quiet until T3 Code's window is open. Needs "threads" in "uses".
    */
   threads(changed: (threads: ThreadInfo[]) => void): void;
 }

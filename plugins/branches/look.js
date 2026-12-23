@@ -89,6 +89,8 @@ export class Memory {
 /** @returns everything judge.js needs, for every branch and every worktree with work in it */
 /** `only`: the worktrees whose files may have changed; null for all of them. */
 export async function lookAt(common, memory, wanted, { only = null, now = Date.now() } = {}) {
+  const version = await memory.of("version", async () => (await look(common, ["--version"])).replace(/^git version /, "").trim()), [major, minor] = version.split(".").map(Number);
+  if (major < 2 || (major === 2 && minor < 40)) throw new GitError(`Git 2.40 or newer is needed to compare branches, this is ${version}`);
   const trees = await worktrees(common);
   const refs = lines(await look(common, ["for-each-ref", "refs/heads", "--sort=-committerdate", "--format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(upstream:track)%00"]), "\0\n").map((line) => { const [ref, tip, at, track] = line.split("\0"); return { name: ref.replace(/^refs\/heads\//, ""), tip, at: Number(at) * 1000, left: track === "[gone]" }; });
   const names = new Set(refs.map(({ name }) => name)), trunk = await trunkOf(common, names, trees, wanted);
@@ -112,9 +114,9 @@ export async function lookAt(common, memory, wanted, { only = null, now = Date.n
   for (const work of kept) work.merged = await isMerged(common, memory, own, trunk.tip, work);
   // Already part of another branch, like one where everything is gathered before it goes to main.
   for (const work of kept) if (work.merged !== "yes" && work.ahead > 0) work.partOf = kept.filter((other) => other.branch && other.tip !== work.tip && graph.get(other.tip).has(work.tip)).sort((a, b) => a.ahead - b.ahead).map(({ branch }) => branch);
-  const collisions = once(await collide(common, memory, own, kept, now), kept, graph);
+  const { found, unknown } = await collide(common, memory, own, kept, now), collisions = once(found, kept, graph);
   memory.tidy();
-  return { ...base, works: kept, collisions };
+  return { ...base, works: kept, collisions, unknown };
 }
 
 /** For every tip the commits that aren't in the main branch. One question to git for all of them. */
@@ -182,7 +184,7 @@ async function merges(common, memory, own, wanted) {
   let open = [...new Map(wanted.filter((one) => !memory.has(key(one))).map((one) => [key(one), one])).values()];
   while (open.length > 0) {
     const part = open.slice(0, 200);
-    const said = (await look(common, ["merge-tree", "--write-tree", "--stdin", "-z", "--name-only", "--no-messages"], { env: own.env, input: part.map(([, one, other]) => `${one} ${other}\n`).join(""), ok: [0, 1, 128, 129] })).split("\0");
+    const said = (await look(common, ["merge-tree", "--write-tree", "--stdin", "-z", "--name-only", "--no-messages"], { env: own.env, input: part.map(([, one, other]) => `${one} ${other}\n`).join(""), ok: [0, 1, 128] })).split("\0");
     let read = 0, at = 0;
     for (; read < part.length && at + 1 < said.length; read++) {
       const clean = said[at++] === "1", tree = said[at++], files = [];
@@ -230,7 +232,8 @@ async function collide(common, memory, own, works, now) {
     pairs.push([{ one, other }, ...[one.now, other.now].sort(), "result"]);
   }
   await merges(common, memory, own, pairs);
-  return pairs.filter(([{ result }]) => result && !result.clean).map(([{ one, other, result }]) => ({ one: one.key, other: other.key, files: result.files }));
+  // No answer isn't a good one: the reader hears of it.
+  return { unknown: pairs.filter(([{ result }]) => !result).length, found: pairs.filter(([{ result }]) => result && !result.clean).map(([{ one, other, result }]) => ({ one: one.key, other: other.key, files: result.files })) };
 }
 /**
  * What was built on a branch collides wherever that branch does. That is one disagreement, so it is told once: with the
