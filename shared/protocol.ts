@@ -39,13 +39,30 @@ export function spoken<T extends { readonly languages?: Readonly<Record<string, 
   return words ? { ...thing, ...words } : thing;
 }
 
+/** Somebody else's plugin that waits for the user's yes, and what they should know before. */
+export interface Ask {
+  readonly id: string;
+  readonly title: string;
+  readonly version: string;
+  readonly source: string;
+  readonly rights: readonly string[];
+  /** Installed now. */
+  readonly before?: { readonly version: string; readonly rights: readonly string[] };
+  readonly warning: string;
+  readonly checksum: string;
+}
+
 export interface PluginInfo extends Pick<Manifest, "title" | "icon" | "version" | "places" | "uses" | "languages"> {
   readonly id: string;
   /** Path of the plugin's files on the hub. It holds a secret of this plugin alone. */
   readonly base: string;
   readonly rights: readonly string[];
+  /** Its server part hears about threads. */
+  readonly follows?: boolean;
   readonly status?: Status;
   readonly error?: string;
+  /** Not a plugin yet. */
+  readonly asks?: Ask;
 }
 
 export interface Picture { readonly src: string; readonly name: string }
@@ -95,6 +112,12 @@ export interface ThreadInfo extends ThreadRef {
   /** The computer it runs on, by the name T3 Code shows. */
   readonly device: string | null;
   readonly branch: string | null;
+  /** Where its agent works: a worktree of its own, or the project's folder. Null for a thread on another computer. */
+  readonly folder: string | null;
+  /** The project's own folder. Null for a thread on another computer. */
+  readonly projectFolder: string | null;
+  /** The id of the thread whose agent started it, or it was forked from. */
+  readonly parent: string | null;
   readonly createdAt: string;
   readonly askedAt: string | null;
   /** The last time something happened in it. */
@@ -107,6 +130,8 @@ export interface Context {
   readonly thread: ThreadRef | null;
   /** T3 Code's own language, like "en", "de" or "pt-BR". */
   readonly language: string;
+  /** T3 Code's narrow layout, where its own parts are a step larger. */
+  readonly phone?: boolean;
   /** How the reader opened this plugin last. `count` tells one time from the next. Null in a card. */
   readonly opened: (Opened & { readonly count: number }) | null;
 }

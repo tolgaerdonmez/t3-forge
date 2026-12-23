@@ -1,5 +1,6 @@
 /** Runs the list plugin and draws its rows. */
 import { type ComponentProps, type ComponentType, type CSSProperties, type MouseEvent, type ReactNode, useEffect, useMemo, useRef } from "react";
+import { TriangleAlert } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
 import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import { resolveThreadProviderStack } from "@t3tools/client-runtime/state/models";
@@ -13,7 +14,7 @@ import { useProjects } from "~/state/entities";
 import { useEnvironmentIdentities } from "~/state/environments";
 import type { ListItem, PluginInfo } from "../../shared/protocol.ts";
 import { useHub } from "../hub.ts";
-import { listedThreads } from "../threads.ts";
+import { drawnThreads } from "../threads.ts";
 import { PluginWorker, usePluginStyles } from "../Worker.tsx";
 import { readAnswer, threadKey } from "./arrange.ts";
 import { asksFor, Markup, type Part } from "./Markup.tsx";
@@ -46,7 +47,7 @@ function Runner({ plugin }: { plugin: PluginInfo }) {
     <PluginWorker
       // Threads change many times a second while agents work.
       plugin={plugin} place="list" pause={200} watch={watchThreads}
-      data={() => ({ threads: listedThreads(), view, language })}
+      data={() => ({ threads: drawnThreads(), view, language })}
       onAnswer={(value, known) => { setList({ ...readAnswer(value, known), error: null }); showOpenRow(); }}
       onFail={(error) => { setList(null); setList({ error: `${id}: ${error}` }); }}
     />
@@ -148,7 +149,7 @@ function OwnRow({ html, style, ...props }: RowProps & { html: NonNullable<ListIt
 
 export function ListControls(): ReactNode {
   const { controls, error } = useList(), view = useView(), plugin = useListPlugin();
-  if (error !== null) return <div role="status" data-plugin-list-error="" title={error} style={{ fontSize: 12, padding: "4px 8px", color: "var(--muted-foreground)" }}>⚠ Plugin failed, this is T3 Code's own list</div>;
+  if (error !== null) return <div role="status" data-plugin-list-error="" title={error} className="flex items-center gap-1.5 px-2 py-1 text-muted-foreground text-xs"><TriangleAlert aria-hidden className="size-3 shrink-0 text-warning" /> Plugin failed, this is T3 Code's own list</div>;
   const settings = plugin?.places.settings;
   if (controls.length === 0 && !settings) return null;
   return (

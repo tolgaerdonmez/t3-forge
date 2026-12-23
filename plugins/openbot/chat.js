@@ -3,6 +3,7 @@ import { draw } from "./text.js";
 
 const at = (id) => document.getElementById(id);
 const make = (name, text = "", className = "") => { const made = document.createElement(name); made.textContent = text; if (className) made.className = className; return made; };
+const warning = (text) => { const box = make("div", "", "notice warning"); box.append(make("i", "", "icon-triangle-alert"), make("p", text)); return box; };
 const press = (text, work, className) => { const button = make("button", text, className); button.type = "button"; button.onclick = work; return button; };
 
 let state = { problem: "", shown: null, agents: [] }, messages = [], threads = [], stop = null;
@@ -15,8 +16,8 @@ const agent = () => state.agents.find((one) => one.id === open);
 
 function drawAgents() {
   at("agents").classList.toggle("off", state.problem !== "");
-  at("agents").replaceChildren(...(state.problem && !open ? [make("p", state.problem, "problem")] : []), ...state.agents.map((one) => {
-    const button = press("", () => void t3.call("show", one.id));
+  at("agents").replaceChildren(...(state.problem && !open ? [warning(state.problem)] : []), ...state.agents.map((one) => {
+    const button = press("", () => void t3.call("show", one.id), "row");
     button.ariaCurrent = String(one.id === open);
     button.append(face(one), make("span", one.name, "name"), make("small", state.problem ? "" : says(one)));
     return button;
@@ -50,9 +51,9 @@ function drawMessage(message, next) {
   if (message.status === "unsure" || message.status === "refused") {
     const old = message.status === "unsure" && Date.now() - message.at > 23 * 3_600_000;
     const line = say(message.status === "refused" ? `Not sent. ${message.error}` : old ? "OpenBot didn't answer. Look there whether it arrived." : "OpenBot didn't answer. It may have arrived.", true);
-    if (!old) line.append(press("Send again", (event) => { event.target.disabled = true; void t3.call("again", { agent: open, id: message.id }).catch((error) => { line.textContent = error.message; }); }));
+    if (!old) line.append(press("Send again", (event) => { event.target.disabled = true; void t3.call("again", { agent: open, id: message.id }).catch((error) => { line.textContent = error.message; }); }, "tiny"));
   } else if (message.status === "failed") say(`Failed. ${message.error}`, true);
-  else if (message.status === "running") { const line = make("div", "", "working"); line.append(make("i"), `${agent()?.name} is working`); parts.push(line); }
+  else if (message.status === "running") { const line = make("div", "", "working"); line.append(make("i", "", "icon-loader-circle spin"), `${agent()?.name} is working`); parts.push(line); }
   else if (STATES[message.status]) say(STATES[message.status]);
   // Messages that waited together get one answer. It stands under the last of them.
   const shared = next && next.turn && next.turn === message.turn && next.answer === message.answer;
@@ -72,12 +73,12 @@ function look() {
 
 // ---- Questions and permissions
 
-const needsApp = (text) => { const box = make("section", "", "ask"); box.append(make("p", text)); return box; };
+const needsApp = (text) => { const box = make("section", "", "card ask"); box.append(make("p", text)); return box; };
 function drawQuestion(question) {
   if (question.elsewhere) return needsApp("A question that can only be answered in OpenBot itself.");
-  const box = make("section", "", "ask"), picked = new Map(question.parts.map((part) => [part.id, new Set()])), typed = new Map();
+  const box = make("section", "", "card ask"), picked = new Map(question.parts.map((part) => [part.id, new Set()])), typed = new Map();
   const answers = () => Object.fromEntries(question.parts.map(({ id }) => [id, typed.has(id) ? [typed.get(id).value.trim()].filter(Boolean) : [...picked.get(id)]]));
-  const failed = make("p", "", "wrong"), go = press("Answer", () => void act(box, failed, "reply", { request: question.id, answers: answers() }), "main");
+  const failed = make("p", "", "wrong"), go = press("Answer", () => void act(box, failed, "reply", { request: question.id, answers: answers() }), "primary small");
   const check = () => { go.disabled = Object.values(answers()).some((answer) => answer.length === 0); };
   for (const part of question.parts) {
     if (part.header) box.append(make("small", part.header));
@@ -86,16 +87,17 @@ function drawQuestion(question) {
     if (part.options) {
       const options = make("div", "", "options"), chosen = picked.get(part.id);
       options.append(...part.options.map(({ label, description }) => {
-        const option = press(label, () => {
+        const option = press("", () => {
           const was = chosen.has(label);
           if (!part.several) chosen.clear();
           if (was) chosen.delete(label); else chosen.add(label);
           for (const other of options.children) other.ariaPressed = String(chosen.has(other.dataset.label));
           check();
-        });
+        }, "option"), text = make("span", label);
         option.dataset.label = label;
         option.ariaPressed = "false";
-        if (description) option.append(make("small", description));
+        if (description) text.append(make("small", description));
+        option.append(make("i", "", part.several ? "check" : "radio"), text);
         return option;
       }));
       box.append(options);
@@ -112,10 +114,10 @@ function drawQuestion(question) {
 }
 const FACTS = { kind: "What", command: "Command", cwd: "Folder", reason: "Why", grantRoot: "Writes to", permissions: "Permissions" };
 function drawPermission({ id, facts }) {
-  const box = make("section", "", "ask"), list = make("dl", "", "facts"), failed = make("p", "", "wrong"), row = make("div", "", "row");
+  const box = make("section", "", "card ask"), list = make("dl", "", "facts"), failed = make("p", "", "wrong"), row = make("div", "", "actions");
   for (const { name, value } of facts) { const fact = document.createElement("dd"); fact.append(make("pre", value)); list.append(make("dt", FACTS[name] ?? name), fact); }
   const decide = (decision) => () => void act(box, failed, "decide", { request: id, decision });
-  row.append(press("Decline", decide("decline")), press("Allow", decide("accept"), "main"));
+  row.append(press("Decline", decide("decline"), "small"), press("Allow", decide("accept"), "primary small"));
   box.append(make("p", `${agent()?.name} asks for your permission. It is given on this computer, with your rights.`), list, row, failed);
   return box;
 }
@@ -240,7 +242,7 @@ function show() {
   if (open) {
     at("who").replaceChildren(face(agent()), agent().name);
     at("problem").hidden = state.problem === "";
-    at("problem").textContent = state.problem;
+    at("problem").lastElementChild.textContent = state.problem;
   }
   drawAgents(); drawAsks(); drawWriting(); look();
 }

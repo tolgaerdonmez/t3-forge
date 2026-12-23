@@ -6,7 +6,7 @@ import type { DesktopApp } from "./desktop/app.ts";
 import { startFront } from "./front.ts";
 import { startT3, type T3, t3Command } from "./t3.ts";
 
-const SIGNED_IN = "signed-in.json";
+export const SIGNED_IN = "signed-in.json";
 export default async function setup() {
   const { CHECK_T3: checkout, CHECK_OURS: ours, CHECK_PLAIN: plain, CHECK_DESKTOP_APP: app } = process.env as Record<string, string>;
   const { close, home, ...t3 } = await startT3(checkout!, (fresh, home) => signIn(checkout!, plain!, fresh, home));
@@ -16,11 +16,11 @@ export default async function setup() {
   fs.writeFileSync(file, JSON.stringify({ ...kept, cookies: kept.cookies.map((cookie) => ({ ...cookie, name: auth.sessionCookieName })) }));
   const window = JSON.parse(app ?? "null") as DesktopApp | null;
   const desktop = window ? { ...window, token: await t3Command(checkout!, home, ["auth", "session", "issue", "--token-only"]) } : null;
-  process.env.CHECK_WORLD = JSON.stringify({ ...t3, state: path.join(home, SIGNED_IN), ours, plain, desktop });
+  process.env.CHECK_WORLD = JSON.stringify({ ...t3, state: path.join(home, SIGNED_IN), ours, plain, desktop, checkout: process.env.CHECK_PARTS ?? checkout });
   return close;
 }
 
-async function signIn(checkout: string, pageFolder: string, t3: T3, home: string) {
+export async function signIn(checkout: string, pageFolder: string, t3: T3, home: string) {
   const front = await startFront(pageFolder, t3.port), browser = await chromium.launch();
   try {
     const link = JSON.parse(await t3Command(checkout, home, ["auth", "pairing", "create", "--base-url", front.url, "--json"])) as Record<string, unknown>;

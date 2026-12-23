@@ -19,7 +19,7 @@ test("the entry opens the tab, closes it, and brings it back from behind another
   await t3.entry("inbox").click();
   await expect(question(t3)).toBeVisible();
   await expect(t3.entry("inbox")).toHaveAttribute("aria-pressed", "true");
-  await expect(tab(page, "Questions")).toContainText("◆");
+  await expect(tab(page, "Questions").locator("[data-icon=inbox]")).toBeVisible();
   expect(await tabs(page)).toEqual(["Questions *"]);
   await t3.entry("inbox").click();
   await expect(page.locator("[data-plugin-panel]")).toHaveCount(0);
@@ -232,8 +232,8 @@ test("a plugin that stops says so on its tab and entry, and T3 Code's tabs go on
   await expect(question(t3)).toBeVisible();
   await add(page, "Files");
   desk.edit("inbox", "server.js", () => "export default () => { throw new Error('no luck'); };");
-  await expect(t3.entry("inbox")).toContainText("⚠");
-  await expect(tab(page, "Questions")).toContainText("⚠");
+  await expect(t3.entry("inbox").locator("[data-plugin-error]")).toBeVisible();
+  await expect(tab(page, "Questions").locator("[data-plugin-error]")).toBeVisible();
   await expect.poll(() => tabs(page)).toEqual(["Questions", "Files *"]);
   await tab(page, "Questions").click();
   await expect(page.locator("[data-plugin-panel=inbox]")).toBeVisible();

@@ -18,7 +18,7 @@ node cli/main.ts list              # what the running hub says about every plugi
 {
   "api": 1,
   "title": "Questions",
-  "icon": "◆",
+  "icon": "inbox",
   "version": "1.0.0",
   "places": { "card": "card.html", "panel": "inbox.html", "page": "inbox.html", "list": "threads.js" },
   "server": "server.js",
@@ -26,7 +26,7 @@ node cli/main.ts list              # what the running hub says about every plugi
 }
 ```
 
-All but `server`, `uses` and `languages` is needed, with at least one place. The folder's name is the plugin's id: small letters, digits, dashes.
+All but `server`, `uses` and `languages` is needed, with at least one place. `icon` is [a name](../shared/icons.json). The folder's name is the plugin's id: small letters, digits, dashes.
 
 | Place | Where | Size |
 |---|---|---|
@@ -61,7 +61,7 @@ t3.on("questions", (questions) => { title.textContent = `${questions.length} ope
 </script>
 ```
 
-`@page.js` gives you `t3`. Load it before your own code, and your own code as `type="module"`, or the browser hides its mistakes. `@base.css` is a plain start in T3 Code's colors.
+`@page.js` gives you `t3`. Load it before your own code, and your own code as `type="module"`, or the browser hides its mistakes. `@base.css` gives you T3 Code's own buttons, fields, cards and icons: [how a plugin looks like T3 Code](design.md).
 
 | | |
 |---|---|
@@ -71,8 +71,9 @@ t3.on("questions", (questions) => { title.textContent = `${questions.length} ope
 | `t3.thread` | `{ environmentId, threadId }` of the open thread, or null |
 | `t3.language` | T3 Code's own language, like `en`, `de` or `pt-BR` |
 | `t3.onContext(watch)` | runs now and when colors, input, language or the open thread change |
-| `t3.threads.list()` | all threads. Uses `threads` |
+| `t3.threads.list()` | the threads of every project, in T3 Code's order; of the settled ones those it has loaded. Uses `threads` |
 | `t3.threads.open(thread)` | opens one. Uses `open-thread` |
+| `t3.threads.send(thread, text)` | writes to its agent as the reader would; an agent that works reads it afterwards. Only right after the reader pressed something, so show the text first. Uses `send-messages` |
 | `t3.openLink(url)` | opens a web address in T3 Code's browser, or in the system's where it has none. Only right after a press. Uses `open-link` |
 | `t3.open("panel")`, `"modal"`, `"page"` | opens this plugin there |
 | `t3.close()` | closes the window, tab, page or line this runs in |
@@ -81,7 +82,7 @@ t3.on("questions", (questions) => { title.textContent = `${questions.length} ope
 | `t3.status({ count, line, action })` | see below, for a plugin without `server.js` |
 
 - `t3.input` and `t3.thread` are null until T3 Code has answered. Read them inside `onContext`, which runs as soon as they are there.
-- Colors are CSS variables: `--background`, `--foreground`, `--muted-foreground`, `--card`, `--border`, `--primary`, `--primary-foreground`, `--accent-surface`, `--destructive`, `--warning`, `--success`, `--radius`, `--font-sans`, `--font-mono`. [All of them](../cli/stand/themes.json). Use them, and light and dark both work.
+- Colors, sizes and fonts are CSS variables: `--foreground`, `--muted-foreground`, `--border`, `--primary` and [the others](design.md#variables). Use them, and every theme, light and dark work.
 - Give fields an `id` or `name`. Then typed text outlives your edits, and the reader goes on typing.
 - The page is shut in: no storage, no links or forms to other addresses, no access to T3 Code's window. It loads its own files and the hosts in `uses`. Keep state in `server.js`.
 
@@ -112,11 +113,28 @@ export default ({ dataDir, send, status, watch }) => {
 - `dataDir` is the plugin's own folder, `~/.t3-plugins/data/<id>/`. It outlives updates. Files there are the simplest way for agents to talk to a plugin: the agent writes one, `watch` brings it on screen.
 - `status`: `count` is the number in the sidebar, `line` a line above the writing box with a button named `action` that opens the panel. Leave a part out to clear it.
 - **A line for one thread:** `status({ count: 3, threads: { [threadId]: { line: "2 wait here", action: "Show" } } })`. Above that thread's writing box it stands instead of `line`; `{}` shows nothing there. Its button unfolds your `line` file, or opens the panel without one, and `t3.onOpen` says for which thread, so you can show that part. Leave the reader a way to all of it: `t3.open("panel")` from a `line` file opens the tab for the same thread.
+- `threads((list) => …)`: T3 Code's threads, see [below](#follow-the-threads).
 - Throw an `Error` in a function and the page gets its message. A call has 30 seconds.
 - Check what comes in: a card's input was written by an agent.
 - It starts again when its file, or one it imports, changes. Data belongs into `dataDir`; `watch` tells you about that.
 - Bring what you need as plain files. `check` and `install` refuse links, and npm puts some into `node_modules/.bin`.
-- If it stops, it starts again up to three times, and ⚠ says why, with file and line. What it prints goes to `~/.t3-plugins/log/<id>.log`.
+- If it stops, it starts again up to three times, and a warning in the sidebar says why, with file and line. What it prints goes to `~/.t3-plugins/log/<id>.log`.
+
+### Follow the threads
+
+With `"uses": ["threads"]` a server part hears what goes on in T3 Code, instead of asking by the clock:
+
+```js
+export default ({ threads, status }) => {
+  threads((list) => {                          // now, and after every change
+    status({ count: list.filter((thread) => thread.status === "waiting-for-you").length });
+  });
+};
+```
+
+- You get the whole list each time, with the fields of [the thread list](#the-thread-list), at most once a second and only when something in it changed. Keep the last one to see what is new: a thread that began, ended or wrote has another `status` or `activeAt`.
+- It holds the threads of every project, whatever the sidebar shows at the moment: also those a tag hides, and those that agents started under another (`parent` names it). Of the settled ones it holds the last 200 that T3 Code has loaded; archived ones never.
+- It comes from T3 Code's window. While none is open nothing arrives: the last list stays as it was, and a part that starts then gets that old one. So silence doesn't mean that nobody works. Before you do something that can't be undone, have the reader press a button: then a window is open.
 
 ## The thread list
 
@@ -138,6 +156,8 @@ export default {
 | `link` | a Markdown link to the thread, as T3 Code writes it: for a message to an agent |
 | `status` | `working`, `waiting-for-you`, `failed`, `idle` |
 | `section` | `pinned`, `active`, `working`, `snoozed`, `settled` |
+| `folder`, `projectFolder` | where its agent works, a worktree or the project's own folder, and the project's. Null for a thread on another computer |
+| `parent` | the `id` of the thread whose agent started it, or null |
 | `createdAt`, `askedAt`, `activeAt`, `pinned` | |
 
 | An answer may have | |
@@ -176,10 +196,14 @@ export default {
 
 ## When something is wrong
 
-A plugin with a mistake shows ⚠ in the sidebar; the message is in its tooltip, in `list` and in the log. T3 Code and the other plugins go on.
+A plugin with a mistake shows a warning in the sidebar; the message is in its tooltip, in `list` and in the log. T3 Code and the other plugins go on.
 
-Every type is in [api/types.d.ts](../api/types.d.ts). Samples to copy from: [inbox](../plugins/inbox) (card, panel, number, line), [plan](../plugins/plan) (a page an agent edits while you comment), [families](../plugins/families) (thread list), [openbot](../plugins/openbot) (top of the sidebar, another program on the computer).
+Every type is in [api/types.d.ts](../api/types.d.ts). Samples to copy from: [inbox](../plugins/inbox) (card, panel, number, line), [plan](../plugins/plan) (a page an agent edits while you comment), [families](../plugins/families) (thread list), [openbot](../plugins/openbot) (top of the sidebar, another program on the computer), [branches](../plugins/branches) (follows threads, runs a program, writes to agents after a press).
 
-## Somebody else's plugin
+## Give it to others
 
-`install <folder or git address>` shows what it asks for and where its files are, and installs nothing. After reading them, repeat it with the checksum it printed: that is a yes to exactly these files. Don't use `check` before you have read them, it runs the plugin. If one of them changes later, the plugin doesn't load. To change such a plugin, copy its folder to `own/`.
+Put the folder into a public git repository, at its top or in a folder. With `node cli/main.ts install <address> --folder <folder>` it reaches others; they, or their agent, paste that. Tell in its `README.md` what it is for, what an agent has to write for its card, and why it needs each entry in `uses`. Raise `version` with every change you publish: an update shows its readers what differs.
+
+An installed plugin is locked: if one of its files changes later, it doesn't load. So it must keep nothing in its own folder. To change somebody else's, copy it to `own/`; it then wins over the installed one of the same name.
+
+Don't run `check` on a plugin you haven't read, it starts it. How a plugin comes in, and whose yes it needs, is in [for-agents.md](for-agents.md#install-a-plugin).

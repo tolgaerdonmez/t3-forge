@@ -21,7 +21,7 @@ export default defineConfig<{ surface: Surface }>({
   projects: [
     // Plugin API without T3 Code.
     { name: "api", testMatch: "api/*.spec.ts" },
-    ...(t3 ? [{ name: "behaviour", testMatch: "behaviour/*.spec.ts", use: { surface: desktop ? "desktop" : "browser" } }, ...(desktop ? [{ name: "browser", testMatch: "behaviour/places.spec.ts" }] : []), { name: "same", testMatch: "looks/same.spec.ts" }, { name: "looks", testMatch: "looks/ours.spec.ts" }] : []),
+    ...(t3 ? [{ name: "behaviour", testMatch: "behaviour/*.spec.ts", use: { surface: desktop ? "desktop" : "browser" } }, ...(desktop ? [{ name: "browser", testMatch: "behaviour/places.spec.ts" }] : []), { name: "same", testMatch: "looks/same.spec.ts" }, { name: "looks", testMatch: ["looks/ours.spec.ts", "looks/kit.spec.ts", "looks/kit-live.spec.ts"] }, { name: "pictures", testMatch: "pictures/*.spec.ts" }] : []),
   ],
   ...(t3 ? { globalSetup: "./tests/support/setup.ts" } : {}),
 });

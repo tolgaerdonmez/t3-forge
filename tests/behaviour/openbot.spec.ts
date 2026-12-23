@@ -31,7 +31,7 @@ test("agents stand above the threads, and one opens in the panel or as a page", 
   await tiles.getByRole("button", { name: "Wren" }).click({ modifiers: ["ControlOrMeta"] });
   await expect(t3.frame("page", "openbot").locator("header")).toContainText("Wren");
   await expect(page.locator("[data-plugin-line=openbot]")).toHaveCount(0);
-  await expect(t3.entry("openbot")).not.toContainText("⚠");
+  await expect(t3.entry("openbot").locator("[data-plugin-error]")).toHaveCount(0);
   // Looking starts nothing.
   expect(openbot.heard).toEqual([]);
 });
@@ -81,9 +81,13 @@ test.describe("when agents ask", () => {
   test("a question that is gone says so", async ({ openbot, t3 }) => {
     const panel = t3.frame("panel", "openbot");
     await t3.frame("top", "openbot").getByRole("button", { name: "Otto" }).click();
+    const answer = panel.getByRole("button", { name: "Answer" });
     await panel.getByRole("button", { name: "Today" }).click();
+    await expect(answer).toBeEnabled();
     (openbot.agent("agent-otto") as { prompts: unknown[] }).prompts = [{ ...QUESTION, requestId: "ask-2" }];
-    await panel.getByRole("button", { name: "Answer" }).click();
+    // At once: the plugin looks every few seconds, and would have the new question before the press.
+    await answer.dispatchEvent("click");
+    await expect.poll(() => openbot.heard.length).toBe(1);
     // The new question takes its place with nothing picked, and has no answer yet.
     await expect(panel.locator(".ask [aria-pressed=true]")).toHaveCount(0);
     await expect(panel.locator(".ask [aria-pressed=false]")).toHaveCount(2);
@@ -212,6 +216,9 @@ test("before the first agent it says how to connect", async ({ desk, t3 }) => {
   desk.data("openbot", "chats.json", {});
   desk.edit("openbot", "plugin.json", (text) => text.replace("0.1.0", "0.1.1"));
   desk.edit("openbot", "server.js", (text) => `${text}\n`);
-  await t3.frame("top", "openbot").getByRole("button", { name: "Connect OpenBot…" }).click();
-  await expect(t3.frame("panel", "openbot").getByText("turn on Local scripts")).toBeVisible();
+  // After an edit the plugin loads again, and a press meanwhile meets a page that is going.
+  await expect(async () => {
+    await t3.frame("top", "openbot").getByRole("button", { name: "Connect OpenBot" }).click({ timeout: 1500 });
+    await expect(t3.frame("panel", "openbot").getByText("turn on Local scripts")).toBeVisible();
+  }).toPass({ timeout: 15_000 });
 });

@@ -15,12 +15,14 @@ function start(base) {
   const opened = () => ({ thread: context.opened.thread });
   // The page around this one belongs to the hub; T3 Code is above it.
   const host = parent.parent;
+  // It draws a thread's own window from its main one, and then speaks from there.
+  const isHost = (/** @type {MessageEventSource | null} */ source) => source !== null && (source === host || source === host.opener);
   let calls = 0;
   /** @param {import("../shared/protocol.ts").FromPlugin} message */
   const post = (message) => host.postMessage(message, "*");
 
   addEventListener("message", ({ data, source }) => {
-    if (source !== host || typeof data !== "object" || data === null) return;
+    if (!isHost(source) || typeof data !== "object" || data === null) return;
     if (data.t3 === "context") {
       context = data.value;
       const root = document.documentElement;
@@ -29,6 +31,9 @@ function start(base) {
       root.style.colorScheme = data.through ? "normal" : context.theme.appearance;
       if (data.through) root.style.background = "transparent";
       if (document.body) document.body.style.colorScheme = context.theme.appearance;
+      // On a phone T3 Code's own parts are a step larger, and so are those of @base.css.
+      root.toggleAttribute("data-dark", context.theme.appearance === "dark");
+      root.toggleAttribute("data-phone", context.phone === true);
       for (const watch of watchers) watch(context);
       if (context.opened && context.opened.count !== timesOpened) { timesOpened = context.opened.count; for (const watch of openers) watch(opened()); }
       if (data.draft) keepDraft(data.draft);
@@ -119,7 +124,7 @@ function start(base) {
       }
       return () => void set.delete(watch);
     },
-    threads: { list: () => ask("threads.list"), open: (thread) => ask("threads.open", thread) },
+    threads: { list: () => ask("threads.list"), open: (thread) => ask("threads.open", thread), send: (thread, text) => ask("threads.send", { thread, text }) },
     openLink: (url) => ask("openLink", String(url)),
     open: (place) => ask("open", place),
     close: () => ask("close"),

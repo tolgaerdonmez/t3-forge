@@ -3,12 +3,11 @@
 <link rel="stylesheet" href="@base.css">
 <link rel="stylesheet" href="style.css">
 <style>
-body { padding: 2px 0 6px; }
-nav { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 2px; }
-button { display: grid; justify-items: center; gap: 4px; min-width: 0; padding: 8px 2px 5px; border: 0; }
-.name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 1.3; color: var(--muted-foreground); }
+body { padding: .125rem 0 .375rem; }
+nav { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.25rem, 1fr)); gap: .125rem; }
+nav button { flex-direction: column; gap: .25rem; min-width: 0; height: auto; padding: .5rem .125rem .375rem; }
+.name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: .6875rem; line-height: 1rem; }
 .off .face { opacity: .45; }
-.set-up { display: block; width: 100%; padding: 6px 8px; text-align: start; font-size: 13px; color: var(--muted-foreground); }
 </style>
 <script src="@page.js"></script>
 <body></body>
@@ -19,8 +18,8 @@ t3.on("state", ({ problem, agents }) => {
   const focused = document.activeElement?.dataset.agent;
   if (agents.length === 0) {
     const button = document.createElement("button");
-    button.className = "set-up";
-    button.textContent = "Connect OpenBot…";
+    button.className = "row quiet";
+    button.innerHTML = `<i class="icon-bot"></i><span>Connect OpenBot</span>`;
     button.onclick = open;
     return document.body.replaceChildren(button);
   }
@@ -29,6 +28,7 @@ t3.on("state", ({ problem, agents }) => {
   tiles.classList.toggle("off", problem !== "");
   tiles.append(...agents.map((agent) => {
     const tile = document.createElement("button"), name = document.createElement("span"), state = problem ? "not connected" : says(agent);
+    tile.className = "ghost";
     tile.dataset.agent = agent.id;
     tile.ariaLabel = state ? `${agent.name}, ${state}` : agent.name;
     tile.title = tile.ariaLabel;

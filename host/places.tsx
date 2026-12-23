@@ -1,15 +1,18 @@
 /** Where plugins appear in T3 Code, besides the thread list. */
-import { useLocation } from "@tanstack/react-router";
 import { AppWindow, ChevronDown, X } from "lucide-react";
-import { Component, type ComponentProps, type ComponentType, type ReactNode, useEffect, useRef, useState } from "react";
+import { Component, type ComponentProps, type ComponentType, type ReactNode, useEffect, useRef } from "react";
 import type { ComposerBannerStack, ComposerBannerStackItem } from "~/components/chat/ComposerBannerStack";
 import { Button } from "~/components/ui/button";
 import { SidebarMenuButton, useSidebarMobile } from "~/components/ui/sidebar";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import type { AppRouter } from "~/router";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import type { PluginInfo } from "../shared/protocol.ts";
 import { type Fit, Frame, setRouter } from "./Frame.tsx";
-import { follow, getState, update, useHub, usePlugin } from "./hub.ts";
+import { followThreads } from "./follow.ts";
+import { followHistory } from "./history.ts";
+import { follow, showMain, update, useHub, usePlugin } from "./hub.ts";
+import { Icon, PluginIcon } from "./Icon.tsx";
 import { openPlugin, togglePlugin } from "./tabs.ts";
 import { useWritingThread } from "./windows.tsx";
 import { useLanguage } from "./language.ts";
@@ -24,7 +27,7 @@ export class Boundary extends Component<{ children: ReactNode; fallback?: ReactN
 }
 
 export function Services({ router }: { router: AppRouter }) {
-  useEffect(() => { setRouter(router); return follow(); }, [router]);
+  useEffect(() => { setRouter(router); const stop = [followHistory(router), follow(), followThreads()]; return () => { for (const one of stop) one(); }; }, [router]);
   return null;
 }
 
@@ -34,8 +37,9 @@ const BAR = "var(--workspace-topbar-height, 44px)";
 /** `atStart`: at the window's left edge while the sidebar is folded away, where T3 Code puts the button that unfolds it. */
 function Bar({ plugin, atStart = false, onClose }: { plugin: PluginInfo; atStart?: boolean; onClose: () => void }) {
   return (
-    <header className={`px-3 ${atStart ? COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS : ""}`} title={[plugin.error, plugin.rights.length > 0 ? `${plugin.title} ${plugin.version}: ${plugin.rights.join("; ")}` : ""].filter(Boolean).join("\n")} style={{ height: BAR, flexShrink: 0, display: "flex", alignItems: "center", gap: 4, fontSize: 13, fontWeight: 500, borderBottom: "1px solid var(--border)" }}>
-      <span style={{ flex: 1 }}>{plugin.error ? "⚠ " : ""}{plugin.title}</span>
+    <header className={`px-3 ${atStart ? COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS : ""}`} title={[plugin.error, plugin.rights.length > 0 ? `${plugin.title} ${plugin.version}: ${plugin.rights.join("; ")}` : ""].filter(Boolean).join("\n")} style={{ height: BAR, flexShrink: 0, display: "flex", alignItems: "center", gap: 6, fontSize: "var(--text-sm)", fontWeight: 500, borderBottom: "1px solid var(--border)" }}>
+      {plugin.error ? <PluginIcon plugin={plugin} /> : null}
+      <span style={{ flex: 1 }}>{plugin.title}</span>
       <Button size="icon-sm" variant="ghost" aria-label={wordsIn(useLanguage()).close(plugin.title)} onClick={onClose}><X /></Button>
     </header>
   );
@@ -43,12 +47,7 @@ function Bar({ plugin, atStart = false, onClose }: { plugin: PluginInfo; atStart
 
 /** T3 Code's own page stays mounted under a plugin's page, so nothing in it starts over. */
 export function Page({ children }: { children: ReactNode }) {
-  const plugin = usePlugin(useHub().page), pathname = useLocation({ select: (location) => location.pathname });
-  const [shownAt, setShownAt] = useState(pathname);
-  if (shownAt !== pathname) {
-    setShownAt(pathname);
-    if (getState().page !== null) queueMicrotask(() => update({ page: null }));
-  }
+  const plugin = usePlugin(useHub().page);
   // A plugin without a page of its own shows its panel on a small screen.
   const file = plugin?.places.page ?? plugin?.places.panel;
   return (
@@ -73,7 +72,7 @@ function Entry({ plugin }: { plugin: PluginInfo }) {
         type="button" data-plugin-entry={plugin.id} title={plugin.error} aria-pressed={isOpen} isActive={isOpen}
         onClick={(event) => togglePlugin(plugin.id, event.metaKey || event.ctrlKey ? "page" : "panel")}
       >
-        <span aria-hidden>{plugin.error ? "⚠" : plugin.icon}</span>
+        <PluginIcon plugin={plugin} />
         <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", paddingInlineEnd: 28 }}>{plugin.title}</span>
         <span style={{ minWidth: 14, textAlign: "end", fontVariantNumeric: "tabular-nums", color: "var(--muted-foreground)" }}>{status?.count}</span>
       </SidebarMenuButton>
@@ -125,7 +124,7 @@ export function Card({ code, own }: { code: string; own: ReactNode }) {
 type StripProps = ComponentProps<typeof ComposerBannerStack>;
 /** A line above the writing box per plugin that has something to say. T3 Code draws it like its own notices. */
 export function Lines({ T3, props }: { T3: ComponentType<StripProps>; props: StripProps }) {
-  const { plugins, statuses, unfolded } = useHub(), words = wordsIn(useLanguage()), thread = useWritingThread();
+  const { plugins, statuses, unfolded } = useHub(), words = wordsIn(useLanguage()), thread = useWritingThread(), view = useOwnerWindow();
   const ours = plugins.flatMap((plugin): ComposerBannerStackItem[] => {
     const status = plugin.status ?? statuses[plugin.id];
     // A thread with a line of its own shows that one, also when it is empty.
@@ -134,8 +133,8 @@ export function Lines({ T3, props }: { T3: ComponentType<StripProps>; props: Str
     // Unfolded, it stays until the reader closes it: what was answered last can still be taken back.
     if (!said?.line && !(isOpen && file)) return [];
     return [{
-      id: `plugin:${plugin.id}`, variant: "info", icon: <span aria-hidden>{plugin.icon}</span>, title: <span data-plugin-line={plugin.id}>{said?.line ?? plugin.title}</span>,
-      actions: <Button {...(isOpen && file ? { size: "icon-xs", "aria-label": words.fold, title: words.fold } : { size: "xs" })} variant="ghost" aria-expanded={file && thread ? isOpen : undefined} onClick={() => { if (file && thread) update({ unfolded: isOpen ? null : { id: plugin.id, threadId: thread.threadId } }); else openPlugin(plugin.id, "panel", own ? thread : null); }}>{isOpen && file ? <ChevronDown /> : (said?.action ?? words.open)}</Button>,
+      id: `plugin:${plugin.id}`, variant: "info", icon: <Icon name={plugin.icon} className="size-3" />, title: <span data-plugin-line={plugin.id}>{said?.line ?? plugin.title}</span>,
+      actions: <Button {...(isOpen && file ? { size: "icon-xs", "aria-label": words.fold, title: words.fold } : { size: "xs" })} variant="ghost" aria-expanded={file && thread ? isOpen : undefined} onClick={() => { if (file && thread) update({ unfolded: isOpen ? null : { id: plugin.id, threadId: thread.threadId } }); else { showMain(view); openPlugin(plugin.id, "panel", own ? thread : null); } }}>{isOpen && file ? <ChevronDown /> : (said?.action ?? words.open)}</Button>,
       ...(isOpen && file ? { children: <div data-plugin-unfolded={plugin.id} style={{ minWidth: 0 }}><Frame plugin={plugin} file={file} fit={{ first: 120, least: 40, most: Math.round(Math.min(460, window.innerHeight * 0.5)) }} blend from={own ? thread : null} onEscape={() => update({ unfolded: null })} /></div> } : {}),
     }];
   });

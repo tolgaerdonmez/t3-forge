@@ -1,7 +1,7 @@
 {
   "api": 1,
   "title": "Plan",
-  "icon": "✎",
+  "icon": "list-checks",
   "version": "1.0.0",
   "places": { "panel": "plan.html", "page": "plan.html" },
   "server": "server.js"

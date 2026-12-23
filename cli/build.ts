@@ -19,12 +19,16 @@ export class Drift extends Failed {
   constructor(message: string, points: readonly string[]) { super(message); this.points = points; }
 }
 
+const MISTAKE = "mistake-on-purpose";
 /** Types only, no build: does T3 Code still have everything the host uses, in the same shape? */
 export async function checkContract(checkout: string): Promise<void> {
   const name = `${NAME}-types`;
   await withHost(checkout, name, async (folder) => {
     fs.copyFileSync(path.join(ROOT, "tests/contract.ts"), path.join(folder, "contract.ts"));
-    const web = path.join(checkout, "apps/web"), config = path.join(web, `.${NAME}.tsconfig.json`);
+    // A mistake on purpose. If nobody finds it, nobody looked.
+    fs.writeFileSync(path.join(folder, `${MISTAKE}.ts`), "export const wrong: string = 1;\n");
+    // Behind a link the compiler would name the files another way.
+    const web = fs.realpathSync(path.join(checkout, "apps/web")), config = path.join(web, `.${NAME}.tsconfig.json`);
     fs.writeFileSync(config, JSON.stringify({ extends: "./tsconfig.json", include: ["src/vite-env.d.ts", `src/${name}/**/*`] }));
     try {
       const { output } = await run(path.join(checkout, "node_modules/.bin/effect-tsgo"), ["tsc", "-p", config, "--noEmit", "--pretty", "false"], { cwd: web, allowFail: true });
@@ -35,8 +39,10 @@ export async function checkContract(checkout: string): Promise<void> {
         if (!line.startsWith(" ")) inOurs = line.startsWith(`src/${name}/`);
         if (inOurs) { if (line.startsWith(" ")) ours[ours.length - 1] += `\n${line}`; else ours.push(line); }
       }
+      const planted = ours.findIndex((error) => error.startsWith(`src/${name}/${MISTAKE}.ts(`));
+      if (planted < 0) throw new Failed(`The type check itself failed, it didn't see a mistake made on purpose:\n${output.slice(-2000)}`);
+      ours.splice(planted, 1);
       if (ours.length > 0) throw new Drift(`${ours.length} places where T3 Code no longer fits:\n${ours.join("\n").replaceAll(`src/${name}/`, "")}`, pointsIn(ours.join("\n")));
-      if (!/error TS|^\s*$/.test(output)) throw new Failed(`The type check itself failed:\n${output.slice(-2000)}`);
     } finally { fs.rmSync(config, { force: true }); }
   });
 }

@@ -8,6 +8,6 @@
 import { draw } from "./question.js";
 t3.on("questions", (questions) => {
   document.body.replaceChildren(...questions.map(draw));
-  if (questions.length === 0) document.body.textContent = "No questions.";
+  if (questions.length === 0) document.body.innerHTML = `<div class="empty"><i class="icon-inbox"></i><h2>No questions</h2><p>What your agents ask appears here.</p></div>`;
 });
 </script>

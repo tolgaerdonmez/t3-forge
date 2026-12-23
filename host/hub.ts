@@ -37,7 +37,7 @@ const saved = stored<Pick<State, "page" | "tabs" | "front">>(VIEW, { page: null,
 let state: State = { plugins: [], page: saved.page, modal: null, tabs: saved.tabs, front: saved.front, hasPanel: false, unfolded: null, pictures: null, openedFrom: {}, opened: 0, revision: {}, statuses: {} };
 
 const listeners = new Set<() => void>();
-const subscribe = (listener: () => void) => { listeners.add(listener); return () => void listeners.delete(listener); };
+export const subscribe = (listener: () => void) => { listeners.add(listener); return () => void listeners.delete(listener); };
 export const getState = () => state;
 const inLanguage = (status: Status, language: string): Status => ({ ...spoken(status, language), ...(status.threads ? { threads: Object.fromEntries(Object.entries(status.threads).map(([id, line]) => [id, spoken(line, language)])) } : {}) });
 /** With titles and lines in T3 Code's language. */
@@ -56,7 +56,15 @@ export function update(patch: Partial<State>) {
   for (const listener of listeners) listener();
 }
 
+/** Plugins open in the main window. Whoever presses in a thread's own window has that one in front. */
+export function showMain(from: Window) {
+  if (from !== window && from.document.hasFocus()) void window.desktopBridge?.revealWindow();
+}
+
 let connection: Connection | null = null;
+/** Counts how often the hub was reached anew: it may be another one, which knows nothing yet. */
+let reached = 0;
+export const timesReached = () => reached;
 /**
  * Browsers give frames of another site a process of their own. A page on 127.0.0.1 would share its site
  * with the hub, so it asks for the hub under its other name.
@@ -64,9 +72,18 @@ let connection: Connection | null = null;
 const hubAddress = (hub: string) => (location.hostname === "127.0.0.1" ? hub.replace("//127.0.0.1:", "//localhost:") : hub);
 export const address = (plugin: PluginInfo, path: string) => `${connection?.hub ?? ""}${plugin.base}/${path}`;
 
+/** False when it didn't arrive. */
+export async function tellHub(route: string, body: string): Promise<boolean> {
+  if (!connection) return false;
+  const answer = await fetch(`${connection.hub}${route}`, { method: "POST", headers: { authorization: `Bearer ${connection.key}` }, body }).catch(() => null);
+  return answer?.ok === true;
+}
+
 export function follow(): () => void {
   let events: EventSource | undefined;
   let stopped = false;
+  // A plugin's page hears T3 Code's window and the one that opened it, see api/page.js. No other site may be that one.
+  window.opener = null;
   const load = async (changed?: string) => {
     if (!connection) return;
     try {
@@ -83,7 +100,7 @@ export function follow(): () => void {
     if (stopped) return;
     connection = { hub: hubAddress(given.hub), key: given.key };
     events = new EventSource(`${connection.hub}/events?key=${encodeURIComponent(connection.key)}`);
-    events.onopen = () => void load();
+    events.onopen = () => { reached++; void load(); };
     events.onerror = () => { if (state.plugins.length > 0) update({ plugins: [] }); };
     const id = (event: MessageEvent<string>) => (JSON.parse(event.data) as { id: string }).id;
     events.addEventListener("changed", (event) => void load(id(event)));

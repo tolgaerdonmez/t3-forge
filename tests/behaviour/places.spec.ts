@@ -21,7 +21,7 @@ test("the sidebar entry shows a number and opens the panel, and an answer reache
   await t3.entry("inbox").click();
   const panel = t3.frame("panel", "inbox"), card = t3.frame("card", "inbox");
   await expect(panel.getByText("Release today or on Monday?")).toBeVisible();
-  await expect(t3.entry("inbox")).not.toContainText("⚠");
+  await expect(t3.entry("inbox").locator("[data-plugin-error]")).toHaveCount(0);
   await card.getByRole("button", { name: "Second" }).click();
   await expect(panel.locator("[data-question=name] [aria-pressed=true]")).toHaveText("Second");
   await expect(t3.entry("inbox")).toContainText("1");
@@ -86,6 +86,50 @@ test("a page doesn't stand beside its own panel", async ({ t3, page }) => {
   await expect(page.locator("[data-plugin-panel=inbox]")).toBeHidden();
 });
 
+test("back and forward lead to a plugin's page, too, and stay T3 Code's own", async ({ t3, desk, page }) => {
+  desk.write("leads", "index.html", `<script src="@page.js"></script><button id="go">go</button><script type="module">go.onclick = async () => { const threads = await t3.threads.list(); t3.threads.open(threads.find((one) => one.title === "Notes for Monday")); };</script>`);
+  desk.write("leads", "plugin.json", JSON.stringify({ api: 1, title: "Leads", icon: "L", version: "1", places: { page: "index.html" }, uses: ["threads", "open-thread"] }));
+  const covered = page.locator("[data-plugin-page=leads]"), step = async (way: "back" | "forward") => {
+    // The buttons are the desktop window's; a browser has its own.
+    const button = page.getByRole("button", { name: `Go ${way}` });
+    if (await button.isVisible()) await button.click(); else await page.evaluate((to) => history[to](), way);
+  };
+  await t3.entry("leads").click();
+  await t3.frame("page", "leads").locator("#go").click();
+  await expect.poll(() => t3.isOpen("notes")).toBe(true);
+  await expect(covered).toHaveCount(0);
+  // One step back is the page, the next what was there before it.
+  await step("back");
+  await expect(covered).toBeVisible();
+  expect(t3.isOpen("card")).toBe(true);
+  await step("back");
+  await expect(covered).toHaveCount(0);
+  await expect(t3.writingBox()).toBeVisible();
+  expect(t3.isOpen("card")).toBe(true);
+  await step("forward");
+  await expect(covered).toBeVisible();
+  await step("forward");
+  await expect.poll(() => t3.isOpen("notes")).toBe(true);
+  await expect(covered).toHaveCount(0);
+  // The tab stays where it is, whatever the steps.
+  await t3.entry("inbox").click();
+  await expect(page.locator("[data-plugin-panel=inbox]")).toBeVisible();
+  await step("back");
+  await expect(covered).toBeVisible();
+  await step("forward");
+  await expect(covered).toHaveCount(0);
+  await expect(page.locator("[data-plugin-panel=inbox]")).toBeVisible();
+  expect(await t3.stillHere()).toBe(true);
+  // After a reload a page is still one step.
+  await t3.entry("leads").click();
+  await expect(covered).toBeVisible();
+  await page.reload();
+  await expect(covered).toBeVisible();
+  await step("back");
+  await expect(covered).toHaveCount(0);
+  await expect(t3.writingBox()).toBeVisible();
+});
+
 test("the colors plugin writers use are all there", async ({ t3 }) => {
   const names = await t3.frame("card", "inbox").locator("body").evaluate(() => new Promise<string[]>((resolve) => window.t3.onContext(({ theme }) => resolve(Object.keys(theme.variables)))));
   for (const theme of Object.values(THEMES)) expect(names).toEqual(expect.arrayContaining(Object.keys(theme.variables)));
@@ -100,4 +144,13 @@ test("a failed update is told in the sidebar", async ({ desk, t3 }) => {
   await expect(entry).toHaveAttribute("title", /v9\.9\.9.*update-failed\.md/);
   fs.rmSync(path.join(desk.home, "update-failed.md"));
   await expect(entry).toHaveCount(0);
+});
+
+test("a site that opens T3 Code's page can't speak to the plugins in it", async ({ t3, page, surface }) => {
+  test.skip(surface === "desktop", "no site opens the desktop app's window");
+  const opened = page.context().waitForEvent("page");
+  await page.evaluate((url) => { window.open(url); }, t3.address("card"));
+  const other = await opened;
+  await other.locator("[data-plugin-card=inbox] iframe").waitFor();
+  expect(await other.evaluate(() => window.opener)).toBeNull();
 });

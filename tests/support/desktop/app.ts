@@ -7,9 +7,9 @@ import { CACHE, Failed, run } from "../../../cli/run.ts";
 
 export interface DesktopApp { readonly electron: string; readonly main: string; readonly preload: string }
 
-/** null: this computer has no screen, which Electron needs even for a window nobody sees. */
+/** null on Linux outside of CI: the window has to show there, and dozens of them would get in somebody's way. */
 export async function desktopApp(checkout: string): Promise<DesktopApp | null> {
-  if (process.platform === "linux" && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) return null;
+  if (process.platform === "linux" && !(process.env.CI && process.env.DISPLAY)) return null;
   const packages = path.join(checkout, "node_modules/.pnpm"), found = fs.readdirSync(packages).find((name) => /^electron@\d/.test(name));
   if (!found) throw new Failed("T3 Code's checkout has no Electron any more. See tests/support/desktop/app.ts");
   const out = path.join(CACHE, "test/desktop", path.basename(checkout)), electron = path.join(packages, found, "node_modules/electron");
@@ -21,6 +21,7 @@ export async function desktopApp(checkout: string): Promise<DesktopApp | null> {
     async resolveId(this: any, source: string, importer?: string) {
       if (source.startsWith("t3-desktop/")) return path.join(checkout, "apps/desktop/src", source.slice(11));
       if (source === "@clerk/electron/preload") return "\0clerk";
+      if (importer?.endsWith("/DesktopCustomFrontend.ts") && /\/(DesktopAppSettings|DesktopWindow|ElectronDialog)\.ts$/.test(source)) return path.join(import.meta.dirname, "stand-ins.ts");
       if (source === "electron" || source.startsWith("node:") || /^[./\0]/.test(source) || !importer || importer.includes("node_modules")) return null;
       for (const from of ["apps/web/src", "apps/server/src", "node_modules/.pnpm/node_modules"]) { const found = await this.resolve(source, path.join(checkout, from, "index.ts"), { skipSelf: true }); if (found) return found; }
       return null;

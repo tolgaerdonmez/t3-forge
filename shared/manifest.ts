@@ -1,4 +1,6 @@
 /** plugin.json: what a plugin is, where it appears, and what it uses. Checked by the hub, the host and the CLI alike. */
+import ICONS from "./icons.json" with { type: "json" };
+
 export const API = 1;
 
 export const PLACES = {
@@ -18,14 +20,16 @@ export const SCRIPTS = ["list", "beside"] as const;
 const isScript = (place: string) => (SCRIPTS as readonly string[]).includes(place);
 
 const USES = {
-  threads: "reads your threads' names and states",
+  threads: "reads your threads' names, states and folders",
   "open-thread": "opens threads",
+  "send-messages": "sends messages to your agents, as if you had written them",
   "open-link": "opens web addresses you press on, which can carry data away",
 } as const;
 
 export interface Manifest {
   readonly api: typeof API;
   readonly title: string;
+  /** The name of an icon from icons.json, or up to 8 characters that are shown as they are. */
   readonly icon: string;
   readonly version: string;
   readonly places: Partial<Record<Place, string>>;
@@ -61,7 +65,9 @@ export function parseManifest(raw: unknown): { manifest: Manifest } | { problems
     return "";
   };
   if (raw.api !== API) problems.push(`"api" must be ${API}, the version of the plugin API this host speaks`);
-  const title = text("title", 40), icon = text("icon", 8), version = text("version", 40);
+  const title = text("title", 40), icon = text("icon", 40), version = text("version", 40);
+
+  if (icon.length > 8 && !Object.hasOwn(ICONS, icon)) problems.push(`"icon" has no ${JSON.stringify(icon)}. docs/design.md lists the names`);
 
   const places: Partial<Record<Place, string>> = {};
   if (!isRecord(raw.places) || Object.keys(raw.places).length === 0) problems.push(`"places" must name at least one of ${Object.keys(PLACES).join(", ")}`);
@@ -104,4 +110,10 @@ export function describeRights(manifest: Pick<Manifest, "uses" | "places" | "ser
     ...(manifest.places.beside ? ["reads the names and states of the threads you open, and draws beside their answers"] : []),
     ...manifest.uses.map((use) => (Object.hasOwn(USES, use) ? USES[use as keyof typeof USES] : `talks to ${use.slice("network:".length)}`)),
   ];
+}
+/** What a user should know before the yes, whatever the plugin says about itself. */
+export function warning(manifest: Pick<Manifest, "uses" | "places" | "server">): string {
+  if (manifest.server) return "Its program can do everything you can do on this computer. Have all of it read first.";
+  if (manifest.uses.includes("threads") || manifest.places.list) return "It sees your threads' names, and can get them out to others whatever it asks for here. Have its files read first.";
+  return "It sees which thread is open, what an agent hands a card, and what you type into it, and can get that out to others.";
 }

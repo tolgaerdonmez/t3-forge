@@ -1,6 +1,6 @@
 import { parseArgs } from "node:util";
 import { type Group, GROUPS, runChecks } from "../checks.ts";
-import { Failed } from "../run.ts";
+import { Failed, tell } from "../run.ts";
 import { pin, pinned, resolve } from "../upstream.ts";
 
 export default async function selfCheck(args: string[]) {
@@ -10,5 +10,5 @@ export default async function selfCheck(args: string[]) {
   if (values.pin && positionals.length > 0) throw new Failed("--pin needs every check");
   const upstream = values.t3 === undefined ? pinned() : await resolve(values.t3);
   await runChecks(upstream, positionals.length > 0 ? (positionals as Group[]) : GROUPS);
-  if (values.pin) { pin(upstream); console.log(`upstream.json: ${upstream.tag}`); }
+  if (values.pin) { pin(upstream); tell(`upstream.json: ${upstream.tag}`); }
 }
