@@ -35,35 +35,57 @@ test("the entry opens the tab, closes it, and brings it back from behind another
   await expect.poll(() => tabs(page)).toEqual(["Files *"]);
 });
 
-test("the tab goes along to another thread, as the same page, and leaves threads as they were", async ({ t3, page }) => {
+test("the tab stays in its thread, as T3 Code's own do, and is the same page there again", async ({ t3, page }) => {
   await add(page, "Files");
   await expect.poll(() => tabs(page)).toEqual(["Files *"]);
   await t3.entry("inbox").click();
   await expect(question(t3)).toBeVisible();
   await t3.frame("panel", "inbox").locator("body").evaluate(() => { (window as any).same = true; });
   await t3.row("notes").click();
+  await expect(page).toHaveURL(new RegExp(encodeURIComponent(world().threads.notes)));
+  await expect(strip(page)).toHaveCount(0);
+  await expect(t3.entry("inbox")).toHaveAttribute("aria-pressed", "false");
+  // Opened here, too, and closed again: the other thread's stays.
+  await t3.entry("inbox").click();
   await expect(question(t3)).toBeVisible();
   expect(await tabs(page)).toEqual(["Inbox *"]);
-  expect(await t3.frame("panel", "inbox").locator("body").evaluate(() => (window as any).same)).toBe(true);
-  // Closed here, it is closed everywhere: it is one tab, not one per thread.
   await t3.entry("inbox").click();
   await expect(strip(page)).toHaveCount(0);
   await t3.rowsRest();
   await t3.row("card").click();
-  await expect.poll(() => tabs(page)).toEqual(["Files *"]);
+  await expect(question(t3)).toBeVisible();
+  await expect(t3.entry("inbox")).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(async () => (await tabs(page)).toSorted()).toEqual(["Files", "Inbox *"]);
+  expect(await t3.frame("panel", "inbox").locator("body").evaluate(() => (window as any).same)).toBe(true);
   expect(await t3.stillHere()).toBe(true);
+  // Also after the window was loaded again.
+  await page.reload();
+  await expect(question(t3)).toBeVisible();
 });
 
-test("behind another tab it waits in the next thread without opening that one's panel", async ({ t3, page }) => {
+test("open in two threads, it is in front in both, however often the reader changes", async ({ t3, page }) => {
+  await t3.entry("inbox").click();
+  await expect(question(t3)).toBeVisible();
+  for (const thread of ["notes", "card", "notes", "card"] as const) {
+    await t3.rowsRest();
+    await t3.row(thread).click();
+    await expect(page).toHaveURL(new RegExp(encodeURIComponent(world().threads[thread])));
+    if (await t3.entry("inbox").getAttribute("aria-pressed") === "false") await t3.entry("inbox").click();
+    await expect(question(t3)).toBeVisible();
+    expect(await tabs(page)).toEqual(["Inbox *"]);
+  }
+});
+
+test("behind another tab it waits there while the reader is elsewhere", async ({ t3, page }) => {
   await t3.entry("inbox").click();
   await add(page, "Files");
   await expect.poll(() => tabs(page)).toEqual(["Inbox", "Files *"]);
   await t3.row("notes").click();
-  await expect(t3.writingBox()).toBeVisible();
   await expect(page).toHaveURL(new RegExp(encodeURIComponent(world().threads.notes)));
   await expect(strip(page)).toHaveCount(0);
-  await t3.entry("inbox").click();
-  await expect(question(t3)).toBeVisible();
+  await t3.rowsRest();
+  await t3.row("card").click();
+  await expect.poll(() => tabs(page)).toEqual(["Inbox", "Files *"]);
 });
 
 test("T3 Code's own means work on it: move, close, close all, fold away, maximise", async ({ t3, page }) => {
@@ -84,7 +106,7 @@ test("T3 Code's own means work on it: move, close, close all, fold away, maximis
   await expect(t3.entry("inbox")).toHaveAttribute("aria-pressed", "true");
   // Its place is remembered per thread.
   await t3.row("notes").click();
-  await expect.poll(() => tabs(page)).toEqual(["Inbox *"]);
+  await expect(strip(page)).toHaveCount(0);
   await t3.rowsRest();
   await t3.row("card").click();
   await expect.poll(() => tabs(page)).toEqual(["Files", "Diff", "Inbox *"]);
@@ -196,15 +218,19 @@ test.describe("two plugins", () => {
   });
 });
 
-test("a new chat has the tab, too, and settings open the window instead", async ({ t3, page }) => {
+test("a new chat has a panel of its own, and without a right panel the button opens the page", async ({ t3, page }) => {
   await t3.entry("inbox").click();
   await expect(question(t3)).toBeVisible();
   await page.getByRole("button", { name: /^New thread/ }).first().click();
   await expect(page).toHaveURL(/\/draft\//);
+  await expect(question(t3)).toHaveCount(0);
+  await t3.entry("inbox").click();
   await expect(question(t3)).toBeVisible();
   await page.goto(t3.at("/pull-requests"));
   await t3.entry("inbox").click();
-  await expect(t3.frame("modal", "inbox").getByText("Release today or on Monday?")).toBeVisible();
+  await expect(t3.frame("page", "inbox").getByText("Release today or on Monday?")).toBeVisible();
+  await t3.entry("inbox").click();
+  await expect(page.locator("[data-plugin-page]")).toHaveCount(0);
 });
 
 test("the panel's edge can be dragged across a plugin's page, both ways", async ({ t3, page }) => {

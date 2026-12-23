@@ -1,9 +1,9 @@
 /**
  * A plugin's panel is a tab in T3 Code's own right panel, beside browser, terminal and files.
  *
- * T3 Code keeps a list of tabs per thread. A plugin belongs to no thread, so its tab goes along: it stands in the open
- * thread only, and leaves a thread as it was before. What T3 Code saves never holds a tab of ours, so its own page,
- * another version of it, or a page without the plugin finds nothing it doesn't know.
+ * T3 Code keeps a list of tabs per thread, and ours stay in the thread where they were opened, like its own. They stand in
+ * the list of the thread on screen only: which thread has which is kept in hub.ts. What T3 Code saves never holds a tab of
+ * ours, so its own page, another version of it, or a page without the plugin finds nothing it doesn't know.
  */
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
@@ -112,11 +112,15 @@ function start() {
 /** `ref`: the thread whose panel the window shows, or null where there is none. `tabs`: the open ones whose plugin is there. */
 export function placeTabs(ref: ScopedThreadRef | null, tabs: readonly OpenTab[]) {
   start();
-  open = tabs;
-  const arrives = (ref && scopedThreadKey(ref)) !== (current && scopedThreadKey(current));
+  const key = ref && scopedThreadKey(ref);
   current = ref;
-  // On a narrow screen the panel lies over the chat, and whoever opens a thread there wants to see it.
-  if (arrives && ref && isNarrow() && getState().front !== null) update({ front: null });
+  if (getState().threadKey !== key) {
+    // Its own tabs come with the next call, before anything is painted. Until then the thread that was left gets its panel back.
+    open = [];
+    const there = key === null ? undefined : getState().byThread[key];
+    // On a narrow screen the panel lies over the chat, and whoever opens a thread there wants to see it.
+    update({ threadKey: key, tabs: there?.tabs ?? [], front: isNarrow() ? null : (there?.front ?? null) });
+  } else open = tabs;
   if (getState().hasPanel !== (ref !== null)) update({ hasPanel: ref !== null });
   sync();
 }
@@ -137,8 +141,8 @@ export function openPlugin(id: string, place: OpenPlace, from?: ThreadRef | null
   const hasPage = (places.page ?? places.panel) !== undefined;
   if (inTab && current && getState().front !== id) coveredBy.set(id, getState().front);
   if (inTab && current) update({ page: null, modal: null, tabs: tabs.includes(id) ? tabs : [...tabs, id], front: id });
-  // Settings and an empty window have no panel. The window in the middle leaves them where they are.
-  else if (place === "modal" || inTab || !hasPage) update({ modal: id });
+  // Where there is no right panel, as in an empty window, it is the page.
+  else if (place === "modal" || !hasPage) update({ modal: id });
   else update({ page: id, modal: null, opened: getState().opened + 1 });
 }
 /** Closes what is seen of a plugin: its page, or its tab. The plugin seen before in the panel comes back. */
