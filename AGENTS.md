@@ -50,9 +50,9 @@
 
 ## When T3 Code changed
 
-The daily run on GitHub opens an issue. Locally: `node cli/main.ts self-check --t3 v0.1.18` (or `newest`, or `main`).
+GitHub looks for a new release every half hour and runs every check on it (`.github/workflows/t3-code.yml`). It fits: a pull request pins it, and merging that makes our release. It doesn't: an issue. What is coming is checked once a day, the contract on T3 Code's `main` and everything on its newest nightly, with an issue of its own. Locally: `node cli/main.ts self-check --t3 v0.1.18` (or `newest`, `nightly`, or `main`).
 
 1. The failure names the attach point. `node cli/main.ts changes <point> v0.1.18` shows what T3 Code changed there.
 2. Adapt `seams/`, `host/` or the contract. Keep it working for one version: the pinned one.
-3. When all checks pass, `self-check --t3 v0.1.18 --pin` writes the new version into `upstream.json`.
+3. When all checks pass, `self-check --t3 v0.1.18 --pin` writes the new version into `upstream.json`. Close the issue.
 4. Changed pictures: look at them before you approve them. The approved ones come from GitHub's Linux, as the artifact of the failed run.

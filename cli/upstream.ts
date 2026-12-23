@@ -1,6 +1,7 @@
 /** T3 Code's own source at one version, clean, with only what the web page and the test server need. */
 import fs from "node:fs";
 import path from "node:path";
+import { compareVersions } from "../shared/versions.ts";
 import { CACHE, Failed, pnpm, ROOT, run, tell } from "./run.ts";
 
 export interface Upstream { readonly repository: string; readonly tag: string; readonly commit: string }
@@ -12,17 +13,21 @@ const STORE = path.join(CACHE, "t3.git");
 export const checkoutOf = (commit: string) => path.join(CACHE, "t3", commit.slice(0, 12));
 const git = (...args: string[]) => run("git", ["-C", STORE, ...args], { env: { GIT_TERMINAL_PROMPT: "0" } });
 
-/** The newest release that isn't a nightly. */
-async function newest(repository: string): Promise<string> {
-  const { output } = await run("git", ["ls-remote", "--tags", "--refs", repository, "v*"]);
-  const tags = [...output.matchAll(/refs\/tags\/(v\d+\.\d+\.\d+)$/gm)].map(([, tag]) => tag!).sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
-  if (tags.length === 0) throw new Failed("T3 Code has no releases?");
-  return tags.at(-1)!;
+/** The versions a repository has, the newest last. */
+export async function releasesOf(repository: string): Promise<string[]> {
+  const { output } = await run("git", ["-c", "http.lowSpeedLimit=1", "-c", "http.lowSpeedTime=15", "ls-remote", "--tags", "--refs", "--", repository, "v*"], { env: { GIT_TERMINAL_PROMPT: "0" } });
+  return [...output.matchAll(/refs\/tags\/(v\d+\.\d+\.\d+(?:-nightly\.[\d.]+)?)$/gm)].map(([, tag]) => tag!).sort(compareVersions);
+}
+const isNightly = (tag: string) => tag.includes("-nightly.");
+async function newest(repository: string, nightly: boolean): Promise<string> {
+  const tag = (await releasesOf(repository)).findLast((one) => isNightly(one) === nightly);
+  if (tag === undefined) throw new Failed("T3 Code has no releases?");
+  return tag;
 }
 
-/** The commit behind a tag, a branch or "newest", asked from T3 Code's repository. */
+/** The commit behind a tag, a branch, "newest" or "nightly" (the newest of those), asked from T3 Code's repository. */
 export async function resolve(wanted: string, repository = pinned().repository): Promise<Upstream> {
-  const ref = wanted === "newest" ? await newest(repository) : wanted;
+  const ref = wanted === "newest" || wanted === "nightly" ? await newest(repository, wanted === "nightly") : wanted;
   if (!/^[\w./-]+$/.test(ref) || ref.startsWith("-")) throw new Failed(`"${ref}" is not a version`);
   const { output } = await run("git", ["ls-remote", repository, `refs/tags/${ref}`, `refs/tags/${ref}^{}`, `refs/heads/${ref}`]);
   // The line ending in ^{} is the commit behind an annotated tag.

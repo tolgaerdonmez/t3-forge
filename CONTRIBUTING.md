@@ -24,5 +24,5 @@ What you send is under this project's [MIT license](LICENSE).
 ## Versions
 
 - People run `main`, so it always passes every check.
-- The version in `package.json` goes up with each entry in [CHANGELOG.md](CHANGELOG.md): the last number for repairs and a new T3 Code, the middle one for something new or changed. Each gets a tag, `v0.2.0`.
+- The version in `package.json` goes up with each entry in [CHANGELOG.md](CHANGELOG.md): the last number for repairs and a new T3 Code, the middle one for something new or changed. An entry says "not released yet" in its heading until it is; once `main` has it without those words, GitHub runs every check and makes the release with its tag, `v0.2.0`.
 - The mod API has its own number, `"api": 1` in `mod.json`. Within 1 things are only added. A 2 would come beside it, not in its place.
