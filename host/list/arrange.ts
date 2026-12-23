@@ -1,5 +1,5 @@
 /** Puts a list plugin's answer on top of T3 Code's own thread list. Only logic, so it is checked without a browser. */
-import { type ListControl, type ListItem, type Section, SECTIONS } from "../../shared/protocol.ts";
+import { type ListControl, type ListItem, type Move, type RowEntry, type Section, SECTIONS } from "../../shared/protocol.ts";
 
 export interface Answer {
   readonly items: ReadonlyMap<string, ListItem>;
@@ -22,6 +22,8 @@ export function readAnswer(value: unknown, known: ReadonlySet<string>): Answer {
     given.set(raw.id, {
       id: raw.id, hidden: raw.hidden === true, under: text(raw.under, 500), html: text(raw.html), after: text(raw.after), color: text(raw.color, 100),
       section: SECTIONS.find((section) => section === raw.section),
+      ...(raw.movable === true ? { movable: true } : {}),
+      ...(Array.isArray(raw.menu) ? { menu: raw.menu.slice(0, 8).flatMap((one: unknown): RowEntry[] => { if (!isRecord(one)) return []; const own = text(one.id, 60), label = text(one.label, 60); return own && label ? [{ id: own, label, ...(one.opens === "settings" ? { opens: "settings" } : {}) }] : []; }) } : {}),
     });
   }
   const depth = new Map<string, number>(), items = new Map<string, ListItem>();
@@ -38,10 +40,48 @@ export function readAnswer(value: unknown, known: ReadonlySet<string>): Answer {
   for (const id of given.keys()) measure(id, new Set());
   const controls = (Array.isArray(rawControls) ? rawControls.slice(0, 4) : []).flatMap((raw): ListControl[] =>
     isRecord(raw) && typeof raw.id === "string" && isRecord(raw.options)
-      ? [{ id: raw.id, label: text(raw.label, 60) ?? raw.id, options: Object.fromEntries(Object.entries(raw.options).slice(0, 50).map(([key, label]) => [key, String(label)])) }]
+      ? [{ id: raw.id, label: text(raw.label, 60) ?? raw.id, options: Object.fromEntries(Object.entries(raw.options).slice(0, 50).map(([key, label]) => [key, String(label)])), ...(raw.marks === false ? { marks: false } : {}) }]
       : [],
   );
   return { items, order: new Map([...given.keys()].map((id, index) => [id, index])), depth, controls };
+}
+
+/** The same order with one row elsewhere. */
+export function withMove(order: ReadonlyMap<string, number>, { id, before, after }: Move): ReadonlyMap<string, number> {
+  const ids = [...order.keys()].sort((a, b) => order.get(a)! - order.get(b)!).filter((one) => one !== id);
+  const at = before !== null && ids.includes(before) ? ids.indexOf(before) : after !== null && ids.includes(after) ? ids.indexOf(after) + 1 : -1;
+  if (at < 0) return order;
+  ids.splice(at, 0, id);
+  return new Map(ids.map((one, index) => [one, index]));
+}
+
+/** A row that can be moved, with those under it. Pixels from the list's top, as if nothing were lifted. */
+export interface Block { readonly id: string; readonly top: number; readonly height: number }
+export const moveTo = (blocks: readonly Block[], id: string, at: number): Move | null => {
+  const from = blocks.findIndex((block) => block.id === id), rest = blocks.filter((block) => block.id !== id);
+  return from < 0 || at === from || at < 0 || at > rest.length ? null : { id, before: rest[at]?.id ?? null, after: rest[at - 1]?.id ?? null };
+};
+/** While a row is held `by` pixels from its place: where it would land, and how far each of the others steps aside. */
+export function lift(blocks: readonly Block[], id: string, by: number, gap: number): { readonly move: Move | null; readonly aside: ReadonlyMap<string, number> } {
+  const from = blocks.findIndex((block) => block.id === id), held = blocks[from], aside = new Map<string, number>();
+  if (!held) return { move: null, aside };
+  const top = held.top + by, room = held.height + gap;
+  for (const [index, { id: other, top: start, height }] of blocks.entries()) {
+    const middle = start + height / 2;
+    if (index > from && top + held.height > middle) aside.set(other, -room);
+    if (index < from && top < middle) aside.set(other, room);
+  }
+  const at = from + [...aside.values()].reduce((sum, one) => sum - Math.sign(one), 0);
+  return { move: moveTo(blocks, id, at), aside };
+}
+
+/** What T3 Code would do with a row that was let go in its list. */
+export interface Drop { readonly kind: string; readonly extraAssignments?: readonly unknown[]; readonly assignments?: readonly unknown[]; readonly unpin?: boolean; readonly unsettle?: boolean; readonly unsnooze?: boolean }
+/** Settling, pinning and waking by dragging mean the same as always. An order saved on the server would mean nothing: the plugin has its own. */
+export function withoutOrder<Result extends Drop>(plan: Result): Result {
+  if (plan.kind === "pin") return { ...plan, extraAssignments: [] };
+  if (plan.kind === "move-active" && (plan.unpin || plan.unsettle || plan.unsnooze)) return { ...plan, assignments: [] };
+  return plan.kind === "settle" ? plan : ({ kind: "none" } as Result);
 }
 
 interface Thread { readonly environmentId: string; readonly id: string; readonly group?: unknown }

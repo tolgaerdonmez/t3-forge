@@ -8,9 +8,11 @@ export type Told = Extract<ToPlugin, { t3: "threads" }>["value"];
 const ANSWER_LIMIT_MS = 3000;
 
 /** `watch`: calls back when `data` may have changed; at most one question per `pause` milliseconds. `known`: the threads the answer is about. */
-export function PluginWorker({ plugin, place, data, watch, pause, onAnswer, onFail }: {
+export function PluginWorker({ plugin, place, data, watch, pause, onAnswer, onFail, connect }: {
   plugin: PluginInfo; place: "list" | "beside"; data: () => Told; watch: (changed: () => void) => () => void; pause: number;
-  onAnswer: (value: unknown, known: ReadonlySet<string>) => void; onFail: (error: string) => void;
+  onAnswer: (value: unknown, known: ReadonlySet<string>, view: unknown) => void; onFail: (error: string) => void;
+  /** Gets a way to tell the worker something, and gives back what ends it. */
+  connect?: (tell: (message: ToPlugin) => void) => () => void;
 }) {
   const frame = useRef<HTMLIFrameElement>(null), latest = useRef({ data, watch, onAnswer, onFail }), ask = useRef(() => {});
   const [failed, setFailed] = useState(false);
@@ -34,6 +36,7 @@ export function PluginWorker({ plugin, place, data, watch, pause, onAnswer, onFa
     ask.current = send;
     const topics = hearTopics(plugin.id, (message) => frame.current?.contentWindow?.postMessage(message, "*"));
     const stopWatching = latest.current.watch(() => { soon ??= setTimeout(() => { soon = undefined; send(); }, pause); });
+    const end = connect?.((message) => frame.current?.contentWindow?.postMessage(message, "*"));
     const listen = (event: MessageEvent<FromPlugin>) => {
       if (!frame.current || event.source !== frame.current.contentWindow || typeof event.data !== "object") return;
       if (event.data.t3 === "ready") { ready = true; send(); }
@@ -41,10 +44,11 @@ export function PluginWorker({ plugin, place, data, watch, pause, onAnswer, onFa
       if (event.data.t3 !== "list") return;
       clearTimeout(late); late = undefined;
       if (event.data.error !== undefined) fail(event.data.error);
-      else latest.current.onAnswer(event.data.value, known);
+      else latest.current.onAnswer(event.data.value, known, event.data.view);
     };
     window.addEventListener("message", listen);
-    return () => { stopWatching(); topics.stop(); clearTimeout(soon); clearTimeout(late); window.removeEventListener("message", listen); };
+    return () => { end?.(); stopWatching(); topics.stop(); clearTimeout(soon); clearTimeout(late); window.removeEventListener("message", listen); };
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [plugin.id, pause]);
   return failed ? null : <iframe ref={frame} hidden {...{ [`data-plugin-${place}`]: plugin.id }} title={`${plugin.title}, ${place}`} sandbox="allow-scripts" src={address(plugin, `@list.html?file=${encodeURIComponent(plugin.places[place]!)}&place=${place}`)} />;
 }

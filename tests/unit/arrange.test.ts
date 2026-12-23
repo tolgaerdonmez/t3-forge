@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { arrange, NO_ANSWER, readAnswer, type Sections } from "../../host/list/arrange.ts";
+import { arrange, type Drop, lift, NO_ANSWER, readAnswer, type Sections, withMove, withoutOrder } from "../../host/list/arrange.ts";
 
 const thread = (id: string, group: string | null = null) => ({ environmentId: "e", id, group });
 type Thread = ReturnType<typeof thread>;
@@ -50,4 +50,25 @@ test("a thousand threads take less than a few milliseconds", () => {
   const start = performance.now();
   for (let round = 0; round < 20; round++) arrange(own, given, plain);
   assert.ok((performance.now() - start) / 20 < 10);
+});
+test("a move puts one before another, after the last, and leaves the rest", () => {
+  const order = new Map([["a", 0], ["a1", 1], ["b", 2], ["c", 3]]), names = (next: ReadonlyMap<string, number>) => [...next.keys()].join(" ");
+  assert.equal(names(withMove(order, { id: "c", before: "a", after: null })), "c a a1 b");
+  assert.equal(names(withMove(order, { id: "a", before: null, after: "c" })), "a1 b c a");
+  assert.equal(withMove(order, { id: "a", before: "gone", after: null }), order);
+});
+test("a held row lands where its edge passes the middle of another", () => {
+  const blocks = [{ id: "a", top: 0, height: 100 }, { id: "b", top: 101, height: 40 }, { id: "c", top: 142, height: 40 }];
+  assert.deepEqual(lift(blocks, "a", 10, 1), { move: null, aside: new Map() });
+  assert.deepEqual(lift(blocks, "a", 30, 1), { move: { id: "a", before: "c", after: "b" }, aside: new Map([["b", -101]]) });
+  assert.deepEqual(lift(blocks, "c", -200, 1), { move: { id: "c", before: "a", after: null }, aside: new Map([["a", 41], ["b", 41]]) });
+  assert.deepEqual(lift(blocks, "gone", 5, 1).move, null);
+});
+test("while a plugin has the order, a drag settles, pins and wakes, and writes no order", () => {
+  const plan = (own: Drop) => withoutOrder(own);
+  assert.deepEqual(plan({ kind: "settle" }), { kind: "settle" });
+  assert.deepEqual(plan({ kind: "reorder-pinned", assignments: [1] }), { kind: "none" });
+  assert.deepEqual(plan({ kind: "move-active", assignments: [1], unpin: false, unsettle: false, unsnooze: false }), { kind: "none" });
+  assert.deepEqual(plan({ kind: "move-active", assignments: [1], unpin: true }), { kind: "move-active", assignments: [], unpin: true });
+  assert.deepEqual(plan({ kind: "pin", extraAssignments: [1] }), { kind: "pin", extraAssignments: [] });
 });

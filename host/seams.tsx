@@ -10,11 +10,15 @@ import type { WorkingTimelineRow } from "~/components/chat/TimelineWorkGroupRows
 import type { SidebarChromeFooter } from "~/components/sidebar/SidebarChrome";
 import type { SidebarThreadHeader } from "~/components/sidebar/SidebarThreadHeader";
 import type { SidebarThreadRow } from "~/components/sidebar/SidebarThreadRow";
+import type { SidebarProjectScopeMenu } from "~/components/sidebar/SidebarProjectScopeMenu";
+import type { ThreadHoverCardTrigger } from "~/components/ThreadHoverCard";
+import type { VirtualizedComboboxList } from "~/components/VirtualizedComboboxList";
 import type { RightPanelSurfaceContent } from "~/components/chat/RightPanelSurfaceContent";
 import type { PanelTabCloseButton } from "~/components/ui/panel-tab-close-button";
 import { Asks } from "./Asks.tsx";
 import { Answer, BesidePlugins, Chat, Working } from "./beside.tsx";
-import { ListControls, ListPlugin, PluginRow } from "./list/List.tsx";
+import { FilterButton, FilterList } from "./list/Filter.tsx";
+import { ListControls, ListPlugin, PluginRow, Surface } from "./list/List.tsx";
 import { Boundary, Card, Entries, Lines, Page, Services, Top } from "./places.tsx";
 import { pluginOf } from "./tabs.ts";
 import { Modal, PicturesAlone, SideThread, TabContent, TabFrames, TabIcon } from "./windows.tsx";
@@ -57,3 +61,9 @@ export const chat = (T3: typeof ThreadTimeline, props: ComponentProps<typeof Thr
 export const answer = (T3: typeof AssistantTimelineRow, props: ComponentProps<typeof AssistantTimelineRow>) => <Boundary fallback={<T3 {...props} />}><Answer T3={T3} props={props} /></Boundary>;
 
 export const working = (T3: typeof WorkingTimelineRow, props: ComponentProps<typeof WorkingTimelineRow>) => <Boundary fallback={<T3 {...props} />}><Working T3={T3} props={props} /></Boundary>;
+
+export const surface = (T3: typeof ThreadHoverCardTrigger, props: ComponentProps<typeof ThreadHoverCardTrigger>) => <Surface T3={T3} props={props} />;
+
+export const filter = (T3: typeof SidebarProjectScopeMenu, props: ComponentProps<typeof SidebarProjectScopeMenu>) => <Boundary fallback={<T3 {...props} />}><FilterButton T3={T3} props={props} /></Boundary>;
+
+export const filterlist = (T3: typeof VirtualizedComboboxList, props: ComponentProps<typeof VirtualizedComboboxList>) => <Boundary fallback={<T3 {...props} />}><FilterList T3={T3} props={props} /></Boundary>;
