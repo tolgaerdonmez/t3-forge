@@ -66,8 +66,8 @@ function News({ news }: { news: ForgeNews }) {
 function AllMods() {
   const words = wordsIn(useLanguage()), all = useAll().toSorted((a, b) => a.title.localeCompare(b.title)), [asked, setAsked] = useState<string | null>(null), [isLost, setIsLost] = useState(false);
   const { mods } = useHub(), news = mods.find((one) => one.news)?.news, updates = new Map(mods.flatMap(({ asks, clashes = [] }) => (asks?.before ? [[asks.id, { ask: asks, clashes }]] : []))), [updating, setUpdating] = useState<string | null>(null);
-  /** The same rights as before: one press may stand for all of them. */
-  const alike = [...updates.values()].filter(({ ask, clashes }) => clashes.length === 0 && ask.rights.every((right) => ask.before!.rights.includes(right)));
+  /** The same rights as before, from the same place: one press may stand for all of them. */
+  const alike = [...updates.values()].filter(({ ask, clashes }) => clashes.length === 0 && !ask.isElsewhere && ask.rights.every((right) => ask.before!.rights.includes(right)));
   const updateAll = async () => { let heard = true; for (const { ask } of alike) heard = (await agree(ask)) && heard; return heard; };
   const page = useRef<HTMLDivElement>(null);
   const tell = (sent: Promise<boolean>) => void sent.then((heard) => setIsLost(!heard));

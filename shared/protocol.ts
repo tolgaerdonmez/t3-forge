@@ -73,6 +73,8 @@ export interface Ask {
   readonly places?: Manifest["places"];
   readonly conflicts?: readonly string[];
   readonly checksum: string;
+  /** For an update: it isn't from where the installed one came. */
+  readonly isElsewhere?: boolean;
   /** For an update: found by itself, so it doesn't stand in the sidebar. */
   readonly quiet?: boolean;
   /** For an update: what differs from the installed files. */

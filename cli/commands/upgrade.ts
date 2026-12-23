@@ -27,12 +27,13 @@ export default async function upgrade() {
       await step("hub", () => now("service", "renew"));
     } catch (error) {
       await git("reset", "--quiet", "--hard", before);
-      if (page && pageInfo(home)?.builtAt !== page.builtAt) await step(`page for T3 Code ${page.tag} as before`, () => now("update", "--again", "--t3", page.tag));
+      // Whatever fails on the way back, the rest of it goes on.
+      const isPageBack = !page || pageInfo(home)?.builtAt === page.builtAt || (await step(`page for T3 Code ${page.tag} as before`, () => now("update", "--again", "--t3", page.tag)).then(() => true, () => false));
       await now("service", "renew").catch(() => {});
       // What it says is about the version that is gone again.
       if (!hadFailed) fs.rmSync(home.updateFailed, { force: true });
       writeNews(home, { lookedAt: new Date().toISOString(), forge: { ...found, failed: true } });
-      throw new Failed(`${NAME} ${found.version} doesn't work here, so ${old} is back.\n${error instanceof Error ? error.message : String(error)}`, "Everything is as before. Look whether the project has an issue about it, and tell the user");
+      throw new Failed(`${NAME} ${found.version} doesn't work here, so ${old} is back.\n${error instanceof Error ? error.message : String(error)}`, `${isPageBack ? "Everything is as before." : "Only the page couldn't be built as before: node cli/main.ts update --again."} Look whether the project has an issue about it, and tell the user`);
     }
   });
   tell(`${NAME} ${found.version}, made for T3 Code ${found.t3}\n\n${found.changes}`);

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Home } from "../hub/home.ts";
 import { isInnerPath, isModId } from "../shared/manifest.ts";
-import { Failed, modsOf, ROOT, run } from "./run.ts";
+import { Failed, FETCH_MS, modsOf, ROOT, run } from "./run.ts";
 
 export const USAGE = "install <name | ./folder | git address>. More: node cli/main.ts install --help";
 export interface Found { readonly folder: string; readonly source: string; readonly isOurs?: boolean; readonly id: string; /** The branch or tag it was asked for. */ readonly ref?: string; readonly clear: () => void }
@@ -27,7 +27,7 @@ export async function fetchMod(given: string, inner: string | undefined, home: H
   // Its own for each: the timer may look for updates while an agent brings another mod.
   const clone = fs.mkdtempSync(path.join(home.incoming, ".fetched-")), clear = () => fs.rmSync(clone, { recursive: true, force: true });
   try {
-    await run("git", ["clone", "--quiet", "--depth", "1", ...(ref ? ["--branch", ref] : []), "--", address, clone], { env: { GIT_TERMINAL_PROMPT: "0" } })
+    await run("git", ["-c", "http.lowSpeedLimit=1", "-c", "http.lowSpeedTime=15", "clone", "--quiet", "--depth", "1", ...(ref ? ["--branch", ref] : []), "--", address, clone], { env: { GIT_TERMINAL_PROMPT: "0" }, most: FETCH_MS })
       .catch((error: Error) => { throw new Failed(error.message, "Check the address, and that this computer may read it"); });
     const commit = (await run("git", ["-C", clone, "rev-parse", "HEAD"])).output.trim(), folder = inside(clone, sub);
     return { folder, source: `${address}#${commit}${sub ? `, ${sub}` : ""}`, id: path.basename(sub ?? address.replace(/\/+$/, ""), ".git"), ...(ref ? { ref } : {}), clear };
