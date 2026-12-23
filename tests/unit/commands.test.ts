@@ -1,15 +1,16 @@
 /** The commands that write into the user's folder. */
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
-import type { AddressInfo } from "node:net";
+import net, { type AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 import { build, Drift } from "../../cli/build.ts";
 import { installPage, pageInfo, waitsUntil } from "../../cli/install-page.ts";
 import { fingerprint } from "../../cli/pages.ts";
+import { freePort, PHONE_PORT } from "../../cli/ports.ts";
 import { CACHE, ROOT } from "../../cli/run.ts";
 import { nextFor, renewalOf, stateOf } from "../../cli/state.ts";
 import { runningT3 } from "../../cli/t3.ts";
@@ -201,6 +202,36 @@ test("status tells a hub that is off from a setup that never was", async (t) => 
   assert.match(stopped.what, /^The hub is off.*starts it again/s);
   assert.equal(stopped.command, "node cli/main.ts service install --yes");
 });
+test("a port that is taken comes first, with one that is free", async (t) => {
+  const listen = (server: net.Server, port: number, host: string) => new Promise<number>((resolve, reject) => { t.after(() => server.close()); server.once("error", reject).listen(port, host, () => resolve((server.address() as AddressInfo).port)); });
+  // Plays T3 Code and, on another port, the program that was here before us. Next to that one: a program on every address, and the page for a phone.
+  const other = await listen(http.createServer((_request, response) => response.end(JSON.stringify({ serverVersion: "1.2.3", capabilities: { serverSelfUpdate: "desktop-managed" } }))), 0, "127.0.0.1");
+  await listen(net.createServer(), other + 1, "0.0.0.0").catch(() => {});
+  const home = new Home(temp()), config = { port: other, web: { port: other + 2, address: "https://a.example.org" }, t3: `http://127.0.0.1:${other}` };
+  fs.writeFileSync(home.configFile, JSON.stringify(config));
+  const free = Number(/Write "port": (\d+)/.exec((await stateOf(home)).next!.what)?.[1]);
+  assert.ok(free > 0 && ![other, other + 1, other + 2].includes(free), `${free} for ${other}`);
+  // Or somebody else was faster. Taken it is.
+  await listen(net.createServer(), free, "127.0.0.1").catch(() => {});
+
+  const state = await stateOf(home), next = state.next!;
+  assert.match(next.what, new RegExp(`^Another program answers on port ${other}, so the hub can't have it\\. Write "port": \\d+, which is free now, into .*config\\.json and keep what else is in it\\. Then ask for the status again`));
+  assert.deepEqual([next.who, next.command, state.hub.freePort === free], ["agent", undefined, false], "that one was taken meanwhile");
+  // Not `command`: it would hold this process, which plays the others, still.
+  const { stdout } = await new Promise<{ stdout: string }>((resolve) => execFile(process.execPath, [path.join(ROOT, "cli/main.ts"), "service", "install", "--json"], { env: { ...process.env, [envName("HOME")]: home.root } }, (_error, stdout) => resolve({ stdout })));
+  const said = JSON.parse(stdout) as { problem: string; next: string };
+  if (state.hub.canLast) assert.deepEqual([said.problem, said.next.replace(/\d+, which/, "N, which")], [`Another program answers on port ${other}`, `Write "port": N, which is free now, into ${home.configFile} and keep what else is in it. Then repeat this`]);
+
+  // A page that is built has the old port in it.
+  const from = temp();
+  fs.writeFileSync(path.join(from, "index.html"), "a page");
+  installPage(home, from, { repository: "", tag: "v1.2.3", commit: "c" }, "x");
+  assert.match((await stateOf(home)).next!.what, /Then tell the page with node cli\/main\.ts update --again, and ask/);
+});
+test("the port that the docs give to a phone's page is never given to the hub", async () => {
+  assert.match(fs.readFileSync(path.join(ROOT, "docs/running.md"), "utf8"), new RegExp(`"web": \\{ "port": ${PHONE_PORT},`));
+  assert.ok((await freePort({ port: PHONE_PORT - 1, web: null })) > PHONE_PORT);
+});
 const HOUR = 3_600_000, A = "v0.1.18-nightly.20300101.1", B = "v0.1.18-nightly.20300101.2";
 /** A user folder with a page that was made some hours ago. */
 const withPage = (tag: string, hours: number, made = fingerprint("c")) => {
@@ -231,7 +262,7 @@ test("status calls a page that waits for its day no fault, and names the time an
   assert.equal(renewalOf(made, B, true, true), null);
   assert.equal(renewalOf(made, A, true, false), null);
   assert.equal(waitsUntil(null, B), null);
-  const state = await stateOf(home), ready = { ...state, computer: { ...state.computer, supported: true, git: true }, t3: { version: B, address: "", isDesktopApp: true, isChecked: false }, hub: { runs: true, isSetUp: true, byItself: true, canLast: true, problems: [] }, window: true, mods: [], waiting: [] };
+  const state = await stateOf(home), ready = { ...state, computer: { ...state.computer, supported: true, git: true }, t3: { version: B, address: "", isDesktopApp: true, isChecked: false }, hub: { runs: true, isSetUp: true, byItself: true, canLast: true, problems: [], freePort: null }, window: true, mods: [], waiting: [] };
   const next = (page: Partial<typeof state.page>) => nextFor({ ...ready, page: { ...state.page, fits: false, failed: null, renewal, ...page } }, home);
   assert.equal(next({}), null);
   assert.match(next({ renewal: null })!.what, /^Build the page for this version/);

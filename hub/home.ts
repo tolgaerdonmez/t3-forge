@@ -48,6 +48,8 @@ export class Home {
     for (const dir of [this.root, this.own, this.installed, this.data, this.logs]) fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     return this;
   }
+  /** What the user set. It may be missing. */
+  get configFile() { return path.join(this.root, "config.json"); }
   get own() { return path.join(this.root, "own"); }
   get installed() { return path.join(this.root, "installed"); }
   /** Fetched, but nobody agreed to it yet. Nothing in here runs. */
@@ -67,9 +69,8 @@ export class Home {
   get updateFailed() { return path.join(this.root, "update-failed.md"); }
 
   config(): Config {
-    const file = path.join(this.root, "config.json");
-    if (!fs.existsSync(file)) return DEFAULTS;
-    const given = JSON.parse(fs.readFileSync(file, "utf8")) as Partial<Config>;
+    if (!fs.existsSync(this.configFile)) return DEFAULTS;
+    const given = JSON.parse(fs.readFileSync(this.configFile, "utf8")) as Partial<Config>;
     return { ...DEFAULTS, ...given, web: given.web ? webOf(given.web, given.t3 ?? null) : null, origins: [DESKTOP, ...(given.origins ?? [])], folders: (given.folders ?? []).map((folder) => path.resolve(this.root, folder.replace(/^~(?=\/)/, os.homedir()))) };
   }
 

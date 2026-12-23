@@ -7,6 +7,7 @@ import { parseArgs } from "node:util";
 import { Home } from "../../hub/home.ts";
 import { pageInfo } from "../install-page.ts";
 import { writeNotes } from "../notes.ts";
+import { freePort, howToMove } from "../ports.ts";
 import { answer, confirm, Failed, ROOT, tell } from "../run.ts";
 import type { Job, Manager } from "../service/jobs.ts";
 import { canKeepRunning, hubAnswers, serviceOf, tail } from "../service/service.ts";
@@ -22,13 +23,10 @@ export default async function service(args: string[]) {
 
 async function install(home: Home, jobs: readonly Job[], manager: Manager, yes: boolean) {
   if (!(await canKeepRunning())) throw new Failed("systemd has no session of this user here, so nothing can keep the hub running by itself", "By hand: node cli/main.ts update, then node cli/main.ts hub in a terminal that stays open");
-  const { port } = home.config(), [hub] = await manager.states();
-  if (!hub!.known) {
-    const now = await hubAnswers(home);
-    if (now === "our hub") throw new Failed("A hub runs already, started by hand", "End it, then repeat this. It takes over from there");
-    if (now !== null) throw new Failed(`Another program answers on port ${port}`, `Write another one as "port" into ${path.join(home.root, "config.json")}, for example {"port": 4491}, and repeat this`);
-  }
-  const isFirst = pageInfo(home) === null, folders = ["Desktop", "Documents", "Downloads"].map((name) => path.join(os.homedir(), name) + path.sep);
+  const { port } = home.config(), [hub] = await manager.states(), now = await hubAnswers(home), isFirst = pageInfo(home) === null;
+  if (now === "another program") throw new Failed(`Another program answers on port ${port}`, howToMove(home, await freePort(home.config()), !isFirst, "repeat this"));
+  if (now === "our hub" && !hub!.known) throw new Failed("A hub runs already, started by hand", "End it, then repeat this. It takes over from there");
+  const folders = ["Desktop", "Documents", "Downloads"].map((name) => path.join(os.homedir(), name) + path.sep);
   const files = Object.fromEntries(manager.files), command = jobs[0]!.command.slice(0, 2).join(" ");
   const notes = process.platform === "darwin" && [ROOT, home.root].some((folder) => folders.some((guarded) => folder.startsWith(guarded))) ? ["macOS keeps such jobs out of Desktop, Documents and Downloads. If the hub doesn't start, move the folder"] : [];
   tell(`Two things will happen by themselves while you are logged in:

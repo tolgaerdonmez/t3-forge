@@ -1,12 +1,14 @@
 import { parseArgs } from "node:util";
 import { Home } from "../../hub/home.ts";
 import { startHub } from "../../hub/hub.ts";
+import { pageInfo } from "../install-page.ts";
+import { freePort, howToMove } from "../ports.ts";
 import { Failed, tell } from "../run.ts";
 
 export default async function hub(args: string[]) {
   const { values } = parseArgs({ args, options: { port: { type: "string" } } });
-  const home = new Home(), running = await startHub(home, values.port === undefined ? {} : { port: Number(values.port) }).catch((error: NodeJS.ErrnoException) => {
-    throw error.code === "EADDRINUSE" ? new Failed(`${error.message}. Is a hub running already? Otherwise name another "port" in ${home.root}/config.json`) : error;
+  const home = new Home(), running = await startHub(home, values.port === undefined ? {} : { port: Number(values.port) }).catch(async (error: NodeJS.ErrnoException) => {
+    throw error.code === "EADDRINUSE" ? new Failed(`${error.message}. Is a hub running already?`, `If not: ${howToMove(home, await freePort(home.config()), pageInfo(home) !== null, "repeat this")}`) : error;
   });
   tell(`hub on 127.0.0.1:${running.port}, mods in ${home.own}`);
   const { web } = running;

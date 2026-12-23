@@ -6,6 +6,7 @@ import { goneWith, OVER } from "../shared/manifest.ts";
 import type { Ask, Clash, ModInfo } from "../shared/protocol.ts";
 import { type PageInfo, pageInfo, waitsUntil } from "./install-page.ts";
 import { fingerprint } from "./pages.ts";
+import { freePort, howToMove } from "./ports.ts";
 import { ROOT, run } from "./run.ts";
 import { askHub, canKeepRunning, isSupported, serviceState } from "./service/service.ts";
 import { runningT3 } from "./t3.ts";
@@ -48,7 +49,7 @@ export interface State {
   readonly computer: { readonly system: string; readonly supported: boolean; readonly git: boolean; readonly freeGB: number };
   readonly t3: { readonly version: string; readonly address: string; readonly isDesktopApp: boolean; readonly isChecked: boolean } | null;
   readonly page: { readonly folder: string; readonly madeFor: string | null; readonly fits: boolean; /** It doesn't fit exactly, and that is no fault. */ readonly renewal: Renewal | null; readonly failed: string | null };
-  readonly hub: { readonly runs: boolean; /** The service was installed. */ readonly isSetUp: boolean; readonly byItself: boolean; /** Is there something that can keep it running? */ readonly canLast: boolean; readonly problems: readonly string[] };
+  readonly hub: { readonly runs: boolean; /** The service was installed. */ readonly isSetUp: boolean; readonly byItself: boolean; /** Is there something that can keep it running? */ readonly canLast: boolean; readonly problems: readonly string[]; /** When another program has its port: one it could have. */ readonly freePort: number | null };
   /** Does an open window of T3 Code show the page with the mods? */
   readonly window: boolean;
   readonly mods: readonly ModState[];
@@ -76,7 +77,7 @@ export async function stateOf(home: Home): Promise<State> {
     computer: { system: { darwin: "macOS", linux: "Linux", win32: "Windows" }[process.platform as string] ?? process.platform, supported: isSupported, git, freeGB: Math.floor((stat.bavail * stat.bsize) / 1e9) },
     t3: t3 && { version: t3.version, address: t3.address, isDesktopApp: t3.isApp, isChecked: t3.version === pinned().tag },
     page: { folder: home.page, madeFor: made?.tag ?? null, fits: made !== null && made.fingerprint === fingerprint(made.commit) && (t3 === null || t3.version === made.tag), renewal: t3 && renewalOf(made, t3.version, byItself, hasFailed), failed: hasFailed ? home.updateFailed : null },
-    hub: { runs: Array.isArray(mods), isSetUp: service.isInstalled, byItself, canLast, problems: mods === "another program" ? [`Another program answers on port ${home.config().port}`, ...service.problems] : service.problems },
+    hub: { runs: Array.isArray(mods), isSetUp: service.isInstalled, byItself, canLast, problems: mods === "another program" ? [`Another program answers on port ${home.config().port}`, ...service.problems] : service.problems, freePort: mods === "another program" ? await freePort(home.config()) : null },
     window: typeof windows === "number" && windows > 0,
     mods: listed.flatMap((one) => (one.asks || one.key === undefined ? [] : [modState(one, where[one.id])])),
     waiting: listed.flatMap(({ asks }) => (asks ? [asks] : [])),
@@ -86,11 +87,13 @@ export async function stateOf(home: Home): Promise<State> {
 }
 
 export function nextFor({ computer, t3, page, hub, window, mods, waiting }: Omit<State, "ok" | "next">, home: Home): Next | null {
-  const user = (what: string): Next => ({ who: "user", what }), agent = (what: string, command: string): Next => ({ who: "agent", what, command });
+  const user = (what: string): Next => ({ who: "user", what }), agent = (what: string, command?: string): Next => ({ who: "agent", what, ...(command === undefined ? {} : { command }) });
   if (!computer.supported) return user(`This works on macOS and Linux. On ${computer.system} nobody has tried it yet. Stop here; nothing was changed`);
   if (!computer.git) return user("git is missing. It has to be installed first");
   if (t3 === null) return user("No T3 Code answers on this computer. Open its desktop app here. If its window is on another computer, this has to be set up there, by an agent that runs there");
   if (!t3.isDesktopApp) return user(`The T3 Code that runs here (${t3.address}) isn't the desktop app's own. Only the desktop app can show another page, so this has to be set up on the computer with its window`);
+  // Before the page and the service: neither gets anywhere without it.
+  if (hub.freePort !== null) return agent(`${hub.problems[0]}, so the hub can't have it. ${howToMove(home, hub.freePort, page.madeFor !== null, "ask for the status again")}`);
   if (page.failed && !page.fits) return agent(`The page doesn't fit T3 Code ${t3.version} yet${page.madeFor ? `; the one for ${page.madeFor} stays` : ""}. Get the newest version of this project and try once more. If that fails, too, tell the user what ${page.failed} says and that a fix has to come from the project`, "git pull --ff-only && node cli/main.ts update --again");
   if (page.madeFor === null && computer.freeGB < NEEDED_GB && !fs.existsSync(`${checkoutOf(pinned().commit)}.ready`)) return user(`Building the page needs about ${NEEDED_GB} GB, and ${computer.freeGB} are free`);
   if (!hub.canLast && page.madeFor === null) return agent("Build the page. It fetches T3 Code's source, about 2 GB with what it needs, and takes up to 10 minutes, so tell the user first", "node cli/main.ts update");
