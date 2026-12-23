@@ -185,6 +185,35 @@ test("the commands switch, and say what an agent has to ask", async () => {
   assert.deepEqual([(await command("off", "other")).ok, now()], [true, { mine: "off", other: "off" }]);
 });
 
+test("switching on is no way around the question before installing", async () => {
+  const from = path.join(home.root, ".new/theirs"), folder = path.join(home.installed, "theirs"), runs = () => fs.existsSync(path.join(home.data, "theirs/ran"));
+  files(from, "theirs", PANEL, { server: "server.js" });
+  const asked = ask(home, "theirs", from, "https://example.org");
+  // While it waits there is nothing to switch, by its name or by its folder.
+  for (const name of ["theirs", "installed/theirs", "incoming/theirs"]) assert.equal((await command("on", name, "--instead")).ok, false);
+  assert.throws(() => hub.plugins.turn("installed/theirs", true, true));
+  assert.deepEqual([now(), runs()], [{}, false]);
+  // Put there by hand, without the yes.
+  fs.cpSync(from, folder, { recursive: true });
+  await until("it is found", () => now()["installed/theirs"] !== undefined);
+  assert.equal((await command("off", "theirs")).ok && (await command("on", "theirs")).ok, true);
+  assert.match(real()[0]!.error!, /Nobody agreed/);
+  assert.equal(runs(), false);
+  fs.rmSync(folder, { recursive: true });
+  await become({});
+  // With the yes an agent may switch it off and on. Files that changed meanwhile weren't agreed to.
+  await post("/install", { id: "theirs", checksum: asked.checksum });
+  await until("it runs", runs);
+  assert.deepEqual([(await command("off", "theirs")).ok, now()], [true, { "installed/theirs": "off" }]);
+  assert.deepEqual([(await command("on", "theirs")).ok, real()[0]!.error, hub.plugins.server("theirs") !== null], [true, undefined, true]);
+  await command("off", "theirs");
+  fs.rmSync(path.join(home.data, "theirs/ran"));
+  fs.appendFileSync(path.join(folder, "server.js"), "// more");
+  await command("on", "theirs");
+  assert.match(real()[0]!.error!, /files changed after it was installed/);
+  assert.deepEqual([runs(), hub.plugins.server("theirs")], [false, null]);
+});
+
 test("only the page's key switches, and what is kept may be damaged", async () => {
   bring("mine"); await become({ mine: "on" });
   assert.deepEqual(await Promise.all([post("/switch", { key: "own/mine", on: false }, "wrong"), post("/switch", { key: "own/nobody", on: true }), post("/switch", { key: "own/mine" }), post("/switch", { key: "own/mine", on: true, beside: true })]).then((all) => all.map(({ status }) => status)), [401, 409, 400, 409]);
