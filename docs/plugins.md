@@ -87,7 +87,7 @@ t3.on("questions", (questions) => { title.textContent = `${questions.length} ope
 - `t3.input` and `t3.thread` are null until T3 Code has answered. Read them inside `onContext`, which runs as soon as they are there.
 - Colors, sizes and fonts are CSS variables: `--foreground`, `--muted-foreground`, `--border`, `--primary` and [the others](design.md#variables). Use them, and every theme, light and dark work.
 - Give fields an `id` or `name`. Then typed text outlives your edits, and the reader goes on typing.
-- The page is shut in: no storage, no links or forms to other addresses, no access to T3 Code's window. It loads its own files and the hosts in `uses`. Keep state in `server.js`.
+- The page is shut in: no storage, no links or forms to other addresses, no access to T3 Code's window. It loads its own files, and reaches the hosts in `uses` by `https://` and `wss://`: each one named as `network:api.example.org`, no `*` and no other port. Keep state in `server.js`.
 - `t3.onOpen` tells about the reader, not about your own `t3.open`. A page that opens another one, like a `top` its `panel`, says what was pressed through `server.js`.
 
 **A card** appears where an agent writes this into a message:

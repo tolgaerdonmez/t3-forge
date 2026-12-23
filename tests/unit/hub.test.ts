@@ -77,7 +77,7 @@ test("a page may load only its own files and the hosts it named", async () => {
   const { base } = await plugin("one"), policy = String((await ask(`${base}/index.html`)).headers["content-security-policy"]);
   assert.match(policy, /default-src 'none'/);
   assert.match(policy, /sandbox allow-scripts allow-forms/);
-  assert.ok(policy.includes(`connect-src http://127.0.0.1:${hub.port}${base}/ https://api.example.org`), policy);
+  assert.ok(policy.includes(`connect-src http://127.0.0.1:${hub.port}${base}/ https://api.example.org wss://api.example.org;`), policy);
 });
 test("the server part answers calls, and sees no variables of the shell", async () => {
   const { base } = await plugin("one");
