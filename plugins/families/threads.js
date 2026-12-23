@@ -13,8 +13,7 @@ function lead(name, thread, members, color, closed) {
   const parts = [count("waiting-for-you") && `${count("waiting-for-you")} waiting for you`, count("working") && `${count("working")} working`].filter(Boolean);
   return `<div class="lead" style="--color: ${color}">
     <b>${esc(name[0].toUpperCase())}</b>
-    <span><strong><em data-t3="title">${esc(thread.title)}</em>${dot(thread)}</strong><small>${esc(name)} · ${parts.join(" · ") || `${members.length} threads`}</small></span>
-    <small data-t3="time"></small>
+    <span><strong><em data-t3="title">${esc(thread.title)}</em>${dot(thread)}<small data-t3="time"></small></strong><small>${esc(name)} · ${parts.join(" · ") || `${members.length} threads`}</small></span>
     ${members.length > 0 ? `<button data-toggle="closed:${esc(name)}" aria-expanded="${!closed}" aria-label="Threads of ${esc(name)}">${CHEVRON}</button>` : ""}
   </div>`;
 }
