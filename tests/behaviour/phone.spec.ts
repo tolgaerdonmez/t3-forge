@@ -28,7 +28,9 @@ const test = base.extend<{ phone: Phone; drawer: () => Promise<void> }>({
   },
   drawer: async ({ page }, use) => use(async () => { await page.getByRole("button", { name: /sidebar/i }).first().tap(); await page.locator("li[data-thread-item]").first().waitFor(); await page.waitForTimeout(400); }),
 });
-test.use({ ...iphone, ...(process.env.CHECK_PHONE === "webkit" ? { browserName: "webkit" as const } : {}), viewport: SCREEN, screen: SCREEN, deviceScaleFactor: 2, plugins: ["families", "inbox"], surface: "browser" });
+test.use({ ...iphone, ...(process.env.CHECK_PHONE === "webkit" ? { browserName: "webkit" as const } : {}), viewport: SCREEN, screen: SCREEN, deviceScaleFactor: 2, plugins: ["families", "inbox"], surface: "browser",
+  // Every look of Playwright into a frame counts as a press there, and a trace looks into all of them all the time.
+  trace: "off" });
 
 /** What the page of this phone asked the hub for, and got. */
 function watch(page: Page) {
@@ -121,7 +123,7 @@ test("a finger that scrolls the list moves the list and no thread", async ({ pho
 
 test("what needs a press works after a tap in that plugin, and neither by itself nor after a tap elsewhere", async ({ phone, desk, page }) => {
   test.setTimeout(45_000);
-  // Every look of Playwright into a frame counts as a press there, so both keep a diary and nobody looks before the end.
+  // Both keep a diary, and nobody looks before the end.
   const made = (id: string, when: string) => {
     desk.write(id, "index.html", `<!doctype html><script src="@page.js"></script><body style="margin:0"><button id="go" style="width:100%;height:60px">${id}</button><pre id="out" style="height:1px;overflow:hidden"></pre><script type="module">
       const diary = [], open = () => t3.openLink("http://127.0.0.1:9/${id}").then(() => "opened", (error) => error.message).then((what) => { diary.push(what); out.dataset.diary = JSON.stringify(diary); return what; });
