@@ -150,7 +150,7 @@ export function Frame({ mod, file, input = null, fit, blend = false, from, opene
       const message = event.data, answer = (reply: ToMod) => source.postMessage(reply, "*");
       // Also for "keys", which must not overtake the word of a press before it.
       const asked = ["pressed", "keys", "call"].includes(message.t3) ? isPress(event, view, frame.current) : false, isPressed = typeof asked === "boolean" ? asked : await asked;
-      if (message.t3 === "pressed" && isPressed && frame.current) { pressedIn(frame.current); setIsLost(false); latest.current.onPress?.(); }
+      if (message.t3 === "pressed" && isPressed && frame.current && pressedIn(view, frame.current)) { setIsLost(false); latest.current.onPress?.(); }
       if (message.t3 === "moved") latest.current.onMove?.();
       if (message.t3 === "keys" && frame.current) answered(frame.current);
       if (message.t3 === "listen") topics.current?.listen(message.topic);
