@@ -84,11 +84,12 @@ export function followedThreads(): ThreadInfo[] | null {
 
 const MOST = 20_000;
 /** As if the reader had written it there: with the thread's own model and rights, after what the agent is doing now. */
-export async function sendTo({ environmentId, threadId }: ThreadRef, text: unknown): Promise<void> {
+/** `pressedIn`: the window the plugin stands in, for a press counts there. */
+export async function sendTo({ environmentId, threadId }: ThreadRef, text: unknown, pressedIn: Window): Promise<void> {
   const thread = readThreadShells().find((one) => one.environmentId === environmentId && one.id === threadId);
   if (!thread) throw new Error("There is no such thread");
   // An agent starts to work by it, so a plugin writes none by itself.
-  if (!navigator.userActivation.isActive) throw new Error("A message goes out only after the reader pressed something");
+  if (!pressedIn.navigator.userActivation.isActive) throw new Error("A message goes out only after the reader pressed something");
   if (typeof text !== "string" || text.trim() === "" || text.length > MOST) throw new Error(`A message is a text of 1 to ${MOST} characters`);
   const result = await runAtomCommand(appAtomRegistry, startComposerTurn, {
     environmentId: thread.environmentId,
