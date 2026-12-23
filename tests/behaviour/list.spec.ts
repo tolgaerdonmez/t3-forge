@@ -101,6 +101,16 @@ test.describe("renaming", () => {
   });
 });
 
+test("the project's logo is T3 Code's own", async ({ t3, desk }) => {
+  desk.edit("families", "threads.js", (code) => code.replace('<u data-t3="harness"></u>', '<u data-t3="harness"></u><u data-t3="project">none</u>'));
+  const look = (one: import("@playwright/test").Locator) => one.evaluate((logo) => { const { width, height, borderRadius, backgroundColor, color } = getComputedStyle(logo); return { width, height, borderRadius, backgroundColor, color, text: logo.textContent, tag: logo.tagName }; });
+  const ours = t3.row("alpha1").locator('[slot="t3-project"] > *').first();
+  await expect(ours).toBeVisible();
+  await expect(t3.row("alpha1").getByText("none", { exact: true })).toBeHidden();
+  // The first thing in T3 Code's own row is the same logo.
+  await expect.poll(() => look(ours)).toEqual(await look(t3.row("login").locator("[data-sidebar-row] .size-4").first()));
+});
+
 test("T3 Code's own icons and time stand where the plugin wants them", async ({ t3, desk }) => {
   await expect(t3.row("alpha1").getByRole("img", { name: "Replay" }).locator("svg, img, span").first()).toBeVisible();
   desk.edit("families", "threads.js", (code) => code.replace('<u data-t3="harness"></u>', '<u data-t3="harness"></u><u data-t3="device">${esc(thread.device)}</u><u data-t3="time">never</u><i>${esc(thread.harness)}</i>'));
