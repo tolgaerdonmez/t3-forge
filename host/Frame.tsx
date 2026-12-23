@@ -57,8 +57,20 @@ const OPENING = ["open", "pictures"];
 /** The plugin's page stands inside a page of the hub, which keeps it from going anywhere else. */
 const pageIn = (frame: HTMLIFrameElement | null): Window | undefined => (frame?.contentWindow?.length ? frame.contentWindow[0] : undefined);
 
+let asks = 0;
+/** Safari and Firefox know whether a page was pressed, but don't write it on its messages. The hub's page around it is told by the browser of a press inside, and of no other one. */
+const askAround = (view: Window, around: Window) => new Promise<boolean>((resolve) => {
+  const id = ++asks, end = (isActive: boolean) => { view.removeEventListener("message", hear); clearTimeout(timer); resolve(isActive); };
+  const hear = ({ source, data }: MessageEvent) => { if (source === around && data?.t3 === "active" && data.id === id) end(data.value === true); };
+  const timer = setTimeout(() => end(false), 1000);
+  view.addEventListener("message", hear);
+  around.postMessage({ t3: "active", id }, "*");
+});
 /** Did the reader press something in that page itself? The browser says so, not the page. */
-const isPress = (event: MessageEvent) => (event as { userActivation?: { readonly isActive: boolean } | null }).userActivation?.isActive === true;
+const isPress = (event: MessageEvent, view: Window, frame: HTMLIFrameElement | null): boolean | Promise<boolean> => {
+  if ("userActivation" in MessageEvent.prototype) return (event as { userActivation?: { readonly isActive: boolean } | null }).userActivation?.isActive === true;
+  return frame?.contentWindow ? askAround(view, frame.contentWindow) : false;
+};
 
 /** Hands the keys to the plugin's page in there. */
 export const focusPage = (inside: Element | null) => { handKeys(); pageIn(inside?.querySelector<HTMLIFrameElement>("[data-plugin-frame]") ?? null)?.postMessage({ t3: "focus" } satisfies ToPlugin, "*"); };
@@ -135,7 +147,9 @@ export function Frame({ plugin, file, input = null, fit, blend = false, from, op
       const source = pageIn(frame.current);
       if (!source || event.source !== source || typeof event.data !== "object" || event.data === null) return;
       const message = event.data, answer = (reply: ToPlugin) => source.postMessage(reply, "*");
-      if (message.t3 === "pressed" && isPress(event) && frame.current) { pressedIn(frame.current); setIsLost(false); latest.current.onPress?.(); }
+      // Also for "keys", which must not overtake the word of a press before it.
+      const asked = ["pressed", "keys", "call"].includes(message.t3) ? isPress(event, view, frame.current) : false, isPressed = typeof asked === "boolean" ? asked : await asked;
+      if (message.t3 === "pressed" && isPressed && frame.current) { pressedIn(frame.current); setIsLost(false); latest.current.onPress?.(); }
       if (message.t3 === "keys" && frame.current) answered(frame.current);
       if (message.t3 === "listen") topics.current?.listen(message.topic);
       if (message.t3 === "lost") setIsLost(true);
@@ -159,7 +173,7 @@ export function Frame({ plugin, file, input = null, fit, blend = false, from, op
         // Nothing comes between the reader and that button: a window over it that goes away under a press would press it.
         if (OPENING.includes(message.method) && document.querySelector("[data-plugin-question]")) throw new Error("Nothing opens while T3 Code asks whether to install a plugin");
         if (IN_MAIN.includes(message.method)) showMain(view);
-        answer({ t3: "result", id: message.id, value: await call.run(latest.current.plugin, message.input as never, { isPressed: isPress(event) && frame.current !== null && !isTaking(view, frame.current), close: latest.current.onEscape ?? (fit ? () => {} : undefined), focus: () => { handKeys(); answer({ t3: "focus", back: true }); }, from: latest.current.from, writer: writer.current, openLink: latest.current.openLink }) });
+        answer({ t3: "result", id: message.id, value: await call.run(latest.current.plugin, message.input as never, { isPressed: isPressed && frame.current !== null && !isTaking(view, frame.current), close: latest.current.onEscape ?? (fit ? () => {} : undefined), focus: () => { handKeys(); answer({ t3: "focus", back: true }); }, from: latest.current.from, writer: writer.current, openLink: latest.current.openLink }) });
       } catch (error) {
         answer({ t3: "result", id: message.id, error: error instanceof Error ? error.message : String(error) });
       }

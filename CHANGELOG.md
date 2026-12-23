@@ -10,4 +10,5 @@ For T3 Code 0.1.17.
 - `service install` keeps the hub running and the page up to date, on macOS and Linux; on T3 Code's nightlies at most once a day.
 - `install` brings somebody else's plugin from this project, a folder or a repository; you say yes in T3 Code's window.
 - `new` and `check` for writing one.
+- The page with plugins in a phone's browser, at an address of your own, for whoever is signed in to T3 Code.
 - Samples: inbox, plan, families.

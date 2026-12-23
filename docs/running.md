@@ -44,6 +44,24 @@ in {
 
 A server part finds only the programs on the hub's PATH; give the hub one, too, if your plugins need more.
 
+## On a phone, in its browser
+
+T3 Code's own page works in a phone's browser when you give its server an address on a private network, for example with [Tailscale](https://tailscale.com/kb/1242/tailscale-serve). The page with plugins needs a second address. T3 Code's phone app can't load it.
+
+1. In `~/.t3-plugins/config.json`, with your computer's own name and two free ports:
+
+   ```json
+   { "web": { "port": 4491, "address": "https://your-computer.your-tailnet.ts.net:3334" } }
+   ```
+
+2. Start the hub again. It says `page for browsers on 127.0.0.1:4491`, and listens there on your computer only.
+3. Put the address in front of it, for your own devices: `tailscale serve --bg --https=3334 http://127.0.0.1:4491`. Never `tailscale funnel`, which opens it to everybody.
+4. Open the address on the phone. Signed in to T3 Code under the same name already, you are here, too. Otherwise it asks for a pairing code, as T3 Code does.
+
+The first address stays as it is, with T3 Code's own page. To take the second one away: `tailscale serve --https=3334 off`, and remove `web`. A new page is there after the phone loads it again.
+
+Whoever isn't signed in gets T3 Code's sign-in and nothing of your plugins; see [SECURITY.md](../SECURITY.md). A session that may only read gets T3 Code without plugins. The address has to begin with `https://`, and the hub answers under exactly this one.
+
 ## Settings
 
 `~/.t3-plugins/config.json`, all optional. The hub reads it when it starts.
@@ -54,5 +72,6 @@ A server part finds only the programs on the hub's PATH; give the hub one, too, 
 | `port` | the hub's, 4490. Run `update --again` after changing it |
 | `t3` | where T3 Code answers, for example `"http://127.0.0.1:3773"`. Without it the desktop app is found by itself |
 | `origins` | pages that may use the hub besides T3 Code's desktop window, none |
+| `web` | the page for a browser, see below. Without it there is none |
 
 `T3_PLUGINS_HOME` names another folder than `~/.t3-plugins`.

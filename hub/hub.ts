@@ -2,7 +2,7 @@
  * The hub: a small server on this computer that hands plugins to T3 Code's page.
  * Two kinds of callers: the page, which shows the key, and a plugin's own frame, which only knows the secret path of that one plugin.
  */
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -20,6 +20,9 @@ const TYPES: Record<string, string> = {
 const API = path.join(import.meta.dirname, "../api");
 const API_FILES: Record<string, readonly string[]> = { "@page.js": ["link.js", "page.js"], "@base.css": ["base.css"], "@list.html": ["list.html"], "@list.js": ["link.js", "list.js"] };
 const ICONS = iconStyles(JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "../shared/icons.json"), "utf8")) as Record<string, string>);
+const FRAME = fs.readFileSync(path.join(API, "frame.html"), "utf8");
+/** The one script in there, and no other. */
+const FRAME_SCRIPT = `'sha256-${createHash("sha256").update(/<script>([^]*?)<\/script>/.exec(FRAME)![1]!).digest("base64")}'`;
 const BODY_LIMIT = 5_000_000;
 /** A page gives up a call a second later, see api/link.js. */
 const TAKE_MS = 5000;
@@ -134,8 +137,8 @@ export async function startHub(home: Home, options: { port?: number } = {}): Pro
     if (rest === "@frame") {
       const file = url.searchParams.get("file") ?? "", { places = {} } = plugins.manifest(id) ?? {};
       if (!Object.values(places).includes(file)) return end(404, "No such page");
-      response.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; frame-src ${home}; base-uri 'none'; form-action 'none'; sandbox allow-scripts allow-forms` });
-      return void response.end(fs.readFileSync(path.join(API, "frame.html"), "utf8").replace("{file}", file));
+      response.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-security-policy": `default-src 'none'; script-src ${FRAME_SCRIPT}; style-src 'unsafe-inline'; frame-src ${home}; base-uri 'none'; form-action 'none'; sandbox allow-scripts allow-forms` });
+      return void response.end(FRAME.replace("{file}", () => file));
     }
     if (rest === "@icons.css") return void response.writeHead(200, { "content-type": TYPES[".css"] }).end(ICONS);
     const api = Object.hasOwn(API_FILES, rest) ? API_FILES[rest] : undefined, file = api ? null : plugins.file(id, rest);
