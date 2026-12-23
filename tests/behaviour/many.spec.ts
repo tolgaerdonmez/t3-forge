@@ -52,7 +52,7 @@ test("every page hears its own plugin, and every press is answered at once", asy
   await test.step("after the hub was started again", async () => {
     const port = Number(new URL(desk.hubUrl).port);
     await desk.stopHub();
-    await expect(t3.entry("two")).toHaveCount(0);
+    await expect(t3.entry("two")).toBeDisabled();
     await desk.startHub(front.origins, port);
     begin();
     await works(["inbox", "inbox", "inbox"]);

@@ -11,6 +11,7 @@ import { cleanPictures, cleanStatus, type Context, type FromPlugin, OPEN_PLACES,
 import { address, getState, showMain, update, useHub } from "./hub.ts";
 import { answered, guardKeys, handKeys, isField, isTaking, pressedIn, watchPage } from "./keys.ts";
 import { closePlugin, openPlugin } from "./tabs.ts";
+import { Trouble } from "./Trouble.tsx";
 import { useOpenLink } from "./links.ts";
 import { usePalette } from "./palette.ts";
 import { useApartThread } from "./windows.tsx";
@@ -157,19 +158,19 @@ export function Frame({ plugin, file, input = null, fit, blend = false, from, on
     return () => view.removeEventListener("message", listen);
   }, [draftKey, fit, view]);
   if (isShut) return <p role="status" data-plugin-shut={plugin.id} className="flex items-center gap-2 p-2 text-muted-foreground text-xs">{wordsIn(context.language).took}<Button size="xs" variant="outline" onClick={() => setShutAt(null)}>{wordsIn(context.language).again}</Button></p>;
-  return (
-    <>
-      <iframe
-        key={now}
-        ref={frame}
-        data-plugin-frame={plugin.id}
-        title={plugin.title}
-        sandbox="allow-scripts allow-forms"
-        src={address(plugin, `@frame?file=${encodeURIComponent(file)}`)}
-        style={{ border: 0, width: "100%", height: fit ? height : "100%", display: "block", colorScheme: "normal" }}
-      />
-      {/* Below a card, over the end of a page that fills its place. Never in the way of a press, and the next one takes it away. */}
-      {isLost ? <p role="alert" data-plugin-lost={plugin.id} className="relative truncate bg-background px-2 text-destructive-foreground text-xs" style={{ height: 24, lineHeight: "24px", marginTop: fit ? 0 : -24, pointerEvents: "none" }}>{wordsIn(context.language).lost}</p> : null}
-    </>
+  const page = (
+    <iframe
+      key={now}
+      ref={frame}
+      data-plugin-frame={plugin.id}
+      title={plugin.title}
+      sandbox="allow-scripts allow-forms"
+      src={address(plugin, `@frame?file=${encodeURIComponent(file)}`)}
+      style={{ border: 0, width: "100%", ...(fit ? { height } : { flex: "1 1 0", minHeight: 0 }), display: "block", colorScheme: "normal" }}
+    />
   );
+  // The next press in the page takes it away.
+  const lost = isLost ? <p role="alert" data-plugin-lost={plugin.id} className="shrink-0 truncate px-3 py-1 text-destructive-foreground text-xs">{wordsIn(context.language).lost}</p> : null;
+  // A card grows below, where nothing moves away under the reader's hand. In a tall place that would be far from where they look.
+  return fit ? <>{page}{lost}</> : <div style={{ height: "100%", display: "flex", flexDirection: "column" }}>{lost}<Trouble plugin={plugin} />{page}</div>;
 }

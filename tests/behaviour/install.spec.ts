@@ -20,6 +20,10 @@ test("a plugin an agent brings runs only after the user's press", async ({ t3, d
     await waits.click();
     await expect(question).toContainText("runs a program on this computer with all your rights");
     await expect(question).toContainText("https://example.org/plan#1");
+    // What it wants comes before what it says about itself, and nothing invites to press Install.
+    expect(await question.innerText()).toMatch(/runs a program on this computer[^]*Version 1\.0\.0, from https/);
+    const look = (name: string) => question.getByRole("button", { name, exact: true }).evaluate((button) => getComputedStyle(button).backgroundColor);
+    expect(await look("Install")).toBe(await look("Later"));
     await question.getByRole("button", { name: "Later" }).click();
     await expect(question).toHaveCount(0);
     expect(fs.readdirSync(home.installed)).toEqual([]);
@@ -44,6 +48,14 @@ test("a plugin an agent brings runs only after the user's press", async ({ t3, d
   });
   await expect(t3.writingBox()).toContainText("half a message");
   expect(await t3.stillHere()).toBe(true);
+});
+
+test("a plugin of this project has Install as the button to press", async ({ t3, desk, page }) => {
+  await expect(t3.entry("inbox")).toBeVisible();
+  ask(new Home(desk.home), "plan", path.join(SAMPLES, "plan"), "this project, plugins/plan", true);
+  await page.locator("[data-plugin-ask=plan]").click();
+  const look = (name: string) => page.locator("[data-plugin-question=plan]").getByRole("button", { name, exact: true }).evaluate((button) => getComputedStyle(button).backgroundColor);
+  expect(await look("Install")).not.toBe(await look("Later"));
 });
 
 test("files that change after the question are not installed", async ({ t3, desk, page }) => {

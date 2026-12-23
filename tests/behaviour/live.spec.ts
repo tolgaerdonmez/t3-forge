@@ -49,13 +49,44 @@ test("write, edit, break and repair a plugin without a reload", async ({ t3, des
   expect(await t3.stillHere()).toBe(true);
 });
 
-test("a mistake in a page's code reaches whoever writes it", async ({ t3, desk }) => {
+test("a mistake in a page's code reaches whoever writes it, and the reader sees it where they look", async ({ t3, desk, page }) => {
   await t3.entry("inbox").click();
+  const trouble = page.locator("[data-plugin-panel=inbox] [data-plugin-trouble]");
+  await expect(t3.frame("panel", "inbox").getByText("Release today or on Monday?")).toBeVisible();
+  await expect(trouble).toHaveCount(0);
   const restore = desk.edit("inbox", "question.js", (code) => code.replace("title.textContent = question", "title.textContent = missing.word"));
   await expect(t3.entry("inbox")).toHaveAttribute("title", /missing is not defined/);
   expect(fs.readFileSync(`${desk.home}/log/inbox.log`, "utf8")).toContain("missing is not defined");
+  await expect(trouble).toContainText("missing is not defined (question.js:6)");
+  expect(await t3.copies(trouble.getByRole("button"))).toMatch(/plugin "Questions" \(inbox\)[^]*missing is not defined[^]*node cli\/main\.ts status --json/);
   restore();
+  await expect(trouble).toHaveCount(0);
   await expect(t3.entry("inbox")).not.toHaveAttribute("title", /./);
+});
+
+test("a mistake over damaged data goes when the data are whole again", async ({ t3, desk, page }) => {
+  desk.data("words", "all.json", [{ word: "one" }, {}]);
+  desk.write("words", "server.js", `import fs from "node:fs"; export default ({ dataDir, send, watch }) => { watch(dataDir, () => { try { send("all", JSON.parse(fs.readFileSync(dataDir + "/all.json", "utf8"))); } catch {} }); };`);
+  desk.write("words", "index.html", `<!doctype html><script src="@page.js"></script><p id="out"></p><script type="module">t3.on("all", (all) => { out.textContent = all.map(({ word }) => word.toUpperCase()).join(" "); });</script>`);
+  desk.write("words", "plugin.json", manifest("Words"));
+  await t3.entry("words").click();
+  const trouble = page.locator("[data-plugin-panel=words] [data-plugin-trouble]");
+  await expect(trouble).toContainText("toUpperCase");
+  await expect(t3.entry("words").locator("[data-plugin-error]")).toBeVisible();
+  desk.data("words", "all.json", [{ word: "one" }, { word: "two" }]);
+  await expect(t3.frame("panel", "words").locator("#out")).toHaveText("ONE TWO");
+  await expect(trouble).toHaveCount(0);
+  await expect(t3.entry("words").locator("[data-plugin-error]")).toHaveCount(0);
+});
+
+test("a plugin that can't run at all says why when its entry is pressed", async ({ t3, desk, page }) => {
+  desk.write("half", "plugin.json", JSON.stringify({ api: 1, title: "Half", icon: "x", version: "1" }));
+  await t3.entry("half").click();
+  const said = page.getByRole("dialog").locator("[data-plugin-trouble=half]");
+  await expect(said).toContainText('"places" must name at least one of');
+  desk.write("half", "index.html", "<p>whole</p>");
+  desk.write("half", "plugin.json", JSON.stringify({ api: 1, title: "Half", icon: "x", version: "1", places: { panel: "index.html" } }));
+  await expect(said).toHaveCount(0);
 });
 
 test("a server part that dies starts again by itself", async ({ t3, desk }) => {

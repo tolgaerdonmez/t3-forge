@@ -27,12 +27,12 @@ function Question({ ask, open, onClose }: { ask: Ask; open: boolean; onClose: ()
         <AlertDialogHeader>
           <AlertDialogTitle>{ask.before ? "Update" : "Install"} “{ask.title}”?</AlertDialogTitle>
           <AlertDialogDescription render={<div />}>
-            <p>{ask.before ? `Version ${ask.before.version} is installed, this is ${ask.version}` : `Version ${ask.version}`}, from {ask.source}</p>
-            {ask.rights.length === 0 ? <p style={{ marginTop: 12 }}>It asks for nothing.</p> : (
-              <ul style={{ margin: "12px 0 0", paddingInlineStart: 18, listStyle: "disc", color: "var(--foreground)" }}>
+            {ask.rights.length === 0 ? <p>It asks for nothing.</p> : (
+              <ul style={{ margin: 0, paddingInlineStart: 18, listStyle: "disc", color: "var(--foreground)" }}>
                 {ask.rights.map((right) => <li key={right}>{right}{ask.before && !ask.before.rights.includes(right) ? <strong> (new)</strong> : null}</li>)}
               </ul>
             )}
+            <p style={{ marginTop: 12 }}>{ask.before ? `Version ${ask.before.version} is installed, this is ${ask.version}` : `Version ${ask.version}`}, from {ask.source}</p>
             <p style={{ marginTop: 12 }}>{ask.warning} Your agent can read its files for you and tell you what it does.</p>
             {failed ? <p role="alert" style={{ marginTop: 12, color: "var(--destructive)" }}>That didn't work. Its files may have changed since; let your agent ask again.</p> : null}
           </AlertDialogDescription>
@@ -40,7 +40,7 @@ function Question({ ask, open, onClose }: { ask: Ask; open: boolean; onClose: ()
         <AlertDialogFooter>
           <Button variant="ghost" onClick={() => void answer("/decline")}>Don't install</Button>
           <AlertDialogClose render={<Button variant="outline" />}>Later</AlertDialogClose>
-          <Button onClick={() => void answer("/install")}>{ask.before ? "Update" : "Install"}</Button>
+          <Button variant={ask.isRisky ? "outline" : "default"} onClick={() => void answer("/install")}>{ask.before ? "Update" : "Install"}</Button>
         </AlertDialogFooter>
       </AlertDialogPopup>
     </AlertDialog>

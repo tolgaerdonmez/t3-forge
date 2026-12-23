@@ -20,7 +20,13 @@ function start(base) {
   let calls = 0;
   /** @param {import("../shared/protocol.ts").FromPlugin} message */
   const post = (message) => host.postMessage(message, { targetOrigin: "*", includeUserActivation: true });
-  const server = t3Link(base, post);
+  /** The topic whose news the plugin is handling. @type {string | undefined} */
+  let topic;
+  const server = t3Link(base, post, (name, work) => {
+    topic = name;
+    // Reported like any other mistake, and the next one who listens hears it all the same.
+    try { const done = work(); if (done instanceof Promise) done.catch((error) => rejected(error, name)); } catch (error) { reportError(error); } finally { topic = undefined; }
+  });
   // The browser vouches for the press. Without one, T3 Code asks and then closes a page that got the keys while the reader wrote elsewhere.
   for (const type of ["pointerdown", "pointerup"]) addEventListener(type, () => post({ t3: "pressed" }), true);
 
@@ -115,15 +121,16 @@ function start(base) {
   };
 
   // Whoever writes the plugin sees these in its log and beside its name.
-  const failed = (/** @type {unknown} */ message) => void fetch(`${base}@error`, { method: "POST", body: JSON.stringify({ message: String(message), since: performance.timeOrigin }) }).catch(() => {});
+  const failed = (/** @type {unknown} */ message, about = topic) => void fetch(`${base}@error`, { method: "POST", body: JSON.stringify({ message: String(message), since: performance.timeOrigin, topic: about }) }).catch(() => {});
+  // A press the hub didn't take is no mistake of the plugin's. Where its page says nothing, T3 Code does.
+  const rejected = (/** @type {any} */ reason, about = topic) => { if (reason?.name === "NotSentError") post({ t3: "lost" }); else failed(reason?.message ?? reason, about); };
   addEventListener("error", (event) => {
     // The browser's note that a size settled one frame later. Nothing is wrong.
     if (event.message?.startsWith("ResizeObserver loop")) return;
     if (event.message === "Script error.") return failed('A mistake in a file the browser says nothing about. Load it with <script type="module" src="…"> to see it');
     failed(event.message ? `${event.error?.message ?? event.message} (${(event.filename ?? "").replace(base, "")}:${event.lineno})` : `Could not load ${/** @type {any} */ (event.target)?.src ?? /** @type {any} */ (event.target)?.href ?? "a file"}`.replace(base, ""));
   }, true);
-  // A press the hub didn't take is no mistake of the plugin's. Where its page says nothing, T3 Code does.
-  addEventListener("unhandledrejection", (event) => { if (event.reason?.name === "NotSentError") post({ t3: "lost" }); else failed(event.reason?.message ?? event.reason); });
+  addEventListener("unhandledrejection", (event) => rejected(event.reason));
   addEventListener("securitypolicyviolation", (event) => failed(`Not allowed: ${event.effectiveDirective.replace("-src", "")} from ${event.blockedURI || "this page"}. Hosts belong in "uses" as network:<host>`));
 
   new ResizeObserver(() => post({ t3: "height", value: document.body?.scrollHeight ?? 0 })).observe(document.documentElement);

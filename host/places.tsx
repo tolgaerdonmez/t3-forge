@@ -63,20 +63,20 @@ export function Page({ children }: { children: ReactNode }) {
   );
 }
 
-function Entry({ plugin }: { plugin: PluginInfo }) {
+function Entry({ plugin, isOff = false }: { plugin: PluginInfo; isOff?: boolean }) {
   const { page, front, hasPanel } = useHub(), status = useStatus(plugin), isOpen = page === plugin.id || (page === null && hasPanel && front === plugin.id), words = wordsIn(useLanguage());
-  const { panel, page: own, modal } = plugin.places, name = words.inWindow(plugin.title);
+  const { panel, page: own, modal } = plugin.places, name = words.inWindow(plugin.title), opens = panel ?? own ?? modal;
   return (
     <div style={{ position: "relative" }}>
       <SidebarMenuButton
-        type="button" data-plugin-entry={plugin.id} title={plugin.error} aria-pressed={isOpen} isActive={isOpen}
-        onClick={(event) => togglePlugin(plugin.id, event.metaKey || event.ctrlKey ? "page" : "panel")}
+        type="button" data-plugin-entry={plugin.id} title={plugin.error} aria-pressed={isOpen} isActive={isOpen} disabled={isOff}
+        onClick={(event) => { if (opens) togglePlugin(plugin.id, event.metaKey || event.ctrlKey ? "page" : "panel"); else update({ modal: plugin.id }); }}
       >
         <PluginIcon plugin={plugin} />
         <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", paddingInlineEnd: 28 }}>{plugin.title}</span>
-        <span style={{ minWidth: 14, textAlign: "end", fontVariantNumeric: "tabular-nums", color: "var(--muted-foreground)" }}>{status?.count}</span>
+        <span style={{ minWidth: 14, textAlign: "end", fontVariantNumeric: "tabular-nums", color: "var(--muted-foreground)" }}>{isOff ? null : status?.count}</span>
       </SidebarMenuButton>
-      {panel ?? own ?? modal ? (
+      {opens && !isOff ? (
         // Beside the entry, not in it: a button in a button reaches nobody without a mouse.
         <Button size="icon-xs" variant="ghost-muted" aria-label={name} title={name} style={{ position: "absolute", insetInlineEnd: 30, top: "50%", translate: "0 -50%" }} onClick={() => openPlugin(plugin.id, "modal", null)}><AppWindow /></Button>
       ) : null}
@@ -93,9 +93,9 @@ function useMakeRoom() {
 }
 export function Entries() {
   useMakeRoom();
-  const shown = useHub().plugins.filter((plugin) => plugin.places.panel ?? plugin.places.page ?? plugin.places.modal ?? plugin.error);
+  const { plugins, off } = useHub(), entries = (all: readonly PluginInfo[]) => all.filter((plugin) => plugin.places.panel ?? plugin.places.page ?? plugin.places.modal ?? plugin.error), shown = entries(plugins);
   if (shown.length === 0) return null;
-  return <nav aria-label="Plugins" style={{ padding: "4px 8px", display: "flex", flexDirection: "column", gap: 1 }}>{shown.map((plugin) => <Entry key={plugin.id} plugin={plugin} />)}</nav>;
+  return <nav aria-label="Plugins" style={{ padding: "4px 8px", display: "flex", flexDirection: "column", gap: 1 }}>{shown.map((plugin) => <Entry key={plugin.id} plugin={plugin} />)}{entries(off ?? []).map((plugin) => <Entry key={plugin.id} plugin={plugin} isOff />)}</nav>;
 }
 
 const TOP: Fit = { first: 40, least: 1, most: 240 };

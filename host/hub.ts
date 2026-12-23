@@ -7,6 +7,8 @@ import { followTopics } from "./topics.ts";
 
 interface State {
   readonly plugins: readonly PluginInfo[];
+  /** While the hub gives no answer: what was there before. */
+  readonly off: readonly PluginInfo[] | null;
   /** The plugin that covers the main area, and the one in the window in the middle. */
   readonly page: string | null;
   readonly modal: string | null;
@@ -35,7 +37,7 @@ const stored = <T>(key: string, fallback: T): T => {
   try { return { ...fallback, ...(JSON.parse(localStorage.getItem(key) ?? "{}") as Partial<T>) }; } catch { return fallback; }
 };
 const saved = stored<Pick<State, "page" | "tabs" | "front">>(VIEW, { page: null, tabs: [], front: null });
-let state: State = { plugins: [], page: saved.page, modal: null, tabs: saved.tabs, front: saved.front, hasPanel: false, unfolded: null, pictures: null, openedFrom: {}, opened: 0, revision: {}, statuses: {} };
+let state: State = { plugins: [], off: null, page: saved.page, modal: null, tabs: saved.tabs, front: saved.front, hasPanel: false, unfolded: null, pictures: null, openedFrom: {}, opened: 0, revision: {}, statuses: {} };
 
 const listeners = new Set<() => void>();
 export const subscribe = (listener: () => void) => { listeners.add(listener); return () => void listeners.delete(listener); };
@@ -46,6 +48,7 @@ export function useHub(): State {
   const known = useSyncExternalStore(subscribe, getState), language = useLanguage();
   return useMemo(() => ({
     ...known,
+    off: known.off?.map((plugin) => spoken(plugin, language)) ?? null,
     plugins: known.plugins.map((plugin) => ({ ...spoken(plugin, language), ...(plugin.status ? { status: inLanguage(plugin.status, language) } : {}) })),
     statuses: Object.fromEntries(Object.entries(known.statuses).map(([id, status]) => [id, inLanguage(status, language)])),
   }), [known, language]);
@@ -63,6 +66,9 @@ export function showMain(from: Window) {
 }
 
 let connection: Connection | null = null;
+export const projectFolder = () => connection?.project;
+/** Stands in for all of them. */
+const OFF: PluginInfo = { id: "@off", base: "", title: "Plugins are off", languages: { tr: { title: "Plugin'ler kapalı" } }, icon: "⚠", version: "", places: {}, uses: [], rights: [], error: "The hub, a program on this computer that hands them to T3 Code, gives no answer. T3 Code and your threads work as always." };
 /** Counts how often the hub was reached anew: it may be another one, which knows nothing yet. */
 let reached = 0;
 export const timesReached = () => reached;
@@ -85,25 +91,26 @@ export function follow(): () => void {
   let stopped = false;
   // A plugin's page hears T3 Code's window and the one that opened it, see api/page.js. No other site may be that one.
   window.opener = null;
+  const isOff = () => { if (state.off === null) update({ plugins: [OFF], off: state.plugins }); };
   const load = async (changed?: string) => {
     if (!connection) return;
     try {
       const response = await fetch(`${connection.hub}/plugins`, { headers: { authorization: `Bearer ${connection.key}` } });
       if (!response.ok) throw new Error(await response.text());
       const plugins = (await response.json()) as PluginInfo[];
-      update({ plugins, ...(changed === undefined ? {} : { revision: { ...state.revision, [changed]: (state.revision[changed] ?? 0) + 1 } }) });
-    } catch { update({ plugins: [] }); }
+      update({ plugins, off: null, ...(changed === undefined ? {} : { revision: { ...state.revision, [changed]: (state.revision[changed] ?? 0) + 1 } }) });
+    } catch { isOff(); }
   };
   void (async () => {
     const response = await fetch(`/${CONNECTION_FILE}`).catch(() => null);
     if (!response?.ok || !response.headers.get("content-type")?.includes("json")) return;
     const given = (await response.json()) as Connection;
     if (stopped) return;
-    connection = { hub: hubAddress(given.hub), key: given.key };
+    connection = { ...given, hub: hubAddress(given.hub) };
     events = new EventSource(`${connection.hub}/events?key=${encodeURIComponent(connection.key)}`);
     followTopics(events);
     events.onopen = () => { reached++; void load(); };
-    events.onerror = () => { if (state.plugins.length > 0) update({ plugins: [] }); };
+    events.onerror = isOff;
     const id = (event: MessageEvent<string>) => (JSON.parse(event.data) as { id: string }).id;
     events.addEventListener("changed", (event) => void load(id(event)));
     events.addEventListener("status", () => void load());

@@ -49,6 +49,25 @@ test("a page covers the chat and gives it back, with what was typed there", asyn
   expect(await t3.stillHere()).toBe(true);
 });
 
+test("when the hub stops, the entries stay, say so, and are back with it", async ({ t3, desk, front, page }) => {
+  const note = t3.entry("@off"), said = page.getByRole("dialog").locator("[data-plugin-trouble]");
+  await expect(t3.entry("inbox")).toBeEnabled();
+  await expect(note).toHaveCount(0);
+  const port = Number(new URL(desk.hubUrl).port);
+  await desk.stopHub();
+  await expect(note).toHaveText("Plugins are off");
+  await expect(t3.entry("inbox")).toBeDisabled();
+  // Also for a window that comes only now.
+  await page.reload();
+  await note.click();
+  await expect(said).toContainText("gives no answer");
+  expect(await t3.copies(said.getByRole("button"))).toContain("node cli/main.ts status --json");
+  await desk.startHub(front.origins, port);
+  await expect(note).toHaveCount(0);
+  await expect(said).toHaveCount(0);
+  await expect(t3.entry("inbox")).toBeEnabled();
+});
+
 test("the open panel is there again after a reload", async ({ t3, page }) => {
   await t3.entry("inbox").click();
   await expect(page.locator("[data-plugin-panel=inbox]")).toBeVisible();

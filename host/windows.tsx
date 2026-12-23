@@ -15,6 +15,7 @@ import { PluginIcon } from "./Icon.tsx";
 import { getState, update, useHub, usePlugin } from "./hub.ts";
 import { type OpenTab, placeTabs } from "./tabs.ts";
 import { useLanguage } from "./language.ts";
+import { Trouble } from "./Trouble.tsx";
 import { wordsIn } from "./words.ts";
 
 function useRouteThread(): ScopedThreadRef | null {
@@ -111,14 +112,15 @@ export function PicturesAlone() { return useHub().modal === null ? <Pictures /> 
 
 export function Modal() {
   const plugin = usePlugin(useHub().modal), file = plugin?.places.modal ?? plugin?.places.page ?? plugin?.places.panel, words = wordsIn(useLanguage());
-  const isOpen = plugin !== null && file !== undefined, close = () => update({ modal: null });
+  // One that can't show anything says why.
+  const isOpen = plugin !== null && (file !== undefined || plugin.error !== undefined), close = () => update({ modal: null });
   useLayoutEffect(() => { modalOpen = isOpen; return () => { modalOpen = false; }; }, [isOpen]);
   // The window fades out with what it showed.
   const [last, setLast] = useState(plugin?.id);
   if (plugin && last !== plugin.id) setLast(plugin.id);
   return (
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open) close(); }}>
-      <DialogPopup aria-label={plugin?.title} data-plugin-modal={last} style={{ maxWidth: "min(1400px, 94vw)", height: "min(940px, 90dvh)", overflow: "hidden" }} closeButtonSize="icon-sm">
+      <DialogPopup aria-label={plugin?.title} data-plugin-modal={last} style={{ ...(plugin && !file ? { maxWidth: "min(520px, 94vw)", paddingTop: 36 } : { maxWidth: "min(1400px, 94vw)", height: "min(940px, 90dvh)" }), overflow: "hidden" }} closeButtonSize="icon-sm">
         {plugin && file ? (
           <>
             {/* A page that isn't made for this place doesn't know of the button in the corner. */}
@@ -126,7 +128,7 @@ export function Modal() {
             <div style={{ flex: 1, minHeight: 0 }}><Frame plugin={plugin} file={file} onEscape={close} /></div>
             <Pictures />
           </>
-        ) : <p>{words.gone}</p>}
+        ) : plugin?.error ? <Trouble plugin={plugin} /> : <p>{words.gone}</p>}
       </DialogPopup>
     </Dialog>
   );

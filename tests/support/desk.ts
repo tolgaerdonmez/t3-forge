@@ -132,6 +132,13 @@ export class T3Page {
     await modal.waitFor();
     await expect.poll(async () => { const before = await place(); await this.page.waitForTimeout(100); return before === (await place()) && before.endsWith(",0]"); }).toBe(true);
   }
+  /** Presses it, and gives back what would have been copied. Never the computer's own clipboard: somebody may be using it. */
+  async copies(button: Locator): Promise<string> {
+    await this.page.evaluate(() => { navigator.clipboard.writeText = async (text) => { (window as any).copied = text; }; });
+    await button.click();
+    await expect(button).toHaveText("Copied");
+    return this.page.evaluate(() => (window as any).copied as string);
+  }
   writingBox = () => this.page.locator("[data-chat-composer-form] [contenteditable=true]").first();
 }
 
