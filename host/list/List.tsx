@@ -6,6 +6,7 @@ import { useGT } from "gt-react";
 import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import { resolveThreadProviderStack } from "@t3tools/client-runtime/state/models";
 import { resolveThreadLastVisitedAt } from "~/components/Sidebar.logic";
+import { ProjectFavicon } from "~/components/ProjectFavicon";
 import { useLanguage } from "../language.ts";
 import { EnvironmentMachineIcon } from "~/components/EnvironmentMachineIcon";
 import { sidebarProviderEntriesAtom } from "~/components/Sidebar";
@@ -165,6 +166,7 @@ function partsOf(props: RowProps, html: string, corner: ReactNode): Partial<Reco
   const named = (label: string, icon: ReactNode) => <SharedTooltipTrigger side="top" label={label} render={<span role="img" aria-label={label} className="inline-flex shrink-0 items-center" />}>{icon}</SharedTooltipTrigger>;
   return {
     ...(props.isRenaming && asksFor(html, "title") ? { title: <TitleField props={props} /> } : {}),
+    ...(props.project && asksFor(html, "project") ? { project: <ProjectFavicon project={props.project} fallbackProjects={props.projectIconFallbacks ?? []} className="size-4 shrink-0" /> } : {}),
     ...(harness && asksFor(html, "harness") ? { harness: named(harness.displayName, <SidebarProviderStack thread={thread} providerEntryByInstanceId={providerEntryByInstanceId} />) } : {}),
     ...(environmentLabel !== null && asksFor(html, "device") ? { device: named(environmentLabel, <EnvironmentMachineIcon aria-hidden kind={props.environmentMachine} className="size-3.5 shrink-0 text-icon-muted" />) } : {}),
     // As in T3 Code's rows, the buttons take the place of the time.

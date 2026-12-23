@@ -12,6 +12,7 @@ import type { MarkdownCodeBlock } from "~/components/chat/MarkdownCodeBlock";
 import type { ThreadTimeline } from "~/components/chat/ThreadTimeline";
 import type { AssistantTimelineRow } from "~/components/chat/TimelineAssistantRows";
 import type { WorkingTimelineRow } from "~/components/chat/TimelineWorkGroupRows";
+import type { ProjectFavicon } from "~/components/ProjectFavicon";
 import type { SidebarChromeFooter } from "~/components/sidebar/SidebarChrome";
 import type { SidebarThreadHeader } from "~/components/sidebar/SidebarThreadHeader";
 import type { SidebarProjectScopeMenu } from "~/components/sidebar/SidebarProjectScopeMenu";
@@ -102,6 +103,9 @@ export const rowNames: ReadonlyArray<keyof Row> = ["preview", "section", "naviga
 // A plugin's row is T3 Code's own without its lines, and moves as a drag moves it.
 export const shape: Pick<Row, "variant" | "layout"> = { variant: "card", layout: { top: [], middle: [], bottom: [], hidden: [], keepLines: [] } };
 holds<Gives<NonNullable<Row["sortable"]>, { isDragging: boolean; transform: { x: number; y: number; scaleX: number; scaleY: number } | null }>>();
+
+// The project's logo in a plugin's row, with T3 Code's own fallbacks.
+holds<Gives<Row, { project: ComponentProps<typeof ProjectFavicon>["project"] | null; projectIconFallbacks?: ComponentProps<typeof ProjectFavicon>["fallbackProjects"] }>>();
 
 // @point surface
 holds<Gives<ComponentProps<typeof ThreadHoverCardTrigger>, { card: ReactNode; children?: ReactNode }>>();

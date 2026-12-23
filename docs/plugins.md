@@ -195,6 +195,7 @@ export default {
 - Markup is cleaned: no scripts, links or addresses. **Escape titles**, they can hold `<`. Its styles come from a `.css` file with the name of the list file, and reach only your markup.
 - `data-t3` marks where T3 Code draws its own things in your row. What you write inside stands there when it has nothing to draw:
   - `<b data-t3="title">…</b>`: the field for renaming, in your title's place, letters and height. Let the element take the free width. Without it the field lies over the row.
+  - `data-t3="project"`: the logo of the thread's project as in T3 Code's own rows, 16 pixels, with what T3 Code shows for a project without one. It has no name for screen readers; give the element around it one.
   - `data-t3="harness"`, `data-t3="device"`: the icons, with the name as tooltip.
   - `data-t3="time"`: how long ago something happened, in the reader's language, or T3 Code's Done mark for a thread that finished and wasn't looked at. Both go on by themselves.
   - `data-t3="actions"`: under the mouse, T3 Code's buttons to snooze and settle, and always its pin and the pen of a draft. Put it right after the time: that goes while the buttons are there, and the title gives way.
