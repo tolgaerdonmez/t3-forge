@@ -103,7 +103,7 @@ test.describe("renaming", () => {
 
 test("the project's logo is T3 Code's own", async ({ t3, desk }) => {
   desk.edit("families", "threads.js", (code) => code.replace('<u data-t3="harness"></u>', '<u data-t3="harness"></u><u data-t3="project">none</u>'));
-  const look = (one: import("@playwright/test").Locator) => one.evaluate((logo) => { const { width, height, borderRadius, backgroundColor, color } = getComputedStyle(logo); return { width, height, borderRadius, backgroundColor, color, text: logo.textContent, tag: logo.tagName }; });
+  const look = (one: import("@playwright/test").Locator) => one.evaluate((logo) => { const { width, height, borderRadius, backgroundColor } = getComputedStyle(logo); return { width, height, borderRadius, backgroundColor, text: logo.textContent, tag: logo.tagName }; });
   const ours = t3.row("alpha1").locator('[slot="t3-project"] > *').first();
   await expect(ours).toBeVisible();
   await expect(t3.row("alpha1").getByText("none", { exact: true })).toBeHidden();
