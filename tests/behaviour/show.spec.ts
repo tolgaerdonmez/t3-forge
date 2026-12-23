@@ -75,6 +75,8 @@ test("the reader's sentence stays the agent's, whenever it comes", async ({ t3, 
   const { line, open, here, box } = parts(t3, page), TEXT = "this sentence is for the agent and for nobody else";
   await t3.rowsRest(); await t3.row("alpha1").click(); await expect.poll(() => t3.isOpen("alpha1")).toBe(true);
   await expect(line).toBeVisible();
+  // The thread's own messages first: they come a moment later and move everything.
+  await expect(page.locator('[data-message-role="user"]').first()).toBeVisible();
   await box.click();
   const places = async () => [await line.boundingBox(), await box.boundingBox(), await page.locator("[data-timeline-root]").last().boundingBox()], before = await places();
   const typing = page.keyboard.type(TEXT, { delay: 45 });

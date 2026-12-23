@@ -31,6 +31,8 @@ const messages = (page: Page) => page.locator('[data-timeline-row-kind="message"
 test("a message begun before waits, the answer goes to the plugin alone, and the message is back", async ({ t3, desk, page }) => {
   asks(desk);
   const { start, here, box, submit, line } = parts(t3, page);
+  // The thread's own messages first, or one that loads late counts as one that was sent.
+  await expect.poll(() => messages(page)).toBeGreaterThan(0);
   await box.click();
   await page.keyboard.type("half a message");
   const before = await messages(page), apart = async () => (await box.boundingBox())!.y - (await line.boundingBox())!.y, was = await apart();
