@@ -18,6 +18,9 @@ export const PLACES = {
   settings: "settings, beside the thread list",
 } as const;
 export type Place = keyof typeof PLACES;
+/** Places several mods may have at once, where only one shows. Whoever has it keeps it; the reader says otherwise. */
+export const SHARED = ["beside", "start"] as const satisfies readonly Place[];
+export type SharedPlace = (typeof SHARED)[number];
 /** Places whose file only answers what to draw, and only one mod at a time is asked: see hub/switches.ts. The others are pages. */
 export const SCRIPTS = ["list", "beside"] as const;
 export type Script = (typeof SCRIPTS)[number];
@@ -130,6 +133,7 @@ export function describeRights(manifest: Pick<Manifest, "uses" | "places" | "ser
     ...networkHosts(manifest).map((host) => `talks to ${host}`),
     ...(manifest.places.list ? ["reads and rearranges the thread list"] : []),
     ...(manifest.places.beside ? ["reads the names and states of the threads you open, and draws beside their answers"] : []),
+    ...(manifest.places.start ? ["can be the first page your phone shows"] : []),
     ...manifest.uses.flatMap((use) => (Object.hasOwn(USES, use) ? [USES[use as keyof typeof USES]] : [])),
   ];
 }

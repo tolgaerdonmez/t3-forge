@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { NAME } from "../shared/brand.ts";
-import { describeRights, isInnerPath, isModId, type Manifest, parseManifest, type Place } from "../shared/manifest.ts";
+import { describeRights, isInnerPath, isModId, type Manifest, parseManifest, type Place, SHARED, type SharedPlace } from "../shared/manifest.ts";
 import { type Clash, cleanStatus, type ForgeNews, type ModInfo, type Status } from "../shared/protocol.ts";
 import { compareVersions } from "../shared/versions.ts";
 import { readAsks } from "./asks.ts";
@@ -119,7 +119,7 @@ export class Mods {
     writeSwitches(this.#home, next);
     this.#tell({ kind: "changed", id: SWITCHES });
   }
-  #claims(key: string): Claims { const { id, manifest } = this.#found.get(key)!; return manifest ? claimsOf(id, manifest) : (this.#switches.mods[key]?.claims ?? { id, list: false, beside: false, conflicts: [] }); }
+  #claims(key: string): Claims { const { id, manifest } = this.#found.get(key)!; return manifest ? claimsOf(id, manifest) : (this.#switches.mods[key]?.claims ?? claimsOf(id, { places: {} })); }
   #clashes(key: string, claims: Claims): Clash[] {
     return against(this.#switches, this.#present(), key, claims).map((one) => { const { id, manifest } = this.#found.get(one.key)!; return { ...one, title: manifest?.title ?? id, places: Object.keys(manifest?.places ?? {}) as Place[] }; });
   }
@@ -133,10 +133,10 @@ export class Mods {
     this.#scan();
     return [];
   }
-  /** Draws beside answers from now on. */
-  beside(key: string) {
-    if (!this.#isOn(key) || !this.#claims(key).beside) throw new Error(`"${key}" isn't on, or has nothing to draw there`);
-    this.#switch({ ...this.#switches, beside: key });
+  /** From now on this one shows in a place that several share. */
+  show(key: string, place: SharedPlace) {
+    if (!this.#isOn(key) || !this.#claims(key)[place]) throw new Error(`"${key}" isn't on, or has no "${place}"`);
+    this.#switch({ ...this.#switches, [place]: key });
   }
   /** Right after the reader's yes to installing it. Without `instead` it stays off beside one it can't be on with, and has nothing to ask anymore. */
   installed(id: string, isNew: boolean, instead: boolean) {
@@ -282,13 +282,13 @@ export class Mods {
       ...none, id: `${OFF}${one.key}`, key: one.key, title: one.manifest?.title ?? one.id, icon: one.manifest?.icon ?? "⚠", version: one.manifest?.version ?? "", rights: one.manifest ? describeRights(one.manifest) : [],
       ...from(one), ...(one.manifest?.languages ? { languages: one.manifest.languages } : {}), off: { id: one.id, asks: this.#switches.mods[one.key]?.asks === true }, clashes: this.#clashes(one.key, this.#claims(one.key)),
     }));
-    const drawer = this.#switches.beside === undefined ? undefined : this.#found.get(this.#switches.beside);
+    const behind = ({ key, manifest }: Mod) => Object.fromEntries(SHARED.flatMap((place) => { const other = this.#switches[place], one = other === undefined || other === key ? undefined : this.#found.get(other); return manifest?.places[place] !== undefined && one ? [[place, one.manifest?.title ?? one.id]] : []; }));
     return [...note, ...asks, ...[...this.#mods.values()].sort((a, b) => (a.id < b.id ? -1 : 1)).map((mod): ModInfo => {
-      const error = mod.refused ?? mod.serverError ?? mod.pageError?.message, { manifest } = mod, isBehind = manifest?.places.beside !== undefined && drawer !== undefined && drawer.key !== mod.key;
+      const error = mod.refused ?? mod.serverError ?? mod.pageError?.message, { manifest } = mod, others = behind(mod);
       return {
         id: mod.id, key: mod.key, base: `/p/${this.token(mod.id)}/${mod.id}`, title: manifest?.title ?? mod.id, icon: manifest?.icon ?? "⚠", version: manifest?.version ?? "",
         places: manifest?.places ?? {}, uses: manifest?.uses ?? [], rights: manifest ? describeRights(manifest) : [], ...from(mod), ...(manifest?.languages ? { languages: manifest.languages } : {}),
-        ...(follows(manifest) ? { follows: true } : {}), ...(isBehind ? { behind: drawer.manifest?.title ?? drawer.id } : {}), ...(mod.status ? { status: mod.status } : {}), ...(error ? { error } : {}),
+        ...(follows(manifest) ? { follows: true } : {}), ...(Object.keys(others).length > 0 ? { behind: others } : {}), ...(mod.status ? { status: mod.status } : {}), ...(error ? { error } : {}),
       };
     }), ...off];
   }

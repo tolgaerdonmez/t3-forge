@@ -196,7 +196,7 @@ With a `start` file a mod is what a phone shows when T3 Code opens there: in a w
 - **On a computer nothing of it shows.** Add a `page` as well if it should open there, too.
 - Whoever follows a link to a thread gets that thread. And a phone throws away what isn't seen for a while: who is back within ten minutes goes on where they were.
 - The page starts over each time it opens. Keep it quick, and stop what moves while `document.hidden`.
-- With several such mods the first one is it.
+- Several mods may have one. The first one is it until [the user says otherwise](#on-off-and-two-that-dont-fit-together).
 
 ## The thread list
 
@@ -296,7 +296,7 @@ Cards, tabs, lines and what stands above the threads may come from any number of
 
 The one that comes second is switched off and asks: “Use this one instead?” So is one that you edit until it wants what another has; take that out again, and it comes on by itself. Your new mod shows nothing? `status` says whether it is off, and why. Ask the user which one they want before you run `node cli/main.ts on <name> --instead`.
 
-`beside` is shared: both stay on, and the first one draws there until the user says otherwise there. Take `beside` only if your mod needs it, and let the reader switch it off in your own settings: return null, and the chat has no room for it either.
+`beside` and `start` are shared: both mods stay on, and whoever was there first shows there until the user says otherwise in Settings → Mods, or you do for them with `on <name> --beside` or `--start`. Take `beside` only if your mod needs it, and let the reader switch it off in your own settings: return null, and the chat has no room for it either.
 
 ## When something is wrong
 

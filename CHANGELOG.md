@@ -11,7 +11,7 @@ For T3 Code 0.1.17.
 - `install` brings somebody else's mod from this project, a folder or a repository; you say yes in T3 Code's window.
 - `new` and `check` for writing one.
 - The page with mods in a phone's browser, at an address of your own, for whoever is signed in to T3 Code.
-- `start`: a page that a phone shows first, with a button in T3 Code's bar that leads there. `open-mods`: a mod may open the page of another one you press on.
+- `start`: a page that a phone shows first, with a button in T3 Code's bar that leads there. With several, the first one stays it until you choose another. `open-mods`: a mod may open the page of another one you press on.
 - Mods are switched on and off in T3 Code's settings. Two that can't be on together never are: the second one asks.
 - New versions of this project and of installed mods are looked for once a day and stand in T3 Code's settings. `upgrade` brings the first, and goes back if it doesn't work; you press Update for the others.
 - `new --with-workflow` checks a mod on GitHub. `"forge": ">=0.2"` in `mod.json` names the oldest version a mod works with.

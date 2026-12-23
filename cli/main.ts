@@ -16,7 +16,7 @@ const COMMANDS: Record<string, { readonly help: string; /** What follows its nam
   install: { help: "bring somebody else's mod; you say yes in T3 Code", usage: "<name | ./folder | git address> [--folder <folder in the repository>] [--as <name>]", load: () => import("./commands/install.ts") },
   outdated: { help: "ask where installed mods came from whether there is a newer version", load: () => import("./commands/outdated.ts") },
   "update-mods": { help: "the same, and put the updates into the sidebar, where you say yes", load: () => import("./commands/outdated.ts").then(({ updateMods }) => ({ default: updateMods })) },
-  on: { help: "switch a mod on. --instead: and off those it can't be on with. --beside: it draws beside answers", usage: "<name> [--instead] [--beside]", load: () => import("./commands/switch.ts").then(({ on }) => ({ default: on })) },
+  on: { help: "switch a mod on. --instead: and off those it can't be on with. --beside: it draws beside answers. --start: a phone shows it first", usage: "<name> [--instead] [--beside] [--start]", load: () => import("./commands/switch.ts").then(({ on }) => ({ default: on })) },
   off: { help: "switch a mod off. It stays, with its data", usage: "<name>", load: () => import("./commands/switch.ts").then(({ off }) => ({ default: off })) },
   remove: { help: "remove an installed mod", usage: "<name>", load: () => import("./commands/remove.ts") },
   // For working on this repository:

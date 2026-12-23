@@ -12,6 +12,7 @@ import { useOwnerWindow } from "~/lib/ownerWindow";
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem, WorkspaceBreadcrumbSeparator } from "~/components/WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "~/components/WorkspacePageContainer";
 import { NAME } from "../shared/brand.ts";
+import { SHARED, type SharedPlace } from "../shared/manifest.ts";
 import type { Ask, ForgeNews, ModInfo } from "../shared/protocol.ts";
 import { hasDraft } from "./Frame.tsx";
 import { projectFolder, tellHub, useHub } from "./hub.ts";
@@ -20,7 +21,7 @@ import { useLanguage } from "./language.ts";
 import { Against, Question } from "./Question.tsx";
 import { wordsIn } from "./words.ts";
 
-const turn = ({ key }: ModInfo, on: boolean, more: { instead?: boolean; beside?: boolean } = {}) => tellHub("/switch", JSON.stringify({ key, on, ...more }));
+const turn = ({ key }: ModInfo, on: boolean, more: { instead?: boolean; draws?: readonly SharedPlace[] } = {}) => tellHub("/switch", JSON.stringify({ key, on, ...more }));
 export const useAll = () => useHub().mods.filter(({ key }) => key !== undefined);
 
 export const InSettings = createContext<{ readonly isOpen: boolean; readonly open: () => void } | null>(null);
@@ -78,8 +79,8 @@ function AllMods() {
           key={mod.key} data-mod-switch={mod.key}
           title={<span className="inline-flex items-center gap-2"><ModIcon mod={mod} />{mod.title}</span>}
           description={[words.version(mod.version), mod.source].filter(Boolean).join(" · ")}
-          status={update(mod) ?? mod.error ?? (mod.behind !== undefined
-            ? <>{words.behind(mod.behind)} <Button size="xs" variant="outline" className="ms-1" onClick={() => tell(turn(mod, true, { beside: true }))}>{words.takeOver}</Button></>
+          status={update(mod) ?? mod.error ?? (mod.behind
+            ? SHARED.map((place) => { const other = mod.behind![place]; return other === undefined ? null : <span key={place} className="block">{words.behind[place](other)} <Button size="xs" variant="outline" className="ms-1" onClick={() => tell(turn(mod, true, { draws: [place] }))}>{words.takeOver}</Button></span>; })
             : mod.off ? [...(mod.clashes ?? []).map(({ over, title: other }) => words.over[over](other)), hasDraft(mod.off.id) ? words.written : ""].filter(Boolean).join(" ") : undefined)}
           control={<Switch aria-label={mod.title} checked={mod.off === undefined} onCheckedChange={(on) => { if (on && mod.clashes?.length) setAsked(mod.id); else tell(turn(mod, on)); }} />}
         />

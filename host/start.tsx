@@ -4,14 +4,13 @@ import { Button } from "~/components/ui/button";
 import { useMobileSidebarSheetMounted, useSidebarMobile } from "~/components/ui/sidebar";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import type { ModInfo } from "../shared/protocol.ts";
-import { PHONE, useHub } from "./hub.ts";
+import { PHONE, showsIn, useHub } from "./hub.ts";
 import { ModIcon } from "./Icon.tsx";
 import { toggleMod } from "./tabs.ts";
 
 /** A narrow window, or a phone on its side. */
 export const useIsPhone = () => useMediaQuery(PHONE);
-/** The first one that has such a page. */
-export const useStart = (): ModInfo | undefined => useHub().mods.find((mod) => mod.places.start !== undefined);
+export const useStart = (): ModInfo | undefined => showsIn("start", useHub().mods);
 
 /** T3 Code's bars begin after its button for the sidebar. With ours beside it they begin this much later. */
 const ROOM = "2.75rem";

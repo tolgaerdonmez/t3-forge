@@ -13,7 +13,7 @@ import { envName } from "../../shared/brand.ts";
 
 const ROOT = path.join(import.meta.dirname, "../.."), made: string[] = [];
 let home: Home, hub: Hub;
-const LIST = { list: "list.js" }, BESIDE = { beside: "beside.js" }, PANEL = { panel: "index.html" };
+const LIST = { list: "list.js" }, BESIDE = { beside: "beside.js" }, START = { start: "index.html" }, PANEL = { panel: "index.html" };
 const manifest = (id: string, places: object, more: object = {}) => JSON.stringify({ api: 1, title: id.toUpperCase(), icon: "list", version: "1", places, ...more });
 function files(folder: string, id: string, places: object, more: object = {}) {
   fs.mkdirSync(folder, { recursive: true });
@@ -31,8 +31,8 @@ const real = () => hub.mods.list().filter(({ key }) => key !== undefined);
 /** Everything there is: "on", "off", or "asks". */
 const now = () => Object.fromEntries(real().map(({ key, off }) => [key!.replace("own/", ""), off ? (off.asks ? "asks" : "off") : "on"]).sort());
 const become = (state: Record<string, string>) => until(JSON.stringify(state), () => JSON.stringify(now()) === JSON.stringify(state));
-/** Who draws beside answers. */
-const drawer = () => real().filter(({ places, behind }) => places.beside && behind === undefined).map(({ id }) => id);
+/** Who draws beside answers, or is first on a phone. */
+const drawer = (place: "beside" | "start" = "beside") => real().filter(({ places, behind }) => places[place] && behind?.[place] === undefined).map(({ id }) => id);
 const start = async () => { hub = await startHub(home, { port: 0 }); fs.writeFileSync(path.join(home.root, "config.json"), JSON.stringify({ port: hub.port })); };
 const restart = async () => { await hub.close(); await start(); };
 /** Beside this process: it has to go on answering as the hub. */
@@ -78,6 +78,25 @@ test("one with only a drawing beside answers comes in beside one that has the li
   // Both are on, so the one that is left draws.
   hub.mods.turn("own/a-faces", false);
   assert.deepEqual([now(), drawer()], [{ "a-faces": "off", crews: "on" }, ["crews"]]);
+});
+
+test("one with a page for the start doesn't take a phone's first page from the one that has it, until the reader says so", async () => {
+  bring("yard", { ...LIST, ...START });
+  await become({ yard: "on" });
+  bring("a-porch", { ...START, ...BESIDE });
+  await become({ "a-porch": "on", yard: "on" });
+  assert.deepEqual([drawer("start"), drawer()], [["yard"], ["a-porch"]], "each place has its own turn");
+  await restart();
+  assert.deepEqual(drawer("start"), ["yard"]);
+  const { note, command: how } = (await command("list")).mods[0];
+  assert.match(note, /“YARD” is what a phone shows first/);
+  assert.equal(how, "node cli/main.ts on own/a-porch --start");
+  assert.equal((await command("on", "own/a-porch", "--start")).ok, true);
+  assert.deepEqual([now(), drawer("start"), drawer()], [{ "a-porch": "on", yard: "on" }, ["a-porch"], ["a-porch"]]);
+  hub.mods.turn("own/a-porch", false);
+  assert.deepEqual(drawer("start"), ["yard"]);
+  const wrong = await post("/switch", { key: "own/yard", on: true, draws: ["beside"] });
+  assert.deepEqual([wrong.status, await wrong.text()], [409, `"own/yard" isn't on, or has no "beside"`]);
 });
 
 test("one that is damaged for a moment keeps everything", async () => {
@@ -262,7 +281,7 @@ test("switching on is no way around the question before installing", async () =>
 
 test("only the page's key switches, and what is kept may be damaged", async () => {
   bring("mine"); await become({ mine: "on" });
-  assert.deepEqual(await Promise.all([post("/switch", { key: "own/mine", on: false }, "wrong"), post("/switch", { key: "own/nobody", on: true }), post("/switch", { key: "own/mine" }), post("/switch", { key: "own/mine", on: true, beside: true })]).then((all) => all.map(({ status }) => status)), [401, 409, 400, 409]);
+  assert.deepEqual(await Promise.all([post("/switch", { key: "own/mine", on: false }, "wrong"), post("/switch", { key: "own/nobody", on: true }), post("/switch", { key: "own/mine" }), post("/switch", { key: "own/mine", on: true, draws: ["beside"] })]).then((all) => all.map(({ status }) => status)), [401, 409, 400, 409]);
   assert.deepEqual(now(), { mine: "on" });
   await hub.close();
   for (const damaged of ["{ half", '{"mods":{"own/mine":null,"own/x":{"on":true}}}', "[]"]) { fs.writeFileSync(home.switches, damaged); await start(); assert.deepEqual(now(), { mine: "on" }); await hub.close(); }

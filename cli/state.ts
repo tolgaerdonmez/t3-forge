@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Home } from "../hub/home.ts";
 import { NAME } from "../shared/brand.ts";
-import { goneWith, NEEDS_NEWER, OVER } from "../shared/manifest.ts";
+import { goneWith, NEEDS_NEWER, OVER, SHARED, type SharedPlace } from "../shared/manifest.ts";
 import type { Ask, Clash, ForgeNews, ModInfo } from "../shared/protocol.ts";
 import { type PageInfo, pageInfo, waitsUntil } from "./install-page.ts";
 import { knownForge, ownVersion } from "./news.ts";
@@ -41,9 +41,11 @@ export interface ModState {
   readonly command: string | null;
 }
 export const describeClash = ({ title, over, places }: Clash) => `${OVER[over](title)}. “${title}” would go off, and ${goneWith(places)} with it; nothing is deleted`;
+const SHOWS: Record<SharedPlace, string> = { beside: "draws beside answers", start: "is what a phone shows first" };
 function modState({ id, key = id, title, version, places, error, off, clashes = [], behind, source = null }: ModInfo, where: { folder: string; installed: boolean } | undefined): ModState {
-  const note = behind !== undefined ? `“${behind}” draws beside answers, so this one doesn't` : off && clashes.length > 0 ? clashes.map(describeClash).join(". ") : null;
-  const command = behind !== undefined ? `node cli/main.ts on ${key} --beside` : off ? `node cli/main.ts on ${key}${clashes.length > 0 ? " --instead" : ""}` : null;
+  const others = SHARED.filter((place) => behind?.[place] !== undefined);
+  const note = others.length > 0 ? others.map((place) => `“${behind![place]}” ${SHOWS[place]}, so this one ${place === "beside" ? "doesn't" : "isn't"}`).join(". ") : off && clashes.length > 0 ? clashes.map(describeClash).join(". ") : null;
+  const command = others.length > 0 ? `node cli/main.ts on ${key}${others.map((place) => ` --${place}`).join("")}` : off ? `node cli/main.ts on ${key}${clashes.length > 0 ? " --instead" : ""}` : null;
   return { id: off?.id ?? id, key, title, version, on: off === undefined, places: Object.keys(places), folder: where?.folder ?? null, installed: where?.installed ?? false, source, problem: error ?? null, asks: off?.asks ?? false, note, command };
 }
 export interface State {

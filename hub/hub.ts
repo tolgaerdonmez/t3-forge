@@ -6,7 +6,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { networkHosts } from "../shared/manifest.ts";
+import { networkHosts, SHARED } from "../shared/manifest.ts";
 import { iconStyles } from "../shared/icons.ts";
 import { agree, decline } from "./asks.ts";
 import { DESKTOP, type Home } from "./home.ts";
@@ -91,13 +91,13 @@ export async function startHub(home: Home, options: { port?: number } = {}): Pro
     const { end, json } = answers(response);
     if (url.pathname === "/mods") return json(mods.list());
     if (url.pathname === "/folders") return json(Object.fromEntries(mods.folders()));
-    // Off, on, on instead of those it can't be on with, or on and the one that draws beside answers.
+    // Off, on, on instead of those it can't be on with, or on and the one that shows in a shared place.
     if (url.pathname === "/switch" && request.method === "POST") {
-      const { key: which, on, instead, beside } = JSON.parse(await bodyOf(request)) as { key: unknown; on: unknown; instead?: unknown; beside?: unknown };
+      const { key: which, on, instead, draws } = JSON.parse(await bodyOf(request)) as { key: unknown; on: unknown; instead?: unknown; draws?: unknown };
       if (typeof which !== "string" || typeof on !== "boolean") return end(400, "It takes a key, and on");
       try {
         const clashes = mods.turn(which, on, instead === true);
-        if (on && beside === true && clashes.length === 0) mods.beside(which);
+        if (on && Array.isArray(draws) && clashes.length === 0) for (const place of SHARED) if (draws.includes(place)) mods.show(which, place);
         return json({ clashes });
       } catch (error) { return end(409, error instanceof Error ? error.message : String(error)); }
     }

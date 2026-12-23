@@ -2,6 +2,7 @@
 import { useLanguage } from "./language.ts";
 import { useMemo, useSyncExternalStore } from "react";
 import { CONNECTION_FILE, storageKey } from "../shared/brand.ts";
+import type { SharedPlace } from "../shared/manifest.ts";
 import { type Connection, type Context, type Picture, type ModInfo, spoken, type Status } from "../shared/protocol.ts";
 import { followTopics } from "./topics.ts";
 
@@ -73,7 +74,7 @@ let startDue = beginning === "start";
 const lastStart = startDue ? localStorage.getItem(START) : null;
 /** The mods are here. The first time, and only then, one that has a page for the start shows it. */
 function start(mods: readonly ModInfo[]): Partial<State> {
-  const mod = mods.find((one) => one.places.start !== undefined);
+  const mod = showsIn("start", mods);
   if (mod) localStorage.setItem(START, mod.id); else localStorage.removeItem(START);
   if (!startDue) return {};
   startDue = false;
@@ -104,8 +105,8 @@ export function useHub(): State {
 }
 /** The hub never has two of them on. */
 export const useListMod = () => useHub().mods.find((mod) => mod.places.list !== undefined);
-/** Of all that would draw beside answers, the one that does. */
-export const besideOf = (mods: readonly ModInfo[]) => mods.find((mod) => mod.places.beside !== undefined && mod.behind === undefined);
+/** Of all that could show something there, the one that does. */
+export const showsIn = (place: SharedPlace, mods: readonly ModInfo[]) => mods.find((mod) => mod.places[place] !== undefined && mod.behind?.[place] === undefined);
 export const useMod = (id: string | null) => useHub().mods.find((mod) => mod.id === id) ?? null;
 export function update(patch: Partial<State>) {
   state = { ...state, ...patch };

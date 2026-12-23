@@ -277,6 +277,29 @@ test.describe("a mod with a page for the start", () => {
     await expect(page.locator("[data-chat-composer-form]")).toBeVisible({ timeout: 9000 });
   });
 
+  test("another one that comes later doesn't take its place, until the reader says so", async ({ phone, desk, page, drawer }) => {
+    const all = page.locator("[data-mods-page]"), row = (id: string) => all.locator(`[data-mod-switch="own/${id}"]`);
+    made(desk);
+    await page.goto(phone.between.url);
+    await expect(shown(page)).toBeVisible();
+    desk.write("a-porch", "index.html", "<p>Porch");
+    desk.write("a-porch", "mod.json", JSON.stringify({ api: 1, title: "Porch", icon: "bot", version: "1", places: { start: "index.html" } }));
+    await drawer();
+    await expect(phone.t3.entry("a-porch")).toBeVisible();
+    // Later, as if it had been away for a while.
+    await page.addInitScript(([key, at]) => { if (window === top) localStorage.setItem(key!, at!); }, [storageKey("left"), String(Date.now() - 11 * 60_000)]);
+    await page.reload();
+    await expect(shown(page)).toBeVisible();
+    await drawer();
+    await page.getByRole("button", { name: "Settings", exact: true }).tap();
+    await page.locator("[data-mods-entry]").tap();
+    await expect(row("a-porch")).toContainText("“Home” is what a phone shows first.");
+    await row("a-porch").getByRole("button", { name: "Use this one" }).tap();
+    await expect(row("home")).toContainText("“Porch” is what a phone shows first.");
+    await page.reload();
+    await expect(page.locator("[data-mod-page=a-porch]")).toBeVisible();
+  });
+
   // In WebKit only with --trace off: there the recorder's looks count as presses.
   test("it opens another mod after a press in it, and never by itself", async ({ phone, desk, page }) => {
     // Its server part keeps the diary, so nobody looks into the page.

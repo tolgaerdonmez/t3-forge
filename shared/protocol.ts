@@ -1,5 +1,5 @@
 /** What the hub, the host in T3 Code's page, and a mod's own page tell each other. */
-import type { Manifest, Place } from "./manifest.ts";
+import type { Manifest, Place, SharedPlace } from "./manifest.ts";
 
 /** A newer version of this project. */
 export interface ForgeNews {
@@ -92,8 +92,8 @@ export interface ModInfo extends Pick<Manifest, "title" | "icon" | "version" | "
   readonly key?: string;
   /** Installed, and from here. */
   readonly source?: string;
-  /** It has something to draw beside answers, and this one draws there: its title. */
-  readonly behind?: string;
+  /** It could show something there, and this one does: its title. */
+  readonly behind?: Partial<Record<SharedPlace, string>>;
   readonly status?: Status;
   readonly error?: string;
   /** No mod: a newer version of this project. */

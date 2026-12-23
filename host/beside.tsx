@@ -5,7 +5,7 @@ import type { AssistantTimelineRow } from "~/components/chat/TimelineAssistantRo
 import type { WorkingTimelineRow } from "~/components/chat/TimelineWorkGroupRows";
 import { useQuietThreadShell, useTimelineVisibleTurnItems } from "~/state/entities";
 import { BESIDE, type ModInfo, type ThreadInfo } from "../shared/protocol.ts";
-import { address, besideOf, getState, useHub } from "./hub.ts";
+import { address, getState, showsIn, useHub } from "./hub.ts";
 import { useLanguage } from "./language.ts";
 import { readAnswer } from "./list/arrange.ts";
 import { Markup } from "./list/Markup.tsx";
@@ -22,11 +22,11 @@ const subscribe = (listener: () => void) => { listeners.add(listener); return ()
 const tell = () => { for (const listener of listeners) listener(); };
 
 /** The mod that draws, where it has something for this thread. */
-const artistOf = (thread: string | null) => { const id = besideOf(getState().mods)?.id; return id !== undefined && thread !== null && drawn.get(id)?.has(thread) ? id : undefined; };
+const artistOf = (thread: string | null) => { const id = showsIn("beside", getState().mods)?.id; return id !== undefined && thread !== null && drawn.get(id)?.has(thread) ? id : undefined; };
 const useArtist = (thread: string | null) => useSyncExternalStore(subscribe, () => artistOf(thread));
 
 export function BesideMod() {
-  const { mods, revision } = useHub(), mod = besideOf(mods);
+  const { mods, revision } = useHub(), mod = showsIn("beside", mods);
   return mod ? <Runner key={`${mod.id}:${revision[mod.id] ?? 0}`} mod={mod} /> : null;
 }
 function Runner({ mod }: { mod: ModInfo }) {
@@ -57,7 +57,7 @@ function Runner({ mod }: { mod: ModInfo }) {
 const Thread = createContext<string | null>(null);
 type ChatProps = ComponentProps<typeof ThreadTimeline>;
 export function Chat({ T3, props }: { T3: ComponentType<ChatProps>; props: ChatProps }) {
-  const { mods } = useHub(), asked = besideOf(mods) !== undefined, id = props.activeThreadKey, artist = useArtist(id);
+  const { mods } = useHub(), asked = showsIn("beside", mods) !== undefined, id = props.activeThreadKey, artist = useArtist(id);
   return (
     <Thread value={id}>
       {asked && props.threadDetailRef ? <Watch thread={props.threadDetailRef} /> : null}
