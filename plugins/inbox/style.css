@@ -1,3 +1,5 @@
 /* On a page of its own no wider than the chat. */
 body { display: grid; align-content: start; gap: .5rem; max-width: 46rem; margin-inline: auto; }
 .choices { margin: .375rem -.375rem -.375rem; }
+summary { color: var(--muted-foreground); font-size: .75rem; line-height: 1rem; }
+details > .card { margin-top: .5rem; }

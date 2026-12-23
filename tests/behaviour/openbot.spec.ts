@@ -36,6 +36,20 @@ test("agents stand above the threads, and one opens in the panel or as a page", 
   expect(openbot.heard).toEqual([]);
 });
 
+test("after a press on a tile the keys write to that agent, and T3 Code's own field keeps them otherwise", async ({ openbot: _openbot, t3, page }) => {
+  const tiles = t3.frame("top", "openbot"), field = t3.frame("panel", "openbot").getByRole("textbox");
+  for (const [name, text] of [["Otto", "Hello Otto"], ["Wren", "Hello Wren"]] as const) {
+    await tiles.getByRole("button", { name }).click();
+    await expect(field).toBeFocused();
+    await page.keyboard.type(text);
+    await expect(field).toHaveValue(text);
+  }
+  await t3.writingBox().click();
+  await page.keyboard.type("mine");
+  await expect(t3.writingBox()).toContainText("mine");
+  await expect(field).toHaveValue("Hello Wren");
+});
+
 test("a message goes to the agent, its work shows, and its answer is new until it is read", async ({ openbot, t3 }) => {
   const tiles = t3.frame("top", "openbot"), panel = t3.frame("panel", "openbot");
   await tiles.getByRole("button", { name: "Mira" }).click();

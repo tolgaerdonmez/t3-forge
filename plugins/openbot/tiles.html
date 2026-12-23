@@ -35,7 +35,7 @@ t3.on("state", ({ problem, agents }) => {
     name.className = "name";
     name.textContent = agent.name;
     tile.append(face(agent), name);
-    tile.onclick = async (event) => { await t3.call("show", agent.id); await open(event); };
+    tile.onclick = async (event) => { await t3.call("pick", agent.id); await open(event); };
     return tile;
   }));
   document.body.replaceChildren(tiles);

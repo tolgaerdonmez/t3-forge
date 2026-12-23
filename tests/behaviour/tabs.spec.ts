@@ -19,17 +19,17 @@ test("the entry opens the tab, closes it, and brings it back from behind another
   await t3.entry("inbox").click();
   await expect(question(t3)).toBeVisible();
   await expect(t3.entry("inbox")).toHaveAttribute("aria-pressed", "true");
-  await expect(tab(page, "Questions").locator("[data-icon=inbox]")).toBeVisible();
-  expect(await tabs(page)).toEqual(["Questions *"]);
+  await expect(tab(page, "Inbox").locator("[data-icon=inbox]")).toBeVisible();
+  expect(await tabs(page)).toEqual(["Inbox *"]);
   await t3.entry("inbox").click();
   await expect(page.locator("[data-plugin-panel]")).toHaveCount(0);
   await expect(t3.entry("inbox")).toHaveAttribute("aria-pressed", "false");
   await t3.entry("inbox").click();
   await add(page, "Files");
-  await expect.poll(() => tabs(page)).toEqual(["Questions", "Files *"]);
+  await expect.poll(() => tabs(page)).toEqual(["Inbox", "Files *"]);
   await expect(t3.entry("inbox")).toHaveAttribute("aria-pressed", "false");
   await t3.entry("inbox").click();
-  await expect.poll(() => tabs(page)).toEqual(["Questions *", "Files"]);
+  await expect.poll(() => tabs(page)).toEqual(["Inbox *", "Files"]);
   // Closed from the sidebar, the panel shows what it showed before.
   await t3.entry("inbox").click();
   await expect.poll(() => tabs(page)).toEqual(["Files *"]);
@@ -43,7 +43,7 @@ test("the tab goes along to another thread, as the same page, and leaves threads
   await t3.frame("panel", "inbox").locator("body").evaluate(() => { (window as any).same = true; });
   await t3.row("notes").click();
   await expect(question(t3)).toBeVisible();
-  expect(await tabs(page)).toEqual(["Questions *"]);
+  expect(await tabs(page)).toEqual(["Inbox *"]);
   expect(await t3.frame("panel", "inbox").locator("body").evaluate(() => (window as any).same)).toBe(true);
   // Closed here, it is closed everywhere: it is one tab, not one per thread.
   await t3.entry("inbox").click();
@@ -57,7 +57,7 @@ test("the tab goes along to another thread, as the same page, and leaves threads
 test("behind another tab it waits in the next thread without opening that one's panel", async ({ t3, page }) => {
   await t3.entry("inbox").click();
   await add(page, "Files");
-  await expect.poll(() => tabs(page)).toEqual(["Questions", "Files *"]);
+  await expect.poll(() => tabs(page)).toEqual(["Inbox", "Files *"]);
   await t3.row("notes").click();
   await expect(t3.writingBox()).toBeVisible();
   await expect(page).toHaveURL(new RegExp(encodeURIComponent(world().threads.notes)));
@@ -70,24 +70,24 @@ test("T3 Code's own means work on it: move, close, close all, fold away, maximis
   await t3.entry("inbox").click();
   await add(page, "Files");
   await add(page, "Diff");
-  await expect.poll(() => tabs(page)).toEqual(["Questions", "Files", "Diff *"]);
-  const [from, to] = [(await tab(page, "Questions").boundingBox())!, (await tab(page, "Diff").boundingBox())!];
+  await expect.poll(() => tabs(page)).toEqual(["Inbox", "Files", "Diff *"]);
+  const [from, to] = [(await tab(page, "Inbox").boundingBox())!, (await tab(page, "Diff").boundingBox())!];
   await page.mouse.move(from.x + from.width - 12, from.y + 10);
   await page.mouse.down();
   await page.mouse.move(to.x + to.width + 30, to.y + 10, { steps: 12 });
   await page.mouse.up();
-  await expect.poll(() => tabs(page)).toEqual(["Files", "Diff *", "Questions"]);
+  await expect.poll(() => tabs(page)).toEqual(["Files", "Diff *", "Inbox"]);
   // T3 Code's drag swallows a click for 50 ms after the drop.
   await page.waitForTimeout(150);
-  await tab(page, "Questions").click();
+  await tab(page, "Inbox").click();
   await expect(question(t3)).toBeVisible();
   await expect(t3.entry("inbox")).toHaveAttribute("aria-pressed", "true");
   // Its place is remembered per thread.
   await t3.row("notes").click();
-  await expect.poll(() => tabs(page)).toEqual(["Questions *"]);
+  await expect.poll(() => tabs(page)).toEqual(["Inbox *"]);
   await t3.rowsRest();
   await t3.row("card").click();
-  await expect.poll(() => tabs(page)).toEqual(["Files", "Diff", "Questions *"]);
+  await expect.poll(() => tabs(page)).toEqual(["Files", "Diff", "Inbox *"]);
   await page.getByRole("button", { name: /^Maximize/ }).first().click();
   const away = page.locator("[data-chat-column-maximized-away=true]");
   await expect(away).toHaveCount(1);
@@ -97,13 +97,13 @@ test("T3 Code's own means work on it: move, close, close all, fold away, maximis
   await page.getByRole("button", { name: "Toggle right panel" }).click();
   await expect(t3.entry("inbox")).toHaveAttribute("aria-pressed", "false");
   await t3.entry("inbox").click();
-  await expect.poll(() => tabs(page)).toEqual(["Files", "Diff", "Questions *"]);
-  await tab(page, "Questions").hover();
-  await strip(page).getByRole("button", { name: "Close Questions" }).click();
+  await expect.poll(() => tabs(page)).toEqual(["Files", "Diff", "Inbox *"]);
+  await tab(page, "Inbox").hover();
+  await strip(page).getByRole("button", { name: "Close Inbox" }).click();
   await expect.poll(() => tabs(page)).toEqual(["Files", "Diff *"]);
   await expect(t3.entry("inbox")).toHaveAttribute("aria-pressed", "false");
   await t3.entry("inbox").click();
-  await tab(page, "Questions").click({ button: "right" });
+  await tab(page, "Inbox").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Close all" }).click();
   await expect(strip(page)).toHaveCount(0);
   await expect(t3.entry("inbox")).toHaveAttribute("aria-pressed", "false");
@@ -118,7 +118,7 @@ test.describe("with T3 Code's own page in its place", () => {
     await expect(question(t3)).toBeVisible();
     await add(page, "Diff");
     await t3.entry("inbox").click();
-    await expect.poll(() => tabs(page)).toEqual(["Files", "Questions *", "Diff"]);
+    await expect.poll(() => tabs(page)).toEqual(["Files", "Inbox *", "Diff"]);
     expect(await saved(page)).toContain('"files"');
     expect(await page.evaluate((ours) => Object.entries(localStorage).filter(([key]) => key !== ours).join(), storageKey("view"))).not.toContain("plugin:");
     // The reader's page after "Restore Bundled Frontend": the same storage, without the host.
@@ -133,7 +133,7 @@ test.describe("with T3 Code's own page in its place", () => {
     // And back again.
     front.show(world().ours);
     await page.reload();
-    await expect.poll(() => tabs(page)).toEqual(["Files", "Diff", "Questions *"]);
+    await expect.poll(() => tabs(page)).toEqual(["Files", "Diff", "Inbox *"]);
     await expect(question(t3)).toBeVisible();
     expect(errors).toEqual([]);
   });
@@ -143,17 +143,17 @@ test.describe("with T3 Code's own page in its place", () => {
     await add(page, "Files");
     await page.evaluate(() => {
       const key = "t3code:right-panel-state:v2", kept = JSON.parse(localStorage.getItem(key)!);
-      for (const panel of Object.values<any>(kept.state.byThreadKey)) { panel.surfaces.push({ id: "workflow-run:plugin:inbox", kind: "workflow-run", environmentId: "plugin", runId: "inbox", title: "Questions" }); panel.activeSurfaceId = "workflow-run:plugin:inbox"; }
+      for (const panel of Object.values<any>(kept.state.byThreadKey)) { panel.surfaces.push({ id: "workflow-run:plugin:inbox", kind: "workflow-run", environmentId: "plugin", runId: "inbox", title: "Inbox" }); panel.activeSurfaceId = "workflow-run:plugin:inbox"; }
       localStorage.setItem(key, JSON.stringify(kept));
     });
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     front.show(world().plain);
     await page.reload();
-    await expect.poll(() => tabs(page)).toEqual(["Files", "Questions *"]);
+    await expect.poll(() => tabs(page)).toEqual(["Files", "Inbox *"]);
     await tab(page, "Files").click();
-    await tab(page, "Questions").hover();
-    await strip(page).getByRole("button", { name: "Close Questions" }).click();
+    await tab(page, "Inbox").hover();
+    await strip(page).getByRole("button", { name: "Close Inbox" }).click();
     await expect.poll(() => tabs(page)).toEqual(["Files *"]);
     expect(errors).toEqual([]);
   });
@@ -166,15 +166,15 @@ test("a plugin that goes takes its tab along, and brings it back", async ({ t3, 
   const back = desk.edit("inbox", "plugin.json", () => "{ broken");
   await expect.poll(() => tabs(page)).toEqual(["Files *"]);
   back();
-  await expect.poll(() => tabs(page)).toEqual(["Files", "Questions *"]);
+  await expect.poll(() => tabs(page)).toEqual(["Files", "Inbox *"]);
   await expect(question(t3)).toBeVisible();
 });
 
 test("opening a closed view again leaves the plugin's tab alone", async ({ t3, page }) => {
   await t3.entry("inbox").click();
   await add(page, "Files");
-  await tab(page, "Questions").hover();
-  await strip(page).getByRole("button", { name: "Close Questions" }).click();
+  await tab(page, "Inbox").hover();
+  await strip(page).getByRole("button", { name: "Close Inbox" }).click();
   await expect.poll(() => tabs(page)).toEqual(["Files *"]);
   expect(await page.evaluate(() => Object.values(localStorage).join())).not.toContain("workflow-run:plugin");
 });
@@ -233,12 +233,12 @@ test("a plugin that stops says so on its tab and entry, and T3 Code's tabs go on
   await add(page, "Files");
   desk.edit("inbox", "server.js", () => "export default () => { throw new Error('no luck'); };");
   await expect(t3.entry("inbox").locator("[data-plugin-error]")).toBeVisible();
-  await expect(tab(page, "Questions").locator("[data-plugin-error]")).toBeVisible();
-  await expect.poll(() => tabs(page)).toEqual(["Questions", "Files *"]);
-  await tab(page, "Questions").click();
+  await expect(tab(page, "Inbox").locator("[data-plugin-error]")).toBeVisible();
+  await expect.poll(() => tabs(page)).toEqual(["Inbox", "Files *"]);
+  await tab(page, "Inbox").click();
   await expect(page.locator("[data-plugin-panel=inbox]")).toBeVisible();
   await tab(page, "Files").click();
-  await expect.poll(() => tabs(page)).toEqual(["Questions", "Files *"]);
+  await expect.poll(() => tabs(page)).toEqual(["Inbox", "Files *"]);
 });
 
 test.describe("a narrow window", () => {

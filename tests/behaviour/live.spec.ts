@@ -60,7 +60,7 @@ test("a mistake in a page's code reaches whoever writes it", async ({ t3, desk }
 
 test("a server part that dies starts again by itself", async ({ t3, desk }) => {
   await t3.entry("inbox").click();
-  desk.edit("inbox", "server.js", (code) => code.replace("return {", "return { die() { process.exit(3); },"));
+  desk.edit("inbox", "server.js", (code) => code.replace("\n  return {", "\n  return { die() { process.exit(3); },"));
   const { base } = (await desk.plugin("inbox"))!;
   await expect.poll(async () => (await fetch(`${desk.hubUrl}${base}/@call/die`, { method: "POST" })).text()).toMatch(/stopped: code 3/);
   await expect.poll(async () => (await desk.plugin("inbox"))?.error, { intervals: [20] }).toMatch(/stopped: code 3/);
@@ -80,7 +80,7 @@ test.describe("the plan sample", () => {
     await expect(panel.locator("#hotel")).toHaveText("Hotel: in the old town");
     await expect(panel.getByLabel("Comment")).toHaveValue("Too loud?");
     await panel.getByRole("button", { name: "Send" }).click();
-    await expect(panel.getByText("hotel: Too loud?")).toBeVisible();
+    await expect(panel.getByText("“Hotel: in the old town”: Too loud?")).toBeVisible();
     expect(desk.readData("plan", "comments.json")).toMatchObject([{ at: "costs" }, { at: "hotel", text: "Too loud?" }]);
     await expect(t3.entry("plan")).toContainText("2");
   });

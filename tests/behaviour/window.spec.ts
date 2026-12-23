@@ -2,7 +2,7 @@
 import { expect, test, world } from "../support/desk.ts";
 
 test("the small button in the entry opens the window; Escape, ✕ and a click outside close it", async ({ t3, page }) => {
-  const button = page.getByRole("button", { name: "Open Questions in a window" }), modal = page.locator("[data-plugin-modal=inbox]"), inside = t3.frame("modal", "inbox");
+  const button = page.getByRole("button", { name: "Open Inbox in a window" }), modal = page.locator("[data-plugin-modal=inbox]"), inside = t3.frame("modal", "inbox");
   const [box, entry] = [(await button.boundingBox())!, (await t3.entry("inbox").boundingBox())!];
   expect(box.x).toBeGreaterThan(entry.x + entry.width / 2);
   await button.click();
@@ -44,7 +44,7 @@ test("what was typed in the window is there again, and the reader's own message,
 });
 
 test("Tab stays inside, and T3 Code's shortcuts sleep behind the window", async ({ t3, page }) => {
-  await page.getByRole("button", { name: "Open Questions in a window" }).click();
+  await page.getByRole("button", { name: "Open Inbox in a window" }).click();
   const modal = page.locator("[data-plugin-modal=inbox]");
   await expect(t3.frame("modal", "inbox").getByText("Release today or on Monday?")).toBeVisible();
   const inside = t3.frame("modal", "inbox"), close = modal.getByRole("button", { name: "Close" });
