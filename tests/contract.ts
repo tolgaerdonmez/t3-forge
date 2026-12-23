@@ -11,6 +11,7 @@ import type { ComposerBannerStack, ComposerBannerStackItem } from "~/components/
 import type { MarkdownCodeBlock } from "~/components/chat/MarkdownCodeBlock";
 import type { ThreadTimeline } from "~/components/chat/ThreadTimeline";
 import type { AssistantTimelineRow } from "~/components/chat/TimelineAssistantRows";
+import type { WorkingTimelineRow } from "~/components/chat/TimelineWorkGroupRows";
 import type { SidebarChromeFooter } from "~/components/sidebar/SidebarChrome";
 import type { SidebarHeaderIconButton, SidebarThreadHeader } from "~/components/sidebar/SidebarThreadHeader";
 import type { RelativeTimeLabel, SidebarProviderStack, SidebarThreadRow } from "~/components/sidebar/SidebarThreadRow";
@@ -51,12 +52,15 @@ export const added: ComposerBannerStackItem = { id: "plugin:x", variant: "info",
 // @point chat
 holds<Gives<ComponentProps<typeof ThreadTimeline>, { threadDetailRef: ScopedThreadRef | null; activeThreadKey: string | null }>>();
 type Turn = ReturnType<typeof useTimelineVisibleTurnItems>[number];
-holds<Gives<Extract<Turn["item"], { type: "assistant_message" }>, { id: string; text: string }>>();
+holds<Gives<Extract<Turn["item"], { type: "assistant_message" }>, { id: string; text: string; runId: string | null }>>();
 holds<Gives<NonNullable<ReturnType<typeof useQuietThreadShell>>, EnvironmentThreadShell>>();
 
 // @point answer
 // The same item as in the thread, or nobody knows which answer is the latest.
 holds<Gives<ComponentProps<typeof AssistantTimelineRow>["row"], { projectedItem?: Turn }>>();
+
+// @point working
+holds<Gives<ComponentProps<typeof WorkingTimelineRow>["row"], { kind: "working" }>>();
 
 // @point row
 type Row = ComponentProps<typeof SidebarThreadRow>;

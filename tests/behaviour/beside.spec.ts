@@ -59,9 +59,12 @@ test("it moves to the next answer, shows how the thread stands, and no word move
   await expect(drawn(page)).toHaveText("idle", { timeout: 10_000 });
   const first = await rowOf();
   await send("Go on");
-  // At once, still beside the answer before.
+  // At once, at the line that says so, for the answer has no word yet.
   await expect(drawn(page)).toHaveText("working");
-  expect(await rowOf()).toBe(first);
+  await expect.poll(() => drawn(page).evaluate((one) => one.closest<HTMLElement>("[data-timeline-row-id]")!.dataset.timelineRowKind)).toBe("working");
+  const line = page.locator('[data-timeline-row-kind="working"]'), mark = (await drawn(page).boundingBox())!, box = (await line.boundingBox())!;
+  expect(mark.x + 43).toBe(box.x);
+  expect(mark.y + 30).toBeLessThanOrEqual(box.y + box.height);
   await expect(answers(page).filter({ hasText: "First I look at the notes" }).last()).toBeVisible({ timeout: 10_000 });
   await expect.poll(rowOf).not.toBe(first);
   const second = await rowOf();

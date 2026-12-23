@@ -6,10 +6,11 @@ import type { ComposerBannerStack } from "~/components/chat/ComposerBannerStack"
 import type { MarkdownCodeBlock } from "~/components/chat/MarkdownCodeBlock";
 import type { ThreadTimeline } from "~/components/chat/ThreadTimeline";
 import type { AssistantTimelineRow } from "~/components/chat/TimelineAssistantRows";
+import type { WorkingTimelineRow } from "~/components/chat/TimelineWorkGroupRows";
 import type { SidebarChromeFooter } from "~/components/sidebar/SidebarChrome";
 import type { SidebarThreadHeader } from "~/components/sidebar/SidebarThreadHeader";
 import type { SidebarThreadRow } from "~/components/sidebar/SidebarThreadRow";
-import { Answer, BesidePlugins, Chat } from "./beside.tsx";
+import { Answer, BesidePlugins, Chat, Working } from "./beside.tsx";
 import { ListControls, ListPlugin, PluginRow } from "./list/List.tsx";
 import { Boundary, Card, Entries, Lines, Page, Panel, Services, Top } from "./places.tsx";
 
@@ -37,3 +38,5 @@ export const row = (T3: typeof SidebarThreadRow, props: ComponentProps<typeof Si
 export const chat = (T3: typeof ThreadTimeline, props: ComponentProps<typeof ThreadTimeline>) => <Boundary fallback={<T3 {...props} />}><Chat T3={T3} props={props} /></Boundary>;
 
 export const answer = (T3: typeof AssistantTimelineRow, props: ComponentProps<typeof AssistantTimelineRow>) => <Boundary fallback={<T3 {...props} />}><Answer T3={T3} props={props} /></Boundary>;
+
+export const working = (T3: typeof WorkingTimelineRow, props: ComponentProps<typeof WorkingTimelineRow>) => <Boundary fallback={<T3 {...props} />}><Working T3={T3} props={props} /></Boundary>;

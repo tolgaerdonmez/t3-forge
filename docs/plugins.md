@@ -158,7 +158,7 @@ export default {
 
 `beside` runs for each thread whose chat is open, with the same fields as in the list, and again when one of them changes. It gets nothing of what is said there. Return markup, or null to leave that chat as T3 Code has it.
 
-- The drawing stands left of the thread's latest answer and scrolls with it. When the next answer comes, it moves there.
+- The drawing stands left of the thread's latest answer and scrolls with it. While the thread works on the next one, it stands at the line "Working for …", and with the first words it moves beside them.
 - The whole chat of such a thread makes room for it, 43 pixels, so text never jumps. A drawing for some moments only would move everything each time: return something quiet instead of null.
 - It is 43 pixels wide and 34 high at most, as high as an answer of one line; the rest is cut. Leave a few pixels at the edges for what moves, and move it in `steps()`: a flowing animation draws with every frame of the screen, in the list as well.
 - Markup is cleaned as in the list, and its styles come from `beside.css` in the same way. `t3.on`, `t3.call`, `t3.language` and `t3.refresh()` work here, too. Nothing in it can be clicked, and screen readers skip it: it may only repeat what stands elsewhere.

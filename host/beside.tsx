@@ -1,7 +1,8 @@
-/** Beside a thread's latest answer: a small drawing of a plugin. It moves on when the next answer comes; the text never does. */
+/** Beside a thread's latest answer: a small drawing of a plugin. While the next answer has no word yet it stands at the line that says so, then beside that answer. The text never moves. */
 import { type ComponentProps, type ComponentType, createContext, use, useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import type { ThreadTimeline } from "~/components/chat/ThreadTimeline";
 import type { AssistantTimelineRow } from "~/components/chat/TimelineAssistantRows";
+import type { WorkingTimelineRow } from "~/components/chat/TimelineWorkGroupRows";
 import { useQuietThreadShell, useTimelineVisibleTurnItems } from "~/state/entities";
 import { BESIDE, type PluginInfo, type ThreadInfo } from "../shared/protocol.ts";
 import { address, getState, useHub } from "./hub.ts";
@@ -13,8 +14,9 @@ import { PluginWorker, usePluginStyles } from "./Worker.tsx";
 
 /** By plugin, then by thread. A closed thread keeps its drawing, so it stands there at once when the thread opens again. */
 const drawn = new Map<string, Map<string, string>>(), styles = new Map<string, string>();
-/** The threads whose chats are open, and the item of each one's latest answer. */
-const open = new Map<object, ThreadInfo>(), latest = new Map<string, string | undefined>();
+/** The threads whose chats are open, the item of each one's latest answer, and those that work on the next one, with the line "Working for …" in sight. */
+const open = new Map<object, ThreadInfo>(), latest = new Map<string, string | undefined>(), waiting = new Set<string>(), working = new Map<string, number>();
+const isAtWork = (thread: string) => waiting.has(thread) && working.has(thread);
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => void listeners.delete(listener); };
 const tell = () => { for (const listener of listeners) listener(); };
@@ -75,15 +77,33 @@ function Watch({ thread }: { thread: NonNullable<ChatProps["threadDetailRef"]> }
     return () => { open.delete(mine); tell(); };
   }, [text]);
   // An answer is there once it has a word in it.
-  const last = items.findLast(({ item }) => item.type === "assistant_message" && item.text.trim() !== "")?.item.id;
-  useLayoutEffect(() => { if (id !== undefined && latest.get(id) !== last) { latest.set(id, last); tell(); } }, [id, last]);
+  const at = items.findLastIndex(({ item }) => item.type === "assistant_message" && item.text.trim() !== ""), last = items[at]?.item.id;
+  // A message sent into a turn that has its first words already starts no other one.
+  const isNext = items.slice(at + 1).some(({ item }) => item.runId !== null && item.runId !== items[at]?.item.runId);
+  useLayoutEffect(() => {
+    if (id === undefined || (latest.get(id) === last && waiting.has(id) === isNext)) return;
+    latest.set(id, last);
+    if (isNext) waiting.add(id); else waiting.delete(id);
+    tell();
+  }, [id, last, isNext]);
   return null;
 }
 
 type AnswerProps = ComponentProps<typeof AssistantTimelineRow>;
 export function Answer({ T3, props }: { T3: ComponentType<AnswerProps>; props: AnswerProps }) {
-  const thread = use(Thread), item = props.row.projectedItem?.item.id, isLatest = useSyncExternalStore(subscribe, () => thread !== null && item !== undefined && latest.get(thread) === item);
+  const thread = use(Thread), item = props.row.projectedItem?.item.id, isLatest = useSyncExternalStore(subscribe, () => thread !== null && item !== undefined && latest.get(thread) === item && !isAtWork(thread));
   return <>{isLatest ? <Drawing thread={thread!} /> : null}<T3 {...props} /></>;
+}
+type WorkingProps = ComponentProps<typeof WorkingTimelineRow>;
+export function Working({ T3, props }: { T3: ComponentType<WorkingProps>; props: WorkingProps }) {
+  const thread = use(Thread), isHere = useSyncExternalStore(subscribe, () => thread !== null && isAtWork(thread));
+  useLayoutEffect(() => {
+    if (thread === null) return;
+    const count = (by: number) => { const now = (working.get(thread) ?? 0) + by; if (now > 0) working.set(thread, now); else working.delete(thread); tell(); };
+    count(1);
+    return () => count(-1);
+  }, [thread]);
+  return <>{isHere ? <Drawing thread={thread!} /> : null}<T3 {...props} /></>;
 }
 function Drawing({ thread }: { thread: string }) {
   const artist = useArtist(thread), html = useSyncExternalStore(subscribe, () => (artist === undefined ? undefined : drawn.get(artist)?.get(thread))), css = useSyncExternalStore(subscribe, () => styles.get(artist ?? ""));
