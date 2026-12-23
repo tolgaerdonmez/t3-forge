@@ -114,6 +114,7 @@ test.describe("lines", () => {
     await t3.entry("show").click();
     const inside = t3.frame("modal", "show"), large = page.getByRole("dialog", { name: "Expanded image preview" });
     await expect(inside.locator("#out")).toContainText("data:image/");
+    await t3.windowStands();
     await inside.locator("#go").click();
     await expect(large).toContainText("Two (2/2)");
     await expect(large.getByRole("button", { name: "Close image preview" })).toBeFocused();
