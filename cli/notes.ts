@@ -6,7 +6,7 @@ import { NAME } from "../shared/brand.ts";
 import { ROOT } from "./run.ts";
 
 export function writeNotes(home: Home) {
-  const text = `<!-- Written by ${NAME}. Changes are lost with the next setup. -->
+  const mark = `<!-- Written by ${NAME}. Changes are lost with the next setup. -->`, text = `${mark}
 # T3 Code plugins on this computer
 
 - \`own/\`: plugins of the user's own. Write and change them here; a save is on screen at once. Read ${path.join(ROOT, "docs/plugins.md")} first.
@@ -24,5 +24,9 @@ Commands, run in ${ROOT}:
 
 Setting up, updating, taking away: ${path.join(ROOT, "docs/for-agents.md")}
 `;
-  for (const [name, content] of [["AGENTS.md", text], ["CLAUDE.md", "@AGENTS.md\n"]] as const) fs.writeFileSync(path.join(home.root, name), content);
+  for (const [name, content] of [["AGENTS.md", text], ["CLAUDE.md", `${mark}\n@AGENTS.md\n`]] as const) {
+    const file = path.join(home.root, name);
+    // One the user wrote stays.
+    if (!fs.existsSync(file) || fs.readFileSync(file, "utf8").startsWith(mark)) fs.writeFileSync(file, content);
+  }
 }

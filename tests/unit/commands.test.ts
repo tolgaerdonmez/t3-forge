@@ -127,7 +127,11 @@ test("with --json stdout is one value, also when something goes wrong, and says 
   } else assert.ok(plan.problem && plan.next, "a computer that can't do it hears another way");
   assert.match(json(home, "check", "nobody").next, /one of/);
   assert.equal(json(home, "new", "hello").status, 0);
-  assert.match(fs.readFileSync(path.join(home, "AGENTS.md"), "utf8"), /status --json/);
+  const notes = path.join(home, "AGENTS.md");
+  assert.match(fs.readFileSync(notes, "utf8"), /status --json/);
+  fs.writeFileSync(notes, "my own");
+  assert.equal(json(home, "new", "hello-again").status, 0);
+  assert.equal(fs.readFileSync(notes, "utf8"), "my own");
 });
 test("the page changes in one move and carries the key for the user alone", () => {
   const home = new Home(temp()), from = temp(), upstream = { repository: "", tag: "v1.2.3", commit: "c" };
