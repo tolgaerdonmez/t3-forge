@@ -140,6 +140,10 @@ A plugin with a mistake shows ⚠ in the sidebar; the message is in its tooltip,
 
 Every type is in [api/types.d.ts](../api/types.d.ts). Samples to copy from: [inbox](../plugins/inbox) (card, panel, number, line), [plan](../plugins/plan) (a page an agent edits while you comment), [families](../plugins/families) (thread list).
 
-## Somebody else's plugin
+## Give it to others
 
-`install <folder or git address>` shows what it asks for and where its files are, and installs nothing. After reading them, repeat it with the checksum it printed: that is a yes to exactly these files. Don't use `check` before you have read them, it runs the plugin. If one of them changes later, the plugin doesn't load. To change such a plugin, copy its folder to `own/`.
+Put the folder into a public git repository, at its top or in a folder. With `node cli/main.ts install <address> --folder <folder>` it reaches others; they, or their agent, paste that. Tell in its `README.md` what it is for, what an agent has to write for its card, and why it needs each entry in `uses`. Raise `version` with every change you publish: an update shows its readers what differs.
+
+An installed plugin is locked: if one of its files changes later, it doesn't load. So it must keep nothing in its own folder. To change somebody else's, copy it to `own/`; it then wins over the installed one of the same name.
+
+Don't run `check` on a plugin you haven't read, it starts it. How a plugin comes in, and whose yes it needs, is in [for-agents.md](for-agents.md#install-a-plugin).

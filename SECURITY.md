@@ -12,11 +12,12 @@
 
 **A list plugin** runs in a worker and answers with data. Its markup is cleaned before it enters T3 Code's page, and gets 3 seconds.
 
-**An installed plugin** is bound to a checksum over all its files. `install` shows its rights and files first, and the yes counts for exactly those files. `install` and `check` refuse a plugin with links in it.
+**An installed plugin** is bound to a checksum over all its files. `install` only fetches it. It then waits in a folder where nothing runs, until you press Install in T3 Code's window, or answer the question in your own terminal. The yes counts for exactly the files that were shown. `install` and `check` refuse a plugin with links in it.
 
 ## What doesn't
 
 - **A server part is an ordinary program with all your rights.** It could read the key, too. Nothing holds it back but your reading it first. Your own plugins may be changed by any agent that can write to your files.
+- **Your agent could say yes for you.** No command does it, and the docs tell agents that the press is yours. But an agent with a shell runs as you: it could read the key and ask the hub itself, copy files into your plugin folders, or press the button if it can use your screen. No program that runs as you could stop it. What helps is an agent that asks before it writes outside its project, and looking at the plugins in your sidebar.
 - **The host is part of T3 Code's page** and can do what T3 Code can. So can whoever can write to `~/.t3-plugins/page/`, or to this repository before you build.
 - **What a plugin sees, it can send away**, also without a host in `uses`. Browsers offer no rule against WebRTC, which reaches any address, and there may be other small ways. The fence keeps honest plugins honest and makes a hostile one work for it; it is no promise. So a plugin that lists your threads, or arranges them, needs the same trust as one that names a host. That is what it gets: names, states, projects, groups, models and branches. It never gets the messages themselves, but a card gets the `input` an agent wrote into one.
 - `check` runs a plugin, its server part included. Read somebody else's first.

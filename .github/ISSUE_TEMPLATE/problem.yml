@@ -1,0 +1,24 @@
+name: Something doesn't work
+description: In the host, the commands, or a plugin from this repository
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What happened, description: "What you did, what you expected, what came instead. A picture helps." }
+    validations: { required: true }
+  - type: textarea
+    id: status
+    attributes:
+      label: What `node cli/main.ts status` says
+      description: It names folders and your plugins. Take out what others shouldn't see. Never paste the files `key` or `page/t3-plugins.json`.
+      render: text
+    validations: { required: true }
+  - type: dropdown
+    id: own
+    attributes:
+      label: Is it gone after View → Restore Bundled Frontend?
+      options: ["Yes, so it comes from here", "No, T3 Code has it, too", "I didn't try"]
+    validations: { required: true }
+  - type: textarea
+    id: log
+    attributes: { label: Log, description: "From ~/.t3-plugins/log/, or update-failed.md, if there is something in it.", render: text }

@@ -1,6 +1,6 @@
 # For agents working on this repository
 
-Writing a plugin? You need only [docs/plugins.md](docs/plugins.md). This page is about the host.
+**Setting this up for somebody, installing a plugin or writing one? Read [docs/for-agents.md](docs/for-agents.md) instead.** This page is about the host itself.
 
 **The idea.** T3 Code's code is never edited and not kept here. `upstream.json` names one commit; a build fetches it into `.cache/`, wraps nine exports while Vite reads them, and leaves its files as they were. So there is nothing to merge, and following T3 Code stays cheap.
 
@@ -24,6 +24,7 @@ Writing a plugin? You need only [docs/plugins.md](docs/plugins.md). This page is
 - **What a plugin sends is a stranger's.** Clean it before it is drawn (`cleanStatus`, `readAnswer`, `Markup`), and print it with `say`, never `console.log`.
 - **API changes** within version 1 only add. Anything else is version 2, and 1 keeps working.
 - The project's name stands in `shared/brand.ts` alone. No logos of T3 Code.
+- **Every command serves an agent, too.** A new one ends with `answer(...)` for `--json`, a mistake is a `Failed` with the next step in it, and nothing waits for typed input without a terminal. The yes to somebody else's plugin gets no flag.
 - Nothing personal in files, samples or pictures.
 
 ## Checks
@@ -35,7 +36,7 @@ Writing a plugin? You need only [docs/plugins.md](docs/plugins.md). This page is
 | unit | the manifest, the hub's borders, the list's order |
 | contract | does T3 Code still have what the host uses, in the same shape? |
 | api | does the plugin API keep its promises, without T3 Code? |
-| behaviour | every place, live edits, a broken or hanging plugin, with T3 Code's own server and sample threads |
+| behaviour | every place, live edits, a broken or hanging plugin, somebody else's plugin on its way in, with T3 Code's own server and sample threads |
 | same | is the page without plugins T3 Code's own, pixel by pixel? |
 | looks | our parts against approved pictures |
 
