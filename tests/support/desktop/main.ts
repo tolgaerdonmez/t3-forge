@@ -19,6 +19,8 @@ const answers: Partial<Record<string, unknown>> = {
   [Channels.GET_LOCAL_ENVIRONMENT_BOOTSTRAPS_CHANNEL]: [{ id: "primary", label: "Local", runningDistro: null, httpBaseUrl: server, wsBaseUrl: server.replace("http", "ws") }],
   [Channels.GET_LOCAL_ENVIRONMENT_BEARER_TOKEN_CHANNEL]: token,
   [Channels.IS_CUSTOM_FRONTEND_CHANNEL]: true,
+  // A thread in a window of its own is one of T3 Code's experiments, off until somebody switches it on.
+  [Channels.GET_CLIENT_SETTINGS_CHANNEL]: { threadPopoutWindowsEnabled: true },
 };
 /** Outside macOS T3 Code asks for the system's own menu, which no check can see. This one names the same things and can be pressed. */
 interface Item { readonly id: string; readonly label?: string; readonly children?: readonly Item[] }
@@ -34,6 +36,7 @@ const menu = (event: IpcMainInvokeEvent, { items }: { items: readonly Item[] }) 
 const apart = new Set<string>();
 const does: Partial<Record<string, (event: IpcMainInvokeEvent, input: any) => unknown>> = {
   [Channels.CONTEXT_MENU_CHANNEL]: menu,
+  [Channels.REVEAL_WINDOW_CHANNEL]: (event) => event.sender.executeJavaScript("window.cameToFront = true"),
   [Channels.ALLOW_THREAD_POPOUT_CHANNEL]: (_event, name: string) => { apart.add(name); },
 };
 for (const channel of Object.values(Channels)) {

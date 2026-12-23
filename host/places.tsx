@@ -2,10 +2,11 @@
 import { useLocation } from "@tanstack/react-router";
 import { Component, type ComponentProps, type ComponentType, type CSSProperties, type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import type { ComposerBannerStack, ComposerBannerStackItem } from "~/components/chat/ComposerBannerStack";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import type { AppRouter } from "~/router";
 import type { PluginInfo } from "../shared/protocol.ts";
 import { Frame, setRouter } from "./Frame.tsx";
-import { follow, getState, isNarrow, openPlugin, update, useHub } from "./hub.ts";
+import { follow, getState, isNarrow, openPlugin, showMain, update, useHub } from "./hub.ts";
 
 /** A mistake of ours or of a plugin never takes T3 Code with it. */
 export class Boundary extends Component<{ children: ReactNode; fallback?: ReactNode }, { failed: boolean }> {
@@ -104,13 +105,13 @@ export function Card({ code, own }: { code: string; own: ReactNode }) {
 type StripProps = ComponentProps<typeof ComposerBannerStack>;
 /** A line above the writing box per plugin that has something to say. T3 Code draws it like its own notices. */
 export function Lines({ T3, props }: { T3: ComponentType<StripProps>; props: StripProps }) {
-  const { plugins, statuses } = useHub();
+  const { plugins, statuses } = useHub(), view = useOwnerWindow();
   const ours = plugins.flatMap((plugin): ComposerBannerStackItem[] => {
     const status = plugin.status ?? statuses[plugin.id];
     if (!status?.line) return [];
     return [{
       id: `plugin:${plugin.id}`, variant: "info", icon: <span aria-hidden>{plugin.icon}</span>, title: <span data-plugin-line={plugin.id}>{status.line}</span>,
-      actions: <button type="button" style={{ ...quiet, color: "var(--foreground)" }} onClick={() => openPlugin(plugin.id, "panel")}>{status.action ?? "Open"}</button>,
+      actions: <button type="button" style={{ ...quiet, color: "var(--foreground)" }} onClick={() => { showMain(view); openPlugin(plugin.id, "panel"); }}>{status.action ?? "Open"}</button>,
     }];
   });
   return ours.length === 0 ? <T3 {...props} /> : <T3 {...props} items={[...props.items, ...ours]} />;

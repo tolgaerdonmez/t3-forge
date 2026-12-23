@@ -1,4 +1,5 @@
 /** What only the desktop app does: it loads a new page by itself, and shows a thread in a window of its own. */
+import fs from "node:fs";
 import path from "node:path";
 import { installPage } from "../../cli/install-page.ts";
 import { Home } from "../../hub/home.ts";
@@ -10,26 +11,43 @@ test("a new page reloads the window by itself, and what was half written is stil
   await t3.writingBox().click();
   await page.keyboard.type("half a message");
   await expect(t3.entry("inbox")).toBeVisible();
-  // Exactly as `update` does it.
-  installPage(new Home(path.dirname(front.folder)), world().ours, { repository: "", tag: "v0.0.0", commit: "x" }, "x");
-  front.connect({ hub: desk.hubUrl, key: desk.key });
+  // Exactly as `update` does it, from a user's folder with this hub's port and key.
+  const root = path.dirname(front.folder);
+  fs.writeFileSync(path.join(root, "config.json"), JSON.stringify({ port: Number(new URL(desk.hubUrl).port) }));
+  fs.writeFileSync(path.join(root, "key"), desk.key);
+  installPage(new Home(root), world().ours, { repository: "", tag: "v0.0.0", commit: "x" }, "x");
   await expect.poll(() => t3.stillHere().catch(() => true)).toBe(false);
   await expect(t3.entry("inbox")).toBeVisible();
   await expect(t3.frame("card", "inbox").getByRole("button", { name: "First" })).toBeVisible();
   await expect(t3.writingBox()).toContainText("half a message");
 });
 
-test("plugins work in a thread's own window", async ({ t3, desk, page }) => {
-  const opened = page.context().waitForEvent("page");
-  await t3.row("card").locator("[data-sidebar-row]").click({ button: "right" });
-  await page.getByRole("menuitem", { name: "window" }).click();
-  const apart = new T3Page(await opened, t3.url);
-  await expect(apart.page.locator("[data-plugin-line=inbox]")).toHaveText("2 questions wait for you");
-  const card = apart.frame("card", "inbox");
-  await expect(card.getByRole("button", { name: "Second" })).toBeVisible();
-  // As high as its content: the card has told its height, and T3 Code's theme has reached it.
-  await expect.poll(async () => (await apart.page.locator("[data-plugin-card=inbox]").boundingBox())!.height).toBeLessThan(118);
-  await card.getByRole("button", { name: "Second" }).click();
-  await expect(apart.page.locator("[data-plugin-line=inbox]")).toHaveText("1 question waits for you");
-  expect(desk.readData("inbox", "name.json").answer).toBe("Second");
+const WHERE = '<!doctype html><script src="@page.js"></script><p id="out"></p><script type="module">t3.onContext(() => { out.textContent = decodeURIComponent(t3.thread?.threadId ?? "none"); });</script>';
+test.describe("a thread's own window", () => {
+  // The main window shows another thread all the time.
+  test.use({ thread: "alpha1" });
+  test("plugins work there", async ({ t3, desk, page }) => {
+    const opened = page.context().waitForEvent("page");
+    await t3.row("card").locator("[data-sidebar-row]").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "window" }).click();
+    const apart = new T3Page(await opened, t3.url), card = apart.frame("card", "inbox"), line = apart.page.locator("[data-plugin-line=inbox]");
+    await test.step("a card answers, as high as its content", async () => {
+      await expect(card.getByRole("button", { name: "Second" })).toBeVisible();
+      await expect.poll(async () => (await apart.page.locator("[data-plugin-card=inbox]").boundingBox())!.height).toBeLessThan(118);
+      await expect(line).toHaveText("2 questions wait for you");
+      await card.getByRole("button", { name: "Second" }).click();
+      await expect(line).toHaveText("1 question waits for you");
+      expect(desk.readData("inbox", "name.json").answer).toBe("Second");
+    });
+    await test.step("it knows its thread", async () => {
+      desk.write("inbox", "card.html", WHERE);
+      await expect(card.locator("#out")).toHaveText(world().threads.card);
+      await expect(t3.frame("card", "inbox").locator("#out")).toHaveText(world().threads.alpha1);
+    });
+    await test.step("what it opens is in the main window, which comes to the front", async () => {
+      await apart.page.locator("[data-composer-banner-stack]").getByRole("button", { name: "Show" }).click();
+      await expect(t3.frame("panel", "inbox").getByText("Release today or on Monday?")).toBeVisible();
+      await expect.poll(() => page.evaluate(() => (window as any).cameToFront === true)).toBe(true);
+    });
+  });
 });

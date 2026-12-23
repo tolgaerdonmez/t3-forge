@@ -1,4 +1,4 @@
-/** Somebody else's plugins on their way in. They lie in `incoming`, where nothing runs, until the user says yes in T3 Code's window or in a terminal. */
+/** Somebody else's plugins on their way in. They lie in `incoming`, where nothing runs, until the user says yes in T3 Code's window. */
 import fs from "node:fs";
 import path from "node:path";
 import { describeRights, isPluginId, type Manifest, parseManifest, warning } from "../shared/manifest.ts";

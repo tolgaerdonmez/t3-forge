@@ -104,7 +104,7 @@ It answers `"state": "waiting"`. The files are here, in `files`, but nothing of 
 3. **They press** “Install …?” at the bottom of T3 Code's sidebar, and then Install.
 4. `status --json` shows it under `plugins`. If it is neither there nor under `waiting`, they said no. Don't ask again.
 
-There is no command for this yes. **Don't make one**: no copying into `installed/` or `own/`, no writing into `installed.json`, no answering the question in a terminal of your own, no call to the hub with its key. You run with the user's rights, so nothing on this computer could stop you; it is the user's trust that you would break. If they tell you "just install it", tell them what it may do and where the button is.
+There is no command for this yes. **Don't make one**: no copying into `installed/` or `own/`, no writing into `installed.json`, no call to the hub with its key. You run with the user's rights, so nothing on this computer could stop you; it is the user's trust that you would break. If they tell you "just install it", tell them what it may do and where the button is.
 
 ## Write a plugin
 

@@ -41,6 +41,11 @@ export function openPlugin(id: string, place: "panel" | "page") {
   update(page ? { page: id } : { panel: places.panel === undefined ? null : id });
 }
 
+/** Plugins open in the main window. Whoever presses in a thread's own window has that one in front. */
+export function showMain(from: Window) {
+  if (from !== window && from.document.hasFocus()) void window.desktopBridge?.revealWindow();
+}
+
 let connection: Connection | null = null;
 /**
  * Browsers give frames of another site a process of their own. A page on 127.0.0.1 would share its site
@@ -59,6 +64,8 @@ export async function tellHub(route: string, body: string): Promise<boolean> {
 export function follow(): () => void {
   let events: EventSource | undefined;
   let stopped = false;
+  // A plugin's page hears T3 Code's window and the one that opened it, see api/page.js. No other site may be that one.
+  window.opener = null;
   const load = async (changed?: string) => {
     if (!connection) return;
     try {

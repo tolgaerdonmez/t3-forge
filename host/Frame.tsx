@@ -2,9 +2,11 @@
 import { useLocation } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import type { AppRouter } from "~/router";
+import { useThreadPopoutStore } from "~/threadPopoutStore";
 import { cleanStatus, type Context, type FromPlugin, type PluginInfo, type ThreadRef, type ToPlugin } from "../shared/protocol.ts";
-import { address, getState, openPlugin, update, useHub } from "./hub.ts";
+import { address, getState, openPlugin, showMain, update, useHub } from "./hub.ts";
 import { isThread, listedThreads } from "./threads.ts";
 
 let router: AppRouter | null = null;
@@ -34,11 +36,13 @@ const CARD_LIMIT = 2000;
 
 export function Frame({ plugin, file, input = null, fit = false }: { plugin: PluginInfo; file: string; input?: unknown; fit?: boolean }) {
   const { revision } = useHub(), theme = useHtmlRenderTheme(), pathname = useLocation({ select: (location) => location.pathname });
-  const frame = useRef<HTMLIFrameElement>(null);
+  const frame = useRef<HTMLIFrameElement>(null), view = useOwnerWindow();
   const [height, setHeight] = useState(120);
   const [, environmentId, threadId] = /^\/([^/]+)\/([^/]+)$/.exec(pathname) ?? [];
   const isOpen = environmentId !== undefined && threadId !== undefined && !["settings", "draft"].includes(environmentId);
-  const context: Context = { theme, input, thread: isOpen ? { environmentId, threadId: decodeURIComponent(threadId) } : null };
+  // The address is the main window's. A thread's own window shows another one.
+  const apart = useThreadPopoutStore((store) => store.popouts.find((popout) => popout.window === view)?.threadRef);
+  const context: Context = { theme, input, thread: apart ?? (isOpen ? { environmentId, threadId: decodeURIComponent(threadId) } : null) };
   const latest = useRef({ plugin, context });
   useEffect(() => {
     latest.current = { plugin, context };
@@ -58,16 +62,16 @@ export function Frame({ plugin, file, input = null, fit = false }: { plugin: Plu
         const call = Object.hasOwn(CALLS, message.method) ? CALLS[message.method] : undefined;
         if (!call) throw new Error(`There is no "${message.method}"`);
         if (call.use && !latest.current.plugin.uses.includes(call.use)) throw new Error(`"${message.method}" needs "${call.use}" in the "uses" of plugin.json`);
+        if (message.method === "open" || message.method === "threads.open") showMain(view);
         answer({ t3: "result", id: message.id, value: await call.run(latest.current.plugin, message.input as never) });
       } catch (error) {
         answer({ t3: "result", id: message.id, error: error instanceof Error ? error.message : String(error) });
       }
     };
     // T3 Code draws a thread's own window from here, but what happens in it is told there.
-    const view = frame.current?.ownerDocument.defaultView ?? window;
     view.addEventListener("message", listen);
     return () => view.removeEventListener("message", listen);
-  }, [draftKey, fit]);
+  }, [draftKey, fit, view]);
   return (
     <iframe
       key={revision[plugin.id] ?? 0}
