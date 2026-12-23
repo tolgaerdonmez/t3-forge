@@ -8,6 +8,7 @@ import type { ThreadTimeline } from "~/components/chat/ThreadTimeline";
 import type { AssistantTimelineRow } from "~/components/chat/TimelineAssistantRows";
 import type { WorkingTimelineRow } from "~/components/chat/TimelineWorkGroupRows";
 import type { SidebarChromeFooter } from "~/components/sidebar/SidebarChrome";
+import type { SettingsSidebarNav } from "~/components/settings/SettingsSidebarNav";
 import type { SidebarMenu } from "~/components/ui/sidebar";
 import type { SidebarThreadHeader } from "~/components/sidebar/SidebarThreadHeader";
 import type { SidebarThreadRow } from "~/components/sidebar/SidebarThreadRow";
@@ -22,6 +23,7 @@ import { FilterButton, FilterList } from "./list/Filter.tsx";
 import { ListControls, ListPlugin, PluginRow, Surface } from "./list/List.tsx";
 import { Lines } from "./lines.tsx";
 import { Boundary, Card, FooterMenu, InFooter, Page, Services, Top } from "./places.tsx";
+import { SettingsNav } from "./Plugins.tsx";
 import { pluginOf } from "./tabs.ts";
 import { Modal, PicturesAlone, SideThread, TabContent, TabFrames, TabIcon } from "./windows.tsx";
 
@@ -33,7 +35,9 @@ export const layout = (T3: typeof AppSidebarLayout, props: ComponentProps<typeof
 
 export const entries = (T3: typeof SidebarChromeFooter, props: ComponentProps<typeof SidebarChromeFooter>) => <>{safe(<Asks />)}<InFooter value><T3 {...props} /></InFooter></>;
 
-/** T3 Code's list of buttons. Its row at the bottom of the sidebar is one, and isn't exported itself. */
+export const settings = (T3: typeof SettingsSidebarNav, props: ComponentProps<typeof SettingsSidebarNav>) => <Boundary fallback={<T3 {...props} />}><SettingsNav T3={T3} props={props} /></Boundary>;
+
+/** T3 Code's list of buttons. Its row at the bottom of the sidebar is one, and isn't exported itself; the sections of its settings are others. */
 export const menu = (T3: typeof SidebarMenu, props: ComponentProps<typeof SidebarMenu>) => <FooterMenu T3={T3} props={props} />;
 
 export const tab = (T3: typeof RightPanelSurfaceContent, props: ComponentProps<typeof RightPanelSurfaceContent>) => {

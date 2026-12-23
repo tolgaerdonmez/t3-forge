@@ -65,8 +65,6 @@ export function useHub(): State {
 export const useListPlugin = () => useHub().plugins.find((plugin) => plugin.places.list !== undefined);
 /** Of all that would draw beside answers, the one that does. */
 export const besideOf = (plugins: readonly PluginInfo[]) => plugins.find((plugin) => plugin.places.beside !== undefined && plugin.behind === undefined);
-/** The page with all plugins, where others have the name of one. */
-export const ALL = "@all";
 export const usePlugin = (id: string | null) => useHub().plugins.find((plugin) => plugin.id === id) ?? null;
 export function update(patch: Partial<State>) {
   state = { ...state, ...patch };

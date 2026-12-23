@@ -5,7 +5,7 @@ import { answer, Failed, say } from "../run.ts";
 import { askHub } from "../service/service.ts";
 import { describeClash, stateOf } from "../state.ts";
 
-/** What T3 Code's page "Plugins" does with its switches, for agents. */
+/** What the switches in T3 Code's settings do, for agents. */
 async function turn(on: boolean, args: string[]) {
   const { values, positionals: [name, ...more] } = parseArgs({ args, allowPositionals: true, options: on ? { instead: { type: "boolean" }, beside: { type: "boolean" } } : {} }), { instead = false, beside = false } = values as { instead?: boolean; beside?: boolean };
   const word = on ? "on" : "off", home = new Home(), { hub, plugins } = await stateOf(home);

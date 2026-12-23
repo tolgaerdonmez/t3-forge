@@ -129,7 +129,7 @@ Say what you built it on. A plugin with a `server.js` runs all the time as a pro
 
 | | |
 |---|---|
-| A plugin for a while | `node cli/main.ts off <name> --json`, and `on` to have it back; or the user, on the page **Plugins** behind the last button at the bottom of the sidebar. Its data stays |
+| A plugin for a while | `node cli/main.ts off <name> --json`, and `on` to have it back; or the user, in T3 Code's **Settings → Plugins**. Its data stays |
 | One plugin of somebody else's | `node cli/main.ts remove <name> --json` |
 | One of the user's own | ask, then delete its folder in `~/.t3-plugins/own/` |
 | What runs in the background | `node cli/main.ts service remove --json` |

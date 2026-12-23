@@ -105,7 +105,7 @@ test.describe("five that have the same places", () => {
     await apart("card");
     for (const id of FIVE) await t3.entry(id).click();
     await says("panel", "five");
-    for (const id of FIVE) { await page.getByRole("tab", { name: `Plugin ${id}` }).click(); await says("panel", id); }
+    for (const id of FIVE) { await page.locator("[data-right-panel-tab-list] [data-active-tab]", { hasText: `Plugin ${id}` }).click(); await says("panel", id); }
     await page.screenshot({ path: info.outputPath("five.png") });
     // T3 Code lays its notices one behind the other, and shows all of them under the pointer or with the keys.
     const lines = page.locator("[data-composer-banner-stack]");

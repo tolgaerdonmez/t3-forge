@@ -8,7 +8,8 @@ import { type Desk, expect, test, T3Page, world } from "../support/desk.ts";
 test.use({ plugins: ["families"], thread: "login" });
 const drawn = (t3: T3Page) => t3.page.locator("li[data-plugin-row]"), theirs = (t3: T3Page) => t3.page.getByText("by another", { exact: true });
 const all = (t3: T3Page) => t3.page.locator("[data-plugins-page]"), asks = (t3: T3Page) => t3.page.locator('[data-plugin-undecided="own/another"]'), question = (t3: T3Page, id = "another") => t3.page.locator(`[data-plugin-instead="own/${id}"]`);
-const openAll = async (t3: T3Page) => { await t3.page.locator("[data-plugins-entry]").click(); await expect(all(t3)).toBeVisible(); };
+const openAll = async (t3: T3Page) => { await t3.page.getByRole("button", { name: "Settings", exact: true }).click(); await t3.page.locator("[data-plugins-entry]").click(); await expect(all(t3)).toBeVisible(); };
+const closeAll = async (t3: T3Page) => { await t3.page.keyboard.press("Escape"); await expect(all(t3)).toHaveCount(0); };
 const flip = (t3: T3Page, title: string) => all(t3).getByRole("switch", { name: title, exact: true });
 /** By name it comes before the one that has the list. */
 const FILES = {
@@ -58,6 +59,7 @@ test.describe("in two windows", () => {
     await test.step("the first one again, as the reader left it", async () => {
       await flip(t3, "Families").click();
       for (const window of both) await expect(drawn(window)).toHaveCount(7);
+      await closeAll(t3);
       await t3.openMenus();
       await expect(t3.menu("Sort")).toHaveAccessibleName("Sort: By name");
     });
@@ -90,11 +92,14 @@ test("before installing one can choose it instead, or have it switched off", asy
   await expect(asks(t3)).toHaveCount(0);
   await expect(page.locator('[data-plugin-undecided="installed/another"]')).toHaveCount(0);
   await expect(drawn(t3)).toHaveCount(7);
+  await closeAll(t3);
   await come();
   await asked.getByRole("checkbox", { name: "Use it instead of “Families”" }).click();
   await expect(asked).toContainText("“Families” goes off, and its list with it. Nothing is deleted.");
-  await asked.getByRole("button", { name: "Install", exact: true }).click();
+  // It lies there already, switched off.
+  await asked.getByRole("button", { name: "Update", exact: true }).click();
   await expect(theirs(t3)).toHaveCount(2);
+  await openAll(t3);
   await expect(flip(t3, "Families")).not.toBeChecked();
 });
 
@@ -116,7 +121,7 @@ test.describe("beside answers", () => {
     await row.getByRole("button", { name: "Use this one" }).click();
     await expect(all(t3).locator('[data-plugin-switch="own/families"]')).toContainText("“Faces” draws beside answers.");
     await expect(drawn(t3)).toHaveCount(7);
-    await page.locator("[data-plugins-entry]").click();
+    await closeAll(t3);
     await expect(drawing).toHaveText("faces");
   });
 });
@@ -130,15 +135,34 @@ test.describe("one that is off", () => {
     await openAll(t3);
     await flip(t3, "Inbox").click();
     await expect(t3.entry("inbox")).toHaveCount(0);
-    await page.locator("[data-plugins-entry]").click();
+    await closeAll(t3);
     await expect(page.locator("[data-plugin-panel=inbox]")).toHaveCount(0);
     await expect(page.locator("[data-plugin-card-off]").first()).toHaveText("“Inbox” is off.");
     expect(await t3.stillHere()).toBe(true);
-    // Only the entry of all of them is left, and leads back.
     await openAll(t3);
     await flip(t3, "Inbox").click();
-    await page.locator("[data-plugins-entry]").click();
+    await closeAll(t3);
     await expect(page.locator("[data-plugin-card=inbox]")).toBeVisible();
     await expect(t3.frame("panel", "inbox").locator("body")).not.toBeEmpty();
   });
+});
+
+test("it is a section among T3 Code's own: others leave it, and T3 Code's keys lead through it", async ({ t3, page }) => {
+  const title = page.getByRole("switch", { name: "Families" }), entry = page.locator("[data-plugins-entry]"), section = (name: string) => page.locator(`[data-settings-section="/settings/${name}"]`);
+  await openAll(t3);
+  await expect(entry).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("[data-settings-section][aria-current=page]")).toHaveCount(1);
+  // The one it was opened from, too.
+  await section("general").click();
+  await expect(title).toHaveCount(0);
+  await expect(section("general")).toHaveAttribute("aria-current", "page");
+  await entry.focus();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowDown");
+  await expect(entry).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(title).toBeVisible();
+  await section("appearance").click();
+  await expect(title).toHaveCount(0);
+  await expect(page.locator("[data-settings-page-scroll]")).toBeVisible();
 });

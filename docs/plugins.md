@@ -239,7 +239,7 @@ export default {
 
 ## On, off, and two that don't fit together
 
-The user switches plugins on and off on the page **Plugins**, from the button at the end of the row at the bottom of the sidebar. One that is off isn't there: nothing of it runs or shows. Its files and its data stay.
+The user switches plugins on and off in T3 Code's **Settings → Plugins**. One that is off isn't there: nothing of it runs or shows. Its files and its data stay.
 
 Cards, tabs, lines and what stands above the threads may come from any number of plugins at once. Two can't be on together when
 
@@ -249,7 +249,7 @@ Cards, tabs, lines and what stands above the threads may come from any number of
 
 The one that comes second is switched off and asks: “Use this one instead?” So is one that you edit until it wants what another has; take that out again, and it comes on by itself. Your new plugin shows nothing? `status` says whether it is off, and why. Ask the user which one they want before you run `node cli/main.ts on <name> --instead`.
 
-`beside` is shared: both stay on, and the first one draws there until the user says otherwise on that page. Take `beside` only if your plugin needs it, and let the reader switch it off in your own settings: return null, and the chat has no room for it either.
+`beside` is shared: both stay on, and the first one draws there until the user says otherwise there. Take `beside` only if your plugin needs it, and let the reader switch it off in your own settings: return null, and the chat has no room for it either.
 
 ## When something is wrong
 
