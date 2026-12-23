@@ -12,7 +12,7 @@ export const PALETTE: Readonly<Record<string, string>> = {
   "--destructive": "--destructive", "--destructive-foreground": "--destructive-foreground", "--destructive-surface": "--error-surface",
   "--warning": "--warning", "--warning-foreground": "--warning-foreground", "--warning-surface": "--warning-surface", "--success": "--success", "--success-foreground": "--success-foreground", "--info": "--info", "--info-foreground": "--info-foreground",
   "--code-background": "--code-background", "--code-foreground": "--code-foreground", "--placeholder": "--contrast-placeholder", "--secondary-label": "--contrast-secondary-label",
-  "--icon-muted": "--contrast-icon-muted",
+  "--icon-muted": "--contrast-icon-muted", "--message-surface": "--message-surface",
   "--scrollbar-thumb": "--app-scrollbar-thumb", "--scrollbar-thumb-hover": "--app-scrollbar-thumb-hover", "--radius": "--radius", "--font-sans": "--font-sans", "--font-mono": "--font-mono",
 };
 

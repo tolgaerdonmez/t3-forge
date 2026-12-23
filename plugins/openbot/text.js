@@ -18,7 +18,7 @@ function inline(text, threads) {
       const to = address ?? bare, thread = threads.find((one) => one.link.endsWith(`(${to})`) || one.link.endsWith(`(<${to}>)`));
       if (to.startsWith("t3-thread:")) {
         const button = element("button", plain(label || thread?.title || "a thread"));
-        button.className = "thread";
+        button.className = "thread link";
         button.disabled = !thread;
         button.title = thread ? "Open this thread" : "This T3 Code doesn't have the thread";
         button.onclick = () => void t3.threads.open(thread);

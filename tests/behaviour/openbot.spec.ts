@@ -212,6 +212,6 @@ test("before the first agent it says how to connect", async ({ desk, t3 }) => {
   desk.data("openbot", "chats.json", {});
   desk.edit("openbot", "plugin.json", (text) => text.replace("0.1.0", "0.1.1"));
   desk.edit("openbot", "server.js", (text) => `${text}\n`);
-  await t3.frame("top", "openbot").getByRole("button", { name: "Connect OpenBot…" }).click();
+  await t3.frame("top", "openbot").getByRole("button", { name: "Connect OpenBot" }).click();
   await expect(t3.frame("panel", "openbot").getByText("turn on Local scripts")).toBeVisible();
 });

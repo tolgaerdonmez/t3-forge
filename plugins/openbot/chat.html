@@ -7,15 +7,15 @@
 <body>
 <aside id="agents" aria-label="OpenBot agents"></aside>
 <main>
-  <header><button id="back" aria-label="All agents">‹</button><span id="who"></span></header>
-  <p id="problem" class="problem" role="status" hidden></p>
+  <header><button id="back" class="ghost square small" aria-label="All agents"><i class="icon-chevron-left"></i></button><span id="who"></span></header>
+  <div id="problem" class="notice warning" role="status" hidden><i class="icon-triangle-alert"></i><p></p></div>
   <section id="messages"></section>
   <section id="asks" aria-label="Waits for your answer"></section>
   <form id="write">
-    <ul id="threads" role="listbox" aria-label="Threads" hidden></ul>
+    <ul id="threads" class="menu" role="listbox" aria-label="Threads" hidden></ul>
     <div id="field"></div>
-    <div class="row"><small id="linked"></small><button id="send">Send</button></div>
-    <p id="failed" role="alert" hidden></p>
+    <div class="actions"><small id="linked"></small><button id="send" class="primary small">Send</button></div>
+    <p id="failed" class="wrong" role="alert" hidden></p>
   </form>
 </main>
 <section id="start" hidden></section>

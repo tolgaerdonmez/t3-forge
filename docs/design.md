@@ -15,7 +15,7 @@ Elements without a class already look right: `button`, `input`, `textarea`, `sel
 
 | Part | Markup |
 |---|---|
-| Button | `<button>Save as</button>`, for the one main action `class="primary"`, for the quiet ones `class="ghost"`, for deleting `class="danger"`, inside a text `class="link"` |
+| Button | `<button>Save as</button>`, for the one main action `class="primary"`, for the quiet ones `class="ghost"`, for deleting `class="danger"` (`primary danger` where that is the main action), inside a text `class="link"` |
 | Its sizes | none: 32px, `small`: 28px, `tiny`: 24px. In a panel take `small`, in a row or a card's corner `tiny` |
 | Icon button | `<button class="ghost square small" aria-label="Close"><i class="icon-x"></i></button>` |
 | Field | `<input>`, `<textarea rows="2">`, `<select>`. Also `small`, and `tiny` for a select. Wrong: `aria-invalid="true"` |
@@ -23,8 +23,9 @@ Elements without a class already look right: `button`, `input`, `textarea`, `sel
 | One of a few | `<div class="segmented"><button aria-pressed="true">All</button><button aria-pressed="false">Mine</button></div>` |
 | Tabs | `<div class="tabs" role="tablist"><button role="tab" aria-selected="true">Notes</button>…</div>` |
 | Card | `<section class="card">…</section>` |
-| Answers to pick | `<button class="option" aria-pressed="false"><i class="radio"></i><span>Monday<small>Everyone is back</small></span><kbd>1</kbd></button>` |
+| Answers to pick | `<button class="option" aria-pressed="false"><i class="radio"></i><span>Monday<small>Everyone is back</small></span><kbd>1</kbd></button>`. Where several may be picked: `<i class="check"></i>` |
 | Rows to open | `<button class="row" aria-current="true"><i class="icon-file"></i><span>Notes</span><small>2 h</small></button>` |
+| Dialog | `<dialog><h1>Delete the branch?</h1><p>…</p><footer><button class="ghost">Cancel</button><button class="primary danger">Delete</button></footer></dialog>`, opened with `showModal()` |
 | Badge | `<span class="badge">Recommended</span>`, with `info`, `success`, `warning`, `error` |
 | Menu | `<button class="ghost square small" popovertarget="more" aria-label="More"><i class="icon-ellipsis"></i></button><div class="menu" id="more" popover><button><i class="icon-pencil"></i>Rename</button><hr><button class="danger">Delete</button></div>` |
 | Nothing there | `<div class="empty"><i class="icon-inbox"></i><h2>Nothing waits for you</h2><p>Questions of your agents appear here.</p></div>` |

@@ -78,6 +78,8 @@
   button.ghost:focus-visible, .button.ghost:focus-visible { box-shadow: var(--focus); }
   button.danger, .button.danger { color: var(--destructive-foreground); }
   @media (hover: hover) { button.danger:hover, .button.danger:hover { border-color: color-mix(in srgb, var(--destructive) 32%, transparent); background-color: color-mix(in srgb, var(--destructive) 4%, transparent); } }
+  :is(button, .button).primary.danger { border-color: var(--destructive); background: var(--destructive); color: white; box-shadow: inset 0 1px rgb(255 255 255 / .16), 0 1px 2px color-mix(in srgb, var(--destructive) 24%, transparent); }
+  @media (hover: hover) { :is(button, .button).primary.danger:hover { background: color-mix(in srgb, var(--destructive) 90%, transparent); } }
   /* In the middle of a text. */
   button.link { display: inline; height: auto; padding: 0; border: 0; border-radius: 2px; background: none; box-shadow: none; font: inherit; font-weight: 500; color: inherit; text-align: start; white-space: normal; user-select: auto; }
   @media (hover: hover) { button.link:hover { background: none; text-decoration: underline; text-underline-offset: 2px; } }
@@ -94,7 +96,9 @@
   input:not([type="checkbox"], [type="radio"]) { line-height: calc(var(--height) - 2px); }
   textarea { display: block; height: auto; min-height: calc(4.375rem + 2px); max-height: 16rem; padding-block: calc(.375rem - 1px); field-sizing: content; resize: vertical; }
   :root[data-phone] textarea { min-height: calc(5.125rem + 2px); }
-  textarea[rows], :root[data-phone] textarea[rows] { min-height: 0; }
+  textarea[rows], :root[data-phone] textarea[rows] { min-height: calc(1lh + .75rem); }
+  textarea[rows="2"], :root[data-phone] textarea[rows="2"] { min-height: calc(2lh + .75rem); }
+  textarea[rows="3"], :root[data-phone] textarea[rows="3"] { min-height: calc(3lh + .75rem); }
   :is(input, select).small { height: var(--height-small); line-height: calc(var(--height-small) - 2px); padding-inline: calc(.625rem - 1px); }
   textarea.small { min-height: calc(4.125rem + 2px); padding: calc(.25rem - 1px) calc(.625rem - 1px); }
   select.tiny { gap: .25rem; height: var(--height-tiny); padding-inline: calc(.5rem - 1px); border-radius: var(--radius-medium); font-size: var(--text-tiny); line-height: var(--text-tiny-line); }
@@ -122,8 +126,8 @@
   input:is([type="checkbox"], [type="radio"]) { appearance: none; position: relative; display: inline-grid; place-items: center; flex: none; width: var(--icon); height: var(--icon); margin: 0; border: 1px solid var(--input); border-radius: .25rem; background: var(--field) padding-box; box-shadow: var(--edge); cursor: pointer; }
   input[type="radio"], .radio { border-color: color-mix(in srgb, var(--foreground) 55%, transparent); border-radius: 50%; }
   input:is([type="checkbox"], [type="radio"]):checked { border-color: var(--primary); background: var(--primary); box-shadow: none; }
-  input[type="checkbox"]:not(.switch):checked::before { content: ""; width: var(--mark); height: var(--mark); background: var(--primary-foreground); mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5.252 12.7 10.2 18.63 18.748 5.37"/></svg>') center / contain; }
-  input[type="radio"]:checked::before, [aria-pressed="true"] > .radio::before { content: ""; width: var(--dot); height: var(--dot); border-radius: 50%; background: var(--primary-foreground); }
+  input[type="checkbox"]:not(.switch):checked::before, :is([aria-pressed="true"], [aria-checked="true"]) > .check::before { content: ""; width: var(--mark); height: var(--mark); background: var(--primary-foreground); mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5.252 12.7 10.2 18.63 18.748 5.37"/></svg>') center / contain; }
+  input[type="radio"]:checked::before, :is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]) > .radio::before { content: ""; width: var(--dot); height: var(--dot); border-radius: 50%; background: var(--primary-foreground); }
   input:is([type="checkbox"], [type="radio"]):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
   input[type="checkbox"].switch { --thumb: 1rem; width: calc(var(--thumb) * 2 - 2px); height: calc(var(--thumb) + 2px); place-items: center start; padding: 2px; border: 0; border-radius: 99px; background: var(--input); box-shadow: none; transition: background-color .2s; }
   input.switch::before { content: ""; width: calc(var(--thumb) - 2px); height: calc(var(--thumb) - 2px); border-radius: 50%; background: light-dark(var(--background), var(--muted-foreground)); transition: translate .15s; }
@@ -158,8 +162,9 @@
   button.option:active { scale: 1; }
   button.option:is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]) { color: var(--foreground); }
   button.option:focus-visible { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 25%, transparent); }
-  .radio { display: grid; place-items: center; flex: none; width: var(--icon); height: var(--icon); margin-top: .125rem; border: 1px solid color-mix(in srgb, var(--foreground) 55%, transparent); background: var(--field) padding-box; box-shadow: var(--edge); }
-  [aria-pressed="true"] > .radio { border-color: var(--primary); background: var(--primary); box-shadow: none; }
+  .radio, .check { display: grid; place-items: center; flex: none; width: var(--icon); height: var(--icon); margin-top: .125rem; border: 1px solid color-mix(in srgb, var(--foreground) 55%, transparent); background: var(--field) padding-box; box-shadow: var(--edge); }
+  .check { border-radius: .25rem; }
+  :is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]) > :is(.radio, .check) { border-color: var(--primary); background: var(--primary); box-shadow: none; }
 
   /* A row to open, in a list. */
   button.row { display: flex; justify-content: start; gap: .625rem; width: 100%; height: var(--height); padding: 0 .625rem; border: 0; background: none; box-shadow: none; font-weight: 400; text-align: start; }
@@ -168,6 +173,12 @@
   button.row:active { scale: 1; }
   button.row:is([aria-current]:not([aria-current="false"]), [aria-selected="true"]) { background: var(--accent-surface); }
   button.row:focus-visible { box-shadow: var(--focus); }
+
+  /* <dialog>, opened with showModal(). Its last line: <footer> with the buttons, the main one last. */
+  dialog { width: min(32rem, calc(100vw - 2rem)); max-width: none; max-height: calc(100dvh - 2rem); padding: 1.5rem; overflow: auto; border: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent); border-radius: calc(var(--radius) + 8px); background: linear-gradient(var(--popover), var(--popover)), var(--background); color: var(--popover-foreground); box-shadow: 0 24px 64px -24px light-dark(rgb(0 0 0 / .65), rgb(0 0 0 / .9)); }
+  dialog::backdrop { background: color-mix(in srgb, var(--background) 62%, transparent); backdrop-filter: blur(4px); }
+  dialog > footer { display: flex; flex-wrap: wrap; justify-content: end; gap: .5rem; margin-top: 1rem; }
+  summary { width: fit-content; border-radius: 2px; cursor: pointer; outline: 0; }
 
   .badge { display: inline-flex; align-items: center; justify-content: center; gap: .25rem; min-width: 1.125rem; height: 1.125rem; padding: 0 calc(.25rem - 1px); border: 1px solid transparent; border-radius: var(--radius-small); background: var(--secondary); font-size: .75rem; font-weight: 500; line-height: 1rem; color: var(--secondary-foreground); white-space: nowrap; --icon: .75rem; }
   :root[data-phone] .badge { min-width: 1.375rem; height: 1.375rem; font-size: .875rem; line-height: 1.25rem; --icon: .875rem; }

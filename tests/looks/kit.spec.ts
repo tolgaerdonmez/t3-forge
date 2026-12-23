@@ -5,6 +5,7 @@
 import fs from "node:fs";
 import type { Locator } from "@playwright/test";
 import { expect, test, world } from "../support/desk.ts";
+import { THEMES } from "../../cli/stand/stand.ts";
 import { OURS } from "./kit/ours.ts";
 import { theirParts } from "./kit/theirs.ts";
 
@@ -58,6 +59,12 @@ for (const scheme of ["light", "dark"] as const) for (const [place, viewport] of
     const frame = t3.frame("page", "kit"), problems: string[] = [];
     await expect(frame.locator("[data-part=button] > *")).toBeVisible();
     await page.evaluate((html) => { const box = Object.assign(document.createElement("div"), { id: "theirs", innerHTML: html }); box.style.cssText = "position: fixed; inset: 0 auto 0 0; width: 330px; overflow: auto; z-index: 9999; background: var(--background); color: var(--foreground)"; document.body.append(box); }, wrapped(THEIRS));
+    // `check my-plugin` shows plugins in these.
+    if (place === "desktop") {
+      const real = await frame.locator("html").evaluate((html) => Object.fromEntries([...(html as HTMLElement).style].filter((name) => name.startsWith("--")).map((name) => [name, (html as HTMLElement).style.getPropertyValue(name)])));
+      if (process.env.CHECK_KIT_THEMES) fs.writeFileSync(`${process.env.CHECK_KIT_THEMES}/${scheme}.json`, JSON.stringify(real));
+      else if (JSON.stringify(real) !== JSON.stringify(THEMES[scheme].variables)) problems.push(`cli/stand/themes.json is no longer what T3 Code has in ${scheme}`);
+    }
     const pairs: Record<string, [string, string]> = {}, names = Object.keys(OURS), real = (name: string) => page.locator(`#theirs [data-part="${name}"]`);
     for (const name of names) pairs[name] = [await pictureOf(real(name)), ""];
     await page.locator("#theirs").evaluate((box) => { (box as HTMLElement).style.visibility = "hidden"; });
