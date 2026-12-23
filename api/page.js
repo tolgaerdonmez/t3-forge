@@ -15,12 +15,14 @@ function start(base) {
   const opened = () => ({ thread: context.opened.thread });
   // The page around this one belongs to the hub; T3 Code is above it.
   const host = parent.parent;
+  // It draws a thread's own window from its main one, and then speaks from there.
+  const isHost = (/** @type {MessageEventSource | null} */ source) => source !== null && (source === host || source === host.opener);
   let calls = 0;
   /** @param {import("../shared/protocol.ts").FromPlugin} message */
   const post = (message) => host.postMessage(message, "*");
 
   addEventListener("message", ({ data, source }) => {
-    if (source !== host || typeof data !== "object" || data === null) return;
+    if (!isHost(source) || typeof data !== "object" || data === null) return;
     if (data.t3 === "context") {
       context = data.value;
       const root = document.documentElement;

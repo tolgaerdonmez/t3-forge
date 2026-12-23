@@ -39,9 +39,9 @@ export function usePalette(): (element: Element | null) => Context["theme"] {
       return theme;
     };
     function read(place: Element | null): Context["theme"] {
-    const root = getComputedStyle(document.documentElement), here = place ? getComputedStyle(place) : root;
-    const values = Object.entries(PALETTE).flatMap(([name, theirs]) => { const value = here.getPropertyValue(theirs).trim(); return value ? [[name, value] as const] : []; });
-    return { appearance: theme.appearance, variables: { ...theme.variables, ...Object.fromEntries(values), "--font-size": root.fontSize, "--font-smoothing": root.getPropertyValue("-webkit-font-smoothing") || "auto" } };
+      const root = getComputedStyle(document.documentElement), here = place ? getComputedStyle(place) : root;
+      const values = Object.entries(PALETTE).flatMap(([name, theirs]) => { const value = here.getPropertyValue(theirs).trim(); return value ? [[name, value] as const] : []; });
+      return { appearance: theme.appearance, variables: { ...theme.variables, ...Object.fromEntries(values), "--font-size": root.fontSize, "--font-smoothing": root.getPropertyValue("-webkit-font-smoothing") || "auto" } };
     }
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [theme, changed]);

@@ -4,7 +4,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { checkContract } from "../build.ts";
 import { pageFor } from "../pages.ts";
-import { Failed, step } from "../run.ts";
+import { answer, Failed, step, tell } from "../run.ts";
 import { fetchUpstream, pinned, resolve } from "../upstream.ts";
 
 export default async function build(args: string[]) {
@@ -14,5 +14,6 @@ export default async function build(args: string[]) {
   const upstream = values.t3 === undefined ? pinned() : await resolve(values.t3), checkout = await step(`T3 Code ${upstream.tag}`, () => fetchUpstream(upstream));
   await step("contract", () => checkContract(checkout));
   fs.cpSync(await step("build", () => pageFor(upstream.commit)), out, { recursive: true });
-  console.log(`page in ${path.resolve(out)}`);
+  tell(`page in ${path.resolve(out)}`);
+  answer({ ok: true, page: path.resolve(out) });
 }

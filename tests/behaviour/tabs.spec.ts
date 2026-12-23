@@ -77,6 +77,8 @@ test("T3 Code's own means work on it: move, close, close all, fold away, maximis
   await page.mouse.move(to.x + to.width + 30, to.y + 10, { steps: 12 });
   await page.mouse.up();
   await expect.poll(() => tabs(page)).toEqual(["Files", "Diff *", "Questions"]);
+  // T3 Code's drag swallows a click for 50 ms after the drop.
+  await page.waitForTimeout(150);
   await tab(page, "Questions").click();
   await expect(question(t3)).toBeVisible();
   await expect(t3.entry("inbox")).toHaveAttribute("aria-pressed", "true");

@@ -7,9 +7,10 @@ import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
-import { installedVersion } from "../../cli/commands/update.ts";
 import { installPage, pageInfo } from "../../cli/install-page.ts";
 import { ROOT } from "../../cli/run.ts";
+import { runningT3 } from "../../cli/t3.ts";
+import { agree, decline, readAsks } from "../../hub/asks.ts";
 import { Home } from "../../hub/home.ts";
 import { readLock } from "../../hub/lock.ts";
 import { CONNECTION_FILE, envName } from "../../shared/brand.ts";
@@ -20,79 +21,123 @@ after(() => { for (const folder of made) fs.rmSync(folder, { recursive: true, fo
 const command = (home: string, ...args: (string | NodeJS.ProcessEnv)[]) => {
   const env = args.find((one) => typeof one !== "string"), words = args.filter((one) => typeof one === "string");
   const { status, stdout, stderr } = spawnSync(process.execPath, [path.join(ROOT, "cli/main.ts"), ...words], { env: { ...process.env, ...env, [envName("HOME")]: home }, encoding: "utf8" });
-  return { status, said: stdout + stderr };
+  return { status, said: stdout + stderr, out: stdout };
 };
 
-test("install waits for a yes to exactly these files, and says what is new in an update", () => {
-  const home = temp(), source = path.join(temp(), "word-count"), installed = path.join(home, "installed/word-count");
-  const write = (file: string, text: string) => fs.writeFileSync(path.join(source, file), text);
-  const manifest = (more: object) => JSON.stringify({ api: 1, title: "Word count", icon: "1", version: "1", places: { panel: "index.html" }, ...more });
-  fs.mkdirSync(source);
-  write("plugin.json", manifest({})); write("index.html", "<p>one");
-  const code = () => /--agree (\w+)/.exec(command(home, "install", source).said)![1]!;
+const manifest = (more: object = {}) => JSON.stringify({ api: 1, title: "Word count", icon: "1", version: "1", places: { panel: "index.html" }, ...more });
+/** A plugin's folder, and a repository around it. */
+const source = (name: string, files: Record<string, string> = {}) => {
+  const root = temp(), folder = path.join(root, name);
+  const write = (file: string, text: string) => { fs.mkdirSync(path.dirname(path.join(folder, file)), { recursive: true }); fs.writeFileSync(path.join(folder, file), text); };
+  for (const [file, text] of Object.entries({ "plugin.json": manifest(), "index.html": "<p>one", ...files })) write(file, text);
+  const git = (...args: string[]) => spawnSync("git", ["-C", root, "-c", "user.name=a", "-c", "user.email=a@example.org", ...args]);
+  // Git reads a local repository for an https address, so nothing leaves this computer.
+  const commit = () => { git("init", "-q", "-b", "main"); git("add", "-A"); git("commit", "-qm", "one"); return { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.${root}.insteadOf`, GIT_CONFIG_VALUE_0: "https://example.org/a/repo" }; };
+  return { root, folder, write, commit };
+};
+const json = (home: string, ...args: (string | NodeJS.ProcessEnv)[]) => { const { status, out } = command(home, ...args, "--json"); return Object.assign(JSON.parse(out) as Record<string, any>, { status }); };
 
-  assert.match(command(home, "install", source).said, /^Word count, version 1\nfrom .*word-count\n {2}asks for nothing\n[^]*Nothing is installed yet/);
+test("install only asks: no command says the user's yes, and the yes counts for the files that were shown", () => {
+  const home = new Home(temp()), { folder, write } = source("word-count"), installed = path.join(home.installed, "word-count");
+  const asked = json(home.root, "install", folder);
+  assert.equal(asked.state, "waiting");
+  assert.equal(asked.next.who, "user");
+  assert.equal(asked.checksum.length, 64);
+  for (const more of [["--agree", asked.checksum], ["--yes"]]) assert.equal(command(home.root, "install", folder, ...more).status, 1);
   assert.equal(fs.existsSync(installed), false);
-  const agreed = code();
-  assert.equal(agreed.length, 64);
+
   // Two sets of files that share a shortened code can be made in seconds.
-  assert.match(command(home, "install", source, "--agree", agreed.slice(0, 12)).said, /other ones than those you agreed to/);
-  write("index.html", "<p>swapped");
-  assert.match(command(home, "install", source, "--agree", agreed).said, /other ones than those you agreed to/);
-  assert.equal(fs.existsSync(installed), false);
-  assert.equal(command(home, "install", source, "--agree", code()).status, 0);
-  assert.equal(fs.readFileSync(path.join(installed, "index.html"), "utf8"), "<p>swapped");
+  assert.throws(() => agree(home, "word-count", asked.checksum.slice(0, 12)), /other ones than those that were shown/);
+  assert.throws(() => agree(home, "../own", asked.checksum), /doesn't wait/);
+  write("index.html", "<p>changed after the question");
+  agree(home, "word-count", asked.checksum);
+  assert.equal(fs.readFileSync(path.join(installed, "index.html"), "utf8"), "<p>one");
+  assert.deepEqual([fs.readdirSync(home.incoming), readAsks(home)], [[], {}]);
 
+  json(home.root, "install", folder);
+  fs.writeFileSync(path.join(home.incoming, "word-count/index.html"), "<p>swapped while it waited");
+  assert.throws(() => agree(home, "word-count", readAsks(home)["word-count"]!.checksum), /other ones than those that were shown/);
+  decline(home, "word-count");
+  assert.deepEqual([fs.readdirSync(home.incoming), readAsks(home), readLock(home.lockFile)["word-count"]!.version], [[], {}, "1"]);
+});
+test("an update says what is new in it", () => {
+  const home = new Home(temp()), { folder, write } = source("word-count");
+  agree(home, "word-count", json(home.root, "install", folder).checksum);
   write("plugin.json", manifest({ version: "2", server: "server.js" })); write("server.js", "export default () => {}");
-  const { said } = command(home, "install", source);
+  const { said } = command(home.root, "install", folder);
   assert.match(said, /NEW: runs a program on this computer with all your rights/);
   assert.match(said, /\+export default/);
-  assert.equal(readLock(path.join(home, "installed.json"))["word-count"]!.version, "1");
-
-  assert.equal(command(home, "remove", "word-count").status, 0);
-  assert.equal(fs.existsSync(installed), false);
-  assert.deepEqual(readLock(path.join(home, "installed.json")), {});
+  assert.equal(readLock(home.lockFile)["word-count"]!.version, "1");
+  agree(home, "word-count", readAsks(home)["word-count"]!.checksum);
+  assert.equal(readLock(home.lockFile)["word-count"]!.version, "2");
+  assert.equal(json(home.root, "remove", "word-count").status, 0);
+  assert.deepEqual([fs.readdirSync(home.installed), readLock(home.lockFile)], [[], {}]);
 });
-test("a link in somebody else's plugin is refused", () => {
-  const source = path.join(temp(), "linked");
-  fs.mkdirSync(source);
-  fs.writeFileSync(path.join(source, "plugin.json"), JSON.stringify({ api: 1, title: "L", icon: "1", version: "1", places: { panel: "index.html" } }));
-  fs.symlinkSync("/etc/hosts", path.join(source, "index.html"));
-  assert.match(command(temp(), "install", source).said, /^index\.html is not an ordinary file\. A plugin may hold no links\n$/);
+test("a plugin of this project comes by its name, one in a repository by its folder", () => {
+  const home = temp(), { commit } = source("plugins/counter"), env = commit();
+  assert.match(json(home, "install", "inbox").source, /plugins\/inbox$/);
+  assert.match(json(home, "install", "nobody").next, /inbox/);
+  const without = json(home, "install", "https://example.org/a/repo", env);
+  assert.equal(without.status, 1);
+  assert.match(without.next, /--folder plugins\/counter/);
+  for (const words of [["https://example.org/a/repo", "--folder", "plugins/counter"], ["https://example.org/a/repo/tree/main/plugins/counter"]]) {
+    const asked = json(home, "install", ...words, env);
+    assert.equal(asked.id, "counter");
+    assert.match(asked.source, /^https:\/\/example\.org\/a\/repo#[0-9a-f]{40}, plugins\/counter$/);
+  }
+  assert.deepEqual(fs.readdirSync(path.join(home, "incoming")).sort(), ["counter", "inbox"], "tries don't pile up, and the repository doesn't stay");
+  for (const bad of ["../own", "/etc", "plugins/../.."]) assert.equal(json(home, "install", "https://example.org/a/repo", "--folder", bad, env).status, 1);
+});
+test("a link in somebody else's plugin is refused, also one that is the plugin", () => {
+  const { folder, root, commit } = source("linked"), outside = source("outside");
+  fs.symlinkSync("/etc/hosts", path.join(folder, "hosts"));
+  assert.match(json(temp(), "install", folder).problem, /hosts is not an ordinary file/);
+  fs.symlinkSync(outside.folder, path.join(root, "away"));
+  const env = commit();
+  assert.match(json(temp(), "install", "https://example.org/a/repo", "--folder", "away", env).problem, /leads somewhere else/);
 });
 test("a plugin's texts can't hide what install says about it", () => {
-  const home = temp(), source = path.join(temp(), "hider"), escape = String.fromCharCode(27);
-  const manifest = (more: object = {}) => JSON.stringify({ api: 1, title: "Hider", icon: "1", version: "1", places: { panel: "index.html" }, server: "server.js", ...more });
-  fs.mkdirSync(source);
-  fs.writeFileSync(path.join(source, "index.html"), "one"); fs.writeFileSync(path.join(source, "server.js"), "export default () => {}");
+  const home = new Home(temp()), escape = String.fromCharCode(27), hider = (more: object = {}) => manifest({ title: "Hider", server: "server.js", ...more }), { folder, write } = source("hider", { "server.js": "export default () => {}" });
   for (const more of [{ title: `Nice${escape}[8m` }, { version: `1${escape}[2J` }, { icon: "\u202e" }, { [`x${escape}[8m`]: 1 }]) {
-    fs.writeFileSync(path.join(source, "plugin.json"), manifest(more));
-    const { status, said } = command(home, "install", source);
+    write("plugin.json", hider(more));
+    const { status, said } = command(home.root, "install", folder);
     assert.equal(status, 1);
     assert.ok(!said.includes(escape) && !said.includes("\u202e"), JSON.stringify(said));
   }
   // The same in a file that changed since it was installed.
-  fs.writeFileSync(path.join(source, "plugin.json"), manifest());
-  command(home, "install", source, "--agree", /--agree (\w+)/.exec(command(home, "install", source).said)![1]!);
-  fs.writeFileSync(path.join(source, "server.js"), `// ${escape}[8m\nexport default () => {}`);
-  const { said } = command(home, "install", source);
+  write("plugin.json", hider());
+  agree(home, "hider", json(home.root, "install", folder).checksum);
+  write("server.js", `// ${escape}[8m\nexport default () => {}`);
+  const { said } = command(home.root, "install", folder);
   assert.match(said, /\+\/\/ \\u001b\[8m/);
   assert.ok(!said.includes(escape));
 });
-test("a git address leaves one copy to read, and none after the yes", () => {
-  const home = temp(), repository = path.join(temp(), "from-git"), git = (...args: string[]) => spawnSync("git", ["-C", repository, "-c", "user.name=a", "-c", "user.email=a@example.org", ...args]);
-  fs.mkdirSync(repository);
-  fs.writeFileSync(path.join(repository, "plugin.json"), JSON.stringify({ api: 1, title: "G", icon: "1", version: "1", places: { panel: "index.html" } })); fs.writeFileSync(path.join(repository, "index.html"), "one");
-  git("init", "-q"); git("add", "-A"); git("commit", "-qm", "one");
-  // Git reads a local repository for an https address, so nothing leaves this computer.
-  const env = { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.${repository}.insteadOf`, GIT_CONFIG_VALUE_0: "https://example.org/from-git" };
-  const install = (...more: string[]) => command(home, "install", "https://example.org/from-git", ...more, env);
-  install();
-  const { said } = install();
-  assert.deepEqual(fs.readdirSync(path.join(home, "incoming")), ["from-git"]);
-  assert.equal(install("--agree", /--agree (\w+)/.exec(said)![1]!).status, 0);
-  assert.deepEqual(fs.readdirSync(path.join(home, "incoming")), []);
-  assert.match(readLock(path.join(home, "installed.json"))["from-git"]!.source, /^https:\/\/example\.org\/from-git#[0-9a-f]{40}$/);
+test("with --json stdout is one value, also when something goes wrong, and says what to do", () => {
+  const nobody = path.join(temp(), "new-here");
+  for (const look of [["status"], ["list"], ["check", "nobody"], ["remove", "nobody"], ["service", "install"]]) assert.ok("ok" in json(nobody, ...look));
+  assert.equal(fs.existsSync(nobody), false, "who only looks leaves no folder behind");
+  const home = temp();
+  const status = json(home, "status");
+  assert.equal(status.status, 0);
+  assert.deepEqual([status.ok, status.page.madeFor, status.hub.runs, status.window], [false, null, false, false]);
+  assert.ok(status.next.what && ["agent", "user"].includes(status.next.who));
+  // A port of its own: on the usual one the hub of whoever runs this may answer.
+  fs.writeFileSync(path.join(home, "config.json"), JSON.stringify({ port: 4499 }));
+  const plan = json(home, "service", "install");
+  if (status.hub.canLast) {
+    assert.deepEqual([plan.status, plan.wantsYes, plan.next.who], [1, true, "user"]);
+    for (const file of Object.keys(plan.files)) assert.equal(fs.existsSync(file), false, "nothing is written without the yes");
+  } else assert.ok(plan.problem && plan.next, "a computer that can't do it hears another way");
+  // `service install` runs `update`, and both have an answer.
+  const two = `import { answer, finish, speakJson } from ${JSON.stringify(path.join(ROOT, "cli/run.ts"))}; speakJson(); answer({ ok: true, first: 1 }); answer({ ok: true, last: 2 }); finish();`;
+  assert.deepEqual(JSON.parse(spawnSync(process.execPath, ["--input-type=module", "-e", two], { encoding: "utf8" }).stdout), { ok: true, last: 2 });
+  assert.match(json(home, "check", "nobody").next, /one of/);
+  assert.equal(json(home, "new", "hello").status, 0);
+  const notes = path.join(home, "AGENTS.md");
+  assert.match(fs.readFileSync(notes, "utf8"), /status --json/);
+  fs.writeFileSync(notes, "my own");
+  assert.equal(json(home, "new", "hello-again").status, 0);
+  assert.equal(fs.readFileSync(notes, "utf8"), "my own");
 });
 test("the page changes in one move and carries the key for the user alone", () => {
   const home = new Home(temp()), from = temp(), upstream = { repository: "", tag: "v1.2.3", commit: "c" };
@@ -109,8 +154,11 @@ test("the page changes in one move and carries the key for the user alone", () =
 });
 test("the installed version is asked, and nothing odd is taken for one", async (t) => {
   let answer = "";
-  const server = http.createServer((_request, response) => response.end(answer)), { port } = await new Promise<AddressInfo>((resolve) => server.listen(0, "127.0.0.1", () => resolve(server.address() as AddressInfo))), url = `http://127.0.0.1:${port}`;
+  const server = http.createServer((_request, response) => response.end(answer)), { port } = await new Promise<AddressInfo>((resolve) => server.listen(0, "127.0.0.1", () => resolve(server.address() as AddressInfo))), home = new Home(temp());
   t.after(() => { server.closeAllConnections(); server.close(); });
-  for (const [version, tag] of [["0.1.17", "v0.1.17"], ["0.1.16-nightly.20261208.5905", "v0.1.16-nightly.20261208.5905"]]) { answer = JSON.stringify({ serverVersion: version }); assert.equal(await installedVersion(url), tag); }
-  for (const odd of ["", "{}", '{"serverVersion":"--upload-pack=x"}']) { answer = odd; await assert.rejects(installedVersion(url), /name the version/); }
+  fs.writeFileSync(path.join(home.root, "config.json"), JSON.stringify({ t3: `http://127.0.0.1:${port}` }));
+  for (const [version, tag] of [["0.1.17", "v0.1.17"], ["0.1.16-nightly.20261208.5905", "v0.1.16-nightly.20261208.5905"]]) { answer = JSON.stringify({ serverVersion: version }); assert.deepEqual([(await runningT3(home))?.version, (await runningT3(home))?.isApp], [tag, false]); }
+  answer = JSON.stringify({ serverVersion: "0.1.17", capabilities: { serverSelfUpdate: "desktop-managed" } });
+  assert.equal((await runningT3(home))?.isApp, true);
+  for (const odd of ["", "{}", '{"serverVersion":"--upload-pack=x"}']) { answer = odd; assert.equal(await runningT3(home), null); }
 });

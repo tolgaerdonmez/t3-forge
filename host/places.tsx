@@ -5,11 +5,12 @@ import { Component, type ComponentProps, type ComponentType, type ReactNode, use
 import type { ComposerBannerStack, ComposerBannerStackItem } from "~/components/chat/ComposerBannerStack";
 import { Button } from "~/components/ui/button";
 import { SidebarMenuButton, useSidebarMobile } from "~/components/ui/sidebar";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import type { AppRouter } from "~/router";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import type { PluginInfo } from "../shared/protocol.ts";
 import { type Fit, Frame, setRouter } from "./Frame.tsx";
-import { follow, getState, update, useHub, usePlugin } from "./hub.ts";
+import { follow, getState, showMain, update, useHub, usePlugin } from "./hub.ts";
 import { Icon, PluginIcon } from "./Icon.tsx";
 import { openPlugin, togglePlugin } from "./tabs.ts";
 import { useWritingThread } from "./windows.tsx";
@@ -127,7 +128,7 @@ export function Card({ code, own }: { code: string; own: ReactNode }) {
 type StripProps = ComponentProps<typeof ComposerBannerStack>;
 /** A line above the writing box per plugin that has something to say. T3 Code draws it like its own notices. */
 export function Lines({ T3, props }: { T3: ComponentType<StripProps>; props: StripProps }) {
-  const { plugins, statuses, unfolded } = useHub(), words = wordsIn(useLanguage()), thread = useWritingThread();
+  const { plugins, statuses, unfolded } = useHub(), words = wordsIn(useLanguage()), thread = useWritingThread(), view = useOwnerWindow();
   const ours = plugins.flatMap((plugin): ComposerBannerStackItem[] => {
     const status = plugin.status ?? statuses[plugin.id];
     // A thread with a line of its own shows that one, also when it is empty.
@@ -137,7 +138,7 @@ export function Lines({ T3, props }: { T3: ComponentType<StripProps>; props: Str
     if (!said?.line && !(isOpen && file)) return [];
     return [{
       id: `plugin:${plugin.id}`, variant: "info", icon: <Icon name={plugin.icon} className="size-3" />, title: <span data-plugin-line={plugin.id}>{said?.line ?? plugin.title}</span>,
-      actions: <Button {...(isOpen && file ? { size: "icon-xs", "aria-label": words.fold, title: words.fold } : { size: "xs" })} variant="ghost" aria-expanded={file && thread ? isOpen : undefined} onClick={() => { if (file && thread) update({ unfolded: isOpen ? null : { id: plugin.id, threadId: thread.threadId } }); else openPlugin(plugin.id, "panel", own ? thread : null); }}>{isOpen && file ? <ChevronDown /> : (said?.action ?? words.open)}</Button>,
+      actions: <Button {...(isOpen && file ? { size: "icon-xs", "aria-label": words.fold, title: words.fold } : { size: "xs" })} variant="ghost" aria-expanded={file && thread ? isOpen : undefined} onClick={() => { if (file && thread) update({ unfolded: isOpen ? null : { id: plugin.id, threadId: thread.threadId } }); else { showMain(view); openPlugin(plugin.id, "panel", own ? thread : null); } }}>{isOpen && file ? <ChevronDown /> : (said?.action ?? words.open)}</Button>,
       ...(isOpen && file ? { children: <div data-plugin-unfolded={plugin.id} style={{ minWidth: 0 }}><Frame plugin={plugin} file={file} fit={{ first: 120, least: 40, most: Math.round(Math.min(460, window.innerHeight * 0.5)) }} blend from={own ? thread : null} onEscape={() => update({ unfolded: null })} /></div> } : {}),
     }];
   });

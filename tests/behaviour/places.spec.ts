@@ -101,3 +101,12 @@ test("a failed update is told in the sidebar", async ({ desk, t3 }) => {
   fs.rmSync(path.join(desk.home, "update-failed.md"));
   await expect(entry).toHaveCount(0);
 });
+
+test("a site that opens T3 Code's page can't speak to the plugins in it", async ({ t3, page, surface }) => {
+  test.skip(surface === "desktop", "no site opens the desktop app's window");
+  const opened = page.context().waitForEvent("page");
+  await page.evaluate((url) => { window.open(url); }, t3.address("card"));
+  const other = await opened;
+  await other.locator("[data-plugin-card=inbox] iframe").waitFor();
+  expect(await other.evaluate(() => window.opener)).toBeNull();
+});
