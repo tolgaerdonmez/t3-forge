@@ -78,6 +78,8 @@ export interface Context {
   readonly thread: ThreadRef | null;
   /** T3 Code's own language, like "en", "de" or "pt-BR". */
   readonly language: string;
+  /** T3 Code's narrow layout, where its own parts are a step larger. */
+  readonly phone?: boolean;
 }
 
 /** What T3 Code draws inside a plugin's row, where the markup says data-t3="…". */

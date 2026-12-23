@@ -22,6 +22,8 @@ function start(base) {
       const root = document.documentElement;
       for (const [name, value] of Object.entries(context.theme.variables)) root.style.setProperty(name, value);
       root.style.colorScheme = context.theme.appearance;
+      // On a phone T3 Code's own parts are a step larger, and so are those of @base.css.
+      root.toggleAttribute("data-phone", context.phone === true);
       for (const watch of watchers) watch(context);
       if (data.draft) keepDraft(data.draft);
     }

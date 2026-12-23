@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { Home } from "../../hub/home.ts";
 import { checkPlugin } from "../plugin-check.ts";
-import { CACHE, Failed, say } from "../run.ts";
+import { CACHE, Failed, ROOT, say } from "../run.ts";
 
 /** A folder, or the name of a plugin of the user's own. */
 function pluginFolder(name: string): string {
@@ -20,6 +20,8 @@ export default async function check([name]: string[]) {
   const checked = await checkPlugin(folder, pictures, (right) => say(`note  it ${right}`));
   for (const note of checked.notes) say(`note  ${note}`);
   if (checked.pictures.length > 0) say(`look  ${checked.pictures.length} pictures in ${pictures}\n      ${checked.pictures.map((file) => path.basename(file)).join("  ")}`);
+  for (const warning of checked.warnings) say(`warn  ${warning}`);
+  if (checked.warnings.length > 0) say(`      ${path.join(ROOT, "docs/design.md")} says how T3 Code does it`);
   for (const problem of checked.problems) say(`FAIL  ${problem}`);
   if (checked.problems.length > 0) throw new Failed(`${path.basename(folder)}: ${checked.problems.length === 1 ? "1 problem" : `${checked.problems.length} problems`}`);
   say(`ok    ${path.basename(folder)}`);

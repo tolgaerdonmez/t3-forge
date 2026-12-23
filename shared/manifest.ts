@@ -1,4 +1,6 @@
 /** plugin.json: what a plugin is, where it appears, and what it uses. Checked by the hub, the host and the CLI alike. */
+import ICONS from "./icons.json" with { type: "json" };
+
 export const API = 1;
 
 export const PLACES = {
@@ -20,6 +22,7 @@ const USES = {
 export interface Manifest {
   readonly api: typeof API;
   readonly title: string;
+  /** The name of an icon from icons.json, or up to 8 characters that are shown as they are. */
   readonly icon: string;
   readonly version: string;
   readonly places: Partial<Record<Place, string>>;
@@ -55,7 +58,9 @@ export function parseManifest(raw: unknown): { manifest: Manifest } | { problems
     return "";
   };
   if (raw.api !== API) problems.push(`"api" must be ${API}, the version of the plugin API this host speaks`);
-  const title = text("title", 40), icon = text("icon", 8), version = text("version", 40);
+  const title = text("title", 40), icon = text("icon", 40), version = text("version", 40);
+
+  if (icon.length > 8 && !Object.hasOwn(ICONS, icon)) problems.push(`"icon" has no ${JSON.stringify(icon)}. docs/design.md lists the names`);
 
   const places: Partial<Record<Place, string>> = {};
   if (!isRecord(raw.places) || Object.keys(raw.places).length === 0) problems.push(`"places" must name at least one of ${Object.keys(PLACES).join(", ")}`);

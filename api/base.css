@@ -1,15 +1,223 @@
-/* A plain start in T3 Code's colors: <link rel="stylesheet" href="@base.css">. It styles elements only, no class names. */
-* { box-sizing: border-box; }
-html { background: var(--background); }
-body { margin: 0; padding: 12px; font: 14px/1.5 var(--font-sans, system-ui, sans-serif); color: var(--foreground); }
-h1, h2, h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; line-height: 1.35; }
-h1 { font-size: 16px; }
-p { margin: 0 0 8px; }
-small { color: var(--muted-foreground); }
-a { color: var(--primary); }
-button, input, textarea, select { font: inherit; color: inherit; background: transparent; border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; }
-button { cursor: pointer; }
-button:hover { background: color-mix(in srgb, var(--foreground) 6%, transparent); }
-:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
-textarea { width: 100%; resize: vertical; }
-code, pre { font-family: var(--font-mono, monospace); font-size: 13px; }
+/*
+ * T3 Code's own look for a plugin's page: <link rel="stylesheet" href="@base.css">. docs/design.md shows every part.
+ * Everything stands in a layer, so whatever a plugin writes itself wins, whatever its selector.
+ * Sizes are in rem: they follow the interface size the reader set in T3 Code. Colors are T3 Code's, and change with its theme.
+ * tests/looks/kit.spec.ts holds each part against T3 Code's real one.
+ */
+@import "@icons.css" layer(t3);
+
+@layer t3 {
+  :root {
+    --radius-small: calc(var(--radius) - 4px);
+    --radius-medium: calc(var(--radius) - 2px);
+    --radius-large: calc(var(--radius) + 4px);
+    --height: 2rem; --height-small: 1.75rem; --height-tiny: 1.5rem;
+    --icon: 1rem; --icon-tiny: .875rem;
+    --text: .875rem; --text-line: 1.25rem; --text-tiny: .75rem; --text-tiny-line: 1rem; --mark: .75rem; --dot: .375rem;
+    /* What lies under a field or a button with a border. */
+    --field: light-dark(var(--background), color-mix(in srgb, var(--input) 32%, transparent));
+    --raised: light-dark(var(--popover), color-mix(in srgb, var(--input) 32%, transparent));
+    --focus: inset 0 0 0 1px var(--background), inset 0 0 0 3px var(--ring);
+    --edge: 0 1px 2px rgb(0 0 0 / .05);
+  }
+  /* On a phone T3 Code is a step larger, and a field below 16px would make iOS zoom in. */
+  :root[data-phone] { --height: 2.25rem; --height-small: 2rem; --height-tiny: 1.75rem; --icon: 1.125rem; --icon-tiny: 1rem; --text: 1rem; --text-line: 1.5rem; --text-tiny: .875rem; --text-tiny-line: 1.25rem; --mark: .875rem; --dot: .5rem; }
+
+  *, ::before, ::after { box-sizing: border-box; }
+  html { font-size: var(--font-size, 16px); background: var(--background); -webkit-font-smoothing: var(--font-smoothing, auto); -webkit-text-size-adjust: 100%; }
+  body { margin: 0; padding: .75rem; font: .875rem/1.25rem var(--font-sans, system-ui, sans-serif); color: var(--foreground); overflow-wrap: break-word; }
+  [hidden] { display: none !important; }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { border-radius: 3px; background: var(--scrollbar-thumb); }
+  ::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb-hover); }
+  ::placeholder { color: var(--placeholder); opacity: 1; }
+
+  textarea::placeholder { color: color-mix(in oklab, currentColor 50%, transparent); }
+
+  /* Text */
+  h1, h2, h3, h4 { margin: 0; font-weight: 600; text-wrap: balance; }
+  h1 { font-size: 1.25rem; line-height: 1.375; }
+  h2 { font-size: 1rem; line-height: 1.5rem; }
+  h3, h4 { font-size: .875rem; line-height: 1.25rem; font-weight: 500; }
+  p { margin: 0; }
+  small, .quiet { color: var(--muted-foreground); }
+  small { font-size: .75rem; line-height: 1rem; }
+  a { color: var(--primary); text-underline-offset: 2px; }
+  hr { height: 1px; margin: .5rem 0; border: 0; background: var(--border); }
+  code, pre, .mono { font-family: var(--font-mono, monospace); font-size: .75rem; line-height: 1.5; }
+  pre { margin: 0; padding: .5rem .75rem; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--code-background); color: var(--code-foreground); }
+  img, svg, video { display: block; max-width: 100%; }
+
+  /* Buttons. Without a class: the one with a border. */
+  button, .button {
+    -webkit-tap-highlight-color: transparent; position: relative; display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; gap: .5rem;
+    height: var(--height); margin: 0; padding: 0 calc(.75rem - 1px); border: 1px solid var(--input); border-radius: var(--radius); background: var(--raised) padding-box; box-shadow: var(--edge);
+    font: 500 var(--text)/var(--text-line) var(--font-sans, system-ui, sans-serif); color: var(--foreground); text-decoration: none; white-space: nowrap; cursor: pointer; outline: 0; user-select: none; transition: box-shadow .15s cubic-bezier(.4, 0, .2, 1), scale .15s cubic-bezier(.4, 0, .2, 1);
+  }
+  @media (hover: hover) { button:hover, .button:hover { background-color: light-dark(color-mix(in srgb, var(--accent-surface) 50%, transparent), color-mix(in srgb, var(--input) 64%, transparent)); } }
+  button:active, .button:active { scale: .97; box-shadow: none; }
+  :is(button, .button, summary, [tabindex]):focus-visible { outline: 0; box-shadow: var(--focus); }
+  button:disabled { opacity: .64; pointer-events: none; box-shadow: none; }
+  button.small, .button.small { height: var(--height-small); gap: .375rem; padding: 0 calc(.625rem - 1px); }
+  button.tiny, .button.tiny { height: var(--height-tiny); gap: .375rem; padding: 0 calc(.5rem - 1px); font-size: var(--text-tiny); line-height: var(--text-tiny-line); --icon: var(--icon-tiny); }
+  /* Only an icon in it. It needs an aria-label. */
+  button.square, .button.square { width: var(--height); padding: 0; }
+  button.square.small, .button.square.small { width: var(--height-small); }
+  button.square.tiny, .button.square.tiny { width: var(--height-tiny); }
+  :is(button, .button):not(.square) > [class*="icon-"] { margin-inline: -.125rem; }
+  :is(button, .button):not(.primary, .danger, .ghost, .link) > [class*="icon-"] { color: var(--muted-foreground); }
+  button.primary, .button.primary { border-color: var(--primary); background: var(--primary); color: var(--primary-foreground); box-shadow: inset 0 1px rgb(255 255 255 / .16), 0 1px 2px color-mix(in srgb, var(--primary) 24%, transparent); }
+  @media (hover: hover) { button.primary:hover, .button.primary:hover { background: color-mix(in srgb, var(--primary) 90%, transparent); } }
+  button.primary:active, .button.primary:active { box-shadow: inset 0 1px rgb(0 0 0 / .08); }
+  button.primary:disabled { box-shadow: none; }
+  button.primary:focus-visible, .button.primary:focus-visible { box-shadow: inset 0 0 0 1px var(--ring), inset 0 0 0 3px var(--primary-foreground); }
+  button.ghost, .button.ghost { border-color: transparent; background: none; color: var(--muted-foreground); box-shadow: none; }
+  @media (hover: hover) { button.ghost:hover, .button.ghost:hover { background: var(--accent-surface); color: var(--foreground); } }
+  button.ghost:is([aria-pressed="true"], [aria-current]:not([aria-current="false"])) { background: var(--accent-surface); color: var(--foreground); }
+  button.ghost:focus-visible, .button.ghost:focus-visible { box-shadow: var(--focus); }
+  button.danger, .button.danger { color: var(--destructive-foreground); }
+  @media (hover: hover) { button.danger:hover, .button.danger:hover { border-color: color-mix(in srgb, var(--destructive) 32%, transparent); background-color: color-mix(in srgb, var(--destructive) 4%, transparent); } }
+  /* In the middle of a text. */
+  button.link { display: inline; height: auto; padding: 0; border: 0; border-radius: 2px; background: none; box-shadow: none; font: inherit; font-weight: 500; color: inherit; text-align: start; white-space: normal; user-select: auto; }
+  @media (hover: hover) { button.link:hover { background: none; text-decoration: underline; text-underline-offset: 2px; } }
+  button.link:active { scale: 1; }
+  button.link:focus-visible { box-shadow: none; outline: 2px solid var(--ring); }
+  /* A finger needs more than what is seen. */
+  @media (pointer: coarse) { button:not(.link, .option, .menu *, .segmented *)::after, .button::after { content: ""; position: absolute; top: 50%; left: 50%; width: 100%; height: 100%; min-width: 2.75rem; min-height: 2.75rem; translate: -50% -50%; } }
+
+  /* Fields */
+  input, textarea, select { font: 400 var(--text)/var(--text-line) var(--font-sans, system-ui, sans-serif); color: var(--foreground); }
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), textarea, select {
+    width: 100%; min-width: 0; height: var(--height); margin: 0; padding: 0 calc(.75rem - 1px); border: 1px solid var(--input); border-radius: var(--radius); background: var(--field) padding-box; box-shadow: var(--edge); outline: 0; transition: box-shadow .15s cubic-bezier(.4, 0, .2, 1);
+  }
+  input:not([type="checkbox"], [type="radio"]) { line-height: calc(var(--height) - 2px); }
+  textarea { display: block; height: auto; min-height: calc(4.375rem + 2px); max-height: 16rem; padding-block: calc(.375rem - 1px); field-sizing: content; resize: vertical; }
+  :root[data-phone] textarea { min-height: calc(5.125rem + 2px); }
+  textarea[rows], :root[data-phone] textarea[rows] { min-height: 0; }
+  :is(input, select).small { height: var(--height-small); line-height: calc(var(--height-small) - 2px); padding-inline: calc(.625rem - 1px); }
+  textarea.small { min-height: calc(4.125rem + 2px); padding: calc(.25rem - 1px) calc(.625rem - 1px); }
+  select.tiny { gap: .25rem; height: var(--height-tiny); padding-inline: calc(.5rem - 1px); border-radius: var(--radius-medium); font-size: var(--text-tiny); line-height: var(--text-tiny-line); }
+  :is(input:not([type="checkbox"], [type="radio"]), textarea, select):focus-visible { border-color: var(--ring); box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--ring) 24%, transparent); }
+  :is(input, textarea, select)[aria-invalid="true"] { border-color: color-mix(in srgb, var(--destructive) 36%, transparent); box-shadow: none; }
+  :is(input, textarea, select):disabled { opacity: .64; box-shadow: none; }
+  label { font-weight: 500; }
+  label:has(> input:is([type="checkbox"], [type="radio"])) { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
+
+  select { appearance: none; padding-right: 1.75rem; background: var(--field) url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="gray" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>') no-repeat right .5rem center padding-box; cursor: pointer; text-overflow: ellipsis; }
+  /* Where the browser lets a page draw the list too, it is T3 Code's menu. */
+  @supports (appearance: base-select) {
+    select, select::picker(select) { appearance: base-select; }
+    select { display: inline-flex; align-items: center; gap: .5rem; padding-right: calc(.75rem - 1px); background: var(--field) padding-box; white-space: nowrap; }
+    select.ghost { border-color: transparent; background: none; box-shadow: none; color: var(--muted-foreground); }
+    select.ghost:is(:hover, :open) { background: var(--accent-surface); color: var(--foreground); }
+    select::picker-icon { content: ""; flex: none; width: .875rem; height: .875rem; margin: 0 -.25rem 0 auto; background: var(--icon-muted); opacity: .7; mask: var(--icon-chevron-down) center / contain; }
+    select::picker(select) { margin-block: 4px; min-width: anchor-size(width); padding: .25rem; border: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent); border-radius: var(--radius); background: var(--popover); box-shadow: 0 16px 40px -18px light-dark(rgb(0 0 0 / .55), rgb(0 0 0 / .8)); }
+    option { display: flex; align-items: center; min-height: var(--height-small); padding: .25rem .5rem; border-radius: var(--radius-small); font-size: var(--text); line-height: var(--text-line); color: var(--foreground); outline: 0; cursor: pointer; }
+    option:checked { background: color-mix(in srgb, var(--foreground) 8%, transparent); }
+    option:is(:hover, :focus-visible) { background: var(--accent-surface); }
+    option::checkmark { display: none; }
+  }
+
+  input:is([type="checkbox"], [type="radio"]) { appearance: none; position: relative; display: inline-grid; place-items: center; flex: none; width: var(--icon); height: var(--icon); margin: 0; border: 1px solid var(--input); border-radius: .25rem; background: var(--field) padding-box; box-shadow: var(--edge); cursor: pointer; }
+  input[type="radio"], .radio { border-color: color-mix(in srgb, var(--foreground) 55%, transparent); border-radius: 50%; }
+  input:is([type="checkbox"], [type="radio"]):checked { border-color: var(--primary); background: var(--primary); box-shadow: none; }
+  input[type="checkbox"]:not(.switch):checked::before { content: ""; width: var(--mark); height: var(--mark); background: var(--primary-foreground); mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5.252 12.7 10.2 18.63 18.748 5.37"/></svg>') center / contain; }
+  input[type="radio"]:checked::before, [aria-pressed="true"] > .radio::before { content: ""; width: var(--dot); height: var(--dot); border-radius: 50%; background: var(--primary-foreground); }
+  input:is([type="checkbox"], [type="radio"]):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+  input[type="checkbox"].switch { --thumb: 1rem; width: calc(var(--thumb) * 2 - 2px); height: calc(var(--thumb) + 2px); place-items: center start; padding: 2px; border: 0; border-radius: 99px; background: var(--input); box-shadow: none; transition: background-color .2s; }
+  input.switch::before { content: ""; width: calc(var(--thumb) - 2px); height: calc(var(--thumb) - 2px); border-radius: 50%; background: light-dark(var(--background), var(--muted-foreground)); transition: translate .15s; }
+  input[type="checkbox"].switch:checked { background: var(--primary); }
+  input.switch:checked::before { translate: calc(var(--thumb) - 4px); background: var(--background); }
+  :root[data-phone] input.switch { --thumb: 1.25rem; }
+
+  /* One of a few, always visible. Its buttons say aria-pressed or aria-selected. */
+  .segmented { display: flex; width: fit-content; max-width: 100%; gap: .125rem; padding: .125rem; border-radius: var(--radius); background: color-mix(in srgb, var(--input) 40%, transparent); }
+  .segmented > button { flex: 1 1 auto; min-width: 0; height: 1.5rem; padding: 0 .625rem; border-color: transparent; border-radius: var(--radius-medium); background: none; box-shadow: none; font-size: var(--segment, .875rem); line-height: 1.25rem; color: var(--muted-foreground); --icon: .875rem; }
+  @media (hover: hover) { .segmented > button:hover { background: light-dark(color-mix(in srgb, var(--background) 55%, transparent), color-mix(in srgb, var(--input) 32%, transparent)); color: var(--foreground); } }
+  .segmented > button:is([aria-pressed="true"], [aria-selected="true"]) { background: light-dark(var(--background), color-mix(in srgb, var(--input) 72%, transparent)); color: var(--foreground); box-shadow: 0 1px 2px rgb(0 0 0 / .1); }
+  :root[data-phone] .segmented { --segment: .75rem; }
+  .segmented > button:focus-visible { box-shadow: var(--focus); }
+  @media (pointer: coarse) { .segmented > button { height: 2.25rem; } }
+
+  /* What to look at, like the tabs of the right panel. */
+  .tabs { display: flex; gap: .25rem; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .tabs > button { height: 1.5rem; gap: .25rem; padding: 0 .5rem; border: 0; border-radius: var(--radius-medium); background: none; box-shadow: none; font-size: .75rem; font-weight: 400; line-height: 1rem; color: var(--muted-foreground); --icon: .75rem; }
+  @media (hover: hover) { .tabs > button:hover { background: color-mix(in srgb, var(--accent-surface) 60%, transparent); color: var(--foreground); } }
+  .tabs > button:is([aria-pressed="true"], [aria-selected="true"]) { background: var(--accent-surface); color: var(--foreground); }
+  .tabs > button:focus-visible { box-shadow: var(--focus); }
+
+  /* A group of things that belong together. */
+  .card { min-width: 0; padding: .75rem; border: 1px solid color-mix(in srgb, var(--border) 60%, transparent); border-radius: var(--radius-large); background: color-mix(in srgb, var(--card) 40%, transparent); box-shadow: var(--edge); }
+
+  /* An answer to pick, like in T3 Code's own questions: <button class="option" aria-pressed="false"><i class="radio"></i><span>Label<small>More</small></span><kbd>1</kbd></button> */
+  button.option { display: flex; align-items: start; justify-content: start; gap: .625rem; width: 100%; height: auto; padding: .375rem; border: 0; border-radius: var(--radius-medium); background: none; box-shadow: none; font: 500 .875rem/1.25rem var(--font-sans, system-ui, sans-serif); color: color-mix(in srgb, var(--foreground) 70%, transparent); text-align: start; white-space: normal; transition: background-color .15s, color .15s; }
+  button.option > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  button.option small { display: block; margin-top: .125rem; font-size: .6875rem; font-weight: 400; line-height: 1rem; color: var(--secondary-label); }
+  @media (hover: hover) { button.option:hover { background: color-mix(in srgb, var(--muted) 30%, transparent); } }
+  button.option:active { scale: 1; }
+  button.option:is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]) { color: var(--foreground); }
+  button.option:focus-visible { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 25%, transparent); }
+  .radio { display: grid; place-items: center; flex: none; width: var(--icon); height: var(--icon); margin-top: .125rem; border: 1px solid color-mix(in srgb, var(--foreground) 55%, transparent); background: var(--field) padding-box; box-shadow: var(--edge); }
+  [aria-pressed="true"] > .radio { border-color: var(--primary); background: var(--primary); box-shadow: none; }
+
+  /* A row to open, in a list. */
+  button.row { display: flex; justify-content: start; gap: .625rem; width: 100%; height: var(--height); padding: 0 .625rem; border: 0; background: none; box-shadow: none; font-weight: 400; text-align: start; }
+  button.row > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  @media (hover: hover) { button.row:hover { background: color-mix(in srgb, var(--accent-surface) 60%, transparent); } }
+  button.row:active { scale: 1; }
+  button.row:is([aria-current]:not([aria-current="false"]), [aria-selected="true"]) { background: var(--accent-surface); }
+  button.row:focus-visible { box-shadow: var(--focus); }
+
+  .badge { display: inline-flex; align-items: center; justify-content: center; gap: .25rem; min-width: 1.125rem; height: 1.125rem; padding: 0 calc(.25rem - 1px); border: 1px solid transparent; border-radius: var(--radius-small); background: var(--secondary); font-size: .75rem; font-weight: 500; line-height: 1rem; color: var(--secondary-foreground); white-space: nowrap; --icon: .75rem; }
+  :root[data-phone] .badge { min-width: 1.375rem; height: 1.375rem; font-size: .875rem; line-height: 1.25rem; --icon: .875rem; }
+  .badge:is(.info, .success, .warning, .error) { background: light-dark(color-mix(in srgb, var(--own) 8%, transparent), color-mix(in srgb, var(--own) 16%, transparent)); }
+  .badge.info { --own: var(--info); color: var(--info-foreground); }
+  .badge.success { --own: var(--success); color: var(--success-foreground); }
+  .badge.warning { --own: var(--warning); color: var(--warning-foreground); }
+  .badge.error { --own: var(--destructive); color: var(--destructive-foreground); }
+  kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 1.25rem; height: 1.25rem; padding: 0 .25rem; border-radius: .25rem; background: color-mix(in srgb, var(--foreground) 7%, transparent); font: 500 .75rem/1rem var(--font-sans, system-ui, sans-serif); color: var(--muted-foreground); }
+
+  /* <button popovertarget="more">…</button> <div class="menu" id="more" popover>…buttons, <hr>, <small>a heading</small></div> */
+  .menu { min-width: 8rem; max-width: calc(100vw - 1rem); padding: .25rem; border: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent); border-radius: var(--radius); background: var(--popover); color: var(--popover-foreground); box-shadow: 0 16px 40px -18px light-dark(rgb(0 0 0 / .55), rgb(0 0 0 / .8)); }
+  .menu[popover] { position-area: bottom span-right; position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline; margin: 4px 0; }
+  .menu button { display: flex; justify-content: start; width: 100%; height: auto; min-height: var(--height-small); padding: .25rem .5rem; border: 0; border-radius: var(--radius-small); background: none; box-shadow: none; font-weight: 400; text-align: start; }
+  .menu button:is(:hover, :focus-visible) { background: var(--accent-surface); box-shadow: none; }
+  .menu button:active { scale: 1; }
+  .menu button.danger { color: var(--destructive-foreground); }
+  .menu button:not(.danger) > [class*="icon-"] { color: var(--muted-foreground); opacity: .8; }
+  .menu > small { display: block; padding: .375rem .5rem; font-weight: 500; }
+  .menu > hr { margin: .25rem .5rem; }
+
+  /* <div class="empty"><i class="icon-inbox"></i><h2>Nothing waits for you</h2><p>What comes next, in one sentence.</p></div> */
+  .empty { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .375rem; padding: 2rem 1.5rem; text-align: center; text-wrap: balance; color: var(--muted-foreground); }
+  .empty :is(h1, h2, h3) { font-size: .875rem; font-weight: 600; line-height: 1.25rem; color: var(--foreground); }
+  .empty p { max-width: 30rem; }
+  /* The icon lies on two empty cards. */
+  .empty:has(> [class*="icon-"]:first-child) { padding-top: 6rem; }
+  .empty:has(> [class*="icon-"]:first-child)::before, .empty:has(> [class*="icon-"]:first-child)::after, .empty > [class*="icon-"]:first-child + *::before { content: ""; position: absolute; top: 2rem; left: calc(50% - 1.125rem); width: 2.25rem; height: 2.25rem; border: 1px solid var(--border); border-radius: var(--radius-medium); background: linear-gradient(var(--card), var(--card)) padding-box, linear-gradient(var(--background), var(--background)); }
+  .empty::before { z-index: 1; box-shadow: 0 1px 3px rgb(0 0 0 / .05); }
+  .empty::after { translate: -.125rem -1px; rotate: -10deg; scale: .84; transform-origin: bottom left; }
+  .empty > [class*="icon-"]:first-child + *::before { translate: .125rem -1px; rotate: 10deg; scale: .84; transform-origin: bottom right; }
+  .empty > [class*="icon-"]:first-child { z-index: 2; position: absolute; top: calc(2rem + .5625rem); left: calc(50% - .5625rem); width: 1.125rem; height: 1.125rem; color: var(--foreground); }
+  .empty > button { margin-top: .75rem; }
+
+  .notice { --icon: 1rem; display: flex; gap: .5rem; padding: .5rem calc(.75rem); border: 1px solid var(--border); border-radius: var(--radius-large); background: light-dark(transparent, color-mix(in srgb, var(--input) 32%, transparent)); font-size: .75rem; line-height: 1rem; }
+  .notice > :not([class*="icon-"]):not(button) { flex: 1; min-width: 0; color: var(--muted-foreground); }
+  .notice:is(.warning, .error) > :not([class*="icon-"], button) { color: color-mix(in srgb, currentColor 80%, transparent); }
+  .notice.info { border-color: color-mix(in srgb, var(--info) 32%, transparent); background: color-mix(in srgb, var(--info) 4%, transparent); }
+  .notice.success { border-color: color-mix(in srgb, var(--success) 32%, transparent); background: color-mix(in srgb, var(--success) 4%, transparent); }
+  .notice.warning { border-color: color-mix(in srgb, var(--warning) 32%, transparent); background: var(--warning-surface); color: var(--warning-foreground); }
+  .notice.error { border-color: color-mix(in srgb, var(--destructive) 32%, transparent); background: var(--destructive-surface); color: var(--destructive-foreground); }
+  .notice > [class*="icon-"] { color: var(--muted-foreground); }
+  .notice.info > [class*="icon-"] { color: var(--info); } .notice.success > [class*="icon-"] { color: var(--success); } .notice.warning > [class*="icon-"] { color: var(--warning); } .notice.error > [class*="icon-"] { color: var(--destructive); }
+
+  .skeleton { min-height: .75rem; border-radius: var(--radius-small); background: color-mix(in srgb, var(--muted-foreground) 15%, transparent); }
+  .skeleton.round { border-radius: 99px; }
+  @media (prefers-reduced-motion: no-preference) { .skeleton { animation: t3-skeleton 2.4s infinite; } .spin { animation: t3-spin 1s linear infinite; } }
+  @keyframes t3-skeleton { 0%, 42%, 100% { opacity: 1; } 50%, 92% { opacity: .55; } }
+  @keyframes t3-spin { to { rotate: 1turn; } }
+
+  /* Only read aloud. */
+  .hidden-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}

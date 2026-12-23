@@ -2,11 +2,12 @@
 import { useLocation } from "@tanstack/react-router";
 import { useLanguage } from "./language.ts";
 import { useEffect, useRef, useState } from "react";
-import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
+import { useMediaQuery } from "~/hooks/useMediaQuery";
 import type { AppRouter } from "~/router";
 import { cleanStatus, type Context, type FromPlugin, type PluginInfo, type ThreadRef, type ToPlugin } from "../shared/protocol.ts";
 import { address, getState, openPlugin, update, useHub } from "./hub.ts";
 import { useOpenLink } from "./links.ts";
+import { usePalette } from "./palette.ts";
 import { isThread, listedThreads } from "./threads.ts";
 
 let router: AppRouter | null = null;
@@ -46,16 +47,18 @@ function colorBehind(element: Element | null): string | null {
 export interface Fit { readonly first: number; readonly least: number; readonly most: number }
 
 export function Frame({ plugin, file, input = null, fit, blend = false }: { plugin: PluginInfo; file: string; input?: unknown; fit?: Fit; blend?: boolean }) {
-  const { revision } = useHub(), theme = useHtmlRenderTheme(), pathname = useLocation({ select: (location) => location.pathname });
+  const { revision } = useHub(), paletteAt = usePalette(), phone = useMediaQuery("max-sm"), pathname = useLocation({ select: (location) => location.pathname });
   const frame = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(fit?.first ?? 0);
   const [, environmentId, threadId] = /^\/([^/]+)\/([^/]+)$/.exec(pathname) ?? [];
   const isOpen = environmentId !== undefined && threadId !== undefined && !["settings", "draft"].includes(environmentId);
-  const context: { -readonly [Key in keyof Context]: Context[Key] } = { theme, input, thread: isOpen ? { environmentId, threadId: decodeURIComponent(threadId) } : null, language: useLanguage() };
+  const context: { -readonly [Key in keyof Context]: Context[Key] } = { theme: paletteAt(null), input, thread: isOpen ? { environmentId, threadId: decodeURIComponent(threadId) } : null, language: useLanguage(), phone };
   const openLink = useOpenLink(context.thread), latest = useRef({ plugin, context, openLink });
   useEffect(() => {
     const behind = blend && colorBehind(frame.current);
-    if (behind) context.theme = { ...theme, variables: { ...theme.variables, "--background": behind } };
+    // The sidebar has colors of its own, so the palette is read where the page stands.
+    const theme = paletteAt(frame.current);
+    context.theme = behind ? { ...theme, variables: { ...theme.variables, "--background": behind } } : theme;
     latest.current = { plugin, context, openLink };
     pageIn(frame.current)?.postMessage({ t3: "context", value: context } satisfies ToPlugin, "*");
   });
