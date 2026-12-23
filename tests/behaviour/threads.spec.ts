@@ -37,6 +37,10 @@ test("a plugin sends nothing by itself", async ({ apart, view }) => {
 
 test("a thread tells the group T3 Code has it in, with its id and its picture", async ({ apart, view }) => {
   // Here, because a server of its own can have the setting without the other checks.
+  // T3 Code's page tells the threads only while a plugin follows them.
+  apart.desk.write("follows", "server.js", "export default ({ threads }) => { threads(() => {}); return {}; };");
+  apart.desk.write("follows", "index.html", `<script src="@page.js"></script><p>follows</p>`);
+  apart.desk.write("follows", "plugin.json", JSON.stringify({ api: 1, title: "Follows", icon: "!", version: "1", places: { panel: "index.html" }, server: "server.js", uses: ["threads"] }));
   const { page } = view, none = { group: null, groupId: null, groupIcon: null };
   const told = () => { const { group, groupId, groupIcon } = apart.heard.find(({ title }) => title === "Checkout") ?? {}; return { group, groupId, groupIcon }; };
   const turnGroups = async (isOn: boolean) => {
@@ -65,6 +69,7 @@ test("a thread tells the group T3 Code has it in, with its id and its picture", 
   await expect.poll(told, SOON).toEqual({ group: "Summer", groupId, groupIcon: { kind: "lucide", name: expect.any(String), color: "red" } });
   await turnGroups(false);
   await expect.poll(told, SOON).toEqual(none);
+  fs.rmSync(path.join(apart.desk.own, "follows"), { recursive: true });
 });
 
 test("a plugin that answers the threads with a status hears them once, and again when one changed", async ({ apart, view }) => {
