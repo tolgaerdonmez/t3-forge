@@ -10,10 +10,10 @@
 
 **A page for your phone's browser** exists only if you name an address for it, see [running.md](docs/running.md#on-a-phone-in-its-browser). The hub still listens on `127.0.0.1` only, and answers under exactly that address:
 
-- T3 Code's own server decides who is signed in. It is asked before every answer to T3 Code's page, and at most five seconds before every other one. Without a session that may work with threads and run commands there is no list, no plugin's page and no stream, and one that ends takes them along.
+- T3 Code's own server decides who is signed in. It is asked before every answer to T3 Code's page, and at most five seconds before every other one. Without a session that may work with threads and run commands there is no list, no plugin's page and no stream. One that ends takes them along, an open stream within half a minute.
 - The key never leaves this computer. A browser gets an address of its own instead, which is worth nothing without its session.
 - Other pages get nothing, also those on another port of the same name, although a browser sends them your cookie.
-- Plugins' pages and T3 Code's page then come from one address. The sandbox keeps them apart as on the desktop: they have no origin, no cookie and no storage. What is weaker is what the browser does by itself. Safari gives such frames no process of their own, so a plugin in an endless loop freezes the whole page until you close it.
+- Plugins' pages and T3 Code's page then come from one address. The sandbox keeps them apart as on the desktop: they have no origin, no cookie and no storage. What is weaker is what the browser does by itself. A phone's browser may run such frames in T3 Code's own process, and then a plugin in an endless loop freezes the whole page until you close it.
 
 **A plugin's page** runs in a sandboxed frame without T3 Code's origin. It can't read T3 Code's window, storage or key. It loads only its own files and the hosts it names in `uses`. That counts for a lasting connection (`wss://`), too, over which such a host can send and hear for as long as the page is open. And it can't leave for another address: a second page around it holds it in place. Threads it can list or open only with a word in `uses`, and the same goes for web addresses, which open only right after you pressed something in it. Without any, every page still learns which thread is open, may open itself, and may set its number and line. The browser may give such frames a process of their own; where it doesn't, a page in an endless loop can freeze the window.
 
