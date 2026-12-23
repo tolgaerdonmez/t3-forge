@@ -1,20 +1,20 @@
 /** Where plugins appear in T3 Code, besides the thread list. */
-import { AppWindow, ChevronDown, X } from "lucide-react";
-import { Component, type ComponentProps, type ComponentType, type ReactNode, useEffect, useRef } from "react";
-import type { ComposerBannerStack, ComposerBannerStackItem } from "~/components/chat/ComposerBannerStack";
+import { X } from "lucide-react";
+import { Children, Component, type ComponentProps, type ComponentType, createContext, type MouseEvent, type ReactNode, use, useEffect, useRef } from "react";
 import { Button } from "~/components/ui/button";
-import { SidebarMenuButton, useSidebarMobile } from "~/components/ui/sidebar";
-import { useOwnerWindow } from "~/lib/ownerWindow";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import { type SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebarMobile } from "~/components/ui/sidebar";
+import { contextMenuSourceOf, openContextMenuFromKeyboard } from "~/contextMenuSource";
+import { readLocalApi } from "~/localApi";
 import type { AppRouter } from "~/router";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import type { PluginInfo } from "../shared/protocol.ts";
 import { type Fit, Frame, setRouter } from "./Frame.tsx";
 import { followThreads } from "./follow.ts";
 import { followHistory } from "./history.ts";
-import { follow, showMain, update, useHub, usePlugin } from "./hub.ts";
-import { Icon, PluginIcon } from "./Icon.tsx";
+import { follow, update, useHub, usePlugin } from "./hub.ts";
+import { PluginIcon } from "./Icon.tsx";
 import { openPlugin, togglePlugin } from "./tabs.ts";
-import { useWritingThread } from "./windows.tsx";
 import { useLanguage } from "./language.ts";
 import { wordsIn } from "./words.ts";
 
@@ -63,24 +63,36 @@ export function Page({ children }: { children: ReactNode }) {
   );
 }
 
+/** Like T3 Code's own buttons beside it, see SidebarUtilityItem in its SidebarChrome.tsx. */
 function Entry({ plugin, isOff = false }: { plugin: PluginInfo; isOff?: boolean }) {
   const { page, front, hasPanel } = useHub(), status = useStatus(plugin), isOpen = page === plugin.id || (page === null && hasPanel && front === plugin.id), words = wordsIn(useLanguage());
-  const { panel, page: own, modal } = plugin.places, name = words.inWindow(plugin.title), opens = panel ?? own ?? modal;
+  const { panel, page: own, modal } = plugin.places, opens = (panel ?? own ?? modal) !== undefined, count = isOff ? 0 : (status?.count ?? 0), name = count > 0 ? `${plugin.title} (${count})` : plugin.title;
+  const menu = async (event: MouseEvent) => {
+    event.preventDefault();
+    if (!opens || isOff) return;
+    const chosen = await readLocalApi()?.contextMenu.show([
+      ...(panel ? [{ id: "panel" as const, label: words.inPanel }] : []),
+      { id: "modal" as const, label: words.inWindow },
+      ...(own ?? panel ? [{ id: "page" as const, label: words.asPage }] : []),
+    ], { x: event.clientX, y: event.clientY }, contextMenuSourceOf(event));
+    if (chosen) openPlugin(plugin.id, chosen, null);
+  };
   return (
-    <div style={{ position: "relative" }}>
-      <SidebarMenuButton
-        type="button" data-plugin-entry={plugin.id} title={plugin.error} aria-pressed={isOpen} isActive={isOpen} disabled={isOff}
-        onClick={(event) => { if (opens) togglePlugin(plugin.id, event.metaKey || event.ctrlKey ? "page" : "panel"); else update({ modal: plugin.id }); }}
-      >
-        <PluginIcon plugin={plugin} />
-        <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", paddingInlineEnd: 28 }}>{plugin.title}</span>
-        <span style={{ minWidth: 14, textAlign: "end", fontVariantNumeric: "tabular-nums", color: "var(--muted-foreground)" }}>{isOff ? null : status?.count}</span>
-      </SidebarMenuButton>
-      {opens && !isOff ? (
-        // Beside the entry, not in it: a button in a button reaches nobody without a mouse.
-        <Button size="icon-xs" variant="ghost-muted" aria-label={name} title={name} style={{ position: "absolute", insetInlineEnd: 30, top: "50%", translate: "0 -50%" }} onClick={() => openPlugin(plugin.id, "modal", null)}><AppWindow /></Button>
-      ) : null}
-    </div>
+    <SidebarMenuItem className="shrink-0">
+      <SharedTooltipTrigger
+        render={
+          <SidebarMenuButton
+            type="button" size="icon" data-plugin-entry={plugin.id} aria-label={plugin.error ? `${name}: ${plugin.error}` : name} aria-pressed={isOpen} isActive={isOpen} disabled={isOff}
+            onClick={(event) => { if (opens) togglePlugin(plugin.id, event.metaKey || event.ctrlKey ? "page" : "panel"); else update({ modal: plugin.id }); }}
+            onContextMenu={(event) => void menu(event)} onKeyDown={openContextMenuFromKeyboard}
+          >
+            <PluginIcon plugin={plugin} />
+            {count > 0 ? <span aria-hidden data-plugin-count="" className="pointer-events-none absolute top-0.5 right-0.5 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-primary px-0.5 font-medium text-3xs text-primary-foreground leading-none tabular-nums ring-2 ring-sidebar">{count > 99 ? "99+" : count}</span> : null}
+          </SidebarMenuButton>
+        }
+        label={plugin.error ? <>{name}<br />{plugin.error}</> : name}
+      />
+    </SidebarMenuItem>
   );
 }
 /** On a phone the sidebar covers everything. It goes away when a plugin's page opens, as it does when a thread opens. */
@@ -95,7 +107,16 @@ export function Entries() {
   useMakeRoom();
   const { plugins, off } = useHub(), entries = (all: readonly PluginInfo[]) => all.filter((plugin) => plugin.places.panel ?? plugin.places.page ?? plugin.places.modal ?? plugin.error), shown = entries(plugins);
   if (shown.length === 0) return null;
-  return <nav aria-label="Plugins" style={{ padding: "4px 8px", display: "flex", flexDirection: "column", gap: 1 }}>{shown.map((plugin) => <Entry key={plugin.id} plugin={plugin} />)}{entries(off ?? []).map((plugin) => <Entry key={plugin.id} plugin={plugin} isOff />)}</nav>;
+  // As one part of the row: with many of them, or in a narrow sidebar, they go on in a second line and T3 Code's own stay where they are.
+  return <SidebarMenuItem className="min-w-0"><ul aria-label="Plugins" className="flex min-w-0 flex-wrap items-center gap-1">{shown.map((plugin) => <Entry key={plugin.id} plugin={plugin} />)}{entries(off ?? []).map((plugin) => <Entry key={plugin.id} plugin={plugin} isOff />)}</ul></SidebarMenuItem>;
+}
+
+/** Only the row of buttons at the bottom of the sidebar; T3 Code uses the same list elsewhere. */
+export const InFooter = createContext(false);
+export function FooterMenu({ T3, props }: { T3: ComponentType<ComponentProps<typeof SidebarMenu>>; props: ComponentProps<typeof SidebarMenu> }) {
+  const isRow = use(InFooter), [first, ...rest] = Children.toArray(props.children);
+  // T3 Code's own buttons are one child; what it says beside them, like an update, comes after and keeps to the right.
+  return isRow ? <InFooter value={false}><T3 {...props}>{first}<Boundary><Entries /></Boundary>{rest}</T3></InFooter> : <T3 {...props} />;
 }
 
 const TOP: Fit = { first: 40, least: 1, most: 240 };
@@ -121,24 +142,4 @@ export function Card({ code, own }: { code: string; own: ReactNode }) {
   const plugin = plugins.find((one) => one.id === named?.plugin);
   if (!plugin?.places.card) return own;
   return <div data-plugin-card={plugin.id} style={{ margin: "8px 0" }}><Frame plugin={plugin} file={plugin.places.card} input={named?.input ?? null} fit={CARD} /></div>;
-}
-
-type StripProps = ComponentProps<typeof ComposerBannerStack>;
-/** A line above the writing box per plugin that has something to say. T3 Code draws it like its own notices. */
-export function Lines({ T3, props }: { T3: ComponentType<StripProps>; props: StripProps }) {
-  const { plugins, statuses, unfolded } = useHub(), words = wordsIn(useLanguage()), thread = useWritingThread(), view = useOwnerWindow();
-  const ours = plugins.flatMap((plugin): ComposerBannerStackItem[] => {
-    const status = plugin.status ?? statuses[plugin.id];
-    // A thread with a line of its own shows that one, also when it is empty.
-    const own = thread && status?.threads?.[thread.threadId] ? status.threads[thread.threadId] : undefined, said = own ?? status;
-    const isOpen = thread !== null && unfolded?.id === plugin.id && unfolded.threadId === thread.threadId, file = plugin.places.line;
-    // Unfolded, it stays until the reader closes it: what was answered last can still be taken back.
-    if (!said?.line && !(isOpen && file)) return [];
-    return [{
-      id: `plugin:${plugin.id}`, variant: "info", icon: <Icon name={plugin.icon} className="size-3" />, title: <span data-plugin-line={plugin.id}>{said?.line ?? plugin.title}</span>,
-      actions: <Button {...(isOpen && file ? { size: "icon-xs", "aria-label": words.fold, title: words.fold } : { size: "xs" })} variant="ghost" aria-expanded={file && thread ? isOpen : undefined} onClick={() => { if (file && thread) update({ unfolded: isOpen ? null : { id: plugin.id, threadId: thread.threadId } }); else { showMain(view); openPlugin(plugin.id, "panel", own ? thread : null); } }}>{isOpen && file ? <ChevronDown /> : (said?.action ?? words.open)}</Button>,
-      ...(isOpen && file ? { children: <div data-plugin-unfolded={plugin.id} style={{ minWidth: 0 }}><Frame plugin={plugin} file={file} fit={{ first: 120, least: 40, most: Math.round(Math.min(460, window.innerHeight * 0.5)) }} blend from={own ? thread : null} onEscape={() => update({ unfolded: null })} /></div> } : {}),
-    }];
-  });
-  return ours.length === 0 ? <T3 {...props} /> : <T3 {...props} items={[...props.items, ...ours]} />;
 }

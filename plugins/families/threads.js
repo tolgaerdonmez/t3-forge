@@ -13,17 +13,17 @@ function lead(name, thread, members, color, closed) {
   const parts = [count("waiting-for-you") && `${count("waiting-for-you")} waiting for you`, count("working") && `${count("working")} working`].filter(Boolean);
   return `<div class="lead" style="--color: ${color}">
     <b>${esc(name[0].toUpperCase())}</b>
-    <span><strong><em data-t3="title">${esc(thread.title)}</em>${dot(thread)}<small data-t3="time"></small></strong><small>${esc(name)} · ${parts.join(" · ") || `${members.length} threads`}</small></span>
+    <span><strong><em data-t3="title">${esc(thread.title)}</em>${dot(thread)}<small><i data-t3="time"></i><i data-t3="actions"></i></small></strong><small>${esc(name)} · ${parts.join(" · ") || `${members.length} threads`}</small></span>
     ${members.length > 0 ? `<button data-toggle="closed:${esc(name)}" aria-expanded="${!closed}" aria-label="Threads of ${esc(name)}">${CHEVRON}</button>` : ""}
   </div>`;
 }
-const member = (thread) => `<div class="member">${dot(thread)}<span data-t3="title">${esc(thread.title)}</span><small>${WORDS[thread.status] || `<b data-t3="time"></b>`}</small><u data-t3="harness"></u></div>`;
+const member = (thread) => `<div class="member">${dot(thread)}<span data-t3="title">${esc(thread.title)}</span><small>${WORDS[thread.status] || `<b data-t3="time"></b>`}<b data-t3="actions"></b></small><u data-t3="harness"></u></div>`;
 
 /** @type {import("../../api/types.d.ts").ListPlugin} */
 export default {
   controls: [
     { id: "show", label: "Show", options: { all: "All threads", families: "Families", mine: "Waiting for me" } },
-    { id: "sort", label: "Sort", options: { t3: "T3's order", newest: "Newest first", name: "By name" } },
+    { id: "sort", label: "Sort", marks: false, options: { t3: "T3's order", newest: "Newest first", name: "By name" } },
   ],
   list(threads, view) {
     const open = threads.filter((thread) => thread.section !== "settled" && thread.section !== "snoozed");

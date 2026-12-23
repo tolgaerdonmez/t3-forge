@@ -42,7 +42,7 @@ test("every page hears its own plugin, and every press is answered at once", asy
   await test.step("in tabs, a card, a line, the window, the sidebar and the list", async () => {
     for (const id of IDS) await t3.entry(id).click();
     await page.locator("[data-composer-banner-stack]").getByRole("button", { name: "Unfold" }).click();
-    await page.getByRole("button", { name: "Open Plugin inbox in a window" }).click();
+    await t3.openIn("inbox", "in a window");
     await t3.windowStands();
     await works(["inbox", "inbox", "inbox"]);
     const inside = t3.frame("modal", "inbox");

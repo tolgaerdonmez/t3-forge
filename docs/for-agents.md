@@ -120,7 +120,7 @@ There is no command for this yes. **Don't make one**: no copying into `installed
 2. `node cli/main.ts new <name> --json` makes a working one and answers with `folder`, `data` and `guide`.
 3. Change it there. With the page open, each save is on the user's screen at once.
 4. `node cli/main.ts check <name> --json` opens it in every place and size, light and dark. Repair every entry of `problems`, and **look at every file in `pictures`**. The first time it fetches a headless browser, about 100 MB.
-5. Tell the user where to find it: the entry in the sidebar, or, for a card, what an agent has to write into a message.
+5. Tell the user where to find it: the plugin's button at the bottom of the sidebar, or, for a card, what an agent has to write into a message.
 
 Say what you built it on. A plugin with a `server.js` runs all the time as a program of the user's; if it reads files, starts programs or uses the network, they should know.
 

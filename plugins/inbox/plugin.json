@@ -3,6 +3,6 @@
   "title": "Inbox",
   "icon": "inbox",
   "version": "1.0.0",
-  "places": { "card": "card.html", "panel": "inbox.html", "page": "inbox.html" },
+  "places": { "card": "card.html", "line": "inbox.html", "panel": "inbox.html", "page": "inbox.html" },
   "server": "server.js"
 }

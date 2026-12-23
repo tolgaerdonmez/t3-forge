@@ -47,7 +47,10 @@ test.describe("a thread's own window", () => {
       await expect(t3.frame("card", "inbox").locator("#out")).toHaveText(world().threads.alpha1);
     });
     await test.step("what it opens is in the main window, which comes to the front", async () => {
-      await apart.page.locator("[data-composer-banner-stack]").getByRole("button", { name: "Show" }).click();
+      const list = apart.frame("unfolded", "inbox");
+      await line.click();
+      await expect(list.getByText("Release today or on Monday?")).toBeVisible();
+      await list.locator("body").evaluate(() => void (window as any).t3.open("panel"));
       await expect(t3.frame("panel", "inbox").getByText("Release today or on Monday?")).toBeVisible();
       await expect.poll(() => page.evaluate(() => (window as any).cameToFront === true)).toBe(true);
     });

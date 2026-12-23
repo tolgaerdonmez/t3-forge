@@ -9,12 +9,11 @@ test.use({ plugins: ["inbox", "families"], thread: "alpha1", contextOptions: { r
 // The usual tolerance for colors is wider than the step from a row to the open row.
 const CLOSE = { maxDiffPixels: 20, threshold: 0.01 };
 const PARTS: Record<string, (t3: T3Page) => Locator> = {
-  menus: ({ page }) => page.locator("[data-plugin-controls]"),
   lead: (t3) => t3.row("alpha"),
   "member, open": (t3) => t3.row("alpha1"),
   "member, waiting": (t3) => t3.row("alpha2"),
   line: ({ page }) => page.locator("[data-composer-banner-stack]"),
-  entries: ({ page }) => page.getByRole("navigation", { name: "Plugins" }),
+  entries: ({ page }) => page.getByRole("list", { name: "Plugins" }),
   card: ({ page }) => page.locator("[data-plugin-card]"),
   panel: ({ page }) => page.locator("[data-plugin-panel]"),
 };
@@ -31,6 +30,15 @@ for (const scheme of ["light", "dark"] as const)
       await page.addStyleTag({ content: '[slot="t3-time"] { display: inline-block !important; width: 3rem !important; visibility: hidden !important; }' });
       await t3.rowsRest();
       for (const [name, part] of Object.entries(PARTS)) await expect.soft(part(t3)).toHaveScreenshot(`${name}, ${scheme}.png`, CLOSE);
+      // Unfolded, and with a choice that hides threads: then the button is marked.
+      await t3.choose("Show", "Families");
+      await expect.soft(page.locator("[data-plugin-filter]")).toHaveScreenshot(`filter button, ${scheme}.png`, CLOSE);
+      await t3.openMenus();
+      await t3.menu("Show").click();
+      await page.mouse.move(640, 4);
+      await expect.soft(t3.menus()).toHaveScreenshot(`menus, ${scheme}.png`, CLOSE);
+      await page.keyboard.press("Escape");
+      await t3.choose("Show", "All threads");
       ask(new Home(desk.home), "plan", path.join(SAMPLES, "plan"), "https://example.org/plan#1");
       const waits = page.getByRole("group", { name: "Plugins that wait for you" });
       await expect.soft(waits).toHaveScreenshot(`waits, ${scheme}.png`, CLOSE);

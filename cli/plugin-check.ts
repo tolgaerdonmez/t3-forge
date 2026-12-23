@@ -64,7 +64,7 @@ export async function checkPlugin(folder: string, pictures: string, before: (rig
           // Also what the page catches: a call that never works is a mistake.
           page.on("response", (response) => { if (/\/@call\//.test(response.url())) void response.text().then((text) => (response.ok() ? (JSON.parse(text) as { error?: string }).error ?? "" : text)).then((error) => { if (/^(The server part has no|This plugin has no)/.test(error)) said.add(error); }).catch(() => {}); });
           await page.goto(stand.url);
-          await page.evaluate(([context, answers]) => { Object.assign(window, { context, answers }); }, [{ theme: THEMES[theme], phone: width < 640 && (place === "page"), input: sampleInput(folder), thread: null, opened: place === "line" ? { thread: null, count: 1 } : null, language: "en" }, answersFor(manifest)] as const);
+          await page.evaluate(([context, answers]) => { Object.assign(window, { context, answers }); }, [{ theme: THEMES[theme], phone: width < 640 && (place === "page"), input: sampleInput(folder), thread: null, opened: place === "line" ? { thread: null, action: false, count: 1 } : null, language: "en" }, answersFor(manifest)] as const);
           await page.evaluate(([src, key]) => (window as any).show(src, key), [pluginAddress(hub.port, base(hub, id), `@frame?file=${encodeURIComponent(file)}`), home.key()]);
           const frame = page.frameLocator("iframe").frameLocator("iframe");
           const answered = await page.waitForFunction(() => (window as any).heard.some((one: FromPlugin) => one.t3 === "height"), null, { timeout: 5000 }).then(() => true, () => false);

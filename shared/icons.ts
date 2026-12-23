@@ -7,4 +7,4 @@ export const iconStyles = (icons: Readonly<Record<string, string>>): string => {
     ...names.map((name) => `.icon-${name} { --drawing: var(--icon-${name}); }`),
   ].join("\n");
 };
-const svg = (inner: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+const svg = (inner: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;

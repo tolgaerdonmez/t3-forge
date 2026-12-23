@@ -27,12 +27,12 @@ test("write, edit, break and repair a plugin without a reload", async ({ t3, des
   });
   await test.step("a new name shows", async () => {
     write("plugin.json", manifest("My notes"));
-    await expect(t3.entry("notes")).toContainText("My notes");
+    await expect(t3.entry("notes")).toHaveAccessibleName("My notes");
   });
   await test.step("a broken server part is named, the rest goes on", async () => {
     write("server.js", "this is not code");
     await expect(t3.entry("notes").locator("[data-plugin-error]")).toBeVisible();
-    await expect(t3.entry("notes")).toHaveAttribute("title", /SyntaxError/);
+    await expect(t3.entry("notes")).toHaveAccessibleName(/SyntaxError/);
     await expect(t3.entry("inbox")).toContainText("2");
   });
   await test.step("the repair brings it back", async () => {
@@ -55,13 +55,13 @@ test("a mistake in a page's code reaches whoever writes it, and the reader sees 
   await expect(t3.frame("panel", "inbox").getByText("Release today or on Monday?")).toBeVisible();
   await expect(trouble).toHaveCount(0);
   const restore = desk.edit("inbox", "question.js", (code) => code.replace("title.textContent = question", "title.textContent = missing.word"));
-  await expect(t3.entry("inbox")).toHaveAttribute("title", /missing is not defined/);
+  await expect(t3.entry("inbox")).toHaveAccessibleName(/missing is not defined/);
   expect(fs.readFileSync(`${desk.home}/log/inbox.log`, "utf8")).toContain("missing is not defined");
   await expect(trouble).toContainText(/missing is not defined \(question\.js:\d+\)/);
   expect(await t3.copies(trouble.getByRole("button"))).toMatch(/plugin "Inbox" \(inbox\)[^]*missing is not defined[^]*node cli\/main\.ts status --json/);
   restore();
   await expect(trouble).toHaveCount(0);
-  await expect(t3.entry("inbox")).not.toHaveAttribute("title", /./);
+  await expect(t3.entry("inbox")).not.toHaveAccessibleName(/missing is not defined/);
 });
 
 test("a mistake over damaged data goes when the data are whole again", async ({ t3, desk, page }) => {
