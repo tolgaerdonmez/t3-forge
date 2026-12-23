@@ -185,7 +185,6 @@ test.describe("a plugin with a page for the start", () => {
   const START = `<!doctype html><script src="@page.js"></script><button id="go">Alpha</button><button id="other">Inbox</button><pre id="out"></pre><script type="module">
     go.onclick = () => t3.threads.list().then((all) => t3.threads.open(all.find((one) => one.title === "Alpha lead")));
     other.onclick = () => t3.threads.list().then((all) => t3.open("page", { plugin: "inbox", thread: all[0] })).catch((error) => { out.textContent = error.message; });
-    t3.open("page", { plugin: "inbox" }).catch((error) => { out.textContent = error.message; });
   </script>`;
   const made = (desk: Desk) => {
     desk.write("home", "index.html", START);
@@ -199,8 +198,6 @@ test.describe("a plugin with a page for the start", () => {
     await page.goto(phone.between.url);
     await expect(shown(page)).toBeVisible();
     const home = phone.t3.frame("page", "home");
-    // By itself it opens no other plugin.
-    await expect(home.locator("#out")).toHaveText(/only after the reader pressed/);
     await home.locator("#go").tap();
     await expect.poll(() => phone.t3.isOpen("alpha")).toBe(true);
     await expect(shown(page)).toHaveCount(0);
@@ -247,6 +244,23 @@ test.describe("a plugin with a page for the start", () => {
     await page.route(/\/plugins$/, (route) => route.abort());
     await page.reload();
     await expect(page.locator("[data-chat-composer-form]")).toBeVisible({ timeout: 9000 });
+  });
+
+  // In WebKit only with --trace off: there the recorder's looks count as presses.
+  test("it opens another plugin after a press in it, and never by itself", async ({ phone, desk, page }) => {
+    // Its server part keeps the diary, so nobody looks into the page.
+    desk.write("home", "index.html", `<!doctype html><script src="@page.js"></script><body style="margin:0"><button id="go" style="width:100%;height:300px">Open</button><script type="module">
+      const open = (when) => t3.open("page", { plugin: "nobody" }).catch((error) => t3.call("note", when + ": " + error.message));
+      for (const ms of [0, 500, 1500]) setTimeout(open, ms, "alone");
+      go.onclick = () => open("pressed");</script>`);
+    desk.write("home", "server.js", 'import fs from "node:fs"; export default ({ dataDir }) => ({ note(what) { fs.appendFileSync(dataDir + "/notes.txt", what + "\\n"); } });');
+    desk.write("home", "plugin.json", JSON.stringify({ api: 1, title: "Home", icon: "bot", version: "1", places: { start: "index.html" }, server: "server.js", uses: ["open-plugins"] }));
+    const notes = () => { try { return fs.readFileSync(path.join(desk.home, "data/home/notes.txt"), "utf8").trim().split("\n"); } catch { return []; } };
+    await page.goto(phone.between.url);
+    await expect.poll(() => notes().length, { timeout: 9000 }).toBe(3);
+    expect(new Set(notes())).toEqual(new Set(["alone: Another plugin opens only after the reader pressed something in this one"]));
+    await page.touchscreen.tap(195, 200);
+    await expect.poll(() => notes().at(-1)).toBe("pressed: There is no such plugin, or it is off");
   });
 
   test("on a computer there is nothing of it", async ({ phone, desk, page }) => {
