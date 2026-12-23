@@ -114,6 +114,7 @@ const sampleInput = (folder: string): unknown => { try { return JSON.parse(fs.re
 const answersFor = ({ uses }: Manifest) => ({
   "threads.list": uses.includes("threads") ? { value: THREADS } : { error: '"threads.list" needs "threads" in the "uses" of plugin.json' },
   "threads.open": uses.includes("open-thread") ? { value: null } : { error: '"threads.open" needs "open-thread" in the "uses" of plugin.json' },
+  openLink: uses.includes("open-link") ? { value: null } : { error: '"openLink" needs "open-link" in the "uses" of plugin.json' },
   open: { value: null }, status: { value: null },
 });
 /** The hub may start it a second time: macOS reports the copied files a little late. */

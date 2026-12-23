@@ -67,6 +67,7 @@ t3.on("questions", (questions) => { title.textContent = `${questions.length} ope
 | `t3.onContext(watch)` | runs now and when colors, input, language or the open thread change |
 | `t3.threads.list()` | all threads. Uses `threads` |
 | `t3.threads.open(thread)` | opens one. Uses `open-thread` |
+| `t3.openLink(url)` | opens a web address in T3 Code's browser, or in the system's where it has none. Only right after a press. Uses `open-link` |
 | `t3.open("panel")`, `t3.open("page")` | opens this plugin there |
 | `t3.status({ count, line, action })` | see below, for a plugin without `server.js` |
 

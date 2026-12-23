@@ -18,6 +18,7 @@ const isScript = (place: string) => (SCRIPTS as readonly string[]).includes(plac
 const USES = {
   threads: "reads your threads' names and states",
   "open-thread": "opens threads",
+  "open-link": "opens web addresses you press on, which can carry data away",
 } as const;
 
 export interface Manifest {
