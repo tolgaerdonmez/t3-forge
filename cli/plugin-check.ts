@@ -6,14 +6,15 @@ import { readAnswer } from "../host/list/arrange.ts";
 import { Home } from "../hub/home.ts";
 import { type Hub, startHub } from "../hub/hub.ts";
 import { checksum } from "../hub/lock.ts";
-import { describeRights, isPluginId, type Manifest, parseManifest, type Place } from "../shared/manifest.ts";
+import { describeRights, isPluginId, type Manifest, parseManifest, type Place, SCRIPTS } from "../shared/manifest.ts";
 import type { FromPlugin, ThreadInfo } from "../shared/protocol.ts";
 import { lookAt, lookAtStyles } from "./design-check.ts";
 import { prepareBrowser } from "./checks.ts";
 import { pluginAddress, startStand, THEMES, thread } from "./stand/stand.ts";
 
+type Script = (typeof SCRIPTS)[number];
 /** Sizes a place has in T3 Code: on a desktop, and the narrowest one. */
-const SIZES: Record<Exclude<Place, "list">, readonly (readonly [string, number, number])[]> = {
+const SIZES: Record<Exclude<Place, Script>, readonly (readonly [string, number, number])[]> = {
   card: [["wide", 640, 400], ["narrow", 320, 400]], panel: [["wide", 540, 760], ["narrow", 340, 760]], line: [["wide", 640, 400], ["narrow", 320, 400]], modal: [["wide", 1240, 780], ["narrow", 390, 760]], top: [["wide", 370, 240], ["narrow", 190, 240]], page: [["wide", 1000, 760], ["narrow", 390, 760]], settings: [["wide", 440, 600], ["narrow", 320, 600]],
 };
 const THREADS: ThreadInfo[] = [
@@ -53,7 +54,7 @@ export async function checkPlugin(folder: string, pictures: string, before: (rig
     const said = new Set<string>();
     try {
       fs.mkdirSync(pictures, { recursive: true });
-      const pages = Object.entries(manifest.places).filter(([place]) => place !== "list") as [Exclude<Place, "list">, string][];
+      const pages = Object.entries(manifest.places).filter(([place]) => !(SCRIPTS as readonly string[]).includes(place)) as [Exclude<Place, Script>, string][];
       await Promise.all([
         ...pages.flatMap(([place, file]) => SIZES[place].flatMap(([size, width, height]) => (["light", "dark"] as const).map(async (theme) => {
           const page = await browser.newPage({ viewport: { width, height }, colorScheme: theme }), name = `${place}, ${size}, ${theme}`;
@@ -78,22 +79,25 @@ export async function checkPlugin(folder: string, pictures: string, before: (rig
           for (const warning of await frame.locator("html").evaluate(lookAt)) looks.set(warning, [...(looks.get(warning) ?? []), name]);
           await page.close();
         }))),
-        manifest.places.list !== undefined && (async () => {
+        ...SCRIPTS.filter((place) => manifest.places[place] !== undefined).map(async (place) => {
           const page = await browser.newPage();
           await page.goto(stand.url);
           await page.evaluate((value) => { (window as any).threads = value; }, { threads: THREADS, view: {}, language: "en" });
-          await page.evaluate((src) => (window as any).show(src), pluginAddress(hub.port, base(hub, id), `@list.html?file=${encodeURIComponent(manifest.places.list!)}`));
+          await page.evaluate((src) => (window as any).show(src), pluginAddress(hub.port, base(hub, id), `@list.html?file=${encodeURIComponent(manifest.places[place]!)}&place=${place}`));
           const answer = await page.waitForFunction(() => (window as any).heard.findLast((one: FromPlugin) => one.t3 === "list"), null, { timeout: 3000 }).then((handle) => handle.jsonValue() as Promise<Extract<FromPlugin, { t3: "list" }>>, () => null);
           await page.close();
-          if (!answer) problems.push("list: no answer in 3 seconds, so T3 Code would take its own list back");
-          else if (answer.error !== undefined) problems.push(`list: ${answer.error}`);
-          else {
-            const items = (answer.value as { items?: unknown }).items, read = readAnswer(answer.value, new Set(THREADS.map((one) => one.id)));
-            if (!Array.isArray(items)) problems.push("list: list() must return a list");
-            else if (items.length > read.items.size) problems.push(`list: ${items.length - read.items.size} of ${items.length} answers name no thread it was given, or one twice`);
-            notes.push(`list: with ${THREADS.length} sample threads it answers for ${read.items.size}, draws ${[...read.items.values()].filter((item) => item.html !== undefined).length}, hides ${[...read.items.values()].filter((item) => item.hidden).length}`);
+          if (!answer) return void problems.push(`${place}: no answer in 3 seconds, so T3 Code would ${place === "list" ? "take its own list back" : "draw nothing"}`);
+          if (answer.error !== undefined) return void problems.push(`${place}: ${answer.error}`);
+          const items = (answer.value as { items?: unknown }).items, read = readAnswer(answer.value, new Set(THREADS.map((one) => one.id))), draws = [...read.items.values()].filter((item) => item.html !== undefined).length;
+          if (place === "beside") {
+            const wrong = (items as { html?: unknown }[]).filter(({ html }) => html != null).length - draws;
+            if (wrong > 0) problems.push(`beside: ${wrong} of ${THREADS.length} answers are no text, or longer than 20000 letters`);
+            return void notes.push(`beside: with ${THREADS.length} sample threads it draws for ${draws}`);
           }
-        })(),
+          if (!Array.isArray(items)) problems.push("list: list() must return a list");
+          else if (items.length > read.items.size) problems.push(`list: ${items.length - read.items.size} of ${items.length} answers name no thread it was given, or one twice`);
+          notes.push(`list: with ${THREADS.length} sample threads it answers for ${read.items.size}, draws ${draws}, hides ${[...read.items.values()].filter((item) => item.hidden).length}`);
+        }),
       ]);
     } finally { await browser.close(); }
     problems.push(...said);

@@ -10,7 +10,7 @@
 
 **A plugin's page** runs in a sandboxed frame without T3 Code's origin. It can't read T3 Code's window, storage or key. It loads only its own files and the hosts it names in `uses`, and it can't leave for another address: a second page around it holds it in place. Threads it can list or open only with a word in `uses`, and the same goes for web addresses, which open only right after you pressed something in it. Without any, every page still learns which thread is open, may open itself, and may set its number and line. The browser may give such frames a process of their own; where it doesn't, a page in an endless loop can freeze the window.
 
-**A list plugin** runs in a worker and answers with data. Its markup is cleaned before it enters T3 Code's page, and gets 3 seconds.
+**A list plugin** runs in a worker and answers with data. Its markup is cleaned before it enters T3 Code's page, and gets 3 seconds. The same holds for a drawing beside an answer. That one learns only the threads whose chats are open, never what is said in them.
 
 **An installed plugin** is bound to a checksum over all its files. `install` only fetches it. It then waits in a folder where nothing runs, until you press Install in T3 Code's window. No command does that for you, so that an agent can't by mistake. The yes counts for exactly the files that were shown. `install` and `check` refuse a plugin with links in it.
 

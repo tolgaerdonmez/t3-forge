@@ -2,7 +2,7 @@
 
 **Setting this up for somebody, installing a plugin or writing one? Read [docs/for-agents.md](docs/for-agents.md) instead.** This page is about the host itself.
 
-**The idea.** T3 Code's code is never edited and not kept here. `upstream.json` names one commit; a build fetches it into `.cache/`, wraps eleven exports while Vite reads them, and leaves its files as they were. So there is nothing to merge, and following T3 Code stays cheap.
+**The idea.** T3 Code's code is never edited and not kept here. `upstream.json` names one commit; a build fetches it into `.cache/`, wraps fourteen exports while Vite reads them, and leaves its files as they were. So there is nothing to merge, and following T3 Code stays cheap.
 
 | Folder | What it is | May use |
 |---|---|---|

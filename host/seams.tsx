@@ -4,12 +4,16 @@ import type { AppRoot } from "~/AppRoot";
 import type { AppSidebarLayout } from "~/components/AppSidebarLayout";
 import type { ComposerBannerStack } from "~/components/chat/ComposerBannerStack";
 import type { MarkdownCodeBlock } from "~/components/chat/MarkdownCodeBlock";
+import type { ThreadTimeline } from "~/components/chat/ThreadTimeline";
+import type { AssistantTimelineRow } from "~/components/chat/TimelineAssistantRows";
+import type { WorkingTimelineRow } from "~/components/chat/TimelineWorkGroupRows";
 import type { SidebarChromeFooter } from "~/components/sidebar/SidebarChrome";
 import type { SidebarThreadHeader } from "~/components/sidebar/SidebarThreadHeader";
 import type { SidebarThreadRow } from "~/components/sidebar/SidebarThreadRow";
 import type { RightPanelSurfaceContent } from "~/components/chat/RightPanelSurfaceContent";
 import type { PanelTabCloseButton } from "~/components/ui/panel-tab-close-button";
 import { Asks } from "./Asks.tsx";
+import { Answer, BesidePlugins, Chat, Working } from "./beside.tsx";
 import { ListControls, ListPlugin, PluginRow } from "./list/List.tsx";
 import { Boundary, Card, Entries, Lines, Page, Services, Top } from "./places.tsx";
 import { pluginOf } from "./tabs.ts";
@@ -17,7 +21,7 @@ import { Modal, PicturesAlone, SideThread, TabContent, TabFrames, TabIcon } from
 
 const safe = (node: ReactNode) => <Boundary>{node}</Boundary>;
 
-export const root = (T3: typeof AppRoot, props: ComponentProps<typeof AppRoot>) => <><T3 {...props} />{safe(<Services router={props.router} />)}{safe(<ListPlugin />)}</>;
+export const root = (T3: typeof AppRoot, props: ComponentProps<typeof AppRoot>) => <><T3 {...props} />{safe(<Services router={props.router} />)}{safe(<ListPlugin />)}{safe(<BesidePlugins />)}</>;
 
 export const layout = (T3: typeof AppSidebarLayout, props: ComponentProps<typeof AppSidebarLayout>) => <T3 {...props}><Page>{props.children}</Page>{safe(<TabFrames />)}{safe(<Modal />)}{safe(<PicturesAlone />)}</T3>;
 
@@ -47,3 +51,9 @@ export const line = (T3: typeof ComposerBannerStack, props: ComponentProps<typeo
 export const controls = (T3: typeof SidebarThreadHeader, props: ComponentProps<typeof SidebarThreadHeader>) => <><T3 {...props} />{safe(<Top header={props} />)}{safe(<ListControls />)}</>;
 
 export const row = (T3: typeof SidebarThreadRow, props: ComponentProps<typeof SidebarThreadRow>) => <Boundary fallback={<T3 {...props} />}><PluginRow T3={T3} props={props} /></Boundary>;
+
+export const chat = (T3: typeof ThreadTimeline, props: ComponentProps<typeof ThreadTimeline>) => <Boundary fallback={<T3 {...props} />}><Chat T3={T3} props={props} /></Boundary>;
+
+export const answer = (T3: typeof AssistantTimelineRow, props: ComponentProps<typeof AssistantTimelineRow>) => <Boundary fallback={<T3 {...props} />}><Answer T3={T3} props={props} /></Boundary>;
+
+export const working = (T3: typeof WorkingTimelineRow, props: ComponentProps<typeof WorkingTimelineRow>) => <Boundary fallback={<T3 {...props} />}><Working T3={T3} props={props} /></Boundary>;

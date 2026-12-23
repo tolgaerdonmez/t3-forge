@@ -1,5 +1,5 @@
 /** The families sample orders, filters, nests and redraws the threads in the sidebar. */
-import { expect, test, type T3Page } from "../support/desk.ts";
+import { expect, test, type T3Page, world } from "../support/desk.ts";
 
 test.use({ plugins: ["families"], thread: "login" });
 const drawn = (t3: T3Page) => t3.page.locator("li[data-plugin-row]");
@@ -213,5 +213,22 @@ test("removing the plugin gives T3 Code's list back", async ({ t3, desk, page })
   (await import("node:fs")).rmSync(`${desk.own}/families`, { recursive: true });
   await expect(drawn(t3)).toHaveCount(0);
   await expect(page.locator("[data-plugin-controls]")).toHaveCount(0);
-  expect(await t3.order()).toHaveLength(11);
+  expect(await t3.order()).toHaveLength(Object.keys(world().threads).length);
+});
+
+test.describe("a low window", () => {
+  test.use({ thread: "card", viewport: { width: 1280, height: 480 } });
+  test("the open thread is in sight where the plugin puts it, and the reader's scrolling stays", async ({ t3, desk, page }) => {
+    // T3 Code has it far down: it is the oldest one.
+    desk.write("families", "threads.js", `let n = 0; setInterval(() => { n++; t3.refresh(); }, 400); export default { list: (threads) => threads.toSorted((a, b) => (a.threadId === ${JSON.stringify(world().threads.card)} ? -1 : b.threadId === ${JSON.stringify(world().threads.card)} ? 1 : 0)).map(({ id, title }) => ({ id, html: "<p>" + title + " " + n + "</p>" + "<br>".repeat(4) })) };`);
+    await page.reload();
+    await expect(page.locator("li[data-plugin-row]").first()).toHaveAttribute("data-thread-item", new RegExp(`${world().threads.card}$`));
+    await expect(t3.row("card")).toBeInViewport({ ratio: 0.9 });
+    const list = page.locator("[data-slot=scroll-area-viewport]", { has: page.locator("li[data-thread-item]") });
+    await list.evaluate((one) => one.scrollTo({ top: 300 }));
+    const turn = () => t3.row("notes").locator("[data-plugin-markup]").evaluate((one) => Number(/(\d+)\s*$/.exec(one.shadowRoot!.textContent!)![1])), now = await turn();
+    // New answers of the plugin, several of them.
+    await expect.poll(turn).toBeGreaterThan(now + 2);
+    expect(await list.evaluate((one) => one.scrollTop)).toBe(300);
+  });
 });

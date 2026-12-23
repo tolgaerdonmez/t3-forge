@@ -37,6 +37,7 @@ All but `server`, `uses` and `languages` is needed, with at least one place. `ic
 | `page` | instead of the chat, by ⌘ or Ctrl and a click on the entry; in a narrow window always | the rest of the window |
 | `top` | at the top of the sidebar, above the threads; it steps aside while the reader searches | 240 wide, 190 at the narrowest, as high as its content, 240 at most |
 | `list` | arranges and draws the thread list | see below |
+| `beside` | a drawing beside a thread's latest answer | 43 wide, 34 high at most: [see below](#beside-the-latest-answer) |
 | `settings` | beside the thread list, from a button above it; for a plugin with a `list` | up to 440 wide, as high as its content |
 
 **Languages.** `"languages": { "de": { "title": "Fragen" } }` gives the title in other languages of T3 Code. `status` takes the same: `languages: { de: { line: "…", action: "…" } }`. Pages and list files read `t3.language`; it is always one of the languages T3 Code itself has.
@@ -175,6 +176,23 @@ export default {
 - `data-toggle="closed:x"` on an element flips `view["closed:x"]` on a click. `controls` are menus above the list; the choice is `view[id]`. Both are kept.
 - `t3.on`, `t3.call` and `t3.language` work here, too. For a `settings` page, save in `server.js` and `send` the result: the list follows at once. After new data, call `t3.refresh()`.
 - One plugin arranges the list, the first by name.
+
+## Beside the latest answer
+
+```js
+// "places": { "beside": "beside.js" }
+export default {
+  beside: (thread) => (thread.project === "garden" ? `<i class="${thread.status}">❀</i>` : null),
+};
+```
+
+`beside` runs for each thread whose chat is open, with the same fields as in the list, and again when one of them changes. It gets nothing of what is said there. Return markup, or null to leave that chat as T3 Code has it.
+
+- The drawing stands left of the thread's latest answer and scrolls with it. While the thread works on the next one, it stands at the line "Working for …", and with the first words it moves beside them.
+- The whole chat of such a thread makes room for it, 43 pixels, so text never jumps. A drawing for some moments only would move everything each time: return something quiet instead of null.
+- It is 43 pixels wide and 34 high at most, as high as an answer of one line; the rest is cut. Leave a few pixels at the edges for what moves, and move it in `steps()`: a flowing animation draws with every frame of the screen, in the list as well.
+- Markup is cleaned as in the list, and its styles come from `beside.css` in the same way. `t3.on`, `t3.call`, `t3.language` and `t3.refresh()` work here, too. Nothing in it can be clicked, and screen readers skip it: it may only repeat what stands elsewhere.
+- One plugin draws beside a thread, the first by name that returns something.
 
 ## When something is wrong
 

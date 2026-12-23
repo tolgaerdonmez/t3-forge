@@ -10,10 +10,14 @@ export const PLACES = {
   line: "what unfolds above the writing box",
   page: "a page of its own",
   top: "the top of the sidebar, above the threads",
+  beside: "beside a thread's latest answer",
   list: "the thread list in the sidebar",
   settings: "settings, beside the thread list",
 } as const;
 export type Place = keyof typeof PLACES;
+/** Places whose file only answers what to draw. The others are pages. */
+export const SCRIPTS = ["list", "beside"] as const;
+const isScript = (place: string) => (SCRIPTS as readonly string[]).includes(place);
 
 const USES = {
   threads: "reads your threads' names, states and folders",
@@ -70,8 +74,8 @@ export function parseManifest(raw: unknown): { manifest: Manifest } | { problems
   else
     for (const [place, file] of Object.entries(raw.places)) {
       if (!Object.hasOwn(PLACES, place)) problems.push(`"places" has no ${JSON.stringify(place)}; it knows ${Object.keys(PLACES).join(", ")}`);
-      else if (!isInnerPath(file) || !file.endsWith(place === "list" ? ".js" : ".html"))
-        problems.push(`"places.${place}" must be a ${place === "list" ? ".js" : ".html"} file inside the plugin's folder`);
+      else if (!isInnerPath(file) || !file.endsWith(isScript(place) ? ".js" : ".html"))
+        problems.push(`"places.${place}" must be a ${isScript(place) ? ".js" : ".html"} file inside the plugin's folder`);
       else places[place as Place] = file;
     }
   if (raw.server !== undefined && !(isInnerPath(raw.server) && /\.(js|mjs|ts|mts)$/.test(raw.server)))
@@ -103,6 +107,7 @@ export function describeRights(manifest: Pick<Manifest, "uses" | "places" | "ser
   return [
     ...(manifest.server ? ["runs a program on this computer with all your rights"] : []),
     ...(manifest.places.list ? ["reads and rearranges the thread list"] : []),
+    ...(manifest.places.beside ? ["reads the names and states of the threads you open, and draws beside their answers"] : []),
     ...manifest.uses.map((use) => (Object.hasOwn(USES, use) ? USES[use as keyof typeof USES] : `talks to ${use.slice("network:".length)}`)),
   ];
 }
