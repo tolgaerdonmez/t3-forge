@@ -64,6 +64,7 @@ const parts = {
   choice: <Choice />, "choice, chosen": <Choice armed />,
   progress: <div className={written("settings/VoiceSettingsPanel.tsx", /className="(h-1 overflow-hidden rounded-full[^"]*)"/)} style={{ width: 200 }}><div className={written("settings/VoiceSettingsPanel.tsx", /className="(h-full bg-primary[^"]*)"/)} style={{ width: "40%" }} /></div>,
   keys: <div className={written("ui/command.tsx", /"(relative flex items-center justify-between gap-2 rounded-b-[^"]*)"/)}><div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5"><KbdGroup><Kbd>Esc</Kbd><span>Close</span></KbdGroup><KbdGroup><Kbd>↵</Kbd><span>Send</span></KbdGroup></div></div>,
+  tooltip: <div className={written("ui/tooltip.tsx", /"(relative flex origin-[^"]*)",[\s\S]*?: "(border bg-popover[^"]*)",[\s\S]*?: "(max-w-80[^"]*)"/)}><div className={written("ui/tooltip.tsx", /className="([^"]*)" data-slot="tooltip-viewport"/)}>Look again</div></div>,
   skeleton: <Skeleton style={{ width: 120, height: 12 }} />,
 };
 console.log(JSON.stringify(Object.fromEntries(Object.entries(parts).map(([name, part]) => { try { return [name, renderToStaticMarkup(part)]; } catch (error) { return [name, `<p>failed: ${error}</p>`]; } }))));

@@ -40,6 +40,19 @@ for (const scheme of ["light", "dark"] as const) test.describe(scheme, () => {
     await same("menu, an entry", ".menu button", entry, ["font-size", "line-height", "color", "border-top-left-radius", "padding-left", "padding-top"]);
     expect(problems.join("\n")).toBe("");
   });
+  test(`a word to an icon is T3 Code's tooltip, ${scheme}`, async ({ desk, t3, page }) => {
+    desk.write("tip", "index.html", `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="@base.css"><script src="@page.js"></script><body style="display: grid; place-items: center; height: 300px"><button class="ghost square small" aria-label="Look again" data-tip="Look again"><i class="icon-refresh-cw"></i></button></body>`);
+    desk.write("tip", "plugin.json", JSON.stringify({ api: 1, title: "Tip", icon: "layers", version: "1", places: { panel: "index.html" } }));
+    await t3.entry("tip").click();
+    const button = t3.frame("panel", "tip").getByRole("button", { name: "Look again" }), tip = () => button.evaluate((element) => { const own = getComputedStyle(element, "::before"); return Object.fromEntries(["content", "opacity", "fontSize", "lineHeight", "fontWeight", "color", "backgroundColor", "borderTopColor", "borderTopWidth", "borderTopLeftRadius", "paddingLeft", "paddingTop", "width"].map((name) => [name, (own as never)[name]])); });
+    expect((await tip()).content).toBe("none");
+    await button.hover();
+    await expect.poll(async () => (await tip()).opacity).toBe("1");
+    await page.evaluate((html) => { const box = Object.assign(document.createElement("div"), { id: "theirs", innerHTML: html }); box.style.cssText = "position: fixed; top: 0; left: 0; z-index: 9999"; document.body.append(box); }, THEIRS.tooltip!);
+    const theirs = await page.locator("#theirs > div").evaluate((outer) => { const own = getComputedStyle(outer), inner = getComputedStyle(outer.firstElementChild!); return { fontSize: own.fontSize, lineHeight: own.lineHeight, fontWeight: own.fontWeight, color: own.color, backgroundColor: own.backgroundColor, borderTopColor: own.borderTopColor, borderTopWidth: own.borderTopWidth, borderTopLeftRadius: own.borderTopLeftRadius, paddingLeft: inner.paddingLeft, paddingTop: inner.paddingTop }; });
+    expect(await tip()).toMatchObject(theirs);
+    await page.screenshot({ path: test.info().outputPath("tip.png") });
+  });
   test(`hover and focus look like T3 Code's own, ${scheme}`, async ({ desk, t3, page }) => {
     test.setTimeout(60_000);
     const NAMES = ["button small", "primary", "ghost", "danger", "input", "select", "checkbox", "switch on", "row, two lines", "row, two lines, chosen", "choice", "choice, chosen"], wrap = (parts: Readonly<Record<string, string>>) => NAMES.map((name) => `<div data-part="${name}" style="width: 240px; height: 64px; padding: 6px; font-size: .875rem; line-height: 1.25rem; display: flex; align-items: start">${parts[name]}</div>`).join("");

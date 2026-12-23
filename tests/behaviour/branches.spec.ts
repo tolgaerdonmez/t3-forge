@@ -4,6 +4,7 @@ import path from "node:path";
 import { type Page, test as base } from "@playwright/test";
 import { openShop, type Shop } from "../support/shop.ts";
 import { expect, type T3Page } from "../support/desk.ts";
+import { strange } from "../support/states.ts";
 
 const test = base.extend<{ view: { page: Page; t3: T3Page; show(branch: string): Promise<void> } }, { shop: Shop }>({
   shop: [async ({}, use) => { const shop = await openShop(); await use(shop); await shop.close(); }, { scope: "worker", timeout: 180_000 }],
@@ -34,6 +35,21 @@ test("T3 Code tells which folder each agent works in, and the panel says what is
   expect(await frame.locator("html").evaluate((html) => html.scrollWidth - html.clientWidth)).toBe(0);
   await frame.row("checkout").getByRole("button", { name: "Checkout", exact: true }).click();
   await expect.poll(() => decodeURIComponent(view.page.url())).toContain(shop.threads.checkout);
+});
+
+for (const colorScheme of ["light", "dark"] as const) test(`unfolded, and with its questions open, everything looks as in T3 Code, ${colorScheme}`, async ({ view }) => {
+  await view.page.emulateMedia({ colorScheme });
+  const frame = await panel(view);
+  for (const name of ["checkout", "old-search"]) await frame.row(name).locator(".text").click();
+  expect(await strange(view.page, frame)).toEqual([]);
+  await frame.press("Tell agents");
+  await expect(frame.locator("dialog")).toBeVisible();
+  expect(await strange(view.page, frame)).toEqual([]);
+  await frame.press("Cancel");
+  await frame.press("Delete");
+  await expect(frame.locator("dialog .goes")).toBeVisible();
+  expect(await strange(view.page, frame)).toEqual([]);
+  await frame.press("Cancel");
 });
 
 test("only a thread that will collide has a line, and its button shows where", async ({ view }) => {

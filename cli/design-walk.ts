@@ -90,8 +90,8 @@ export async function walk(page: Page, frame: FrameLocator, allowed: Allowed): P
   const all = await states(page, frame, 60);
   for (const { rest, hover, focus } of all) {
     if (hover && hover.fill !== rest.fill && !allowed.fills.has(hover.fill)) warn("under the pointer it takes a color that none of T3 Code's parts takes. Use a part of @base.css, or its color", rest.name);
-    // What is dragged only has another pointer, as in T3 Code.
-    if (hover && !rest.field && !rest.chosen && rest.cursor !== "grab" && [hover.fill, hover.line, hover.text, hover.ring].join() === [rest.fill, rest.line, rest.text, rest.ring].join()) warn("nothing changes under the pointer", rest.name);
+    // What is dragged, and a line that unfolds, only has another pointer, as in T3 Code.
+    if (hover && !rest.field && !rest.chosen && rest.cursor !== "grab" && !rest.name.startsWith("<summary") && [hover.fill, hover.line, hover.text, hover.ring].join() === [rest.fill, rest.line, rest.text, rest.ring].join()) warn("nothing changes under the pointer", rest.name);
     if (rest.chosen && rest.fill !== "rgba(0, 0, 0, 0)" && !allowed.fills.has(rest.fill)) warn("what is chosen has a color that none of T3 Code's parts has", rest.name);
     if (focus && focus.ring !== rest.ring && !allowed.rings.has(focus.ring)) warn("a focus ring of its own. @base.css has T3 Code's, and gives it to everything that can be pressed", rest.name);
     if (!rest.field && ["default", "auto", "text"].includes(rest.cursor)) warn(`the pointer stays ${rest.cursor === "auto" ? "an arrow" : `"${rest.cursor}"`} on what can be pressed`, rest.name);
