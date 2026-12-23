@@ -27,6 +27,8 @@ for (const scheme of ["light", "dark"] as const)
       await t3.entry("inbox").click();
       await expect(t3.frame("panel", "inbox").getByText("Release today or on Monday?")).toBeVisible();
       await page.mouse.move(640, 4);
+      // How long ago, or done and not looked at: both change from run to run, and have a check of their own.
+      await page.addStyleTag({ content: '[slot="t3-time"] { display: inline-block !important; width: 3rem !important; visibility: hidden !important; }' });
       await t3.rowsRest();
       for (const [name, part] of Object.entries(PARTS)) await expect.soft(part(t3)).toHaveScreenshot(`${name}, ${scheme}.png`, CLOSE);
       ask(new Home(desk.home), "plan", path.join(SAMPLES, "plan"), "https://example.org/plan#1");

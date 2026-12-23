@@ -45,6 +45,15 @@ test("a page that listens late, again or to nothing gets what it should", async 
   await expect(stand.frame.locator("#out")).toHaveText("a:hello b:hello c:default");
 });
 
+test("the kit frames what can be pressed, not a box a script gives the keys", async ({ desk, stand }) => {
+  const things = ['<main tabindex="-1">box</main>', '<div tabindex="-1" role="dialog">dialog</div>', '<div tabindex="0">own thing</div>', '<div tabindex="-1" role="option">option</div>', '<div tabindex="-1" role="menuitemradio">choice</div>', '<button tabindex="-1">button</button>', '<a tabindex="-1" href="#">link</a>'];
+  desk.write("one", "index.html", page_(`out.textContent = [...document.querySelectorAll("[tabindex]")].map((one) => { one.focus(); const { boxShadow, outlineStyle } = getComputedStyle(one); return [one.textContent, one.matches(":focus-visible"), boxShadow !== "none" ? "frame" : outlineStyle !== "none" ? "outline" : "nothing"].join(" "); }).join(", ");`, `<style>:root { --background: white; --ring: blue; } * { transition: none !important; }</style>${things.join("")}`));
+  desk.write("one", "plugin.json", plugin({ server: undefined }));
+  await expect.poll(() => desk.plugin("one")).toBeTruthy();
+  await stand.show("one", "index.html");
+  await expect(stand.frame.locator("#out")).toHaveText("box true nothing, dialog true nothing, own thing true frame, option true frame, choice true frame, button true frame, link true outline");
+});
+
 test("host calls carry the answer or the refusal back", async ({ desk, stand, page }) => {
   await page.evaluate(() => { (window as any).answers = { "threads.list": { value: [1, 2] }, "threads.send": { value: null } }; });
   desk.write("one", "index.html", page_(`out.textContent = [await t3.threads.list(), await t3.threads.open({}).catch((error) => error.message), await t3.threads.send({ environmentId: "e", threadId: "t" }, "Hello")].join(" ");`));

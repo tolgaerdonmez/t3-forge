@@ -61,7 +61,10 @@
   }
   @media (hover: hover) { button:hover, .button:hover { background-color: light-dark(color-mix(in srgb, var(--accent-surface) 50%, transparent), color-mix(in srgb, var(--input) 64%, transparent)); } }
   button:active, .button:active { scale: .97; box-shadow: none; }
-  :is(button, .button, summary, [tabindex]):focus-visible { outline: 0; box-shadow: var(--focus); }
+  /* tabindex="-1" is mostly on a box that a script gives the keys, like the whole page: nothing in there is pressed next, so it has no frame. */
+  [tabindex="-1"]:where(:not(a, button, input, select, textarea, summary)):focus-visible { outline: 0; }
+  /* One of many that the arrow keys go through has it, too, and says by its role what it is. */
+  :is(button, .button, summary, [tabindex]:where(:not([tabindex="-1"]), [role="option"], [role="tab"], [role="radio"], [role="treeitem"], [role="gridcell"], [role^="menuitem"])):focus-visible { outline: 0; box-shadow: var(--focus); }
   button:disabled { opacity: .64; pointer-events: none; box-shadow: none; }
   button.small, .button.small { height: var(--height-small); gap: .375rem; padding: 0 calc(.625rem - 1px); }
   button.tiny, .button.tiny { height: var(--height-tiny); gap: .375rem; padding: 0 calc(.5rem - 1px); font-size: var(--text-tiny); line-height: var(--text-tiny-line); --icon: var(--icon-tiny); }
