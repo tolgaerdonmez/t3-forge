@@ -8,24 +8,33 @@ import type { ThreadTimeline } from "~/components/chat/ThreadTimeline";
 import type { AssistantTimelineRow } from "~/components/chat/TimelineAssistantRows";
 import type { WorkingTimelineRow } from "~/components/chat/TimelineWorkGroupRows";
 import type { SidebarChromeFooter } from "~/components/sidebar/SidebarChrome";
+import type { SidebarMenu } from "~/components/ui/sidebar";
 import type { SidebarThreadHeader } from "~/components/sidebar/SidebarThreadHeader";
 import type { SidebarThreadRow } from "~/components/sidebar/SidebarThreadRow";
+import type { SidebarProjectScopeMenu } from "~/components/sidebar/SidebarProjectScopeMenu";
+import type { ThreadHoverCardTrigger } from "~/components/ThreadHoverCard";
+import type { VirtualizedComboboxList } from "~/components/VirtualizedComboboxList";
 import type { RightPanelSurfaceContent } from "~/components/chat/RightPanelSurfaceContent";
 import type { PanelTabCloseButton } from "~/components/ui/panel-tab-close-button";
 import { Asks } from "./Asks.tsx";
-import { Answer, BesidePlugins, Chat, Working } from "./beside.tsx";
-import { ListControls, ListPlugin, PluginRow } from "./list/List.tsx";
-import { Boundary, Card, Entries, Lines, Page, Services, Top } from "./places.tsx";
+import { Answer, BesidePlugin, Chat, Working } from "./beside.tsx";
+import { FilterButton, FilterList } from "./list/Filter.tsx";
+import { ListControls, ListPlugin, PluginRow, Surface } from "./list/List.tsx";
+import { Lines } from "./lines.tsx";
+import { Boundary, Card, FooterMenu, InFooter, Page, Services, Top } from "./places.tsx";
 import { pluginOf } from "./tabs.ts";
 import { Modal, PicturesAlone, SideThread, TabContent, TabFrames, TabIcon } from "./windows.tsx";
 
 const safe = (node: ReactNode) => <Boundary>{node}</Boundary>;
 
-export const root = (T3: typeof AppRoot, props: ComponentProps<typeof AppRoot>) => <><T3 {...props} />{safe(<Services router={props.router} />)}{safe(<ListPlugin />)}{safe(<BesidePlugins />)}</>;
+export const root = (T3: typeof AppRoot, props: ComponentProps<typeof AppRoot>) => <><T3 {...props} />{safe(<Services router={props.router} />)}{safe(<ListPlugin />)}{safe(<BesidePlugin />)}</>;
 
 export const layout = (T3: typeof AppSidebarLayout, props: ComponentProps<typeof AppSidebarLayout>) => <T3 {...props}><Page>{props.children}</Page>{safe(<TabFrames />)}{safe(<Modal />)}{safe(<PicturesAlone />)}</T3>;
 
-export const entries = (T3: typeof SidebarChromeFooter, props: ComponentProps<typeof SidebarChromeFooter>) => <>{safe(<Asks />)}{safe(<Entries />)}<T3 {...props} /></>;
+export const entries = (T3: typeof SidebarChromeFooter, props: ComponentProps<typeof SidebarChromeFooter>) => <>{safe(<Asks />)}<InFooter value><T3 {...props} /></InFooter></>;
+
+/** T3 Code's list of buttons. Its row at the bottom of the sidebar is one, and isn't exported itself. */
+export const menu = (T3: typeof SidebarMenu, props: ComponentProps<typeof SidebarMenu>) => <FooterMenu T3={T3} props={props} />;
 
 export const tab = (T3: typeof RightPanelSurfaceContent, props: ComponentProps<typeof RightPanelSurfaceContent>) => {
   const id = pluginOf(props.surface?.id);
@@ -57,3 +66,9 @@ export const chat = (T3: typeof ThreadTimeline, props: ComponentProps<typeof Thr
 export const answer = (T3: typeof AssistantTimelineRow, props: ComponentProps<typeof AssistantTimelineRow>) => <Boundary fallback={<T3 {...props} />}><Answer T3={T3} props={props} /></Boundary>;
 
 export const working = (T3: typeof WorkingTimelineRow, props: ComponentProps<typeof WorkingTimelineRow>) => <Boundary fallback={<T3 {...props} />}><Working T3={T3} props={props} /></Boundary>;
+
+export const surface = (T3: typeof ThreadHoverCardTrigger, props: ComponentProps<typeof ThreadHoverCardTrigger>) => <Surface T3={T3} props={props} />;
+
+export const filter = (T3: typeof SidebarProjectScopeMenu, props: ComponentProps<typeof SidebarProjectScopeMenu>) => <Boundary fallback={<T3 {...props} />}><FilterButton T3={T3} props={props} /></Boundary>;
+
+export const filterlist = (T3: typeof VirtualizedComboboxList, props: ComponentProps<typeof VirtualizedComboboxList>) => <Boundary fallback={<T3 {...props} />}><FilterList T3={T3} props={props} /></Boundary>;

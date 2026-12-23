@@ -35,6 +35,38 @@ test("a plugin sends nothing by itself", async ({ apart, view }) => {
   fs.rmSync(path.join(apart.desk.own, "eager"), { recursive: true });
 });
 
+test("a thread tells the group T3 Code has it in, with its id and its picture", async ({ apart, view }) => {
+  // Here, because a server of its own can have the setting without the other checks.
+  const { page } = view, none = { group: null, groupId: null, groupIcon: null };
+  const told = () => { const { group, groupId, groupIcon } = apart.heard.find(({ title }) => title === "Checkout") ?? {}; return { group, groupId, groupIcon }; };
+  const turnGroups = async (isOn: boolean) => {
+    await page.goto(new URL("/settings/labs", page.url()).href);
+    // T3 Code warns once that these settings aren't finished.
+    if (isOn) await page.getByRole("button", { name: "I understand" }).click();
+    const choice = page.getByRole("switch", { name: "Thread groups", exact: true });
+    await expect(choice).toHaveAttribute("aria-checked", String(!isOn));
+    await choice.click();
+    await expect(choice).toHaveAttribute("aria-checked", String(isOn));
+    await view.show("checkout");
+  };
+  await view.show("checkout");
+  await expect.poll(told, SOON).toEqual(none);
+  await turnGroups(true);
+  await expect(async () => { await page.locator("[data-sidebar-row]").filter({ hasText: "Checkout" }).first().click({ button: "right" }); await page.getByRole("menuitem", { name: "Organize" }).click({ timeout: 1000 }); await page.getByRole("menuitem", { name: /to group/ }).click({ timeout: 1000 }); }).toPass(SOON);
+  await page.getByRole("textbox", { name: "Group name" }).fill("Spring");
+  await page.getByRole("button", { name: "Create group" }).click();
+  await expect.poll(told, SOON).toEqual({ group: "Spring", groupId: expect.stringMatching(/^[\w-]{8,}$/), groupIcon: null });
+  const { groupId } = told();
+  await page.getByRole("button", { name: "Group actions for Spring" }).click();
+  await page.getByRole("menuitem", { name: "Edit group" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Summer");
+  await page.getByRole("group", { name: "Icon color" }).getByRole("button", { name: "Red", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(told, SOON).toEqual({ group: "Summer", groupId, groupIcon: { kind: "lucide", name: expect.any(String), color: "red" } });
+  await turnGroups(false);
+  await expect.poll(told, SOON).toEqual(none);
+});
+
 test("a plugin that answers the threads with a status hears them once, and again when one changed", async ({ apart, view }) => {
   apart.desk.write("echo", "server.js", "export default ({ threads, status }) => { let heard = 0, last = []; threads((list) => { last = list; status({ count: ++heard }); }); return { heard: () => ({ heard, titles: last.map((thread) => thread.title) }) }; };");
   apart.desk.write("echo", "index.html", `<script src="@page.js"></script><p>echo</p>`);

@@ -1,8 +1,10 @@
 # t3-plugins
 
-**Unofficial.** A plugin host for [T3 Code](https://github.com/pingdotgg/t3code), made by its users. It is not affiliated with, endorsed by or supported by T3 Tools. Please report problems with it here, not there.
+**Unofficial.** A plugin loader for [T3 Code](https://github.com/pingdotgg/t3code), made by its users. It is not affiliated with, endorsed by or supported by T3 Tools. Please report problems with it here, not there.
 
-T3 Code has no plugins for its interface. This project builds T3 Code's own page with a few places added where plugins can appear. T3 Code's app, its server and your threads stay as they are, and one menu item takes you back.
+The name is a nod to Forge, which brings mods to Minecraft. There is no connection to it, to Mojang or to Microsoft.
+
+T3 Code has no way to add something to its interface. This project builds T3 Code's own page with a few places added where plugins can appear. T3 Code's app, its server and your threads stay as they are, and one menu item takes you back.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/overview-dark.png">
@@ -80,7 +82,7 @@ More in [SECURITY.md](SECURITY.md).
 
 - T3 Code's phone app can't load it.
 - It doesn't change T3 Code's server, or the menus of the app.
-- One plugin arranges the thread list. While it does, threads can't be dragged, and rows it draws itself lack the hover card and the quick settle and snooze buttons. While somebody edits that plugin, the list jumps for a moment.
+- One plugin at a time arranges the thread list. A new one doesn't take it over; you choose in T3 Code's filter button. While a plugin does it, T3 Code's own order can't be changed by dragging, only the plugin's, if it has one. While somebody edits that plugin, the list jumps for a moment.
 - An update of T3 Code can break an attach point. Then the checks fail, the last good page stays, and a report says where to look.
 
 ## Taking part

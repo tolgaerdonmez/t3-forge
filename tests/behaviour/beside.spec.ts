@@ -121,7 +121,7 @@ test("what is too big is cut, and no code gets in", async ({ t3, desk, page }) =
 for (const [what, code, message] of [["throws", `export default { beside() { throw new Error("boom"); } };`, /boom/], ["hangs", "export default { beside() { for (;;); } };", /no answer in 3 seconds/]] as const)
   test(`a drawing that ${what} leaves T3 Code's own chat, and its entry says why`, async ({ t3, desk, page }) => {
     const before = await start(t3, desk, code);
-    await expect(t3.entry("beside")).toHaveAttribute("title", message, { timeout: 10_000 });
+    await expect(t3.entry("beside")).toHaveAccessibleName(message, { timeout: 10_000 });
     await expect(t3.entry("beside").locator("[data-plugin-error]")).toBeVisible();
     expect(await left(answers(page).last())).toBe(before);
     // Mended, it is there without a new start of the page.

@@ -1,5 +1,5 @@
 /** Runs the list plugin and draws its rows. */
-import { type ComponentProps, type ComponentType, type CSSProperties, type MouseEvent, type ReactNode, useEffect, useMemo, useRef } from "react";
+import { cloneElement, type ComponentProps, type ComponentType, createContext, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode, use, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { TriangleAlert } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
 import { useGT } from "gt-react";
@@ -10,22 +10,25 @@ import { useLanguage } from "../language.ts";
 import { EnvironmentMachineIcon } from "~/components/EnvironmentMachineIcon";
 import { sidebarProviderEntriesAtom } from "~/components/Sidebar";
 import { RelativeTimeLabel, resolveSidebarThreadStatus, SidebarProviderStack, type SidebarThreadRow, ThreadTopStatusLabel } from "~/components/sidebar/SidebarThreadRow";
-import { contextMenuSourceOf } from "~/contextMenuSource";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "~/components/ui/select";
+import type { ThreadHoverCardTrigger } from "~/components/ThreadHoverCard";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import { cn } from "~/lib/utils";
 import { useProjects } from "~/state/entities";
+import { useThreadSelectionStore } from "~/threadSelectionStore";
 import { useUiStateStore } from "~/uiStateStore";
 import { useEnvironmentIdentities } from "~/state/environments";
-import type { ListItem, PluginInfo } from "../../shared/protocol.ts";
-import { useHub } from "../hub.ts";
+import type { PluginInfo } from "../../shared/protocol.ts";
+import { useHub, useListPlugin } from "../hub.ts";
 import { drawnThreads } from "../threads.ts";
 import { PluginWorker, usePluginStyles } from "../Worker.tsx";
+import { wordsIn } from "../words.ts";
 import { readAnswer, threadKey } from "./arrange.ts";
+import { step, stepOf, useDrag, useGoesAlong, useStep } from "./drag.ts";
 import { asksFor, Markup, type Part } from "./Markup.tsx";
-import { SettingsButton } from "./Settings.tsx";
-import { flipView, setList, setView, useDepth, useItem, useList, useView, watchThreads } from "./state.ts";
+import { type Entry, withEntries } from "./menu.ts";
+import { SettingsBox } from "./Settings.tsx";
+import { connect, flipView, openSettings, pickEntry, setList, setView, showViewOf, takeAnswer, useDepth, useItem, useList, useView, watchThreads } from "./state.ts";
 
-/** One plugin arranges the list: the first by name. */
-const useListPlugin = () => useHub().plugins.find((one) => one.places.list !== undefined);
 export function ListPlugin() {
   const { revision } = useHub(), plugin = useListPlugin();
   // A new key per edit: a version that hung stays off until the plugin changes.
@@ -44,6 +47,7 @@ function Runner({ plugin }: { plugin: PluginInfo }) {
   const view = useView(), language = useLanguage(), { id } = plugin;
   // Their names are part of what the plugin hears, so a new one asks again.
   useProjects(); useEnvironmentIdentities(); useAtomValue(sidebarProviderEntriesAtom);
+  useLayoutEffect(() => showViewOf(id), [id]);
   useEffect(() => () => setList(null), []);
   usePluginStyles(plugin, "list", (css) => setList({ css }));
   return (
@@ -51,7 +55,13 @@ function Runner({ plugin }: { plugin: PluginInfo }) {
       // Threads change many times a second while agents work.
       plugin={plugin} place="list" pause={200} watch={watchThreads}
       data={() => ({ threads: drawnThreads(), view, language })}
-      onAnswer={(value, known) => { setList({ ...readAnswer(value, known), error: null }); showOpenRow(); }}
+      connect={connect}
+      onAnswer={(value, known, chosen) => {
+        takeAnswer(readAnswer(value, known), Number((value as { moves?: unknown } | null)?.moves) || 0);
+        // Only what its own menus offer.
+        for (const { id: name, options } of readAnswer(value, known).controls) { const next = (chosen as Record<string, unknown> | null | undefined)?.[name]; if (typeof next === "string" && Object.hasOwn(options, next)) setView(name, next); }
+        showOpenRow();
+      }}
       onFail={(error) => { setList(null); setList({ error: `${id}: ${error}` }); }}
     />
   );
@@ -68,25 +78,53 @@ function toggled(event: MouseEvent): boolean {
 }
 
 export type RowProps = ComponentProps<typeof SidebarThreadRow>;
+type TriggerProps = ComponentProps<typeof ThreadHoverCardTrigger>;
 const INDENT = 14;
 const isColor = (color: string | undefined): color is string => color !== undefined && CSS.supports("color", color);
 
+/** What a plugin draws in the row T3 Code is drawing right now. */
+interface Drawing { readonly props: RowProps; readonly html: string; readonly indent: number; readonly bar: string | undefined; readonly isMovable: boolean; readonly goesAlong: boolean }
+const Drawn = createContext<Drawing | null>(null);
+/** T3 Code's row without its lines. What is left is what stands in their corner: a pin, a draft, and the buttons under the mouse. */
+const NO_LINES: RowProps["layout"] = { top: [], middle: [], bottom: [], hidden: [], keepLines: [] };
+
 export function PluginRow({ T3, props }: { T3: ComponentType<RowProps>; props: RowProps }) {
-  const id = threadKey(props.thread), item = useItem(id), depth = useDepth(id), { items, css } = useList(), arranged = items.size > 0;
-  // Dragging would save an order on the server that means nothing while a plugin orders the list.
-  const { sortable } = props;
-  const still = useMemo(() => (arranged && sortable ? { ...sortable, listeners: undefined } : sortable), [arranged, sortable]);
+  const id = threadKey(props.thread), item = useItem(id), depth = useDepth(id), { css } = useList(), by = useStep(id), goesAlong = useGoesAlong(id), words = wordsIn(useLanguage());
+  const { sortable, onContextMenu } = props, isMovable = item.movable === true && depth === 0;
+  // Where T3 Code itself has a use for the row, like settling it, that is what a release does.
+  useDrag(id, isMovable && sortable?.isDragging && props.dropVerb === null ? (sortable.transform?.y ?? 0) : null, sortable?.isDragging === true);
+  const moved = useMemo((): RowProps["sortable"] => {
+    if (!sortable || by === null || sortable.isDragging) return sortable;
+    return { ...sortable, isDragging: goesAlong, transform: { x: 0, y: by, scaleX: 1, scaleY: 1 }, transition: goesAlong ? "none" : "transform 200ms ease" };
+  }, [sortable, by, goesAlong]);
+  const { menu } = item;
+  const openMenu = useMemo((): RowProps["onContextMenu"] => (ref, position, source) => {
+    // Its menu for several threads is about all of them.
+    const { hasSelection, selectedThreadKeys } = useThreadSelectionStore.getState(), isOneOfMany = hasSelection() && selectedThreadKeys.has(id);
+    const entries: Entry[] = isOneOfMany ? [] : [
+      ...(menu ?? []).map(({ id: entry, label, opens }) => ({ label, run: () => { pickEntry(entry, id); if (opens) openSettings({ thread: ref, entry }); } })),
+      ...(isMovable ? ([[-1, words.up], [1, words.down]] as const).map(([to, label]) => ({ label, disabled: stepOf(id, to) === null, run: () => step(id, to) })) : []),
+    ];
+    withEntries(entries, () => onContextMenu(ref, position, source));
+  }, [id, menu, isMovable, onContextMenu, words]);
   if (props.preview) return <T3 {...props} />;
   const indent = depth * INDENT, bar = isColor(item.color) ? `inset 2px 0 0 ${item.color}` : undefined;
+  const own = { ...props, sortable: moved, onContextMenu: openMenu };
   if (item.html !== undefined)
-    return <OwnRow {...props} sortable={still} html={item.html} style={{ marginInlineStart: indent, ...(bar ? { boxShadow: bar } : {}) }} />;
+    return <Drawn value={{ props: own, html: item.html, indent, bar, isMovable, goesAlong }}><T3 {...own} variant="card" layout={NO_LINES} /></Drawn>;
   return (
     <>
-      <T3 {...props} sortable={still} />
+      <T3 {...own} />
       {item.after !== undefined ? <li role="presentation" className="list-none" style={{ marginInlineStart: indent }} onClick={toggled}><Markup html={item.after} css={css} /></li> : null}
       {indent > 0 || bar ? <style>{`li[data-thread-item="${CSS.escape(id)}"]{margin-inline-start:${indent}px;${bar ? `box-shadow:${bar};` : ""}}`}</style> : null}
     </>
   );
+}
+
+/** Attach point "surface": what T3 Code's row hands to its hover card, which is all of it. In a plugin's row the plugin's drawing stands inside; everything else stays T3 Code's. */
+export function Surface({ T3, props }: { T3: ComponentType<TriggerProps>; props: TriggerProps }) {
+  const drawing = use(Drawn);
+  return drawing ? <OwnSurface T3={T3} props={props} drawing={drawing} /> : <T3 {...props} />;
 }
 
 /** T3 Code's rename field, in the plugin's title: in its letters and exactly as high, so nothing moves. */
@@ -120,56 +158,70 @@ function TimeOrDone({ props, at }: { props: RowProps; at: string }) {
   return topStatus?.icon === "done" ? <span className="inline-flex h-[1lh] items-center align-top"><ThreadTopStatusLabel topStatus={topStatus} status={status} thread={thread} /></span> : <RelativeTimeLabel timestamp={at} />;
 }
 /** What T3 Code draws in the places the plugin named. A part it has nothing for keeps what the plugin wrote there. */
-function partsOf(props: RowProps, html: string): Partial<Record<Part, ReactNode>> {
+function partsOf(props: RowProps, html: string, corner: ReactNode): Partial<Record<Part, ReactNode>> {
   const { thread, environmentLabel, providerEntryByInstanceId } = props, harness = providerEntryByInstanceId.get(resolveThreadProviderStack(thread).at(-1)!), at = resolveThreadActivityTimestamp(thread);
+  // Buttons for a settled or snoozed thread stand elsewhere in T3 Code's rows. Those have the menu here.
+  const hasActions = asksFor(html, "actions") && props.variantAction === "settle" && !props.isRenaming;
+  const named = (label: string, icon: ReactNode) => <SharedTooltipTrigger side="top" label={label} render={<span role="img" aria-label={label} className="inline-flex shrink-0 items-center" />}>{icon}</SharedTooltipTrigger>;
   return {
     ...(props.isRenaming && asksFor(html, "title") ? { title: <TitleField props={props} /> } : {}),
-    ...(harness && asksFor(html, "harness") ? { harness: <span role="img" aria-label={harness.displayName} title={harness.displayName} className="inline-flex shrink-0 items-center"><SidebarProviderStack thread={thread} providerEntryByInstanceId={providerEntryByInstanceId} /></span> } : {}),
-    ...(environmentLabel !== null && asksFor(html, "device") ? { device: <span role="img" aria-label={environmentLabel} title={environmentLabel} className="inline-flex shrink-0 items-center"><EnvironmentMachineIcon aria-hidden kind={props.environmentMachine} className="size-3.5 shrink-0 text-icon-muted" /></span> } : {}),
-    ...(at !== null && asksFor(html, "time") ? { time: <TimeOrDone props={props} at={at} /> } : {}),
+    ...(harness && asksFor(html, "harness") ? { harness: named(harness.displayName, <SidebarProviderStack thread={thread} providerEntryByInstanceId={providerEntryByInstanceId} />) } : {}),
+    ...(environmentLabel !== null && asksFor(html, "device") ? { device: named(environmentLabel, <EnvironmentMachineIcon aria-hidden kind={props.environmentMachine} className="size-3.5 shrink-0 text-icon-muted" />) } : {}),
+    // As in T3 Code's rows, the buttons take the place of the time.
+    ...(at !== null && asksFor(html, "time") ? { time: <span className={hasActions ? "group-any-hover/sidebar-row:pointer-events-none group-any-hover/sidebar-row:absolute group-any-hover/sidebar-row:opacity-0" : undefined}><TimeOrDone props={props} at={at} /></span> } : {}),
+    // Two boxes around them make T3 Code's lines. Here they are as high as the plugin's line, so no row grows. Without the word "Settle", as in
+    // T3 Code's rows of one line: beside a title it would take half the row, and a press in the middle would meet a button.
+    ...(hasActions ? { actions: <span data-plugin-actions="" className="inline-flex h-[1lh] items-center align-top [&>div]:contents [&>div>div:first-child]:contents [&_button]:gap-0 [&_button]:text-[0px]">{corner}</span> } : {}),
   };
 }
 
-/** The plugin's drawing in T3 Code's row. Open, select, menu, rename, keyboard and scrolling into view stay T3 Code's. */
-function OwnRow({ html, style, ...props }: RowProps & { html: NonNullable<ListItem["html"]>; style: CSSProperties }) {
-  const id = threadKey(props.thread), ref = { environmentId: props.thread.environmentId, threadId: props.thread.id }, { css } = useList();
+type RowElement = ReactElement<ComponentProps<"div">>;
+const isOnToggle = (event: MouseEvent) => event.nativeEvent.composedPath().some((node) => node instanceof HTMLElement && node.dataset.toggle !== undefined);
+function OwnSurface({ T3, props: { render, children, ...rest }, drawing: { props, html, indent, bar, isMovable, goesAlong } }: { T3: ComponentType<TriggerProps>; props: TriggerProps; drawing: Drawing }) {
+  const id = threadKey(props.thread), { css } = useList(), inside = useRef<HTMLSpanElement>(null), row = render as RowElement, { onClick, onDoubleClick, onKeyDown, className } = row.props;
+  useLayoutEffect(() => {
+    const line = inside.current!.closest<HTMLElement>("li")!;
+    line.dataset.pluginRow = "";
+    // T3 Code guesses the height of a card that is out of sight. A plugin's row has another.
+    line.style.contentVisibility = "visible";
+    return () => { delete line.dataset.pluginRow; line.style.contentVisibility = ""; };
+  }, []);
+  useLayoutEffect(() => {
+    const line = inside.current!.closest<HTMLElement>("li")!;
+    line.style.marginInlineStart = indent > 0 ? `${indent}px` : "";
+    line.style.boxShadow = bar ?? "";
+    return () => { line.style.marginInlineStart = ""; line.style.boxShadow = ""; };
+  }, [indent, bar]);
   return (
-    <li data-thread-item={id} data-plugin-row="" data-sidebar-section={props.section} ref={props.sortable?.setNodeRef} className="list-none py-0.5" style={style}>
-      <div
-        ref={(row) => (row ? props.revealRef?.(row, id) : undefined)}
-        role="button" tabIndex={0} data-sidebar-row={id} data-sidebar-parent={props.navigationParent} aria-label={props.thread.title} aria-current={props.isActive ? "page" : undefined}
-        className={`cursor-pointer rounded-md relative outline-none focus-visible:ring-1 focus-visible:ring-ring ${props.isActive ? "bg-sidebar-row-active" : "hover:bg-sidebar-row-hover"}`}
-        onClick={(event) => { if (!toggled(event)) props.onThreadClick(event, ref); }}
-        onDoubleClick={() => props.onStartRename(ref, props.thread.title)}
-        onContextMenu={(event) => { event.preventDefault(); props.onContextMenu(ref, { x: event.clientX, y: event.clientY }, contextMenuSourceOf(event)); }}
-        onKeyDown={(event) => {
-          if (event.target !== event.currentTarget) return;
-          if (event.key === "F2") { event.preventDefault(); props.onStartRename(ref, props.thread.title); }
-          if (event.key === "Enter" || event.key === " ") { event.preventDefault(); props.onThreadActivate(ref); }
-        }}
-      >
-        <Markup html={html} css={css} parts={partsOf(props, html)} />
-        {/* A plugin that names no place for the title gets the field over its row, in the middle. */}
-        {props.isRenaming && !asksFor(html, "title") ? <TitleField props={props} style={{ position: "absolute", insetInline: 8, top: "50%", width: "auto", transform: "translateY(-50%)", height: 24, fontSize: 13 }} /> : null}
-      </div>
-    </li>
+    <T3
+      {...rest}
+      render={cloneElement(row, {
+        // T3 Code pales the rows of threads that work or rest. How a plugin's row says that is the plugin's.
+        className: cn(className, "opacity-100", goesAlong && "shadow-none"),
+        ...(isMovable ? { "aria-keyshortcuts": "Alt+ArrowUp Alt+ArrowDown" } : {}),
+        onClick: (event: MouseEvent<HTMLDivElement>) => { if (!toggled(event)) onClick?.(event); },
+        onDoubleClick: (event: MouseEvent<HTMLDivElement>) => { if (!isOnToggle(event)) onDoubleClick?.(event); },
+        onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
+          if (isMovable && event.target === event.currentTarget && event.altKey && !event.metaKey && !event.ctrlKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) { event.preventDefault(); step(id, event.key === "ArrowUp" ? -1 : 1); }
+          else onKeyDown?.(event);
+        },
+      })}
+    >
+      <span ref={inside} hidden />
+      <Markup html={html} css={css} parts={partsOf(props, html, children)} />
+      {/* A plugin that names no place for the title gets the field over its row, in the middle. */}
+      {props.isRenaming && !asksFor(html, "title") ? <TitleField props={props} style={{ position: "absolute", insetInline: 8, top: "50%", width: "auto", transform: "translateY(-50%)", height: 24, fontSize: 13 }} /> : null}
+    </T3>
   );
 }
 
+/** Below the head of the sidebar. The menus themselves are in T3 Code's filter button; here stands what went wrong, and the settings when they are open. */
 export function ListControls(): ReactNode {
-  const { controls, error } = useList(), view = useView(), plugin = useListPlugin();
-  if (error !== null) return <div role="status" data-plugin-list-error="" title={error} className="flex items-center gap-1.5 px-2 py-1 text-muted-foreground text-xs"><TriangleAlert aria-hidden className="size-3 shrink-0 text-warning" /> Plugin failed, this is T3 Code's own list</div>;
-  const settings = plugin?.places.settings;
-  if (controls.length === 0 && !settings) return null;
+  const { error } = useList(), plugin = useListPlugin(), words = wordsIn(useLanguage()), settings = plugin?.places.settings;
   return (
-    <div data-plugin-controls="" className="flex items-center gap-1 px-1 pt-0.5 pb-1">
-      {controls.map((control) => (
-        <Select key={control.id} items={control.options} value={String(view[control.id] ?? Object.keys(control.options)[0] ?? "")} onValueChange={(value) => { if (typeof value === "string") setView(control.id, value); }}>
-          <SelectTrigger size="xs" className="min-w-0 flex-1" aria-label={control.label} title={control.label}><SelectValue /></SelectTrigger>
-          <SelectPopup alignItemWithTrigger={false}>{Object.entries(control.options).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectPopup>
-        </Select>
-      ))}
-      {plugin && settings ? <SettingsButton key={plugin.id} plugin={plugin} file={settings} /> : null}
-    </div>
+    <>
+      {error !== null ? <div role="status" data-plugin-list-error="" title={error} className="flex items-center gap-1.5 px-2 py-1 text-muted-foreground text-xs"><TriangleAlert aria-hidden className="size-3 shrink-0 text-warning" /> {words.failed}</div> : null}
+      {plugin && settings ? <SettingsBox key={plugin.id} plugin={plugin} file={settings} /> : null}
+    </>
   );
 }

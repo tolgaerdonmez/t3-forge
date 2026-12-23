@@ -6,7 +6,7 @@ import { timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { networkHosts } from "../shared/manifest.ts";
+import { isScript, networkHosts } from "../shared/manifest.ts";
 import { iconStyles } from "../shared/icons.ts";
 import { agree, decline } from "./asks.ts";
 import { DESKTOP, type Home } from "./home.ts";
@@ -88,6 +88,14 @@ export async function startHub(home: Home, options: { port?: number } = {}): Pro
     if (!same(shown, key)) return end(401, "Wrong key");
     if (url.pathname === "/plugins") return json(plugins.list());
     if (url.pathname === "/folders") return json(Object.fromEntries(plugins.folders()));
+    if (url.pathname === "/draws") {
+      if (request.method === "POST") {
+        const { place, by } = JSON.parse(await bodyOf(request)) as { place: unknown; by: unknown };
+        if (!isScript(place) || (by !== null && typeof by !== "string")) return end(400, "It takes a place and a plugin, or null for T3 Code");
+        try { plugins.choose(place, by); } catch (error) { return end(409, error instanceof Error ? error.message : String(error)); }
+      }
+      return json(plugins.drawers());
+    }
     if (url.pathname === "/events") return open(response);
     // Is anybody looking?
     if (url.pathname === "/windows") return json(windows.size);

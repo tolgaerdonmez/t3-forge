@@ -1,5 +1,5 @@
 /** What the hub, the host in T3 Code's page, and a plugin's own page tell each other. */
-import type { Manifest } from "./manifest.ts";
+import type { Manifest, Script } from "./manifest.ts";
 
 /** A short state a plugin shows without being open: a number in the sidebar, a line above the writing box. */
 export interface Status extends Line {
@@ -51,6 +51,8 @@ export interface Ask {
   readonly warning: string;
   /** Somebody else's, and it wants a program or the network. */
   readonly isRisky?: boolean;
+  /** The places it has something for that only one plugin can have. */
+  readonly wants?: readonly Script[];
   readonly checksum: string;
 }
 
@@ -61,11 +63,24 @@ export interface PluginInfo extends Pick<Manifest, "title" | "icon" | "version" 
   readonly rights: readonly string[];
   /** Its server part hears about threads. */
   readonly follows?: boolean;
+  /** The places only one plugin can have that are this one's now. */
+  readonly draws?: readonly Script[];
   readonly status?: Status;
   readonly error?: string;
   /** Not a plugin yet. */
   readonly asks?: Ask;
 }
+
+/** Who has a place that only one plugin can have. */
+export interface Drawer {
+  /** Null: T3 Code alone. */
+  readonly by: string | null;
+  /** Stays while that one is broken or gone. Null: T3 Code, or nobody wants the place. */
+  readonly chosen: string | null;
+  /** All that have something for it. */
+  readonly could: readonly string[];
+}
+export type Drawers = Readonly<Record<Script, Drawer>>;
 
 export interface Picture { readonly src: string; readonly name: string }
 const MOST_PICTURES = 100;
@@ -99,6 +114,8 @@ export interface ThreadRef {
 export const SECTIONS = ["pinned", "active", "working", "snoozed", "settled"] as const;
 export type Section = (typeof SECTIONS)[number];
 
+/** `name`: one of Lucide's icons. `color`: T3 Code's word for it, like "red". */
+export type GroupIcon = { readonly kind: "lucide"; readonly name: string; readonly color: string } | { readonly kind: "emoji"; readonly emoji: string } | { readonly kind: "monogram"; readonly text: string; readonly color: string };
 /** A thread as plugins see it. Part of the plugin API: change it only together with the API's version. */
 export interface ThreadInfo extends ThreadRef {
   readonly id: string;
@@ -111,6 +128,10 @@ export interface ThreadInfo extends ThreadRef {
   /** Its agent finished, and the reader hasn't looked at it since. T3 Code marks it "Done". */
   readonly unseen: boolean;
   readonly group: string | null;
+  /** The same on every computer, and also after the group got another name. */
+  readonly groupId: string | null;
+  /** Null, too, while the reader hasn't picked one. */
+  readonly groupIcon: GroupIcon | null;
   readonly pinned: boolean;
   /** What runs it, by the name T3 Code shows, like "Claude". */
   readonly harness: string | null;
@@ -144,10 +165,14 @@ export interface Context {
 export interface Opened {
   /** The thread whose line above the writing box was pressed; null from the sidebar. */
   readonly thread: ThreadRef | null;
+  /** The reader pressed the button at the line's right, the one `action` names. */
+  readonly action: boolean;
+  /** The entry in the menu of a row that opened the settings. */
+  readonly entry?: string;
 }
 
 /** What T3 Code draws inside a plugin's row, where the markup says data-t3="…". */
-export const PARTS = ["title", "harness", "device", "time"] as const;
+export const PARTS = ["title", "harness", "device", "time", "actions"] as const;
 
 /** One thread in a list plugin's answer. Whatever it leaves out stays as T3 Code has it. */
 export interface ListItem {
@@ -158,13 +183,27 @@ export interface ListItem {
   readonly html?: string | undefined;
   readonly after?: string | undefined;
   readonly color?: string | undefined;
+  /** The reader can put it elsewhere among the others that are movable, by dragging, by Alt and the arrow keys, or in its menu. The plugin hears of it in onMove. */
+  readonly movable?: boolean;
+  /** Entries of its own in the menu of the row, after T3 Code's. */
+  readonly menu?: readonly RowEntry[];
 }
+export interface RowEntry {
+  readonly id: string;
+  readonly label: string;
+  /** Opens the plugin's settings; their page hears in onOpen which entry of which thread it was. */
+  readonly opens?: "settings";
+}
+/** A row stands elsewhere now: before one, and after another. Null: there is none on that side. All of them ids of threads. */
+export interface Move { readonly id: string; readonly before: string | null; readonly after: string | null }
 /** The room beside an answer, in pixels. T3 Code cuts a row at its end, and the lowest one, an answer of one line, is not quite 35 high. */
 export const BESIDE = { width: 43, height: 34 } as const;
 export interface ListControl {
   readonly id: string;
   readonly label: string;
   readonly options: Readonly<Record<string, string>>;
+  /** False where no choice hides a thread, like an order. Otherwise the filter button is marked while the choice isn't the first one. */
+  readonly marks?: boolean;
 }
 
 /** From a plugin's page or worker to the host. */
@@ -181,7 +220,8 @@ export type FromPlugin =
   /** The hub didn't take a call, and the page doesn't say so itself. */
   | { readonly t3: "lost" }
   | { readonly t3: "call"; readonly id: number; readonly method: string; readonly input: unknown }
-  | { readonly t3: "list"; readonly value?: unknown; readonly error?: string };
+  /** `view`: choices the plugin itself changed. */
+  | { readonly t3: "list"; readonly value?: unknown; readonly view?: unknown; readonly error?: string };
 /** From the host to a plugin's page or worker. */
 export type ToPlugin =
   | { readonly t3: "context"; readonly value: Context; readonly draft?: unknown; readonly focus?: boolean; /** What is behind the page shows through it. */ readonly through?: boolean }
@@ -189,5 +229,8 @@ export type ToPlugin =
   /** Did a press lead the keys to you? */
   | { readonly t3: "keys" }
   | { readonly t3: "topic"; readonly topic: string; /** JSON, or nothing. */ readonly value: string }
+  /** `count` tells one from the next; the answer carries the last one it knows of. */
+  | { readonly t3: "moved"; readonly value: Move; readonly count: number }
+  | { readonly t3: "picked"; readonly entry: string; readonly thread: string }
   | { readonly t3: "result"; readonly id: number; readonly value?: unknown; readonly error?: string }
   | { readonly t3: "threads"; readonly value: { readonly threads: readonly ThreadInfo[]; readonly view: Readonly<Record<string, unknown>>; readonly language: string } };

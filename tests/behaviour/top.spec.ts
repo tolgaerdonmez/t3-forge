@@ -84,3 +84,27 @@ test("several stand one under the other, and one alone has no entry below", asyn
     await expect(page.locator("[data-plugin-panel=tiles]")).toBeVisible();
   }).toPass({ timeout: 15_000 });
 });
+
+test("after a press in it the panel it opens may take the keys, and T3 Code's own field keeps them otherwise", async ({ t3, desk, page }) => {
+  // As plugins do it: the page learns from the server part what was pressed. While it loads it isn't in the panel yet, and can't take the keys.
+  desk.write("tiles", "server.js", `export default ({ send }) => ({ pick() { send("picked", Date.now()); } });`);
+  desk.write("tiles", "top.html", tiles().replace("() => t3.open", `async () => { await t3.call("pick"); await t3.open`).replace(`("panel");`, `("panel"); };`));
+  desk.write("tiles", "panel.html", `<!doctype html><script src="@page.js"></script><textarea></textarea><script type="module">t3.on("picked", () => document.querySelector("textarea").focus());</script>`);
+  desk.write("tiles", "plugin.json", plugin({ places: { top: "top.html", panel: "panel.html" }, server: "server.js" }));
+  await expect(t3.entry("tiles")).toBeVisible();
+  const field = t3.frame("panel", "tiles").getByRole("textbox"), own = t3.writingBox();
+  await own.click();
+  await page.keyboard.type("mine");
+  // After an edit the plugin loads again, and a press meanwhile meets a page that is going.
+  await expect(async () => {
+    await t3.frame("top", "tiles").getByRole("button").click({ timeout: 1500 });
+    await expect(page.locator("[data-plugin-panel=tiles]")).toBeVisible();
+  }).toPass({ timeout: 15_000 });
+  await expect(field).toBeFocused();
+  await page.keyboard.type("for the panel");
+  await expect(field).toHaveValue("for the panel");
+  await own.click();
+  await page.keyboard.type(" again");
+  await expect(own).toContainText("mine again");
+  await expect(field).toHaveValue("for the panel");
+});

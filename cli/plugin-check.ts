@@ -6,13 +6,12 @@ import { readAnswer } from "../host/list/arrange.ts";
 import { Home } from "../hub/home.ts";
 import { type Hub, startHub } from "../hub/hub.ts";
 import { checksum } from "../hub/lock.ts";
-import { describeRights, isPluginId, type Manifest, parseManifest, type Place, SCRIPTS } from "../shared/manifest.ts";
+import { describeRights, isPluginId, type Manifest, parseManifest, type Place, type Script, SCRIPTS } from "../shared/manifest.ts";
 import type { FromPlugin, ThreadInfo } from "../shared/protocol.ts";
 import { lookAt, lookAtStyles } from "./design-check.ts";
 import { prepareBrowser } from "./checks.ts";
 import { pluginAddress, startStand, THEMES, thread } from "./stand/stand.ts";
 
-type Script = (typeof SCRIPTS)[number];
 /** Sizes a place has in T3 Code: on a desktop, and the narrowest one. */
 const SIZES: Record<Exclude<Place, Script>, readonly (readonly [string, number, number])[]> = {
   card: [["wide", 640, 400], ["narrow", 320, 400]], panel: [["wide", 540, 760], ["narrow", 340, 760]], line: [["wide", 640, 400], ["narrow", 320, 400]], modal: [["wide", 1240, 780], ["narrow", 390, 760]], top: [["wide", 370, 240], ["narrow", 190, 240]], page: [["wide", 1000, 760], ["narrow", 390, 760]], settings: [["wide", 440, 600], ["narrow", 320, 600]],
@@ -62,7 +61,7 @@ export async function checkPlugin(folder: string, pictures: string, before: (rig
           // Also what the page catches: a call that never works is a mistake.
           page.on("response", (response) => { if (/\/@call\//.test(response.url())) void response.text().then((text) => (response.ok() ? (JSON.parse(text) as { error?: string }).error ?? "" : text)).then((error) => { if (/^(The server part has no|This plugin has no)/.test(error)) said.add(error); }).catch(() => {}); });
           await page.goto(stand.url);
-          await page.evaluate(([context, answers]) => { Object.assign(window, { context, answers }); }, [{ theme: THEMES[theme], phone: width < 640 && (place === "page"), input: sampleInput(folder), thread: null, opened: place === "line" ? { thread: null, count: 1 } : null, language: "en" }, answersFor(manifest)] as const);
+          await page.evaluate(([context, answers]) => { Object.assign(window, { context, answers }); }, [{ theme: THEMES[theme], phone: width < 640 && (place === "page"), input: sampleInput(folder), thread: null, opened: place === "line" ? { thread: null, action: false, count: 1 } : null, language: "en" }, answersFor(manifest)] as const);
           await page.evaluate(([src, key]) => (window as any).show(src, key), [pluginAddress(hub.port, base(hub, id), `@frame?file=${encodeURIComponent(file)}`), home.key()]);
           const frame = page.frameLocator("iframe").frameLocator("iframe");
           const answered = await page.waitForFunction(() => (window as any).heard.some((one: FromPlugin) => one.t3 === "height"), null, { timeout: 5000 }).then(() => true, () => false);

@@ -1,7 +1,6 @@
 /** The project's own plugins with data as agents write it: also half of it, wrong, or too much of it. */
 import fs from "node:fs";
 import path from "node:path";
-import { QUESTION, PERMISSION, startStandIn, TEAM } from "../../plugins/openbot/sample/stand-in.js";
 import type { Desk } from "../support/desk.ts";
 import { expect, type Stand, test, thread } from "../support/stand.ts";
 
@@ -100,52 +99,5 @@ test.describe("families", () => {
     await expect.poll(() => desk.plugin("families")).toBeTruthy();
     await stand.list("families", "threads.js", [thread("Lead", { title: "Plan the week" }), thread("One")]);
     await expect.poll(async () => (await last(stand)).find((item) => item.id === "e:Lead")?.html).toMatch(/data-t3="title">Plan the week<[\s\S]*Release/);
-  });
-});
-
-test.describe("openbot", () => {
-  const withAgents = async (desk: Desk, more: Record<string, object> = {}) => {
-    bring(desk, "openbot", { "settings.json": { folder: "stand-in" } });
-    return startStandIn(raw(desk, "openbot", "stand-in"), { agents: TEAM.map((agent: { name: string }) => ({ ...agent, ...more[agent.name] })) } as never);
-  };
-  test("damaged chats are named, never overwritten, and there again after the repair", async ({ desk, stand }) => {
-    const openbot = await withAgents(desk), file = raw(desk, "openbot", "chats.json");
-    try {
-      const chats = { agents: [], shown: "agent-mira", chats: { "agent-mira": [{ id: "1", text: "Water the plants", at: Date.now(), status: "completed", answer: "Done.", seen: true }] } }, whole = JSON.stringify(chats);
-      fs.writeFileSync(file, whole.slice(0, -9));
-      const page = await show(stand, desk, "openbot", "chat.html");
-      await expect(page.getByRole("button", { name: "Otto" })).toHaveCount(1);
-      await expect(page.getByText(/chats\.json can't be read/).first()).toBeVisible();
-      await page.getByRole("button", { name: "Otto" }).click();
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      expect(fs.readFileSync(file, "utf8")).toBe(whole.slice(0, -9));
-      fs.writeFileSync(file, whole);
-      await expect(page.getByText("Water the plants")).toBeVisible({ timeout: 10_000 });
-      await expect(page.getByText(/can't be read/).filter({ visible: true })).toHaveCount(0);
-    } finally { await openbot.close(); }
-  });
-  test("choosing an agent puts the cursor into its field", async ({ desk, stand, page: window }) => {
-    const openbot = await withAgents(desk);
-    try {
-      const page = await show(stand, desk, "openbot", "chat.html");
-      await page.getByRole("button", { name: "Otto" }).click();
-      await expect(page.getByRole("textbox")).toBeFocused();
-      await window.keyboard.type("Hello");
-      await expect(page.getByRole("textbox")).toHaveValue("Hello");
-    } finally { await openbot.close(); }
-  });
-  test("what was answered and decided stays readable", async ({ desk, stand }) => {
-    const openbot = await withAgents(desk, { Otto: { prompts: [QUESTION] }, Lumi: { approvals: [PERMISSION] } });
-    try {
-      const page = await show(stand, desk, "openbot", "chat.html");
-      await page.getByRole("button", { name: "Otto" }).click();
-      await page.getByRole("button", { name: "Monday" }).click();
-      await page.getByRole("button", { name: "Answer", exact: true }).click();
-      await expect(page.getByText("You answered: Monday")).toBeVisible();
-      await page.getByRole("button", { name: "Lumi" }).click();
-      await page.getByRole("button", { name: "Decline" }).click();
-      await expect(page.getByText(`You declined: ${PERMISSION.command}`)).toBeVisible();
-      await expect(page.getByText("You answered: Monday")).toHaveCount(0);
-    } finally { await openbot.close(); }
   });
 });

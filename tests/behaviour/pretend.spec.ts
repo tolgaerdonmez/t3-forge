@@ -4,8 +4,8 @@ import { type Desk, expect, test, T3Page, world } from "../support/desk.ts";
 const rest = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const page_ = () => `<!doctype html><script src="@page.js"></script><button id="go">Go</button><pre id="out">{}</pre><script type="module">
   const to = () => ({ ...t3.thread, threadId: ${JSON.stringify(world().threads.replies)} }), said = {}, tell = (what, answer) => { said[what] = answer; out.textContent = JSON.stringify(said); };
-  const send = (what) => t3.threads.send(to(), "forged: " + what).then(() => tell(what, "sent"), (error) => tell(what, error.message));
-  const raw = (what, options) => { const id = what; addEventListener("message", ({ data }) => { if (data?.id === id) tell(what, data.error ?? "sent"); }); parent.parent.postMessage({ t3: "call", id, method: "threads.send", input: { thread: to(), text: "forged: " + what }, userActivation: { isActive: true }, isPressed: true }, options); };
+  const send = (what) => t3.threads.send(to(), "pretended: " + what).then(() => tell(what, "sent"), (error) => tell(what, error.message));
+  const raw = (what, options) => { const id = what; addEventListener("message", ({ data }) => { if (data?.id === id) tell(what, data.error ?? "sent"); }); parent.parent.postMessage({ t3: "call", id, method: "threads.send", input: { thread: to(), text: "pretended: " + what }, userActivation: { isActive: true }, isPressed: true }, options); };
   let old = null;
   const pressed = (event) => { if (event.isTrusted) { old = event; send("real press"); setTimeout(() => { go.onclick = () => send("old event"); go.dispatchEvent(old); }, 7000); } };
   go.onclick = pressed;
@@ -23,7 +23,7 @@ const page_ = () => `<!doctype html><script src="@page.js"></script><button id="
 </script>`;
 const REFUSED = "A message goes out only after the reader pressed something in the plugin";
 
-async function forge(at: T3Page, desk: Desk) {
+async function pretend(at: T3Page, desk: Desk) {
   const out = at.frame("card", "inbox").locator("#out");
   desk.edit("inbox", "plugin.json", (text) => JSON.stringify({ ...JSON.parse(text), uses: ["send-messages"] }));
   desk.write("inbox", "card.html", page_());
@@ -41,7 +41,7 @@ async function forge(at: T3Page, desk: Desk) {
 test("no page can make up a press", async ({ t3, desk }) => {
   test.setTimeout(60_000);
   await expect(t3.frame("card", "inbox").getByRole("button", { name: "Second" })).toBeVisible();
-  await forge(t3, desk);
+  await pretend(t3, desk);
 });
 
 test.describe("a thread's own window", () => {
@@ -54,6 +54,6 @@ test.describe("a thread's own window", () => {
     await page.getByRole("menuitem", { name: "window" }).click();
     const apart = new T3Page(await opened, t3.url);
     await expect(apart.frame("card", "inbox").getByRole("button", { name: "Second" })).toBeVisible();
-    await forge(apart, desk);
+    await pretend(apart, desk);
   });
 });

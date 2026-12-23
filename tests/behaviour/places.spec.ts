@@ -33,8 +33,8 @@ test("a line above the writing box says what waits, before anything is open", as
   await expect(line).toHaveText("2 questions wait for you");
   const [lineBox, writingBox] = [await line.boundingBox(), await t3.writingBox().boundingBox()];
   expect(lineBox!.y).toBeLessThan(writingBox!.y);
-  await page.locator("[data-composer-banner-stack]").getByRole("button", { name: "Show" }).click();
-  await t3.frame("panel", "inbox").locator("[data-question=release]").getByRole("button", { name: "Monday" }).click();
+  await line.click();
+  await t3.frame("unfolded", "inbox").locator("[data-question=release]").getByRole("button", { name: "Monday" }).click();
   await expect(line).toHaveText("1 question waits for you");
 });
 
@@ -55,7 +55,7 @@ test("when the hub stops, the entries stay, say so, and are back with it", async
   await expect(note).toHaveCount(0);
   const port = Number(new URL(desk.hubUrl).port);
   await desk.stopHub();
-  await expect(note).toHaveText("Plugins are off");
+  await expect(note).toHaveAccessibleName(/^Plugins are off/);
   await expect(t3.entry("inbox")).toBeDisabled();
   // Also for a window that comes only now.
   await page.reload();
@@ -86,7 +86,10 @@ test.describe("on a phone's width", () => {
     const t3 = new T3Page(page, front.url);
     await page.goto(t3.address("card"));
     await expect(t3.frame("card", "inbox").getByRole("button", { name: "First" })).toBeVisible();
-    await page.locator("[data-composer-banner-stack]").getByRole("button", { name: "Show" }).click();
+    await page.locator("[data-plugin-line=inbox]").click();
+    await expect(t3.frame("unfolded", "inbox").getByText("Release today or on Monday?")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await t3.frame("unfolded", "inbox").locator("body").evaluate(() => void (window as any).t3.open("panel"));
     await expect(t3.frame("page", "inbox").getByText("Release today or on Monday?")).toBeVisible();
     // Also without a page of its own.
     desk.edit("inbox", "plugin.json", (text) => text.replace(/, "page": "[^"]+"/, ""));
@@ -179,8 +182,7 @@ test("a failed update is told in the sidebar", async ({ desk, t3 }) => {
   await expect(t3.entry("inbox")).toBeVisible();
   await expect(entry).toHaveCount(0);
   fs.writeFileSync(path.join(desk.home, "update-failed.md"), "# The host doesn't fit T3 Code v9.9.9\n");
-  await expect(entry).toContainText("Plugins need an update");
-  await expect(entry).toHaveAttribute("title", /v9\.9\.9.*update-failed\.md/);
+  await expect(entry).toHaveAccessibleName(/^Plugins need an update: .*v9\.9\.9.*update-failed\.md/);
   fs.rmSync(path.join(desk.home, "update-failed.md"));
   await expect(entry).toHaveCount(0);
 });

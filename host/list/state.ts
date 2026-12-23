@@ -3,8 +3,8 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import { adjacentGroupMembers } from "@t3tools/client-runtime/state/thread-groups";
 import { useMemo, useSyncExternalStore } from "react";
 import { storageKey } from "../../shared/brand.ts";
-import { type Section, SECTIONS } from "../../shared/protocol.ts";
-import { type Answer, arrange, NO_ANSWER, type Sections } from "./arrange.ts";
+import { type Move, type Section, SECTIONS, type ThreadRef, type ToPlugin } from "../../shared/protocol.ts";
+import { type Answer, arrange, type Drop, NO_ANSWER, type Sections, withMove, withoutOrder } from "./arrange.ts";
 
 interface ListState extends Answer { readonly css: string; readonly error: string | null }
 const NOTHING: ListState = { ...NO_ANSWER, css: "", error: null };
@@ -16,6 +16,45 @@ export function setList(patch: Partial<ListState> | null) {
   state = patch === null ? NOTHING : { ...state, ...patch };
   for (const listener of listeners) listener();
 }
+
+/** What the plugin's worker hears from the reader's hand. */
+let tell: (message: ToPlugin) => void = () => {};
+/** Rows the reader moved, until an answer knows of them: an older one must not put them back for a moment. */
+let moves: { readonly move: Move; readonly count: number }[] = [], count = 0;
+/** An answer that came while a row is held. Under the hand nothing changes. */
+let isHeld = false, late: (() => void) | null = null;
+export function connect(next: typeof tell) { tell = next; moves = []; return () => { tell = () => {}; moves = []; }; }
+export function takeAnswer(answer: Answer, known: number) {
+  const take = () => {
+    moves = moves.filter((one) => one.count > known);
+    setList({ ...answer, order: moves.reduce((order, { move }) => withMove(order, move), answer.order), error: null });
+  };
+  if (isHeld) late = take; else take();
+}
+export function hold(next: boolean) { isHeld = next; if (!next) { late?.(); late = null; } }
+export function moveRow(move: Move) {
+  moves.push({ move, count: ++count });
+  setList({ order: withMove(state.order, move) });
+  tell({ t3: "moved", value: move, count });
+}
+export const pickEntry = (entry: string, thread: string) => tell({ t3: "picked", entry, thread });
+export const itemOf = (id: string) => state.items.get(id);
+export const rankOf = (id: string) => state.order.get(id) ?? -1;
+export const depthOf = (id: string) => state.depth.get(id) ?? 0;
+
+/** The list plugin's settings: closed, or how they were opened. `count` tells one time from the next. */
+export interface Settings { readonly thread: ThreadRef | null; readonly entry?: string; readonly action: false; readonly count: number }
+let settings: Settings | null = null, timesOpened = 0;
+const settingsListeners = new Set<() => void>();
+export const useSettings = () => useSyncExternalStore((listener) => { settingsListeners.add(listener); return () => void settingsListeners.delete(listener); }, () => settings);
+export function openSettings(asked: Omit<Settings, "action" | "count"> | null) {
+  settings = asked && { ...asked, action: false, count: ++timesOpened };
+  for (const listener of settingsListeners) listener();
+}
+
+/** Attach point "drop". */
+export const drop = <Input extends { readonly activeKey: string }, Result extends Drop>(plan: (input: Input) => Result, input: Input): Result => { const own = plan(input); return state.items.size === 0 ? own : withoutOrder(own, state.items.get(input.activeKey)?.movable); };
+
 export const useList = () => useSyncExternalStore(subscribe, () => state);
 const PLAIN = {};
 export const useItem = (id: string) => useSyncExternalStore(subscribe, () => state.items.get(id) ?? (PLAIN as Partial<NonNullable<ReturnType<Answer["items"]["get"]>>>));
@@ -45,16 +84,25 @@ export function useSignal(useT3: () => ReadonlySet<string>): ReadonlySet<string>
   return useMemo(() => new Set(own), [own, items]);
 }
 
-// What the user chose in the plugin's menus and folds. It stays on this device.
+// What the user chose in a plugin's menus and folds. It stays on this device, for each plugin apart: another one gives the same words other meanings.
 const VIEW = storageKey("list");
 type View = Readonly<Record<string, unknown>>;
-let view: View = (() => { try { return JSON.parse(localStorage.getItem(VIEW) ?? "{}") as View; } catch { return {}; } })();
+let views: Readonly<Record<string, View>> = (() => { try { return JSON.parse(localStorage.getItem(VIEW) ?? "{}") as Record<string, View>; } catch { return {}; } })();
+let owner = "", view: View = {};
 const viewListeners = new Set<() => void>();
+export function showViewOf(plugin: string) {
+  if (owner === plugin) return;
+  const known = Object.hasOwn(views, plugin) ? views[plugin] : undefined;
+  owner = plugin;
+  view = typeof known === "object" && known !== null ? known : {};
+  for (const listener of viewListeners) listener();
+}
 export const useView = () => useSyncExternalStore((listener) => { viewListeners.add(listener); return () => void viewListeners.delete(listener); }, () => view);
 export function setView(name: string, value: string | boolean) {
   const { [name]: _old, ...rest } = view;
   view = value === false ? rest : { ...rest, [name]: value };
-  localStorage.setItem(VIEW, JSON.stringify(view));
+  views = { ...views, [owner]: view };
+  localStorage.setItem(VIEW, JSON.stringify(views));
   for (const listener of viewListeners) listener();
 }
 export const flipView = (name: string) => setView(name, !view[name]);

@@ -13,13 +13,18 @@ import type { ThreadTimeline } from "~/components/chat/ThreadTimeline";
 import type { AssistantTimelineRow } from "~/components/chat/TimelineAssistantRows";
 import type { WorkingTimelineRow } from "~/components/chat/TimelineWorkGroupRows";
 import type { SidebarChromeFooter } from "~/components/sidebar/SidebarChrome";
-import type { SidebarHeaderIconButton, SidebarThreadHeader } from "~/components/sidebar/SidebarThreadHeader";
+import type { SidebarThreadHeader } from "~/components/sidebar/SidebarThreadHeader";
+import type { SidebarProjectScopeMenu } from "~/components/sidebar/SidebarProjectScopeMenu";
+import type { planSidebarThreadDrop } from "~/components/Sidebar.logic";
+import type { ThreadHoverCardTrigger } from "~/components/ThreadHoverCard";
+import type { VirtualizedComboboxList } from "~/components/VirtualizedComboboxList";
+import type { createLocalApi } from "~/localApi";
 import type { RelativeTimeLabel, SidebarProviderStack, SidebarThreadRow } from "~/components/sidebar/SidebarThreadRow";
 import type { ExpandedImageDialog } from "~/components/chat/ExpandedImageDialog";
 import type { RightPanelSurfaceContent } from "~/components/chat/RightPanelSurfaceContent";
 import type { PanelTabCloseButton } from "~/components/ui/panel-tab-close-button";
 import type { RightPanelSurface, ThreadRightPanelState, useRightPanelStore } from "~/rightPanelStore";
-import type { useSidebarMobile } from "~/components/ui/sidebar";
+import type { SidebarMenu, useSidebarMobile } from "~/components/ui/sidebar";
 import type { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
 import type { useDelegatedUnderParent, useQuietThreadShell, useTimelineVisibleTurnItems } from "~/state/entities";
 import type { SECTIONS } from "./shared/protocol.ts";
@@ -49,14 +54,14 @@ holds<Same<keyof ThreadRightPanelState, "isOpen" | "activeSurfaceId" | "surfaces
 holds<Gives<ReturnType<typeof useSidebarMobile>, { isMobile: boolean; setOpenMobile: (open: boolean) => void }>>();
 export type Footer = ComponentProps<typeof SidebarChromeFooter>;
 
+// @point menu
+holds<Gives<ComponentProps<typeof SidebarMenu>, { children?: ReactNode }>>();
+
 // @point controls
 // With recent searches in the count, or the top of the sidebar would stand above them.
 holds<Gives<ComponentProps<typeof SidebarThreadHeader>, { isSearching: boolean }>>();
 // The number until 0.1.17, the results themselves since.
 holds<ComponentProps<typeof SidebarThreadHeader> extends { searchResultCount: number } | { searchResultKeys: readonly string[] } ? true : { missing: "searchResultCount or searchResultKeys" }>();
-
-// Our settings button is one of its own.
-export const opener: ComponentProps<typeof SidebarHeaderIconButton> = { label: "", onClick: () => {} };
 
 // @point card
 holds<Gives<ComponentProps<typeof MarkdownCodeBlock>, { code: string; language: string; isStreaming: boolean }>>();
@@ -93,7 +98,32 @@ holds<Gives<Row, {
 holds<Gives<Row, Pick<ComponentProps<typeof SidebarProviderStack>, "thread" | "providerEntryByInstanceId">>>();
 export const time: ComponentProps<typeof RelativeTimeLabel> = { timestamp: null };
 holds<Gives<NonNullable<Row["sortable"]>, { setNodeRef: (node: HTMLElement | null) => void }>>();
-export const rowNames: ReadonlyArray<keyof Row> = ["preview", "section", "navigationParent", "revealRef"];
+export const rowNames: ReadonlyArray<keyof Row> = ["preview", "section", "navigationParent", "revealRef", "variantAction", "dropVerb"];
+// A plugin's row is T3 Code's own without its lines, and moves as a drag moves it.
+export const shape: Pick<Row, "variant" | "layout"> = { variant: "card", layout: { top: [], middle: [], bottom: [], hidden: [], keepLines: [] } };
+holds<Gives<NonNullable<Row["sortable"]>, { isDragging: boolean; transform: { x: number; y: number; scaleX: number; scaleY: number } | null }>>();
+
+// @point surface
+holds<Gives<ComponentProps<typeof ThreadHoverCardTrigger>, { card: ReactNode; children?: ReactNode }>>();
+export const surfaceNames: ReadonlyArray<keyof ComponentProps<typeof ThreadHoverCardTrigger>> = ["card", "render", "disabled"];
+
+// @point filter filterlist
+export type Filter = ComponentProps<typeof SidebarProjectScopeMenu>;
+holds<Gives<ComponentProps<typeof VirtualizedComboboxList>, { items: readonly string[] }>>();
+
+// @point menu
+holds<Same<Parameters<typeof createLocalApi>["length"], 0>>();
+type Show = ReturnType<typeof createLocalApi>["contextMenu"]["show"];
+holds<Same<Parameters<Show>["length"], 1 | 2 | 3 | 4>>();
+export const entry: Parameters<Show>[0][number] = { id: "", label: "", disabled: true, separatorBefore: true };
+
+// @point drop
+type Plan = ReturnType<typeof planSidebarThreadDrop>;
+// A plan nobody here knows might write an order while a plugin has its own.
+holds<Same<Plan["kind"], "none" | "settle" | "pin" | "reorder-pinned" | "move-active">>();
+holds<Same<Parameters<typeof planSidebarThreadDrop>["length"], 1>>();
+holds<Gives<Extract<Plan, { kind: "move-active" }>, { unpin: boolean; unsettle: boolean; unsnooze: boolean; assignments: readonly unknown[] }>>();
+holds<Gives<Extract<Plan, { kind: "pin" }>, { extraAssignments: readonly unknown[] }>>();
 
 // @point list
 // A section nobody here knows would leave its threads out of every plugin's sight.

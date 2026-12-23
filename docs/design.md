@@ -29,7 +29,7 @@ Elements without a class already look right: `button`, `input`, `textarea`, `sel
 | Badge | `<span class="badge">Recommended</span>`, with `info`, `success`, `warning`, `error` |
 | Menu | `<button class="ghost square small" popovertarget="more" aria-label="More"><i class="icon-ellipsis"></i></button><div class="menu" id="more" popover><button><i class="icon-pencil"></i>Rename</button><hr><button class="danger">Delete</button></div>` |
 | Nothing there | `<div class="empty"><i class="icon-inbox"></i><h2>Nothing waits for you</h2><p>Questions of your agents appear here.</p></div>` |
-| Notice | `<div class="notice warning"><i class="icon-triangle-alert"></i><p>OpenBot isn't running.</p></div>`, with `info`, `success`, `warning`, `error` |
+| Notice | `<div class="notice warning"><i class="icon-triangle-alert"></i><p>The server isn't running.</p></div>`, with `info`, `success`, `warning`, `error` |
 | Loading | `<div class="skeleton" style="width: 60%"></div>`, or `<i class="icon-loader-circle spin"></i>` in a button |
 | Only read aloud | `class="hidden-text"` |
 

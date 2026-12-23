@@ -146,6 +146,11 @@ export class T3Page {
   stillHere = () => this.page.evaluate(() => (window as any).stillHere === true);
   isOpen = (thread: ThreadName) => decodeURIComponent(this.page.url()).endsWith(world().threads[thread]);
   entry = (id: string) => this.page.locator(`[data-plugin-entry="${id}"]`);
+  /** By the menu of its button, like T3 Code's own menus: with the right mouse button. */
+  async openIn(id: string, where: "in the panel" | "in a window" | "as a page") {
+    await this.entry(id).click({ button: "right" });
+    await this.page.getByRole("menuitem", { name: `Open ${where}`, exact: true }).click();
+  }
   frame = (place: "card" | "panel" | "page" | "modal" | "unfolded" | "top", id: string): FrameLocator => this.page.frameLocator(`[data-plugin-${place}="${id}"] iframe`).frameLocator("iframe");
   row = (thread: ThreadName) => this.page.locator(`li[data-thread-item$="${world().threads[thread]}"]`);
   /** The order of the threads in the sidebar, by their names here. */
@@ -164,9 +169,20 @@ export class T3Page {
       if ((++looks > 20 && performance.now() - since > 550) || performance.now() > end) { clearInterval(look); resolve(); }
     }, 25);
   }));
-  /** One of the menus above the thread list. */
-  menu = (label: string) => this.page.locator("[data-plugin-controls]").getByRole("combobox", { name: label, exact: true });
-  async choose(label: string, option: string) { await this.menu(label).click(); await this.page.getByRole("option", { name: option, exact: true }).click(); }
+  /** T3 Code's filter button beside the search. */
+  filter = () => this.page.locator("[data-plugin-filter] button").first();
+  /** The list plugin's part of what opens there. */
+  menus = () => this.page.locator("[data-plugin-controls]");
+  async openMenus() { if ((await this.menus().count()) === 0) await this.filter().click(); await this.menus().waitFor(); }
+  /** One of its lines: what it is about, and what is chosen. */
+  menu = (label: string) => this.menus().getByRole("button", { name: new RegExp(`^${label}: `) });
+  async choose(label: string, option: string) {
+    await this.openMenus();
+    if ((await this.menu(label).getAttribute("aria-expanded")) !== "true") await this.menu(label).click();
+    await this.menus().getByRole("radiogroup", { name: label, exact: true }).getByText(option, { exact: true }).click();
+    await this.page.keyboard.press("Escape");
+    await expect(this.menus()).toHaveCount(0);
+  }
   /** The window in the middle opens with a movement. Until it stands, a press on the plugin's page in it reaches only T3 Code's; no hand is that fast. */
   async windowStands() {
     const modal = this.page.locator("[data-plugin-modal]"), place = async () => JSON.stringify([await modal.boundingBox(), await modal.evaluate((element) => element.getAnimations({ subtree: true }).length)]);
