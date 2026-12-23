@@ -2,6 +2,7 @@
 import { useParams } from "@tanstack/react-router";
 import { createContext, use, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { ExpandedImageDialog } from "~/components/chat/ExpandedImageDialog";
 import { Dialog, DialogPopup } from "~/components/ui/dialog";
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { useOwnerWindow } from "~/lib/ownerWindow";
@@ -10,7 +11,7 @@ import { resolveThreadRouteTarget } from "~/threadRoutes";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import type { PluginInfo } from "../shared/protocol.ts";
 import { focusPage, Frame } from "./Frame.tsx";
-import { update, useHub, usePlugin } from "./hub.ts";
+import { getState, update, useHub, usePlugin } from "./hub.ts";
 import { type OpenTab, placeTabs } from "./tabs.ts";
 import { useLanguage } from "./language.ts";
 import { wordsIn } from "./words.ts";
@@ -82,7 +83,7 @@ export function TabIcon({ id }: { id: string }) {
 
 // T3 Code's dialog holds the focus among what it can see, and doesn't see into a plugin's page. So whatever leaves goes back in.
 document.addEventListener("focusin", ({ target }) => {
-  if (!modalOpen || !(target instanceof Element)) return;
+  if (!modalOpen || getState().pictures || !(target instanceof Element)) return;
   const modal = document.querySelector("[data-plugin-modal]");
   if (!modal || (modal.contains(target) && !target.hasAttribute("data-base-ui-focus-guard"))) return;
   // Backwards out of the page comes the last thing beside it, forwards the page's first.
@@ -92,7 +93,16 @@ document.addEventListener("focusin", ({ target }) => {
 // T3 Code's shortcuts sleep behind the window. This stands before its own listeners, which come with its page.
 const ITS_OWN = ["Tab", "Escape", "Enter", " "];
 let modalOpen = false;
-window.addEventListener("keydown", (event) => { if (modalOpen && !ITS_OWN.includes(event.key)) event.stopImmediatePropagation(); }, true);
+window.addEventListener("keydown", (event) => { if (modalOpen && !getState().pictures && !ITS_OWN.includes(event.key)) event.stopImmediatePropagation(); }, true);
+
+/** T3 Code's own viewer: zoom, the next and the previous, Escape. */
+function Pictures() {
+  const { pictures } = useHub();
+  if (!pictures) return null;
+  return <ExpandedImageDialog preview={{ images: pictures.images.map(({ src, name }) => ({ src, name })), index: pictures.index }} onClose={() => { update({ pictures: null }); requestAnimationFrame(pictures.back); }} />;
+}
+/** Over the window they are a part of it, or a click on them would count as one beside it. */
+export function PicturesAlone() { return useHub().modal === null ? <Pictures /> : null; }
 
 export function Modal() {
   const plugin = usePlugin(useHub().modal), file = plugin?.places.modal ?? plugin?.places.page ?? plugin?.places.panel, words = wordsIn(useLanguage());
@@ -109,6 +119,7 @@ export function Modal() {
             {/* A page that isn't made for this place doesn't know of the button in the corner. */}
             {plugin.places.modal ? null : <header title={plugin.error} style={{ height: 44, flexShrink: 0, display: "flex", alignItems: "center", padding: "0 16px", fontSize: 13, fontWeight: 500 }}>{plugin.error ? "⚠ " : ""}{plugin.title}</header>}
             <div style={{ flex: 1, minHeight: 0 }}><Frame plugin={plugin} file={file} onEscape={close} /></div>
+            <Pictures />
           </>
         ) : <p>{words.gone}</p>}
       </DialogPopup>

@@ -12,13 +12,13 @@ import type { PanelTabCloseButton } from "~/components/ui/panel-tab-close-button
 import { ListControls, ListPlugin, PluginRow } from "./list/List.tsx";
 import { Boundary, Card, Entries, Lines, Page, Services } from "./places.tsx";
 import { pluginOf } from "./tabs.ts";
-import { Modal, SideThread, TabContent, TabFrames, TabIcon } from "./windows.tsx";
+import { Modal, PicturesAlone, SideThread, TabContent, TabFrames, TabIcon } from "./windows.tsx";
 
 const safe = (node: ReactNode) => <Boundary>{node}</Boundary>;
 
 export const root = (T3: typeof AppRoot, props: ComponentProps<typeof AppRoot>) => <><T3 {...props} />{safe(<Services router={props.router} />)}{safe(<ListPlugin />)}</>;
 
-export const layout = (T3: typeof AppSidebarLayout, props: ComponentProps<typeof AppSidebarLayout>) => <T3 {...props}><Page>{props.children}</Page>{safe(<TabFrames />)}{safe(<Modal />)}</T3>;
+export const layout = (T3: typeof AppSidebarLayout, props: ComponentProps<typeof AppSidebarLayout>) => <T3 {...props}><Page>{props.children}</Page>{safe(<TabFrames />)}{safe(<Modal />)}{safe(<PicturesAlone />)}</T3>;
 
 export const entries = (T3: typeof SidebarChromeFooter, props: ComponentProps<typeof SidebarChromeFooter>) => <>{safe(<Entries />)}<T3 {...props} /></>;
 

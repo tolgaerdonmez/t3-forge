@@ -141,13 +141,15 @@ export function openPlugin(id: string, place: OpenPlace, from?: ThreadRef | null
   else if (place === "modal" || inTab || !hasPage) update({ modal: id });
   else update({ page: id, modal: null });
 }
+/** Closes what is seen of a plugin: its page, or its tab. The plugin seen before in the panel comes back. */
+export function closePlugin(id: string) {
+  const { page, tabs } = getState(), left = tabs.filter((one) => one !== id), last = coveredBy.get(id) ?? null;
+  if (page === id) update({ page: null });
+  else if (tabs.includes(id)) update({ tabs: left, front: getState().front === id ? (last !== null && left.includes(last) ? last : null) : getState().front });
+}
 /** The entry in the sidebar: opens the plugin, or closes what is seen of it. */
 export function togglePlugin(id: string, place: OpenPlace) {
-  const { page, front, tabs, hasPanel } = getState();
-  if (page === id) update({ page: null });
-  else if (page === null && hasPanel && front === id && place === "panel") {
-    const left = tabs.filter((one) => one !== id), last = coveredBy.get(id) ?? null;
-    update({ tabs: left, front: last !== null && left.includes(last) ? last : null });
-  }
+  const { page, front, hasPanel } = getState();
+  if (page === id || (page === null && hasPanel && front === id && place === "panel")) closePlugin(id);
   else openPlugin(id, place, null);
 }

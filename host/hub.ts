@@ -2,7 +2,7 @@
 import { useLanguage } from "./language.ts";
 import { useMemo, useSyncExternalStore } from "react";
 import { CONNECTION_FILE, storageKey } from "../shared/brand.ts";
-import { type Connection, type Context, type PluginInfo, spoken, type Status } from "../shared/protocol.ts";
+import { type Connection, type Context, type Picture, type PluginInfo, spoken, type Status } from "../shared/protocol.ts";
 
 interface State {
   readonly plugins: readonly PluginInfo[];
@@ -14,6 +14,10 @@ interface State {
   readonly front: string | null;
   /** The window shows a thread, so there is a right panel for them. */
   readonly hasPanel: boolean;
+  /** The plugin whose line is unfolded, and above which thread's writing box. */
+  readonly unfolded: { readonly id: string; readonly threadId: string } | null;
+  /** Pictures a plugin shows large. `back` gives its page the keys again. */
+  readonly pictures: { readonly images: readonly Picture[]; readonly index: number; readonly back: () => void } | null;
   readonly opened: Readonly<Record<string, NonNullable<Context["opened"]>>>;
   /** Counts a plugin's edits, so its frames start over. */
   readonly revision: Readonly<Record<string, number>>;
@@ -27,7 +31,7 @@ const stored = <T>(key: string, fallback: T): T => {
   try { return { ...fallback, ...(JSON.parse(localStorage.getItem(key) ?? "{}") as Partial<T>) }; } catch { return fallback; }
 };
 const saved = stored<Pick<State, "page" | "tabs" | "front">>(VIEW, { page: null, tabs: [], front: null });
-let state: State = { plugins: [], page: saved.page, modal: null, tabs: saved.tabs, front: saved.front, hasPanel: false, opened: {}, revision: {}, statuses: {} };
+let state: State = { plugins: [], page: saved.page, modal: null, tabs: saved.tabs, front: saved.front, hasPanel: false, unfolded: null, pictures: null, opened: {}, revision: {}, statuses: {} };
 
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => void listeners.delete(listener); };

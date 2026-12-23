@@ -4,16 +4,16 @@ import { useLanguage } from "./language.ts";
 import { useEffect, useRef, useState } from "react";
 import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
 import type { AppRouter } from "~/router";
-import { cleanStatus, type Context, type FromPlugin, OPEN_PLACES, type OpenPlace, type PluginInfo, type ThreadRef, type ToPlugin } from "../shared/protocol.ts";
+import { cleanPictures, cleanStatus, type Context, type FromPlugin, OPEN_PLACES, type OpenPlace, type PluginInfo, type ThreadRef, type ToPlugin } from "../shared/protocol.ts";
 import { address, getState, update, useHub } from "./hub.ts";
-import { openPlugin } from "./tabs.ts";
+import { closePlugin, openPlugin } from "./tabs.ts";
 import { isThread, listedThreads } from "./threads.ts";
 
 let router: AppRouter | null = null;
 export const setRouter = (next: AppRouter) => { router = next; };
 
 /** One entry per call in api/types.d.ts. `use`: what the plugin must have named in "uses". */
-const CALLS: Record<string, { readonly use?: string; readonly run: (plugin: PluginInfo, input: never) => unknown }> = {
+const CALLS: Record<string, { readonly use?: string; readonly run: (plugin: PluginInfo, input: never, place: { readonly close?: (() => void) | undefined; readonly focus: () => void; readonly from?: ThreadRef | null | undefined }) => unknown }> = {
   "threads.list": { use: "threads", run: () => listedThreads() },
   "threads.open": {
     use: "open-thread",
@@ -23,7 +23,11 @@ const CALLS: Record<string, { readonly use?: string; readonly run: (plugin: Plug
       await router?.navigate({ to: "/$environmentId/$threadId", params: { environmentId: environmentId as never, threadId: threadId as never } });
     },
   },
-  open: { run: (plugin, place: OpenPlace) => openPlugin(plugin.id, OPEN_PLACES.includes(place) ? place : "panel") },
+  // From a line above a writing box it opens for that thread.
+  open: { run: (plugin, place: OpenPlace, { from }) => openPlugin(plugin.id, OPEN_PLACES.includes(place) ? place : "panel", from) },
+  // From the window in the middle, that one; what is behind it stays.
+  close: { run: (plugin, _input, { close }) => (close ? close() : closePlugin(plugin.id)) },
+  pictures: { run: (_plugin, input: unknown, { focus }) => { const { pictures, index } = cleanPictures(input); update({ pictures: { images: pictures, index, back: focus } }); } },
   status: { run: (plugin, status: unknown) => update({ statuses: { ...getState().statuses, [plugin.id]: cleanStatus(status) } }) },
 };
 
@@ -37,16 +41,16 @@ export const focusPage = (inside: Element | null) => pageIn(inside?.querySelecto
 const drafts = new Map<string, unknown>();
 const CARD_LIMIT = 2000;
 
-export function Frame({ plugin, file, input = null, fit = false, onEscape }: { plugin: PluginInfo; file: string; input?: unknown; fit?: boolean; onEscape?: () => void }) {
+export function Frame({ plugin, file, input = null, fit = false, limit = CARD_LIMIT, from, onEscape }: { plugin: PluginInfo; file: string; input?: unknown; fit?: boolean; limit?: number; from?: ThreadRef | null; onEscape?: () => void }) {
   const { revision, opened } = useHub(), theme = useHtmlRenderTheme(), pathname = useLocation({ select: (location) => location.pathname });
   const frame = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(120);
   const [, environmentId, threadId] = /^\/([^/]+)\/([^/]+)$/.exec(pathname) ?? [];
   const isOpen = environmentId !== undefined && threadId !== undefined && !["settings", "draft"].includes(environmentId);
-  const context: Context = { theme, input, thread: isOpen ? { environmentId, threadId: decodeURIComponent(threadId) } : null, opened: fit ? null : (opened[plugin.id] ?? null), language: useLanguage() };
-  const latest = useRef({ plugin, context, onEscape });
+  const context: Context = { theme, input, thread: isOpen ? { environmentId, threadId: decodeURIComponent(threadId) } : null, opened: from !== undefined ? { thread: from, count: 1 } : fit ? null : (opened[plugin.id] ?? null), language: useLanguage() };
+  const latest = useRef({ plugin, context, onEscape, from });
   useEffect(() => {
-    latest.current = { plugin, context, onEscape };
+    latest.current = { plugin, context, onEscape, from };
     pageIn(frame.current)?.postMessage({ t3: "context", value: context } satisfies ToPlugin, "*");
   });
   const draftKey = JSON.stringify([plugin.id, file, input]);
@@ -64,7 +68,7 @@ export function Frame({ plugin, file, input = null, fit = false, onEscape }: { p
         const call = Object.hasOwn(CALLS, message.method) ? CALLS[message.method] : undefined;
         if (!call) throw new Error(`There is no "${message.method}"`);
         if (call.use && !latest.current.plugin.uses.includes(call.use)) throw new Error(`"${message.method}" needs "${call.use}" in the "uses" of plugin.json`);
-        answer({ t3: "result", id: message.id, value: await call.run(latest.current.plugin, message.input as never) });
+        answer({ t3: "result", id: message.id, value: await call.run(latest.current.plugin, message.input as never, { close: latest.current.onEscape ?? (fit ? () => {} : undefined), focus: () => answer({ t3: "focus" }), from: latest.current.from }) });
       } catch (error) {
         answer({ t3: "result", id: message.id, error: error instanceof Error ? error.message : String(error) });
       }
@@ -80,7 +84,7 @@ export function Frame({ plugin, file, input = null, fit = false, onEscape }: { p
       title={plugin.title}
       sandbox="allow-scripts allow-forms"
       src={address(plugin, `@frame?file=${encodeURIComponent(file)}`)}
-      style={{ border: 0, width: "100%", height: fit ? height : "100%", display: "block", colorScheme: "normal" }}
+      style={{ border: 0, width: "100%", height: fit ? Math.min(limit, height) : "100%", display: "block", colorScheme: "normal" }}
     />
   );
 }

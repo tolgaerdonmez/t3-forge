@@ -5,6 +5,7 @@ export const PLACES = {
   card: "a card inside a message",
   panel: "a tab in the panel beside the chat",
   modal: "a window in the middle",
+  line: "what unfolds above the writing box",
   page: "a page of its own",
   list: "the thread list in the sidebar",
   settings: "settings, beside the thread list",

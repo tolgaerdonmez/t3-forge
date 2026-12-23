@@ -48,6 +48,19 @@ export interface PluginInfo extends Pick<Manifest, "title" | "icon" | "version" 
   readonly error?: string;
 }
 
+export interface Picture { readonly src: string; readonly name: string }
+const MOST_PICTURES = 100;
+/** From whatever a page sent. Only pictures it brings itself: an address elsewhere would tell somebody that it was looked at. */
+export function cleanPictures(raw: unknown): { pictures: Picture[]; index: number } {
+  const given = (typeof raw === "object" && raw !== null ? raw : {}) as { pictures?: unknown; index?: unknown };
+  const pictures = (Array.isArray(given.pictures) ? given.pictures.slice(0, MOST_PICTURES) : []).map((one: { src?: unknown; name?: unknown } | null) => {
+    if (typeof one?.src !== "string" || !/^data:image\/(png|jpeg|gif|webp|avif|svg\+xml)[;,]/.test(one.src)) throw new Error("A picture needs a src that starts with data:image/");
+    return { src: one.src, name: typeof one.name === "string" ? one.name.slice(0, 200) : "" };
+  });
+  if (pictures.length === 0) throw new Error("There is no picture to show");
+  return { pictures, index: Math.min(pictures.length - 1, Math.max(0, Math.floor(Number(given.index) || 0))) };
+}
+
 /** Where a plugin's page may open its plugin. */
 export const OPEN_PLACES = ["panel", "page", "modal"] as const;
 export type OpenPlace = (typeof OPEN_PLACES)[number];

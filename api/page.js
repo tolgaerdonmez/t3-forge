@@ -114,6 +114,8 @@ function start(base) {
     },
     threads: { list: () => ask("threads.list"), open: (thread) => ask("threads.open", thread) },
     open: (place) => ask("open", place),
+    close: () => ask("close"),
+    pictures: (pictures, index = 0) => ask("pictures", { pictures, index }),
     status: (status) => ask("status", status),
   };
 

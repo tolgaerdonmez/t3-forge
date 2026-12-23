@@ -1,6 +1,6 @@
 /** The plugin API, version 1. What is declared here keeps working while plugin.json says "api": 1. */
-import type { Context, Line, ListControl, ListItem, Opened, Status, ThreadInfo, ThreadRef } from "../shared/protocol.ts";
-export type { Context, Line, ListControl, ListItem, Opened, Status, ThreadInfo, ThreadRef };
+import type { Context, Line, ListControl, ListItem, Opened, Picture, Status, ThreadInfo, ThreadRef } from "../shared/protocol.ts";
+export type { Context, Line, ListControl, ListItem, Opened, Picture, Status, ThreadInfo, ThreadRef };
 
 /** Talks to the plugin's own server part. */
 export interface ServerLink {
@@ -31,6 +31,10 @@ export interface PageApi extends ServerLink {
   };
   /** Without a file for that place, the nearest one opens. */
   open(place: "panel" | "page" | "modal"): Promise<void>;
+  /** Closes the window, tab or page this is shown in. Does nothing in a card. */
+  close(): Promise<void>;
+  /** Shows pictures large, over the whole window, with zoom and the way to the next. Each src is a data:image/… address. */
+  pictures(pictures: readonly Picture[], index?: number): Promise<void>;
   /** For plugins without a server part. */
   status(status: Status): Promise<void>;
 }

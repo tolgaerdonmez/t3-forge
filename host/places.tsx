@@ -101,15 +101,18 @@ export function Card({ code, own }: { code: string; own: ReactNode }) {
 type StripProps = ComponentProps<typeof ComposerBannerStack>;
 /** A line above the writing box per plugin that has something to say. T3 Code draws it like its own notices. */
 export function Lines({ T3, props }: { T3: ComponentType<StripProps>; props: StripProps }) {
-  const { plugins, statuses } = useHub(), words = wordsIn(useLanguage()), thread = useWritingThread();
+  const { plugins, statuses, unfolded } = useHub(), words = wordsIn(useLanguage()), thread = useWritingThread();
   const ours = plugins.flatMap((plugin): ComposerBannerStackItem[] => {
     const status = plugin.status ?? statuses[plugin.id];
     // A thread with a line of its own shows that one, also when it is empty.
     const own = thread && status?.threads?.[thread.threadId] ? status.threads[thread.threadId] : undefined, said = own ?? status;
-    if (!said?.line) return [];
+    const isOpen = thread !== null && unfolded?.id === plugin.id && unfolded.threadId === thread.threadId, file = plugin.places.line;
+    // Unfolded, it stays until the reader closes it: what was answered last can still be taken back.
+    if (!said?.line && !(isOpen && file)) return [];
     return [{
-      id: `plugin:${plugin.id}`, variant: "info", icon: <span aria-hidden>{plugin.icon}</span>, title: <span data-plugin-line={plugin.id}>{said.line}</span>,
-      actions: <button type="button" style={{ ...quiet, color: "var(--foreground)" }} onClick={() => openPlugin(plugin.id, "panel", own ? thread : null)}>{said.action ?? words.open}</button>,
+      id: `plugin:${plugin.id}`, variant: "info", icon: <span aria-hidden>{plugin.icon}</span>, title: <span data-plugin-line={plugin.id}>{said?.line ?? plugin.title}</span>,
+      actions: <button type="button" style={{ ...quiet, color: "var(--foreground)" }} aria-expanded={file && thread ? isOpen : undefined} onClick={() => { if (file && thread) update({ unfolded: isOpen ? null : { id: plugin.id, threadId: thread.threadId } }); else openPlugin(plugin.id, "panel", own ? thread : null); }}>{isOpen && file ? words.fold : (said?.action ?? words.open)}</button>,
+      ...(isOpen && file ? { children: <div data-plugin-unfolded={plugin.id} style={{ minWidth: 0 }}><Frame plugin={plugin} file={file} fit limit={Math.round(Math.min(460, window.innerHeight * 0.5))} from={own ? thread : null} onEscape={() => update({ unfolded: null })} /></div> } : {}),
     }];
   });
   return ours.length === 0 ? <T3 {...props} /> : <T3 {...props} items={[...props.items, ...ours]} />;
