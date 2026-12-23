@@ -57,7 +57,8 @@ function press(next: boolean) {
   isPressed = next;
   for (const frame of document.querySelectorAll<HTMLElement>("[data-plugin-frame]")) frame.style.pointerEvents = next ? "none" : "";
 }
-window.addEventListener("pointerdown", (event) => press(event.button === 0), true);
+// A press on a page itself can show up here, too, but its end doesn't.
+window.addEventListener("pointerdown", (event) => press(event.button === 0 && !(event.target instanceof HTMLIFrameElement)), true);
 // An end nobody told of, outside the window, shows in the next move.
 window.addEventListener("pointermove", (event) => { if (event.buttons === 0) press(false); }, true);
 for (const type of ["pointerup", "pointercancel", "blur"]) window.addEventListener(type, () => press(false), type !== "blur");
