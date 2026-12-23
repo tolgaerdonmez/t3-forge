@@ -139,7 +139,12 @@ async function describe(common, memory, trunk, graph, work, only, now) {
     const diary = lines(await look(common, ["reflog", "show", "--format=%gs", `refs/heads/${work.branch}`, "--"], { ok: [0, 128] }), "\n");
     return diary.length === 0 ? null : diary.some((line) => !/^branch: (Created|Reset|renamed)/i.test(line) && !/^reset:/.test(line));
   });
-  if (ahead > 0) work.touched = await memory.of(`files ${trunk} ${work.tip}`, async () => lines(await look(common, ["diff", "--name-only", "--no-renames", "--no-ext-diff", "-z", `${trunk}...${work.tip}`, "--"], { ok: [0, 128] })));
+  if (ahead > 0) {
+    const start = await memory.of(`start ${trunk} ${work.tip}`, async () => (await look(common, ["merge-base", trunk, work.tip], { ok: [0, 1] })).trim());
+    // A history of its own, like that of a page's files. Git merges it with nothing.
+    if (start === "") work.alone = true;
+    else work.touched = await memory.of(`files ${start} ${work.tip}`, async () => lines(await look(common, ["diff", "--name-only", "--no-renames", "--no-ext-diff", "-z", start, work.tip, "--"])));
+  }
   if (work.tree && !work.tree.gone) {
     try {
       const { folder } = work.tree, known = `status ${folder}`;

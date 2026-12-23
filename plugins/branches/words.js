@@ -21,6 +21,7 @@ export function sentences(row, trunk) {
   const with_ = [...(row.withTrunk.length > 0 && row.kind === "collides" ? [{ title: trunk, files: row.withTrunk }] : []), ...row.collisions];
   for (const { title, files } of with_.slice(0, with_.length === 3 ? 3 : 2)) said.push(["warn", `Will collide with ${title}${files.length > 0 ? `: ${some(files)}` : ""}`]);
   if (with_.length > 3) said.push(["warn", `and with ${with_.length - 2} more`]);
+  if (row.alone) said.push(["plain", `It has no common start with ${trunk}, so it can't be compared.`]);
   if (row.gone) said.push(["plain", "Its folder is gone."]);
   if (row.unread) said.push(["bad", `Its files can't be read: ${row.unread}`]);
   if (row.blocked) said.push(["plain", "A merge or rebase is unfinished there."]);

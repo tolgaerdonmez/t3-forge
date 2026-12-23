@@ -93,7 +93,7 @@ function draw() {
     make("ul", {}, merged.map(item)),
     ...(rows.length === 0 ? [nothing("Start an agent on a branch of its own, and it shows up here.")] : []),
     ...(old.length > 0 ? [oldOnes(old)] : []),
-    ...(view.unknown > 0 ? [make("p", { class: "nothing" }, `Git couldn't compare ${many(view.unknown, "pair")} of branches, for example because they have no common start.`)] : []),
+    ...(view.unknown > 0 ? [make("p", { class: "nothing" }, `Git couldn't compare ${many(view.unknown, "pair")} of branches.`)] : []),
     ...(view.more > 0 ? [make("p", { class: "nothing" }, `${view.more} branches that are even older aren't looked at.`)] : []));
   if (focused) (document.querySelector(`[data-key="${CSS.escape(focused)}"]`) ?? $(focused))?.focus({ preventScroll: true });
 }

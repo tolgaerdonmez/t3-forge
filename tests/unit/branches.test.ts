@@ -149,7 +149,7 @@ test("a second look asks git only for what is new", async () => {
   const calls = async () => { fs.rmSync(log, { force: true }); process.env.GIT_TRACE2_EVENT = log; try { await see(folder, [], undefined, memory); } finally { delete process.env.GIT_TRACE2_EVENT; } return fs.readFileSync(log, "utf8").split("\n").filter((line) => line.includes('"event":"start"')).map((line) => (JSON.parse(line) as { argv: string[] }).argv.join(" ")); };
   assert.ok((await calls()).some((line) => line.includes("merge-tree")));
   const second = await calls();
-  for (const word of ["merge-tree", "rev-list", "reflog", "cherry", "--name-only"]) assert.ok(!second.some((line) => line.includes(word)), word);
+  for (const word of ["merge-tree", "merge-base", "rev-list", "reflog", "cherry", "--name-only"]) assert.ok(!second.some((line) => line.includes(word)), word);
   repo.commit("one more", { "src/theme.ts": "export const dark = 1;\n" }, { at: trees.dark! });
   assert.equal((await calls()).filter((line) => line.includes("merge-tree")).length, 2);
 });
@@ -188,7 +188,7 @@ test("what git can't compare is said, not taken for good", async () => {
   for (const name of ["one", "two"]) { repo.branch(name); repo.on(name, name, { "a.txt": `${name}\n` }); }
   repo.git(["switch", "-q", "--orphan", "alone"]); repo.commit("another start", { "a.txt": "alone\n" }); repo.git(["switch", "-q", "main"]);
   const { view, row } = await see(repo.folder);
-  assert.deepEqual([view.unknown, view.pairs, row("alone").kind, row("alone").can], [2, 1, "open", null]);
+  assert.deepEqual([view.pairs, row("alone").kind, row("alone").can, row("alone").alone, row("one").alone], [1, "open", null, true, false]);
   // An older git doesn't know how to try a merge on paper.
   const old = place(), before = process.env.PATH;
   fs.writeFileSync(path.join(old, "git"), `#!/bin/sh\nfor word; do [ "$word" = --version ] && echo "git version 2.39.5" && exit; done\nPATH="${before}" exec git "$@"\n`, { mode: 0o755 });
