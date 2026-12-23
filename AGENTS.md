@@ -22,6 +22,7 @@
 - **Without plugins the page is T3 Code's own, pixel by pixel.** `tests/looks/same.spec.ts` holds that.
 - **A plugin's mistake never takes T3 Code with it.** Wrap what you add in `Boundary`, check what a plugin sends, and give it a time limit.
 - **What a plugin sends is a stranger's.** Clean it before it is drawn (`cleanStatus`, `readAnswer`, `Markup`), and print it with `say`, never `console.log`.
+- **One connection to the hub per window**, kept by `host/topics.ts`. A browser gives an address six, so nothing else may stay open: with one for each page, presses hung for minutes.
 - **API changes** within version 1 only add. Anything else is version 2, and 1 keeps working.
 - **What T3 Code saves never holds anything of ours.** Its own page, without us, must find its storage as it left it. `host/tabs.ts` takes our tabs out before T3 Code writes.
 - The project's name stands in `shared/brand.ts` alone. No logos of T3 Code.
@@ -42,7 +43,7 @@
 | looks | our parts against approved pictures |
 
 - The test server has a folder, a home and a port of its own. Never point a check at an installed T3 Code or its `~/.t3`.
-- Behaviour is checked in the desktop app's window: its Electron with T3 Code's own files for the address, the content rules, the headers and the bridge (`tests/support/desktop/`). A browser is kinder than that window and missed that it sends no `Origin`; it gets only the places. On Linux that needs `CI=1 xvfb-run -a` in front of the command, as on GitHub. The rest of the desktop app never starts here, because it would register itself as the computer's T3 Code.
+- Behaviour is checked in the desktop app's window: its Electron with T3 Code's own files for the address, the content rules, the headers and the bridge (`tests/support/desktop/`). A browser is kinder than that window and missed that it sends no `Origin`; it gets only the places and many plugins at once. On Linux that needs `CI=1 xvfb-run -a` in front of the command, as on GitHub. The rest of the desktop app never starts here, because it would register itself as the computer's T3 Code.
 - Look into a plugin's frame only through `t3.frame` and the `expect` of `tests/support/desk.ts`: a frame is replaced with every edit, and Playwright's own `expect` takes that for the end of the page.
 - Wait for conditions, never for time. Every check brings its own hub and plugins, so they can run side by side.
 - `node tests/checks-of-checks.ts` changes T3 Code's code the way an update might and shows which check notices. Run it after changing the checks.

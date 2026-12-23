@@ -22,6 +22,8 @@ const ask = (route: string, headers: Record<string, string> = {}, method = "GET"
   request.end(body);
 });
 const mine = () => ({ origin: PAGE, authorization: `Bearer ${key}` });
+/** A call as a page makes it: what comes back, or why nothing did. */
+const callOf = async (base: string, name: string, body = "", query = "") => { const { status, text } = await ask(`${base}/@call/${name}${query}`, {}, "POST", body); return status === 200 ? (JSON.parse(text) as { value?: unknown; error?: string }) : { status }; };
 const plugin = async (id: string) => (JSON.parse((await ask("/plugins", mine())).text) as PluginInfo[]).find((one) => one.id === id)!;
 const until = async (test: () => Promise<boolean>) => { for (let tries = 0; tries < 100; tries++) { if (await test()) return; await new Promise((resolve) => setTimeout(resolve, 30)); } assert.fail("it never happened"); };
 
@@ -64,7 +66,7 @@ test("one plugin's address opens nothing of another", async () => {
   const one = await plugin("one"), two = await plugin("two");
   assert.match((await ask(`${one.base}/index.html`)).text, /one/);
   assert.equal((await ask(`${one.base.replace("/one", "/two")}/index.html`)).status, 404);
-  assert.equal((await ask(`${two.base}/@call/echo`, {}, "POST", "1")).status, 409);
+  assert.deepEqual(await callOf(two.base, "echo", "1"), { status: 409 });
   assert.equal((await ask("/p/x/one/index.html")).status, 404);
 });
 test("a plugin's address can't leave its folder", async () => {
@@ -79,10 +81,32 @@ test("a page may load only its own files and the hosts it named", async () => {
 });
 test("the server part answers calls, and sees no variables of the shell", async () => {
   const { base } = await plugin("one");
-  assert.deepEqual(JSON.parse((await ask(`${base}/@call/echo`, {}, "POST", '{"a":1}')).text), { a: 1 });
-  assert.equal((await ask(`${base}/@call/constructor`, {}, "POST", "")).status, 422);
-  const names = JSON.parse((await ask(`${base}/@call/names`, {}, "POST", "")).text) as string[];
+  assert.deepEqual(await callOf(base, "echo", '{"a":1}'), { value: { a: 1 } });
+  assert.match((await callOf(base, "constructor")).error!, /has no "constructor"/);
+  const names = (await callOf(base, "names")).value as string[];
   assert.ok(names.every((name) => ["PATH", "HOME", "USER", "LANG", "TMPDIR", "TZ"].includes(name) || /^(NODE_CHANNEL|__CF)/.test(name)), names.join(" "));
+});
+test("a call that waited longer than its page did is never run", async () => {
+  const { base } = await plugin("one"), sent = (msAgo: number) => callOf(base, "echo", "1", `?at=${Date.now() - msAgo}`);
+  assert.deepEqual(await sent(5500), { status: 410 });
+  assert.deepEqual(await sent(1000), { value: 1 });
+});
+test("the page's one connection brings every plugin's topics, now and later, and what they told before an edit no more", async () => {
+  put(path.join(home.own, "tells"), { "index.html": "<p>tells", "server.js": "export default ({ send }) => { send('old', 1); return { say: (value) => void send('new', value) }; };", "plugin.json": manifest({ server: "server.js" }) });
+  await until(async () => (await callOf((await plugin("tells"))?.base ?? "", "say", '"a\\nb"')).value === null);
+  let told = "";
+  const events = http.get({ host: "127.0.0.1", port: hub.port, path: "/events", headers: mine() }, (response) => response.on("data", (chunk) => (told += chunk)));
+  const has = (text: string) => until(async () => told.includes(text));
+  await has('event: topic\ndata: ["one","word"]\ndata: "hello"\n\n');
+  await has('data: ["tells","new"]\ndata: "a\\nb"\n\n');
+  await callOf((await plugin("tells")).base, "say");
+  await has('data: ["tells","new"]\ndata: \n\n');
+  told = "";
+  put(path.join(home.own, "tells"), { "server.js": "export default ({ send }) => { send('other', 1); };" });
+  await has('data: ["tells","other"]\ndata: 1\n\n');
+  assert.ok(told.indexOf('event: forget\ndata: {"id":"tells"}') < told.indexOf('["tells","other"]') && told.includes("event: forget"), told);
+  events.destroy();
+  assert.equal((await ask(`${(await plugin("one")).base}/@events`)).status, 404, "a plugin's page has no connection of its own");
 });
 test("an installed plugin runs only as the user agreed to it", async () => {
   assert.equal((await plugin("good")).error, undefined);
@@ -130,8 +154,8 @@ test("a server part that writes into its own folder isn't started again, only fo
       };`,
   });
   put(folder, { "plugin.json": manifest({ title: "Busy", server: "server.js" }) });
-  const word = async () => (await ask(`${(await plugin("busy"))?.base}/@call/word`, {}, "POST", "")).text;
-  await until(async () => (await word()) === '"one"');
+  const word = async () => (await callOf((await plugin("busy"))?.base ?? "", "word")).value;
+  await until(async () => (await word()) === "one");
   assert.match((await ask(`${(await plugin("busy")).base}/index.html`)).text, /busy/);
   await new Promise((resolve) => setTimeout(resolve, 700)); // past the hub's second look at the files
   const [before, told] = [starts(), heard.length];
@@ -140,7 +164,7 @@ test("a server part that writes into its own folder isn't started again, only fo
   assert.equal(heard.length, told, "pages aren't told to load again");
 
   put(folder, { "helper.js": "export const word = 'two';" });
-  await until(async () => (await word()) === '"two"');
+  await until(async () => (await word()) === "two");
   assert.equal(starts(), before + 1);
   const page = heard.length;
   put(folder, { "index.html": "<p>new" });
@@ -158,7 +182,7 @@ test("one that writes and then stops gets its three tries, no more, until somebo
   await new Promise((resolve) => setTimeout(resolve, 2500));
   assert.ok(starts() - before <= 2, `${starts() - before} more starts in 2.5 s`);
   put(folder, { "server.js": "export default () => ({ fine: () => 1 });" });
-  await until(async () => (await ask(`${(await plugin("crash")).base}/@call/fine`, {}, "POST", "")).text === "1");
+  await until(async () => (await callOf((await plugin("crash")).base, "fine")).value === 1);
   assert.equal((await plugin("crash")).error, undefined);
 });
 test("server parts hear T3 Code's threads if they may, also one that starts later", async () => {
@@ -166,7 +190,7 @@ test("server parts hear T3 Code's threads if they may, also one that starts late
   put(path.join(home.own, "hears"), { "index.html": "<p>hears", "server.js": hears, "plugin.json": manifest({ title: "Hears", server: "server.js", uses: ["threads"] }) });
   put(path.join(home.own, "deaf"), { "index.html": "<p>deaf", "server.js": hears, "plugin.json": manifest({ title: "Deaf", server: "server.js" }) });
   await until(async () => (await plugin("deaf"))?.title === "Deaf" && (await plugin("hears"))?.title === "Hears");
-  const all = async (id: string) => (await ask(`${(await plugin(id)).base}/@call/all`, {}, "POST", "")).text;
+  const all = async (id: string) => JSON.stringify((await callOf((await plugin(id)).base, "all")).value);
   assert.equal((await plugin("hears")).follows, true);
   assert.equal((await plugin("deaf")).follows, undefined);
   assert.equal(await all("hears"), "null");
@@ -179,7 +203,7 @@ test("server parts hear T3 Code's threads if they may, also one that starts late
   assert.equal(await all("deaf"), "null");
   // Started again: it hears them at once.
   put(path.join(home.own, "hears"), { "server.js": hears.replace("all: ()", "again: () => 1, all: ()") });
-  await until(async () => (await ask(`${(await plugin("hears")).base}/@call/again`, {}, "POST", "")).text === "1");
+  await until(async () => (await callOf((await plugin("hears")).base, "again")).value === 1);
   await until(async () => (await all("hears")) === threads);
 });
 

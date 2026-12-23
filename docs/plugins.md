@@ -65,7 +65,7 @@ t3.on("questions", (questions) => { title.textContent = `${questions.length} ope
 
 | | |
 |---|---|
-| `t3.call(name, input)` | runs a function of `server.js`, gives back its result |
+| `t3.call(name, input)` | runs a function of `server.js`, gives back its result, or fails with its error. See below |
 | `t3.on(topic, watch)` | hears what `server.js` sends; the last value arrives at once |
 | `t3.input` | a card's `input` from the message |
 | `t3.thread` | `{ environmentId, threadId }` of the open thread, or null |
@@ -81,6 +81,7 @@ t3.on("questions", (questions) => { title.textContent = `${questions.length} ope
 | `t3.onOpen(({ thread }) => …)` | runs when the reader opens the plugin, also when it is open already. `thread` is the one whose line was pressed, or null from the sidebar |
 | `t3.status({ count, line, action })` | see below, for a plugin without `server.js` |
 
+- A call that isn't taken within 6 seconds is never run, so no press works minutes later. It fails with an error whose `name` is `NotSentError`. Catch it and say so in your page; if you don't, T3 Code writes "Not sent" at the page's end. A call that was taken has 30 seconds.
 - `t3.input` and `t3.thread` are null until T3 Code has answered. Read them inside `onContext`, which runs as soon as they are there.
 - Colors, sizes and fonts are CSS variables: `--foreground`, `--muted-foreground`, `--border`, `--primary` and [the others](design.md#variables). Use them, and every theme, light and dark work.
 - Give fields an `id` or `name`. Then typed text outlives your edits, and the reader goes on typing.

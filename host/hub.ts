@@ -3,6 +3,7 @@ import { useLanguage } from "./language.ts";
 import { useMemo, useSyncExternalStore } from "react";
 import { CONNECTION_FILE, storageKey } from "../shared/brand.ts";
 import { type Connection, type Context, type Picture, type PluginInfo, spoken, type Status } from "../shared/protocol.ts";
+import { followTopics } from "./topics.ts";
 
 interface State {
   readonly plugins: readonly PluginInfo[];
@@ -72,10 +73,10 @@ export const timesReached = () => reached;
 const hubAddress = (hub: string) => (location.hostname === "127.0.0.1" ? hub.replace("//127.0.0.1:", "//localhost:") : hub);
 export const address = (plugin: PluginInfo, path: string) => `${connection?.hub ?? ""}${plugin.base}/${path}`;
 
-/** False when it didn't arrive. */
+/** False when it didn't arrive. What waits for long is taken back: nobody expects it anymore. */
 export async function tellHub(route: string, body: string): Promise<boolean> {
   if (!connection) return false;
-  const answer = await fetch(`${connection.hub}${route}`, { method: "POST", headers: { authorization: `Bearer ${connection.key}` }, body }).catch(() => null);
+  const answer = await fetch(`${connection.hub}${route}`, { method: "POST", headers: { authorization: `Bearer ${connection.key}` }, body, signal: AbortSignal.timeout(6000) }).catch(() => null);
   return answer?.ok === true;
 }
 
@@ -100,6 +101,7 @@ export function follow(): () => void {
     if (stopped) return;
     connection = { hub: hubAddress(given.hub), key: given.key };
     events = new EventSource(`${connection.hub}/events?key=${encodeURIComponent(connection.key)}`);
+    followTopics(events);
     events.onopen = () => { reached++; void load(); };
     events.onerror = () => { if (state.plugins.length > 0) update({ plugins: [] }); };
     const id = (event: MessageEvent<string>) => (JSON.parse(event.data) as { id: string }).id;

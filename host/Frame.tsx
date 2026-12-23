@@ -16,6 +16,7 @@ import { usePalette } from "./palette.ts";
 import { useApartThread } from "./windows.tsx";
 import { wordsIn } from "./words.ts";
 import { isThread, listedThreads, sendTo } from "./threads.ts";
+import { hearTopics } from "./topics.ts";
 
 let router: AppRouter | null = null;
 export const setRouter = (next: AppRouter) => { router = next; };
@@ -114,15 +115,22 @@ export function Frame({ plugin, file, input = null, fit, blend = false, from, on
       void fetch(address(plugin, "@error"), { method: "POST", body: JSON.stringify({ message: "A page took the keys while the reader wrote in T3 Code, and was closed. Take them only after a press in it", since: Date.now() }) }).catch(() => {});
     }) : undefined;
   }, [view, now, isShut]);
+  // Apart from what follows: a card whose input changes stays the same page, which won't ask again.
+  const topics = useRef<ReturnType<typeof hearTopics>>(null), [isLost, setIsLost] = useState(false);
+  useEffect(() => { const mine = (topics.current = hearTopics(plugin.id, (message) => pageIn(frame.current)?.postMessage(message, "*"))); return mine.stop; }, [plugin.id]);
   const draftKey = JSON.stringify([plugin.id, file, input]);
   useEffect(() => {
     const listen = async (event: MessageEvent<FromPlugin>) => {
       const source = pageIn(frame.current);
       if (!source || event.source !== source || typeof event.data !== "object" || event.data === null) return;
       const message = event.data, answer = (reply: ToPlugin) => source.postMessage(reply, "*");
-      if (message.t3 === "pressed" && isPress(event) && frame.current) pressedIn(frame.current);
+      if (message.t3 === "pressed" && isPress(event) && frame.current) { pressedIn(frame.current); setIsLost(false); }
       if (message.t3 === "keys" && frame.current) answered(frame.current);
+      if (message.t3 === "listen") topics.current?.listen(message.topic);
+      if (message.t3 === "lost") setIsLost(true);
       if (message.t3 === "ready") {
+        topics.current?.again();
+        setIsLost(false);
         // It starts again after each edit of the plugin. Then the reader may be writing in T3 Code, and the keys stay there.
         const isWriting = isField(view.document.activeElement), focus = latest.current.onEscape !== undefined && !isWriting, draft = drafts.get(draftKey);
         if (focus) handKeys();
@@ -150,14 +158,18 @@ export function Frame({ plugin, file, input = null, fit, blend = false, from, on
   }, [draftKey, fit, view]);
   if (isShut) return <p role="status" data-plugin-shut={plugin.id} className="flex items-center gap-2 p-2 text-muted-foreground text-xs">{wordsIn(context.language).took}<Button size="xs" variant="outline" onClick={() => setShutAt(null)}>{wordsIn(context.language).again}</Button></p>;
   return (
-    <iframe
-      key={now}
-      ref={frame}
-      data-plugin-frame={plugin.id}
-      title={plugin.title}
-      sandbox="allow-scripts allow-forms"
-      src={address(plugin, `@frame?file=${encodeURIComponent(file)}`)}
-      style={{ border: 0, width: "100%", height: fit ? height : "100%", display: "block", colorScheme: "normal" }}
-    />
+    <>
+      <iframe
+        key={now}
+        ref={frame}
+        data-plugin-frame={plugin.id}
+        title={plugin.title}
+        sandbox="allow-scripts allow-forms"
+        src={address(plugin, `@frame?file=${encodeURIComponent(file)}`)}
+        style={{ border: 0, width: "100%", height: fit ? height : "100%", display: "block", colorScheme: "normal" }}
+      />
+      {/* Below a card, over the end of a page that fills its place. Never in the way of a press, and the next one takes it away. */}
+      {isLost ? <p role="alert" data-plugin-lost={plugin.id} className="relative truncate bg-background px-2 text-destructive-foreground text-xs" style={{ height: 24, lineHeight: "24px", marginTop: fit ? 0 : -24, pointerEvents: "none" }}>{wordsIn(context.language).lost}</p> : null}
+    </>
   );
 }

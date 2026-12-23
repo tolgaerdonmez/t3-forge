@@ -38,6 +38,7 @@ test.describe("a thread's own window", () => {
       await expect(line).toHaveText("2 questions wait for you");
       await card.getByRole("button", { name: "Second" }).click();
       await expect(line).toHaveText("1 question waits for you");
+      await expect(card.getByRole("button", { name: "Second" })).toHaveAttribute("aria-pressed", "true");
       expect(desk.readData("inbox", "name.json").answer).toBe("Second");
     });
     await test.step("it knows its thread", async () => {

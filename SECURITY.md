@@ -6,7 +6,7 @@
 
 - Every request needs a key. It lies in your folder and in the built page, which T3 Code shows to its own window only; both are readable by you alone.
 - Web pages are refused by their origin, and by the host name they called, so a domain that points at your computer gets nothing.
-- A plugin's frame doesn't get the key. It gets a secret address that opens its own files and its own server part.
+- A plugin's frame doesn't get the key. It gets a secret address that opens its own files and its own server part. What server parts tell comes over one connection of T3 Code's page, which hands each plugin only its own.
 
 **A plugin's page** runs in a sandboxed frame without T3 Code's origin. It can't read T3 Code's window, storage or key. It loads only its own files and the hosts it names in `uses`, and it can't leave for another address: a second page around it holds it in place. Threads it can list or open only with a word in `uses`, and the same goes for web addresses, which open only right after you pressed something in it. Without any, every page still learns which thread is open, may open itself, and may set its number and line. The browser may give such frames a process of their own; where it doesn't, a page in an endless loop can freeze the window.
 

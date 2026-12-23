@@ -27,7 +27,7 @@ interface Plugin {
   watcher: fs.FSWatcher | null;
   changedAt: number;
 }
-export type HubEvent = { readonly kind: "changed" | "status"; readonly id: string } | { readonly kind: "topic"; readonly id: string; readonly topic: string; readonly value: unknown };
+export type HubEvent = { readonly kind: "changed" | "status" | /** What its server part told so far counts no more. */ "forget"; readonly id: string } | { readonly kind: "topic"; readonly id: string; readonly topic: string; readonly value: unknown };
 
 const LOG_LIMIT = 200_000, ASKED_LIMIT = 5000;
 /** Not a name a plugin can have. */
@@ -127,6 +127,7 @@ export class Plugins {
   #startServer(plugin: Plugin) {
     plugin.server?.stop();
     plugin.server = null; plugin.serverError = null; plugin.status = null;
+    this.#tell({ kind: "forget", id: plugin.id });
     if (!plugin.manifest?.server) return;
     const data = path.join(this.#home.data, plugin.id);
     fs.mkdirSync(data, { recursive: true, mode: 0o700 });
@@ -194,6 +195,8 @@ export class Plugins {
 
   manifest(id: string) { return this.#plugins.get(id)?.manifest ?? null; }
   server(id: string) { return this.#plugins.get(id)?.server ?? null; }
+  /** What server parts told last. */
+  topics() { return [...this.#plugins.values()].flatMap(({ id, server }) => [...(server?.topics ?? [])].map(([topic, value]) => ({ id, topic, value }))); }
 
   /** The real file behind a path, or null. A link may not lead out of the plugin's folder. */
   file(id: string, inner: string): string | null {
