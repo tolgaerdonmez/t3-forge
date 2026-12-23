@@ -20,15 +20,21 @@ export async function installedVersion(t3: string): Promise<string> {
 }
 
 export default async function update(args: string[]) {
-  const { values } = parseArgs({ args, options: { t3: { type: "string" }, again: { type: "boolean" }, quick: { type: "boolean" } } });
-  const home = new Home(), upstream = await resolve(values.t3 ?? (await installedVersion(home.config().t3))), wanted = fingerprint(upstream.commit), now = pageInfo(home);
+  const { values } = parseArgs({ args, options: { t3: { type: "string" }, again: { type: "boolean" }, quick: { type: "boolean" }, "by-timer": { type: "boolean" } } }), byTimer = values["by-timer"] === true;
+  const home = new Home(), version = values.t3 ?? (await installedVersion(home.config().t3).catch((error) => { if (byTimer) return null; throw error; }));
+  // A timer has news, or nothing to say: T3 Code is often closed.
+  if (version === null) return;
+  const upstream = await resolve(version), wanted = fingerprint(upstream.commit), now = pageInfo(home);
   await cleanUp([upstream, pinned()]);
   if (now?.fingerprint === wanted && !values.again) {
     fs.rmSync(home.updateFailed, { force: true });
-    return console.log(`up to date: the page fits T3 Code ${upstream.tag}\n${home.page}`);
+    return byTimer ? undefined : console.log(`up to date: the page fits T3 Code ${upstream.tag}\n${home.page}`);
   }
   // A timer may call this every hour. Trying the same thing again would only heat the computer.
-  if (!values.again && fs.existsSync(home.updateFailed) && fs.readFileSync(home.updateFailed, "utf8").includes(wanted)) throw new Failed(`This already failed, see ${home.updateFailed}. To try again: update --again`);
+  if (!values.again && fs.existsSync(home.updateFailed) && fs.readFileSync(home.updateFailed, "utf8").includes(wanted)) {
+    if (byTimer) return;
+    throw new Failed(`This already failed, see ${home.updateFailed}. To try again: update --again`);
+  }
   await alone(home, async () => {
     try { await check(upstream, values.quick ? ["contract"] : ["contract", "behaviour", "same", "looks"]); }
     catch (error) {

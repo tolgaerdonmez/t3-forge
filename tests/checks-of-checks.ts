@@ -9,6 +9,7 @@ import { inBrowser, prepareBrowser, Red } from "../cli/checks.ts";
 import { pageFor } from "../cli/pages.ts";
 import { CACHE, requireNode, run } from "../cli/run.ts";
 import { checkoutOf, fetchUpstream, pinned } from "../cli/upstream.ts";
+import { desktopApp } from "./support/desktop/app.ts";
 
 requireNode();
 const WEB = "apps/web/src", LISTS = "packages/client-runtime/src/state", ROW = `${WEB}/components/sidebar/SidebarThreadRow.tsx`, SIDEBAR = `${WEB}/components/Sidebar.tsx`;
@@ -36,10 +37,12 @@ const CHANGES: readonly { readonly what: string; readonly harmless?: true; reado
   { what: "notices above the writing box are drawn elsewhere", make: (t3) => t3.swap(`${WEB}/components/chat/ChatComposer.tsx`, /<ComposerBannerStack items=\{shelfItems\} \/>/, "{shelfItems.map((item) => <div key={item.id}>{item.title}</div>)}") },
   { what: "code blocks name their language differently", make: (t3) => t3.swap(`${WEB}/components/ChatMarkdown.tsx`, /(<MarkdownCodeBlock\s+code=\{[\w.]+\}\s+language=)\{language\}/g, "$1{`lang-${language}`}") },
   { what: "the sidebar drops our signal", make: (t3) => t3.swap(SIDEBAR, /const delegatedUnderParent = useDelegatedUnderParent\(\);/, "const delegatedUnderParent = EMPTY_REORDERABLE_KEYS;") },
+  { what: "the search field no longer counts the searches before", make: (t3) => t3.swap(SIDEBAR, /searchResultCount=\{searchResultKeys\.length\}/, "searchResultCount={showRecentSearches ? 0 : searchResultKeys.length}") },
   { what: "a color of the open row gets another name", make: (t3) => t3.everywhere("sidebar-row-active", "sidebar-row-current") },
   { what: "the right panel remembers something new about a thread", make: (t3) => t3.swap(`${WEB}/rightPanelStore.ts`, /(  maximized\?: true;\n)/, "$1  pinnedSurfaceId?: string;\n") },
   { what: "a tab hands its icon over in another way", make: (t3) => t3.swap(`${WEB}/components/RightPanelTabs.tsx`, /(<PanelTabCloseButton label=\{gt`Close \$\{\{ title \}\}`\} onClick=\{\(\) => onClose\(surface\)\}>)([\s\S]*?)(<\/PanelTabCloseButton>)/, "$1<span>$2</span>$3") },
   { what: "T3 Code saves its tabs without asking what to leave out", make: (t3) => t3.swap(`${WEB}/rightPanelStore.ts`, /useRightPanelStore\.subscribe\(\(next, previous\) => \{/, 'useRightPanelStore.subscribe((next) => localStorage.setItem("panels-again", JSON.stringify(next.byThreadKey)));\n$&') },
+  { what: "a new title is saved with its values in another order", make: (t3) => { t3.swap(ROW, /onCommitRename: \(threadRef: ScopedThreadRef, title: string\)/, "onCommitRename: (title: string, threadRef: ScopedThreadRef)"); t3.swap(ROW, /onCommitRename\(threadRef, renamingTitle\)/, "onCommitRename(renamingTitle, threadRef)"); } },
   { what: "a text in the settings changes", harmless: true, make: (t3) => t3.swap(`${WEB}/components/settings/SidebarRowLayoutRow.tsx`, /$/, "\n// Another line.\n") },
 ];
 
@@ -57,7 +60,7 @@ const copies = lane(3), contracts = lane(3), builds = lane(2), browsers = lane(1
 
 const upstream = pinned(), clean = await fetchUpstream(upstream), folder = path.join(CACHE, "changed"), started = performance.now();
 await prepareBrowser();
-const plain = await pageFor(upstream.commit, { plain: true });
+const plain = await pageFor(upstream.commit, { plain: true }), desktop = JSON.stringify(await desktopApp(clean));
 fs.rmSync(folder, { recursive: true, force: true });
 
 /** T3 Code's own files, of the apps nobody here builds only package.json. What it depends on is 2 GB and stays where it is. */
@@ -78,7 +81,7 @@ async function noticed(make: (t3: Copy) => void, index: number): Promise<string 
   const says = (check: string, points: readonly string[] = []) => `${check}${points.length > 0 ? `, at ${points.join(" and ")}` : ""}`;
   try { await contracts(() => checkContract(root)); } catch (error) { if (error instanceof Drift) return says("contract", error.points); throw error; }
   try { await builds(() => build(root, page)); } catch (error) { if (error instanceof Drift) return says("build", error.points); throw error; }
-  try { await browsers(() => inBrowser(["behaviour", "looks"], { CHECK_T3: checkoutOf(upstream.commit), CHECK_OURS: page, CHECK_PLAIN: plain }, ["-x"])); }
+  try { await browsers(() => inBrowser(["behaviour", "looks"], { CHECK_DESKTOP_APP: desktop, CHECK_T3: checkoutOf(upstream.commit), CHECK_OURS: page, CHECK_PLAIN: plain }, ["-x"])); }
   catch (error) { if (error instanceof Red && error.failures[0]) return `${error.failures[0].group}, "${error.failures[0].name}"`; throw error; }
   return null;
 }

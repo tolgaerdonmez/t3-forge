@@ -23,7 +23,7 @@ jobs:
       - uses: ./.github/setup
       - run: |
           set -o pipefail
-          node cli/main.ts self-check ${{ matrix.groups }} --t3 ${{ matrix.t3 }} 2>&1 | tee said.txt
+          xvfb-run -a node cli/main.ts self-check ${{ matrix.groups }} --t3 ${{ matrix.t3 }} 2>&1 | tee said.txt
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: "said-${{ matrix.t3 }}", path: said.txt }

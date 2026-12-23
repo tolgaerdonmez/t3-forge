@@ -13,7 +13,7 @@ import { pluginAddress, startStand, THEMES, thread } from "./stand/stand.ts";
 
 /** Sizes a place has in T3 Code: on a desktop, and the narrowest one. */
 const SIZES: Record<Exclude<Place, "list">, readonly (readonly [string, number, number])[]> = {
-  card: [["wide", 640, 400], ["narrow", 320, 400]], panel: [["wide", 540, 760], ["narrow", 340, 760]], line: [["wide", 640, 400], ["narrow", 320, 400]], modal: [["wide", 1240, 780], ["narrow", 390, 760]], page: [["wide", 1000, 760], ["narrow", 390, 760]], settings: [["wide", 440, 600], ["narrow", 320, 600]],
+  card: [["wide", 640, 400], ["narrow", 320, 400]], panel: [["wide", 540, 760], ["narrow", 340, 760]], line: [["wide", 640, 400], ["narrow", 320, 400]], modal: [["wide", 1240, 780], ["narrow", 390, 760]], top: [["wide", 370, 240], ["narrow", 190, 240]], page: [["wide", 1000, 760], ["narrow", 390, 760]], settings: [["wide", 440, 600], ["narrow", 320, 600]],
 };
 const THREADS: ThreadInfo[] = [
   thread("Plan the release", { status: "working", pinned: true, section: "pinned", branch: "release" }), thread("Research"), thread("Tidy the docs", { status: "waiting-for-you" }),
@@ -70,7 +70,7 @@ export async function checkPlugin(folder: string, pictures: string, before: (rig
           if (over > 1) problems.push(`${name}: ${over} pixels wider than its place`);
           if (empty) problems.push(`${name}: it shows nothing`);
           const file_ = path.join(pictures, `${name.replaceAll(", ", "-")}.png`);
-          const height_ = place === "card" ? await page.evaluate(() => (window as any).heard.findLast((one: any) => one.t3 === "height").value as number) : height;
+          const height_ = place === "card" || place === "top" ? await page.evaluate(() => (window as any).heard.findLast((one: any) => one.t3 === "height").value as number) : height;
           await page.screenshot({ path: file_, clip: { x: 0, y: 0, width, height: Math.max(40, Math.min(height, height_)) } });
           taken.push(file_);
           await page.close();
@@ -110,6 +110,7 @@ const sampleInput = (folder: string): unknown => { try { return JSON.parse(fs.re
 const answersFor = ({ uses }: Manifest) => ({
   "threads.list": uses.includes("threads") ? { value: THREADS } : { error: '"threads.list" needs "threads" in the "uses" of plugin.json' },
   "threads.open": uses.includes("open-thread") ? { value: null } : { error: '"threads.open" needs "open-thread" in the "uses" of plugin.json' },
+  openLink: uses.includes("open-link") ? { value: null } : { error: '"openLink" needs "open-link" in the "uses" of plugin.json' },
   open: { value: null }, status: { value: null },
 });
 /** The hub may start it a second time: macOS reports the copied files a little late. */

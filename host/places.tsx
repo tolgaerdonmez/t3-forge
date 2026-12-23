@@ -1,12 +1,14 @@
 /** Where plugins appear in T3 Code, besides the thread list. */
 import { useLocation } from "@tanstack/react-router";
 import { AppWindow } from "lucide-react";
-import { Component, type ComponentProps, type ComponentType, type CSSProperties, type ReactNode, useEffect, useState } from "react";
+import { Component, type ComponentProps, type ComponentType, type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import type { ComposerBannerStack, ComposerBannerStackItem } from "~/components/chat/ComposerBannerStack";
 import { Button } from "~/components/ui/button";
+import { useSidebarMobile } from "~/components/ui/sidebar";
 import type { AppRouter } from "~/router";
+import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import type { PluginInfo } from "../shared/protocol.ts";
-import { Frame, setRouter } from "./Frame.tsx";
+import { type Fit, Frame, setRouter } from "./Frame.tsx";
 import { follow, getState, update, useHub, usePlugin } from "./hub.ts";
 import { openPlugin, togglePlugin } from "./tabs.ts";
 import { useWritingThread } from "./windows.tsx";
@@ -30,9 +32,10 @@ const useStatus = (plugin: PluginInfo) => { const { statuses } = useHub(); retur
 const BAR = "var(--workspace-topbar-height, 44px)";
 const quiet = { background: "none", border: 0, color: "var(--muted-foreground)", cursor: "pointer", font: "inherit", padding: "4px 8px", borderRadius: 6 } satisfies CSSProperties;
 
-function Bar({ plugin, onClose }: { plugin: PluginInfo; onClose: () => void }) {
+/** `atStart`: at the window's left edge while the sidebar is folded away, where T3 Code puts the button that unfolds it. */
+function Bar({ plugin, atStart = false, onClose }: { plugin: PluginInfo; atStart?: boolean; onClose: () => void }) {
   return (
-    <header title={[plugin.error, plugin.rights.length > 0 ? `${plugin.title} ${plugin.version}: ${plugin.rights.join("; ")}` : ""].filter(Boolean).join("\n")} style={{ height: BAR, flexShrink: 0, display: "flex", alignItems: "center", gap: 4, padding: "0 12px", fontSize: 13, fontWeight: 500, borderBottom: "1px solid var(--border)" }}>
+    <header className={`px-3 ${atStart ? COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS : ""}`} title={[plugin.error, plugin.rights.length > 0 ? `${plugin.title} ${plugin.version}: ${plugin.rights.join("; ")}` : ""].filter(Boolean).join("\n")} style={{ height: BAR, flexShrink: 0, display: "flex", alignItems: "center", gap: 4, fontSize: 13, fontWeight: 500, borderBottom: "1px solid var(--border)" }}>
       <span style={{ flex: 1 }}>{plugin.error ? "⚠ " : ""}{plugin.title}</span>
       <button type="button" style={quiet} aria-label={wordsIn(useLanguage()).close(plugin.title)} onClick={onClose}>✕</button>
     </header>
@@ -54,7 +57,7 @@ export function Page({ children }: { children: ReactNode }) {
       <div style={{ display: file ? "none" : "contents" }}>{children}</div>
       {plugin && file ? (
         <main data-plugin-page={plugin.id} style={{ flex: 1, minWidth: 0, height: "100%", display: "flex", flexDirection: "column" }}>
-          <Bar plugin={plugin} onClose={() => update({ page: null })} />
+          <Bar plugin={plugin} atStart onClose={() => update({ page: null })} />
           <Frame plugin={plugin} file={file} />
         </main>
       ) : null}
@@ -83,19 +86,42 @@ function Entry({ plugin }: { plugin: PluginInfo }) {
     </div>
   );
 }
+/** On a phone the sidebar covers everything. It goes away when a plugin's page opens, as it does when a thread opens. */
+function useMakeRoom() {
+  const { opened } = useHub(), { isMobile, setOpenMobile } = useSidebarMobile(), before = useRef(opened);
+  useEffect(() => {
+    if (isMobile && opened !== before.current) setOpenMobile(false);
+    before.current = opened;
+  }, [opened, isMobile, setOpenMobile]);
+}
 export function Entries() {
+  useMakeRoom();
   const shown = useHub().plugins.filter((plugin) => plugin.places.panel ?? plugin.places.page ?? plugin.places.modal ?? plugin.error);
   if (shown.length === 0) return null;
   return <nav aria-label="Plugins" style={{ padding: "4px 8px", display: "flex", flexDirection: "column", gap: 1 }}>{shown.map((plugin) => <Entry key={plugin.id} plugin={plugin} />)}</nav>;
 }
 
+const TOP: Fit = { first: 40, least: 1, most: 240 };
+/** Above the threads, one plugin under the other. It steps aside while T3 Code shows what a search found, or the searches before. */
+export function Top({ header }: { header: { readonly isSearching: boolean; readonly searchResultCount: number } }) {
+  const shown = useHub().plugins.filter((plugin) => plugin.places.top !== undefined);
+  if (shown.length === 0) return null;
+  // Hidden, not gone: it would start over after every search.
+  return (
+    <div data-plugin-tops="" style={{ display: header.isSearching || header.searchResultCount > 0 ? "none" : "block", paddingTop: 4 }}>
+      {shown.map((plugin) => <div key={plugin.id} data-plugin-top={plugin.id}><Frame plugin={plugin} file={plugin.places.top!} fit={TOP} blend /></div>)}
+    </div>
+  );
+}
+
+const CARD: Fit = { first: 120, least: 40, most: 2000 };
 /** ```plugin with {"plugin":"<id>","input":…} in a message. Without that plugin it stays T3 Code's own code block. */
 export function Card({ code, own }: { code: string; own: ReactNode }) {
   const { plugins } = useHub();
   const named = (() => { try { return JSON.parse(code) as { plugin?: unknown; input?: unknown } | null; } catch { return null; } })();
   const plugin = plugins.find((one) => one.id === named?.plugin);
   if (!plugin?.places.card) return own;
-  return <div data-plugin-card={plugin.id} style={{ margin: "8px 0" }}><Frame plugin={plugin} file={plugin.places.card} input={named?.input ?? null} fit /></div>;
+  return <div data-plugin-card={plugin.id} style={{ margin: "8px 0" }}><Frame plugin={plugin} file={plugin.places.card} input={named?.input ?? null} fit={CARD} /></div>;
 }
 
 type StripProps = ComponentProps<typeof ComposerBannerStack>;
@@ -112,7 +138,7 @@ export function Lines({ T3, props }: { T3: ComponentType<StripProps>; props: Str
     return [{
       id: `plugin:${plugin.id}`, variant: "info", icon: <span aria-hidden>{plugin.icon}</span>, title: <span data-plugin-line={plugin.id}>{said?.line ?? plugin.title}</span>,
       actions: <button type="button" style={{ ...quiet, color: "var(--foreground)" }} aria-expanded={file && thread ? isOpen : undefined} onClick={() => { if (file && thread) update({ unfolded: isOpen ? null : { id: plugin.id, threadId: thread.threadId } }); else openPlugin(plugin.id, "panel", own ? thread : null); }}>{isOpen && file ? words.fold : (said?.action ?? words.open)}</button>,
-      ...(isOpen && file ? { children: <div data-plugin-unfolded={plugin.id} style={{ minWidth: 0 }}><Frame plugin={plugin} file={file} fit limit={Math.round(Math.min(460, window.innerHeight * 0.5))} from={own ? thread : null} onEscape={() => update({ unfolded: null })} /></div> } : {}),
+      ...(isOpen && file ? { children: <div data-plugin-unfolded={plugin.id} style={{ minWidth: 0 }}><Frame plugin={plugin} file={file} fit={{ first: 120, least: 40, most: Math.round(Math.min(460, window.innerHeight * 0.5)) }} blend from={own ? thread : null} onEscape={() => update({ unfolded: null })} /></div> } : {}),
     }];
   });
   return ours.length === 0 ? <T3 {...props} /> : <T3 {...props} items={[...props.items, ...ours]} />;

@@ -7,7 +7,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { networkHosts } from "../shared/manifest.ts";
-import type { Home } from "./home.ts";
+import { DESKTOP, type Home } from "./home.ts";
 import { type HubEvent, Plugins } from "./plugins.ts";
 
 const TYPES: Record<string, string> = {
@@ -17,11 +17,6 @@ const TYPES: Record<string, string> = {
 const API = path.join(import.meta.dirname, "../api");
 const API_FILES: Record<string, string> = { "@page.js": "page.js", "@base.css": "base.css", "@list.html": "list.html", "@list.js": "list.js" };
 const BODY_LIMIT = 5_000_000;
-/**
- * T3 Code's desktop app takes the origin off what its window sends, but its browser still wants to read it in the answer.
- * Only the key lets a caller in, and web pages can't leave their origin out.
- */
-const DESKTOP = "t3code://app";
 const same = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
 
 export interface Hub { readonly port: number; readonly plugins: Plugins; readonly close: () => Promise<void> }
@@ -57,22 +52,25 @@ export async function startHub(home: Home, options: { port?: number } = {}): Pro
     response.setHeader("x-content-type-options", "nosniff");
     // Another name for this address would mean that a web page's own domain points here.
     if (!/^(127\.0\.0\.1|localhost):\d+$/.test(request.headers.host ?? "")) return end(403, "Wrong host");
-    const url = new URL(request.url ?? "/", `http://${request.headers.host}`), origin = request.headers.origin ?? (origins.includes(DESKTOP) ? DESKTOP : undefined);
+    // The desktop app takes the origin off what its window sends, but its browser still wants to read it in the answer.
+    // Only the key lets a caller in, and web pages can't leave their origin out.
+    const url = new URL(request.url ?? "/", `http://${request.headers.host}`), origin = request.headers.origin ?? DESKTOP;
 
     const own = /^\/p\/([\w-]+)\/([a-z0-9-]+)\/(.+)$/.exec(url.pathname);
     if (own) {
       const [, token, id, rest] = own as unknown as [string, string, string, string];
       if (!same(token, plugins.token(id)) || !plugins.manifest(id)) return end(404, "No such plugin");
       // A plugin's frame has no origin of its own, which browsers write as "null". T3 Code's page reads a list plugin's styles.
-      response.setHeader("access-control-allow-origin", origin !== undefined && origins.includes(origin) ? origin : "null");
+      response.setHeader("access-control-allow-origin", origins.includes(origin) ? origin : "null");
       response.setHeader("vary", "origin");
       response.setHeader("access-control-allow-headers", "content-type");
       if (request.method === "OPTIONS") return end(204);
       return handlePlugin(request, response, url, id, decodeURIComponent(rest), { end, json });
     }
 
-    if (origin !== undefined && !origins.includes(origin)) return end(403, "This page may not use the hub");
-    if (origin !== undefined) { response.setHeader("access-control-allow-origin", origin); response.setHeader("vary", "origin"); }
+    if (!origins.includes(origin)) return end(403, "This page may not use the hub");
+    response.setHeader("access-control-allow-origin", origin);
+    response.setHeader("vary", "origin");
     response.setHeader("access-control-allow-headers", "authorization");
     if (request.method === "OPTIONS") return end(204);
     const shown = request.headers.authorization?.replace(/^Bearer /, "") ?? url.searchParams.get("key") ?? "";

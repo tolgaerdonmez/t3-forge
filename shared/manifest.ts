@@ -7,6 +7,7 @@ export const PLACES = {
   modal: "a window in the middle",
   line: "what unfolds above the writing box",
   page: "a page of its own",
+  top: "the top of the sidebar, above the threads",
   list: "the thread list in the sidebar",
   settings: "settings, beside the thread list",
 } as const;
@@ -15,6 +16,7 @@ export type Place = keyof typeof PLACES;
 const USES = {
   threads: "reads your threads' names and states",
   "open-thread": "opens threads",
+  "open-link": "opens web addresses you press on, which can carry data away",
 } as const;
 
 export interface Manifest {

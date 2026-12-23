@@ -7,13 +7,14 @@ import type { AppRouter } from "~/router";
 import { cleanPictures, cleanStatus, type Context, type FromPlugin, OPEN_PLACES, type OpenPlace, type PluginInfo, type ThreadRef, type ToPlugin } from "../shared/protocol.ts";
 import { address, getState, update, useHub } from "./hub.ts";
 import { closePlugin, openPlugin } from "./tabs.ts";
+import { useOpenLink } from "./links.ts";
 import { isThread, listedThreads } from "./threads.ts";
 
 let router: AppRouter | null = null;
 export const setRouter = (next: AppRouter) => { router = next; };
 
 /** One entry per call in api/types.d.ts. `use`: what the plugin must have named in "uses". */
-const CALLS: Record<string, { readonly use?: string; readonly run: (plugin: PluginInfo, input: never, place: { readonly close?: (() => void) | undefined; readonly focus: () => void; readonly from?: ThreadRef | null | undefined }) => unknown }> = {
+const CALLS: Record<string, { readonly use?: string; readonly run: (plugin: PluginInfo, input: never, place: { readonly close?: (() => void) | undefined; readonly focus: () => void; readonly from?: ThreadRef | null | undefined; readonly openLink: (url: unknown) => Promise<void> }) => unknown }> = {
   "threads.list": { use: "threads", run: () => listedThreads() },
   "threads.open": {
     use: "open-thread",
@@ -23,6 +24,7 @@ const CALLS: Record<string, { readonly use?: string; readonly run: (plugin: Plug
       await router?.navigate({ to: "/$environmentId/$threadId", params: { environmentId: environmentId as never, threadId: threadId as never } });
     },
   },
+  openLink: { use: "open-link", run: (_plugin, url: unknown, { openLink }) => openLink(url) },
   // From a line above a writing box it opens for that thread.
   open: { run: (plugin, place: OpenPlace, { from }) => openPlugin(plugin.id, OPEN_PLACES.includes(place) ? place : "panel", from) },
   // From the window in the middle, that one; what is behind it stays.
@@ -39,18 +41,30 @@ export const focusPage = (inside: Element | null) => pageIn(inside?.querySelecto
 
 /** What was typed into a plugin's page outlives an edit of that page. */
 const drafts = new Map<string, unknown>();
-const CARD_LIMIT = 2000;
+/** Not every place has the chat's color, and which one it has differs between desktop, phone and themes. So it is asked, not known. */
+function colorBehind(element: Element | null): string | null {
+  for (let at = element?.parentElement; at; at = at.parentElement) {
+    const { backgroundColor } = getComputedStyle(at);
+    if (!/^transparent$|[,/] ?0(\.0+)?\)$/.test(backgroundColor)) return backgroundColor;
+  }
+  return null;
+}
 
-export function Frame({ plugin, file, input = null, fit = false, limit = CARD_LIMIT, from, onEscape }: { plugin: PluginInfo; file: string; input?: unknown; fit?: boolean; limit?: number; from?: ThreadRef | null; onEscape?: () => void }) {
-  const { revision, opened } = useHub(), theme = useHtmlRenderTheme(), pathname = useLocation({ select: (location) => location.pathname });
+/** For a place as high as its content: the height it starts with, and the borders. Never 0: a browser stops drawing a frame without a height, and it would never grow again. */
+export interface Fit { readonly first: number; readonly least: number; readonly most: number }
+
+export function Frame({ plugin, file, input = null, fit, blend = false, from, onEscape }: { plugin: PluginInfo; file: string; input?: unknown; fit?: Fit; blend?: boolean; from?: ThreadRef | null; onEscape?: () => void }) {
+  const { revision, openedFrom } = useHub(), theme = useHtmlRenderTheme(), pathname = useLocation({ select: (location) => location.pathname });
   const frame = useRef<HTMLIFrameElement>(null);
-  const [height, setHeight] = useState(120);
+  const [height, setHeight] = useState(fit?.first ?? 0);
   const [, environmentId, threadId] = /^\/([^/]+)\/([^/]+)$/.exec(pathname) ?? [];
   const isOpen = environmentId !== undefined && threadId !== undefined && !["settings", "draft"].includes(environmentId);
-  const context: Context = { theme, input, thread: isOpen ? { environmentId, threadId: decodeURIComponent(threadId) } : null, opened: from !== undefined ? { thread: from, count: 1 } : fit ? null : (opened[plugin.id] ?? null), language: useLanguage() };
-  const latest = useRef({ plugin, context, onEscape, from });
+  const context: { -readonly [Key in keyof Context]: Context[Key] } = { theme, input, thread: isOpen ? { environmentId, threadId: decodeURIComponent(threadId) } : null, opened: from !== undefined ? { thread: from, count: 1 } : fit ? null : (openedFrom[plugin.id] ?? null), language: useLanguage() };
+  const openLink = useOpenLink(context.thread), latest = useRef({ plugin, context, openLink, onEscape, from });
   useEffect(() => {
-    latest.current = { plugin, context, onEscape, from };
+    const behind = blend && colorBehind(frame.current);
+    if (behind) context.theme = { ...theme, variables: { ...theme.variables, "--background": behind } };
+    latest.current = { plugin, context, openLink, onEscape, from };
     pageIn(frame.current)?.postMessage({ t3: "context", value: context } satisfies ToPlugin, "*");
   });
   const draftKey = JSON.stringify([plugin.id, file, input]);
@@ -62,13 +76,13 @@ export function Frame({ plugin, file, input = null, fit = false, limit = CARD_LI
       if (message.t3 === "ready") answer({ t3: "context", value: latest.current.context, draft: drafts.get(draftKey), focus: latest.current.onEscape !== undefined });
       if (message.t3 === "escape") latest.current.onEscape?.();
       if (message.t3 === "draft") drafts.set(draftKey, message.value);
-      if (message.t3 === "height" && fit) setHeight(Math.min(CARD_LIMIT, Math.max(40, Number(message.value) || 0)));
+      if (message.t3 === "height" && fit) setHeight(Math.min(fit.most, Math.max(fit.least, Number(message.value) || 0)));
       if (message.t3 !== "call") return;
       try {
         const call = Object.hasOwn(CALLS, message.method) ? CALLS[message.method] : undefined;
         if (!call) throw new Error(`There is no "${message.method}"`);
         if (call.use && !latest.current.plugin.uses.includes(call.use)) throw new Error(`"${message.method}" needs "${call.use}" in the "uses" of plugin.json`);
-        answer({ t3: "result", id: message.id, value: await call.run(latest.current.plugin, message.input as never, { close: latest.current.onEscape ?? (fit ? () => {} : undefined), focus: () => answer({ t3: "focus" }), from: latest.current.from }) });
+        answer({ t3: "result", id: message.id, value: await call.run(latest.current.plugin, message.input as never, { close: latest.current.onEscape ?? (fit ? () => {} : undefined), focus: () => answer({ t3: "focus" }), from: latest.current.from, openLink: latest.current.openLink }) });
       } catch (error) {
         answer({ t3: "result", id: message.id, error: error instanceof Error ? error.message : String(error) });
       }
@@ -84,7 +98,7 @@ export function Frame({ plugin, file, input = null, fit = false, limit = CARD_LI
       title={plugin.title}
       sandbox="allow-scripts allow-forms"
       src={address(plugin, `@frame?file=${encodeURIComponent(file)}`)}
-      style={{ border: 0, width: "100%", height: fit ? Math.min(limit, height) : "100%", display: "block", colorScheme: "normal" }}
+      style={{ border: 0, width: "100%", height: fit ? height : "100%", display: "block", colorScheme: "normal" }}
     />
   );
 }

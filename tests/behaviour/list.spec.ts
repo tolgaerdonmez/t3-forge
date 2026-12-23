@@ -34,8 +34,8 @@ test("a redrawn row opens, has T3 Code's menu, and takes the keyboard", async ({
 });
 
 test.describe("renaming", () => {
-  const row = (t3: T3Page, name: "alpha1" | "alpha3" = "alpha1") => t3.row(name).locator("[data-sidebar-row]");
-  const title = (t3: T3Page) => t3.row("alpha1").locator('[data-t3="title"]'), field = (t3: T3Page) => t3.row("alpha1").getByLabel("Thread title");
+  const row = (t3: T3Page, name: "alpha1" | "beta1" = "alpha1") => t3.row(name).locator("[data-sidebar-row]");
+  const title = (t3: T3Page) => t3.row("alpha1").locator('[data-t3="title"]'), field = (t3: T3Page, name: "alpha1" | "beta1" = "alpha1") => t3.row(name).getByLabel("Thread title");
   const place = async (t3: T3Page) => Promise.all([t3.row("alpha1"), t3.row("alpha2"), title(t3)].map((one) => one.boundingBox()));
 
   test("stands in the plugin's title, and nothing moves", async ({ t3, page }) => {
@@ -62,24 +62,25 @@ test.describe("renaming", () => {
     await expect(row(t3)).toContainText("Research");
     expect(await place(t3)).toEqual(before);
   });
+  // Every check sees the same threads, so this one renames a thread the others don't read.
   test("Enter saves, a press outside saves, an empty title doesn't", async ({ t3, page }) => {
     await t3.rowsRest();
-    await row(t3).focus();
+    await row(t3, "beta1").focus();
     await page.keyboard.press("F2");
-    await field(t3).fill("With the <b>keys</b>");
-    await field(t3).press("Enter");
-    await expect(row(t3)).toContainText("With the <b>keys</b>");
-    await row(t3).focus();
+    await field(t3, "beta1").fill("With the <b>keys</b>");
+    await field(t3, "beta1").press("Enter");
+    await expect(row(t3, "beta1")).toContainText("With the <b>keys</b>");
+    await row(t3, "beta1").focus();
     await page.keyboard.press("F2");
-    await field(t3).fill("Research");
+    await field(t3, "beta1").fill("Write release notes");
     await t3.writingBox().click();
-    await expect(field(t3)).toHaveCount(0);
-    await expect(row(t3)).toContainText("Research");
-    await row(t3).focus();
+    await expect(field(t3, "beta1")).toHaveCount(0);
+    await expect(row(t3, "beta1")).toContainText("Write release notes");
+    await row(t3, "beta1").focus();
     await page.keyboard.press("F2");
-    await field(t3).fill(" ");
-    await field(t3).press("Enter");
-    await expect(row(t3)).toContainText("Research");
+    await field(t3, "beta1").fill(" ");
+    await field(t3, "beta1").press("Enter");
+    await expect(row(t3, "beta1")).toContainText("Write release notes");
   });
   test("starts from T3 Code's menu, and works for a row that names no place for its title", async ({ t3, desk, page }) => {
     desk.edit("families", "threads.js", (code) => code.replace('<span data-t3="title">', "<span>"));
@@ -103,22 +104,26 @@ test("T3 Code's own icons and time stand where the plugin wants them", async ({ 
   await expect(t3.row("alpha1").locator('[slot="t3-time"]')).toHaveText(/^(now|\d+[a-z]+)$/);
 });
 
-test("a change of T3 Code's language reaches the list, a page and the entry", async ({ t3, desk, page, context }) => {
-  desk.edit("families", "threads.js", (code) => code.replace('label: "Show"', "label: t3.language").replace("  controls: [", "  get controls() { return [").replace(/\n  \],\n  list/, "\n  ]; },\n  list"));
-  desk.write("speaks", "index.html", `<!doctype html><script src="@page.js"></script><p></p><script type="module">t3.onContext(() => { document.querySelector("p").textContent = t3.language; });</script>`);
-  desk.write("speaks", "plugin.json", JSON.stringify({ api: 1, title: "Notes", icon: "1", version: "1", places: { panel: "index.html" }, languages: { de: { title: "Notizen" } } }));
-  await t3.entry("speaks").click();
-  await expect(t3.frame("panel", "speaks").locator("p")).toHaveText("en");
-  await expect(page.locator("[data-plugin-controls]").getByLabel("en", { exact: true })).toBeVisible();
-  // T3 Code hears of its settings from another window.
-  const other = await context.newPage();
-  await other.route("**/empty", (route) => route.fulfill({ contentType: "text/html", body: "" }));
-  await other.goto(`${t3.url}/empty`);
-  await other.evaluate(() => { const key = "t3code:client-settings:v1"; localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key) ?? "{}"), language: "de" })); });
-  await expect(t3.frame("panel", "speaks").locator("p")).toHaveText("de");
-  await expect(page.locator("[data-plugin-controls]").getByLabel("de", { exact: true })).toBeVisible();
-  await expect(t3.entry("speaks")).toContainText("Notizen");
-  expect(await t3.stillHere()).toBe(true);
+test.describe("in two windows", () => {
+  // The desktop window here keeps no settings, and there is only one.
+  test.use({ surface: "browser" });
+  test("a change of T3 Code's language reaches the list, a page and the entry", async ({ t3, desk, page, context }) => {
+    desk.edit("families", "threads.js", (code) => code.replace('label: "Show"', "label: t3.language").replace("  controls: [", "  get controls() { return [").replace(/\n  \],\n  list/, "\n  ]; },\n  list"));
+    desk.write("speaks", "index.html", `<!doctype html><script src="@page.js"></script><p></p><script type="module">t3.onContext(() => { document.querySelector("p").textContent = t3.language; });</script>`);
+    desk.write("speaks", "plugin.json", JSON.stringify({ api: 1, title: "Notes", icon: "1", version: "1", places: { panel: "index.html" }, languages: { de: { title: "Notizen" } } }));
+    await t3.entry("speaks").click();
+    await expect(t3.frame("panel", "speaks").locator("p")).toHaveText("en");
+    await expect(page.locator("[data-plugin-controls]").getByLabel("en", { exact: true })).toBeVisible();
+    // T3 Code hears of its settings from another window.
+    const other = await context.newPage();
+    await other.route("**/empty", (route) => route.fulfill({ contentType: "text/html", body: "" }));
+    await other.goto(`${t3.url}/empty`);
+    await other.evaluate(() => { const key = "t3code:client-settings:v1"; localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key) ?? "{}"), language: "de" })); });
+    await expect(t3.frame("panel", "speaks").locator("p")).toHaveText("de");
+    await expect(page.locator("[data-plugin-controls]").getByLabel("de", { exact: true })).toBeVisible();
+    await expect(t3.entry("speaks")).toContainText("Notizen");
+    expect(await t3.stillHere()).toBe(true);
+  });
 });
 
 test("settings open beside the list, change it at once, and leave it usable", async ({ t3, desk, page }) => {
@@ -131,8 +136,8 @@ test("settings open beside the list, change it at once, and leave it usable", as
   await expect(drawn(t3)).toHaveCount(7);
   await opener.click();
   await expect(box).toBeVisible();
-  const list = (await t3.row("alpha").boundingBox())!, at = (await box.boundingBox())!;
-  expect(at.x).toBeGreaterThanOrEqual(list.x + list.width);
+  const button = (await opener.boundingBox())!, at = (await box.boundingBox())!;
+  expect(at.x).toBeGreaterThanOrEqual(button.x + button.width);
   await page.frameLocator("[data-plugin-settings] iframe").frameLocator("iframe").getByRole("button", { name: "Louder" }).click();
   await expect(t3.row("alpha1")).toContainText("Research!");
   await t3.rowsRest();

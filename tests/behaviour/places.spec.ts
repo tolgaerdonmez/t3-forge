@@ -62,7 +62,7 @@ test.describe("on a phone's width", () => {
     // The sidebar is folded away here, so the page is ready when the card is.
     const { T3Page } = await import("../support/desk.ts");
     desk.add(...plugins);
-    await desk.startHub([front.url]);
+    await desk.startHub(front.origins);
     front.connect({ hub: desk.hubUrl, key: desk.key });
     const t3 = new T3Page(page, front.url);
     await page.goto(t3.address("card"));
@@ -75,6 +75,14 @@ test.describe("on a phone's width", () => {
     await expect(t3.frame("page", "inbox").getByText("Release today or on Monday?")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
+});
+
+test("a page doesn't stand beside its own panel", async ({ t3, page }) => {
+  await t3.entry("inbox").click();
+  await expect(page.locator("[data-plugin-panel=inbox]")).toBeVisible();
+  await t3.entry("inbox").click({ modifiers: ["ControlOrMeta"] });
+  await expect(page.locator("[data-plugin-page=inbox]")).toBeVisible();
+  await expect(page.locator("[data-plugin-panel=inbox]")).toHaveCount(0);
 });
 
 test("the colors plugin writers use are all there", async ({ t3 }) => {

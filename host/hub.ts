@@ -18,7 +18,10 @@ interface State {
   readonly unfolded: { readonly id: string; readonly threadId: string } | null;
   /** Pictures a plugin shows large. `back` gives its page the keys again. */
   readonly pictures: { readonly images: readonly Picture[]; readonly index: number; readonly back: () => void } | null;
-  readonly opened: Readonly<Record<string, NonNullable<Context["opened"]>>>;
+  /** From where each plugin was opened last. */
+  readonly openedFrom: Readonly<Record<string, NonNullable<Context["opened"]>>>;
+  /** Counts how often a page was opened, also one that was open already. */
+  readonly opened: number;
   /** Counts a plugin's edits, so its frames start over. */
   readonly revision: Readonly<Record<string, number>>;
   /** States told by a page instead of a server part. */
@@ -31,7 +34,7 @@ const stored = <T>(key: string, fallback: T): T => {
   try { return { ...fallback, ...(JSON.parse(localStorage.getItem(key) ?? "{}") as Partial<T>) }; } catch { return fallback; }
 };
 const saved = stored<Pick<State, "page" | "tabs" | "front">>(VIEW, { page: null, tabs: [], front: null });
-let state: State = { plugins: [], page: saved.page, modal: null, tabs: saved.tabs, front: saved.front, hasPanel: false, unfolded: null, pictures: null, opened: {}, revision: {}, statuses: {} };
+let state: State = { plugins: [], page: saved.page, modal: null, tabs: saved.tabs, front: saved.front, hasPanel: false, unfolded: null, pictures: null, openedFrom: {}, opened: 0, revision: {}, statuses: {} };
 
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => void listeners.delete(listener); };

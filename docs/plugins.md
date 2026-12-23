@@ -35,6 +35,7 @@ All but `server`, `uses` and `languages` is needed, with at least one place. The
 | `modal` | a large window in the middle, from the small button in the entry | up to 1400 × 940; on a phone the whole width |
 | `line` | unfolds above the writing box, from the button of the line there | the width of the box, as high as its content up to half the window |
 | `page` | instead of the chat, by ⌘ or Ctrl and a click on the entry; in a narrow window always | the rest of the window |
+| `top` | at the top of the sidebar, above the threads; it steps aside while the reader searches | 240 wide, 190 at the narrowest, as high as its content, 240 at most |
 | `list` | arranges and draws the thread list | see below |
 | `settings` | beside the thread list, from a button above it; for a plugin with a `list` | up to 440 wide, as high as its content |
 
@@ -46,7 +47,7 @@ All but `server`, `uses` and `languages` is needed, with at least one place. The
 - **The window** closes with Escape, ✕ and a click beside it. Its page has the keys from the start. Call `preventDefault()` on an Escape you use yourself, and leave the 44 pixels in the top right corner free for ✕. Text in fields with an `id` or `name` is there again next time.
 - A place you have no file for shows the nearest one: without `modal` the window shows `page` or `panel`. Where T3 Code has no right panel, as in its settings, the entry opens the window.
 
-## Pages: card, panel, modal, line, page
+## Pages: card, panel, modal, line, page, top
 
 ```html
 <!doctype html>
@@ -71,6 +72,7 @@ t3.on("questions", (questions) => { title.textContent = `${questions.length} ope
 | `t3.onContext(watch)` | runs now and when colors, input, language or the open thread change |
 | `t3.threads.list()` | all threads. Uses `threads` |
 | `t3.threads.open(thread)` | opens one. Uses `open-thread` |
+| `t3.openLink(url)` | opens a web address in T3 Code's browser, or in the system's where it has none. Only right after a press. Uses `open-link` |
 | `t3.open("panel")`, `"modal"`, `"page"` | opens this plugin there |
 | `t3.close()` | closes the window, tab, page or line this runs in |
 | `t3.pictures([{ src, name }], index)` | shows pictures large over the whole window, with zoom and the next one. `src` is a `data:image/…` address |
@@ -132,6 +134,7 @@ export default {
 |---|---|
 | `id`, `threadId`, `environmentId`, `title`, `project`, `group`, `model`, `branch` | |
 | `harness`, `device` | what runs it and on which computer, by the names T3 Code shows |
+| `link` | a Markdown link to the thread, as T3 Code writes it: for a message to an agent |
 | `status` | `working`, `waiting-for-you`, `failed`, `idle` |
 | `section` | `pinned`, `active`, `working`, `snoozed`, `settled` |
 | `createdAt`, `askedAt`, `activeAt`, `pinned` | |
@@ -157,7 +160,7 @@ export default {
 
 A plugin with a mistake shows ⚠ in the sidebar; the message is in its tooltip, in `list` and in the log. T3 Code and the other plugins go on.
 
-Every type is in [api/types.d.ts](../api/types.d.ts). Samples to copy from: [inbox](../plugins/inbox) (card, panel, number, line), [plan](../plugins/plan) (a page an agent edits while you comment), [families](../plugins/families) (thread list).
+Every type is in [api/types.d.ts](../api/types.d.ts). Samples to copy from: [inbox](../plugins/inbox) (card, panel, number, line), [plan](../plugins/plan) (a page an agent edits while you comment), [families](../plugins/families) (thread list), [openbot](../plugins/openbot) (top of the sidebar, another program on the computer).
 
 ## Somebody else's plugin
 

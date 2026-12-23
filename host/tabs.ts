@@ -132,14 +132,14 @@ const coveredBy = new Map<string, string | null>();
 export function openPlugin(id: string, place: OpenPlace, from?: ThreadRef | null) {
   const places = getState().plugins.find((plugin) => plugin.id === id)?.places, { tabs } = getState();
   if (!places || !(places.panel ?? places.page ?? places.modal)) return;
-  if (from !== undefined) { const { opened } = getState(); update({ opened: { ...opened, [id]: { thread: from, count: (opened[id]?.count ?? 0) + 1 } } }); }
+  if (from !== undefined) { const { openedFrom } = getState(); update({ openedFrom: { ...openedFrom, [id]: { thread: from, count: (openedFrom[id]?.count ?? 0) + 1 } } }); }
   const inTab = place !== "modal" && places.panel !== undefined && !isNarrow() && (place === "panel" || places.page === undefined);
   const hasPage = (places.page ?? places.panel) !== undefined;
   if (inTab && current && getState().front !== id) coveredBy.set(id, getState().front);
   if (inTab && current) update({ page: null, modal: null, tabs: tabs.includes(id) ? tabs : [...tabs, id], front: id });
   // Settings and an empty window have no panel. The window in the middle leaves them where they are.
   else if (place === "modal" || inTab || !hasPage) update({ modal: id });
-  else update({ page: id, modal: null });
+  else update({ page: id, modal: null, opened: getState().opened + 1 });
 }
 /** Closes what is seen of a plugin: its page, or its tab. The plugin seen before in the panel comes back. */
 export function closePlugin(id: string) {

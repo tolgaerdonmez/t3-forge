@@ -16,6 +16,7 @@ import type { ExpandedImageDialog } from "~/components/chat/ExpandedImageDialog"
 import type { RightPanelSurfaceContent } from "~/components/chat/RightPanelSurfaceContent";
 import type { PanelTabCloseButton } from "~/components/ui/panel-tab-close-button";
 import type { RightPanelSurface, ThreadRightPanelState, useRightPanelStore } from "~/rightPanelStore";
+import type { useSidebarMobile } from "~/components/ui/sidebar";
 import type { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
 import type { useDelegatedUnderParent } from "~/state/entities";
 import type { SECTIONS } from "./shared/protocol.ts";
@@ -42,10 +43,12 @@ holds<Gives<ReturnType<typeof useRightPanelStore.getState>, { byThreadKey: Recor
 holds<Same<keyof ThreadRightPanelState, "isOpen" | "activeSurfaceId" | "surfaces" | "dismissedDeviceSurfaceIds" | "maximized" | "proactiveDiffTurnId" | "proactiveSubagentsKey" | "proactivePullRequestsKey">>();
 
 // @point entries
+holds<Gives<ReturnType<typeof useSidebarMobile>, { isMobile: boolean; setOpenMobile: (open: boolean) => void }>>();
 export type Footer = ComponentProps<typeof SidebarChromeFooter>;
 
 // @point controls
-export type Header = ComponentProps<typeof SidebarThreadHeader>;
+// With recent searches in the count, or the top of the sidebar would stand above them.
+holds<Gives<ComponentProps<typeof SidebarThreadHeader>, { isSearching: boolean; searchResultCount: number }>>();
 
 // @point card
 holds<Gives<ComponentProps<typeof MarkdownCodeBlock>, { code: string; language: string; isStreaming: boolean }>>();
