@@ -62,10 +62,10 @@ test("it moves to the next answer, shows how the thread stands, and no word move
   // At once, still beside the answer before.
   await expect(drawn(page)).toHaveText("working");
   expect(await rowOf()).toBe(first);
-  await expect(answers(page).filter({ hasText: "First I look at the notes" })).toBeVisible({ timeout: 10_000 });
+  await expect(answers(page).filter({ hasText: "First I look at the notes" }).last()).toBeVisible({ timeout: 10_000 });
   await expect.poll(rowOf).not.toBe(first);
   const second = await rowOf();
-  await expect(answers(page).filter({ hasText: "This is the second answer" })).toBeVisible({ timeout: 10_000 });
+  await expect(answers(page).filter({ hasText: "This is the second answer" }).last()).toBeVisible({ timeout: 10_000 });
   await expect.poll(rowOf).not.toBe(second);
   await expect(drawn(page)).toHaveText("idle", { timeout: 10_000 });
   await expect(drawn(page)).toHaveCount(1);
