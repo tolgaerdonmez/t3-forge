@@ -136,7 +136,7 @@ test.describe("a browser", () => {
 
 test("the template works as it comes: its page opens, lists the threads and starts one", async ({ t3, desk, page }) => {
   for (const file of ["mod.json", "main.tsx"]) desk.write("template", file, fs.readFileSync(path.join(ROOT, "templates/full", file), "utf8").replaceAll("{title}", "Template").replaceAll("{id}", "template"));
-  await page.getByRole("button", { name: "Template" }).click();
+  await page.getByRole("button", { name: "Template", exact: true }).click();
   await expect(page.locator("main").getByRole("heading", { name: /^\d+ threads$/ })).toBeVisible();
   await page.getByRole("button", { name: /^Start one in/ }).click();
   await expect(page.locator("li[data-thread-item]", { hasText: "Template" }).first()).toBeVisible();

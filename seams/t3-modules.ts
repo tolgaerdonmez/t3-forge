@@ -13,7 +13,7 @@ export interface Extras { readonly modules: readonly string[]; readonly wraps: r
 export const NOTHING: Extras = { modules: [], wraps: [] };
 /** Folders of T3 Code's that every page has whole, and functions a mod can go around in every page: most mods need no build then. */
 const USUAL = ["components/ui", "components/sidebar", "hooks", "state"], USUAL_WRAPS = ["~/components/chat/useComposerMenuItems#useComposerMenuItems"];
-const PACKAGE = /^(@[\w.-]+\/)?[\w.-]+/;
+const PACKAGE = /^(@[\w.-]+\/)?[\w.-]+/, IS_TEST = /\.(?:test|spec|stories?)\.tsx?$/;
 
 function atStart(checkout: string): string[] {
   const src = path.join(checkout, "apps/web/src"), seen = new Set<string>(), bare = new Set<string>(["react", "react/jsx-runtime", "react-dom"]);
@@ -36,8 +36,9 @@ function atStart(checkout: string): string[] {
 function usual(checkout: string): Extras {
   const src = path.join(checkout, "apps/web/src"), files = (folder: string) => (fs.existsSync(path.join(src, folder)) ? fs.readdirSync(path.join(src, folder)) : []);
   const wraps = USUAL_WRAPS.filter((key) => canWrap(checkout, key));
-  // A test or a story has a second dot in its name.
-  return { modules: [...USUAL.flatMap((folder) => files(folder).filter((file) => /^[^.]+\.tsx?$/.test(file)).map((file) => `~/${folder}/${file.replace(/\.tsx?$/, "")}`)), ...wraps.map((key) => key.split("#")[0]!)], wraps };
+  // Tests and stories are not modules a mod can use; a name such as toast.logic.ts is.
+  const modules = USUAL.flatMap((folder) => files(folder).filter((file) => /\.tsx?$/.test(file) && !/\.d\.ts$/.test(file) && !IS_TEST.test(file)).map((file) => `~/${folder}/${file.replace(/\.tsx?$/, "")}`));
+  return { modules: [...new Set([...modules, ...wraps.map((key) => key.split("#")[0]!)])], wraps };
 }
 const canWrap = (checkout: string, key: string) => { const [from, name] = key.split("#") as [string, string], file = fileOf(checkout, from); return file !== undefined && around(fs.readFileSync(file, "utf8"), name, from, "") !== null; };
 
@@ -51,7 +52,7 @@ export function sortExtras(checkout: string, asked: Extras, start = atStart(chec
 }
 
 /** All functions a mod can go around in the page with these. */
-export const wrapsOf = (checkout: string, extras: Extras) => [...usual(checkout).wraps, ...extras.wraps];
+export const wrapsOf = (checkout: string, extras: Extras) => [...new Set([...usual(checkout).wraps, ...extras.wraps])];
 /** The file host/t3-modules.ts of one page. */
 export function t3Modules(checkout: string, asked: Extras): string {
   const start = atStart(checkout), always = usual(checkout), { extras, gone } = sortExtras(checkout, asked, start, always), known = (from: string, get: string) => `  ${JSON.stringify(from)}: () => ${get},`;
@@ -60,7 +61,7 @@ ${start.map((from, n) => `import * as m${n} from ${JSON.stringify(from)};`).join
 export const T3: Readonly<Record<string, () => Record<string, unknown> | Promise<Record<string, unknown>>>> = {
 ${[...start.map((from, n) => known(from, `m${n}`)), ...[...always.modules.filter((from) => !start.includes(from)), ...extras.modules].map((from) => known(from, `import(${JSON.stringify(from)})`))].join("\n")}
 };
-export const WRAPS = ${JSON.stringify([...always.wraps, ...extras.wraps])};
+export const WRAPS = ${JSON.stringify([...new Set([...always.wraps, ...extras.wraps])])};
 export const GONE = ${JSON.stringify(gone)};
 `;
 }

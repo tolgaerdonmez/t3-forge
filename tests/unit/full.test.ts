@@ -47,7 +47,7 @@ const t3 = () => {
   const root = temp();
   put(path.join(root, "apps/web/src"), {
     "main.tsx": 'import { App } from "./AppRoot";\nimport type { Never } from "./never";\nimport "./index.css";\n', "AppRoot.tsx": 'import { useTheme } from "~/hooks/useTheme";\nimport { useState } from "react";\nconst Later = import("./Later");\nexport const App = 1;\n',
-    "hooks/useTheme.ts": "export function useTheme() {}\n", "Later.tsx": "export const Later = () => null;\nconst inner = 1;\n", "never.ts": "export type Never = 1;\n", "state/usage.ts": "export const usage = 1;\n", "state/usage.test.ts": "",
+    "hooks/useTheme.ts": "export function useTheme() {}\n", "Later.tsx": "export const Later = () => null;\nconst inner = 1;\n", "never.ts": "export type Never = 1;\n", "state/usage.ts": "export const usage = 1;\n", "state/usage.logic.ts": "export const logic = 1;\n", "state/usage.test.ts": "",
   });
   fs.mkdirSync(path.join(root, "apps/web/node_modules/@t3tools/contracts"), { recursive: true });
   return root;
@@ -60,6 +60,7 @@ test("the page gets what a mod wants besides, once, and names what this T3 Code 
   assert.match(file, /"~\/Later": \(\) => import\("~\/Later"\)/);
   // What mods use most is in every page, but loads later, too.
   assert.match(t3Modules(root, NOTHING), /"~\/state\/usage": \(\) => import\(/);
+  assert.match(t3Modules(root, NOTHING), /"~\/state\/usage\.logic": \(\) => import\(/);
   assert.doesNotMatch(file, /from "~\/(Later|Gone|never|state\/usage)"|usage\.test/);
   assert.match(file, /GONE = \["left-pad","~\/Gone"/);
 });
