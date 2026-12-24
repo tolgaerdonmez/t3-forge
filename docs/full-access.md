@@ -62,8 +62,8 @@ t3.wrap(SidebarThreadHeader, (Original) => (props) => <><Original {...props} /><
 
 - **`~/components/ui` first.** It changes least. `~/state` and `~/hooks` come next, single components last.
 - **Wrap the smallest part that does.** Always draw `Original` unless you mean to replace it: another mod may have wrapped it, too, and T3 Code may change what it needs.
-- **A function or a hook** can be wrapped as well. The page has to be built for it, so `mod.json` names it: `"wraps": ["~/components/chat/useComposerMenuItems#useComposerMenuItems"]`.
-- **The page holds what T3 Code loads at its start.** If you import something it loads later, the mod says so, and `node cli/main.ts update` builds the page with it: about half a minute and one reload. `status` leads there.
+- **A function or a hook** can be wrapped as well. `mod.json` names it, as here the list behind `@` and `/`: `"wraps": ["~/components/chat/useComposerMenuItems#useComposerMenuItems"]`. This one is in every page; for others the page is built once more.
+- **Most of it is in the page already:** all of `~/components/ui`, `~/components/sidebar`, `~/hooks` and `~/state`, and what T3 Code loads at its start. If you import something else, the mod says so, and `node cli/main.ts update` builds the page with it: about half a minute and one reload. `status` leads there.
 - Packages that T3 Code brings can be imported, `react`, `lucide-react` or `effect`. Others can't; copy the file in.
 
 ## When T3 Code changes

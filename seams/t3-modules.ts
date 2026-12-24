@@ -1,6 +1,7 @@
 /**
  * T3 Code's modules under the names its own source uses. What the page loads at its start anyway is handed out as
- * it is, so it costs nothing. The others would tear the page into other pieces, so only what a mod asks for is added.
+ * it is, so it costs nothing. What mods use most is there, too. All others would tear the page into many more pieces
+ * and make it open slower, so of those only what a mod asks for is added.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -10,6 +11,8 @@ const IMPORT = /^(?:import|export)\s+(?!type\b)(?:([^;"']*?)\s*from\s*)?"([^"]+)
 /** What mods want from T3 Code's page that isn't in it by itself: modules it loads later or never, and functions to go around. */
 export interface Extras { readonly modules: readonly string[]; readonly wraps: readonly string[] }
 export const NOTHING: Extras = { modules: [], wraps: [] };
+/** Folders of T3 Code's that every page has whole, and functions a mod can go around in every page: most mods need no build then. */
+const USUAL = ["components/ui", "components/sidebar", "hooks", "state"], USUAL_WRAPS = ["~/components/chat/useComposerMenuItems#useComposerMenuItems"];
 const PACKAGE = /^(@[\w.-]+\/)?[\w.-]+/;
 
 function atStart(checkout: string): string[] {
@@ -30,24 +33,34 @@ function atStart(checkout: string): string[] {
   return [...[...seen].filter((file) => !/\/(main|bootstrap)\.|routeTree|\/routes\//.test(file)).map(name), ...bare];
 }
 
-/** Of what mods ask for, what has to be put into the page, and what this T3 Code doesn't have. */
-export function sortExtras(checkout: string, asked: Extras, start = atStart(checkout)): { readonly extras: Extras; readonly gone: readonly string[] } {
+function usual(checkout: string): Extras {
+  const src = path.join(checkout, "apps/web/src"), files = (folder: string) => (fs.existsSync(path.join(src, folder)) ? fs.readdirSync(path.join(src, folder)) : []);
+  const wraps = USUAL_WRAPS.filter((key) => canWrap(checkout, key));
+  // A test or a story has a second dot in its name.
+  return { modules: [...USUAL.flatMap((folder) => files(folder).filter((file) => /^[^.]+\.tsx?$/.test(file)).map((file) => `~/${folder}/${file.replace(/\.tsx?$/, "")}`)), ...wraps.map((key) => key.split("#")[0]!)], wraps };
+}
+const canWrap = (checkout: string, key: string) => { const [from, name] = key.split("#") as [string, string], file = fileOf(checkout, from); return file !== undefined && around(fs.readFileSync(file, "utf8"), name, from, "") !== null; };
+
+/** Of what mods ask for, what has to be put into the page besides, and what this T3 Code doesn't have. */
+export function sortExtras(checkout: string, asked: Extras, start = atStart(checkout), known = usual(checkout)): { readonly extras: Extras; readonly gone: readonly string[] } {
   const packages = path.join(checkout, "apps/web/node_modules");
   const isThere = (from: string) => (from.startsWith("~/") ? fileOf(checkout, from) !== undefined : PACKAGE.test(from) && fs.existsSync(path.join(packages, PACKAGE.exec(from)![0])));
-  const canWrap = (key: string) => { const [from, name] = key.split("#") as [string, string], file = fileOf(checkout, from); return file !== undefined && around(fs.readFileSync(file, "utf8"), name, from, "") !== null; };
-  const modules = [...new Set(asked.modules)].filter((from) => !start.includes(from)).sort(), wraps = [...new Set(asked.wraps)].sort();
-  return { extras: { modules: modules.filter(isThere), wraps: wraps.filter(canWrap) }, gone: [...modules.filter((from) => !isThere(from)), ...wraps.filter((key) => !canWrap(key))] };
+  const isWrappable = (key: string) => canWrap(checkout, key);
+  const modules = [...new Set(asked.modules)].filter((from) => !start.includes(from) && !known.modules.includes(from)).sort(), wraps = [...new Set(asked.wraps)].filter((key) => !known.wraps.includes(key)).sort();
+  return { extras: { modules: modules.filter(isThere), wraps: wraps.filter(isWrappable) }, gone: [...modules.filter((from) => !isThere(from)), ...wraps.filter((key) => !isWrappable(key))] };
 }
 
+/** All functions a mod can go around in the page with these. */
+export const wrapsOf = (checkout: string, extras: Extras) => [...usual(checkout).wraps, ...extras.wraps];
 /** The file host/t3-modules.ts of one page. */
 export function t3Modules(checkout: string, asked: Extras): string {
-  const start = atStart(checkout), { extras, gone } = sortExtras(checkout, asked, start), known = (from: string, get: string) => `  ${JSON.stringify(from)}: () => ${get},`;
+  const start = atStart(checkout), always = usual(checkout), { extras, gone } = sortExtras(checkout, asked, start, always), known = (from: string, get: string) => `  ${JSON.stringify(from)}: () => ${get},`;
   return `// @ts-nocheck
 ${start.map((from, n) => `import * as m${n} from ${JSON.stringify(from)};`).join("\n")}
 export const T3: Readonly<Record<string, () => Record<string, unknown> | Promise<Record<string, unknown>>>> = {
-${[...start.map((from, n) => known(from, `m${n}`)), ...extras.modules.map((from) => known(from, `import(${JSON.stringify(from)})`))].join("\n")}
+${[...start.map((from, n) => known(from, `m${n}`)), ...[...always.modules.filter((from) => !start.includes(from)), ...extras.modules].map((from) => known(from, `import(${JSON.stringify(from)})`))].join("\n")}
 };
-export const WRAPS = ${JSON.stringify(extras.wraps)};
+export const WRAPS = ${JSON.stringify([...always.wraps, ...extras.wraps])};
 export const GONE = ${JSON.stringify(gone)};
 `;
 }

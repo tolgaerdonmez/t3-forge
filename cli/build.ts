@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { NAME } from "../shared/brand.ts";
 import { POINTS } from "../seams/points.ts";
-import { type Extras, NOTHING, t3Modules } from "../seams/t3-modules.ts";
+import { type Extras, NOTHING, t3Modules, wrapsOf } from "../seams/t3-modules.ts";
 import { Failed, ROOT, run } from "./run.ts";
 
 /** Our folder inside the checkout while something works on it. T3 Code's own files stay as they are. Each work has its own, so they can run side by side. */
@@ -80,7 +80,7 @@ export async function build(given: string, out: string, { plain = false, extras 
     const config = path.join(web, `.${NAME}.config.ts`);
     fs.writeFileSync(config, `import upstream from "./vite.config.ts";
 import { seams } from ${JSON.stringify(path.join(ROOT, "seams/vite.ts"))};
-export default async (env) => { const base = await upstream(env); return { ...base, plugins: [seams(${JSON.stringify(checkout)}, ${JSON.stringify(path.join(folder, "host"))}, ${JSON.stringify(extras.wraps)}), ...base.plugins] }; };
+export default async (env) => { const base = await upstream(env); return { ...base, plugins: [seams(${JSON.stringify(checkout)}, ${JSON.stringify(path.join(folder, "host"))}, ${JSON.stringify(wrapsOf(checkout, extras))}), ...base.plugins] }; };
 `);
     try { return await vite("--config", path.basename(config)); } finally { fs.rmSync(config, { force: true }); }
   };

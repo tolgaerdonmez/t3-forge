@@ -47,18 +47,20 @@ const t3 = () => {
   const root = temp();
   put(path.join(root, "apps/web/src"), {
     "main.tsx": 'import { App } from "./AppRoot";\nimport type { Never } from "./never";\nimport "./index.css";\n', "AppRoot.tsx": 'import { useTheme } from "~/hooks/useTheme";\nimport { useState } from "react";\nconst Later = import("./Later");\nexport const App = 1;\n',
-    "hooks/useTheme.ts": "export function useTheme() {}\n", "Later.tsx": "export const Later = () => null;\nconst inner = 1;\n", "never.ts": "export type Never = 1;\n",
+    "hooks/useTheme.ts": "export function useTheme() {}\n", "Later.tsx": "export const Later = () => null;\nconst inner = 1;\n", "never.ts": "export type Never = 1;\n", "state/usage.ts": "export const usage = 1;\n", "state/usage.test.ts": "",
   });
   fs.mkdirSync(path.join(root, "apps/web/node_modules/@t3tools/contracts"), { recursive: true });
   return root;
 };
 test("the page gets what a mod wants besides, once, and names what this T3 Code doesn't have", () => {
-  const root = t3(), asked = { modules: ["~/Later", "~/AppRoot", "react", "~/Gone", "~/Later", "@t3tools/contracts/usage", "left-pad"], wraps: ["~/Later#Later", "~/Later#inner", "~/Gone#useGone"] };
+  const root = t3(), asked = { modules: ["~/Later", "~/AppRoot", "~/state/usage", "react", "~/Gone", "~/Later", "@t3tools/contracts/usage", "left-pad"], wraps: ["~/Later#Later", "~/Later#inner", "~/Gone#useGone"] };
   assert.deepEqual(sortExtras(root, asked), { extras: { modules: ["@t3tools/contracts/usage", "~/Later"], wraps: ["~/Later#Later"] }, gone: ["left-pad", "~/Gone", "~/Gone#useGone", "~/Later#inner"] });
   const file = t3Modules(root, asked);
   assert.match(file, /^import \* as m\d+ from "~\/hooks\/useTheme";$/m);
   assert.match(file, /"~\/Later": \(\) => import\("~\/Later"\)/);
-  assert.doesNotMatch(file, /from "~\/(Later|Gone|never)"/);
+  // What mods use most is in every page, but loads later, too.
+  assert.match(t3Modules(root, NOTHING), /"~\/state\/usage": \(\) => import\(/);
+  assert.doesNotMatch(file, /from "~\/(Later|Gone|never|state\/usage)"|usage\.test/);
   assert.match(file, /GONE = \["left-pad","~\/Gone"/);
 });
 test("one mod's wish that no page can be built with holds up nobody", async () => {
