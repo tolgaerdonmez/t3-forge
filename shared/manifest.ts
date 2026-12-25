@@ -69,6 +69,7 @@ export const visible = (text: string) => text.replace(new RegExp(HIDES, "gu"), (
 const DRAWN = ["page", "start", "panel", "modal", "card", "top"] as const satisfies readonly Place[];
 export const drawnBy = (file: string | undefined) => (file?.startsWith("@main/") ? (file.slice(6) as Place) : undefined);
 const WRAP = /^~\/[\w./-]+#[A-Za-z_$][\w$]*$/;
+const fitsWrap = (one: string) => WRAP.test(one) && isInnerPath(one.slice(2, one.indexOf("#")));
 
 const ID = /^[a-z0-9][a-z0-9-]{0,40}$/;
 export const isModId = (id: string) => ID.test(id);
@@ -110,7 +111,7 @@ export function parseManifest(raw: unknown, ours?: string): { manifest: Manifest
   if (access !== undefined && !isFull) problems.push('"access" can only be "full"');
   if (isFull !== (main !== undefined)) problems.push('"access": "full" and "main" belong together: main is the script that runs in T3 Code\'s page');
   if (main !== undefined && !(isInnerPath(main) && /\.[jt]sx?$/.test(main))) problems.push('"main" must be a .tsx, .ts, .jsx or .js file inside the mod\'s folder');
-  if (wraps !== undefined && !(isFull && Array.isArray(wraps) && wraps.length <= 20 && wraps.every((one) => typeof one === "string" && WRAP.test(one)))) problems.push('"wraps" must be a list of at most 20 functions of T3 Code, like ["~/hooks/useTheme#useTheme"], in a mod with "access": "full"');
+  if (wraps !== undefined && !(isFull && Array.isArray(wraps) && wraps.length <= 20 && wraps.every((one) => typeof one === "string" && fitsWrap(one)))) problems.push('"wraps" must be a list of at most 20 functions of T3 Code, like ["~/hooks/useTheme#useTheme"], in a mod with "access": "full"');
   if (isFull && raw.places === undefined) { /* It may only change what is there. */ }
   else if (!isRecord(raw.places) || Object.keys(raw.places).length === 0) problems.push(`"places" must name at least one of ${Object.keys(PLACES).join(", ")}`);
   else

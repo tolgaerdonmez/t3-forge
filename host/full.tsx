@@ -35,7 +35,7 @@ export interface T3 {
   /** Shows the mod in one of its places, as its entry in the sidebar does. */
   open(place: OpenPlace): void;
   close(): void;
-  /** A hook: is the mod's page or window open? */
+  /** A hook: is the mod's page, window or tab in front? */
   useIsOpen(): boolean;
   /** Asks T3 Code's server by the name of its call, as T3 Code itself does. Of this computer, unless another is named. */
   call<Name extends CallName>(name: Name, input: EnvironmentRpcInput<Name>, environmentId?: EnvironmentId): Promise<EnvironmentRpcSuccess<Name>>;
@@ -68,7 +68,8 @@ function arrange() {
     const around = all.get(target) ?? [], key = keyOf(target);
     if (key !== undefined) { setAround(key, around.map(({ id, around: put }) => guarded(id, put as never))); continue; }
     setInstead(target, around.length === 0 ? undefined : around.reduce<Component>((Original, { id, around: put }) => {
-      const Own = put(Original as never) as Component;
+      const Own = putComponent(id, put, Original);
+      if (Own === undefined) return Original;
       return (props) => <Boundary fallback={<Original {...props} />} onFail={(error) => failed(id, error)}><Own {...props} /></Boundary>;
     }, (props) => raw.jsx(target as Component, props)));
   }
@@ -77,6 +78,10 @@ function arrange() {
 let arranged = new Set<unknown>();
 /** Its function is made once; if that fails, T3 Code's stays. What it does when called is its own. */
 const guarded = (id: string, put: (original: unknown) => unknown): Around => (original) => { try { return put(original) as typeof original; } catch (error) { failed(id, error); return original; } };
+/** A component's wrapper is made here; one that throws leaves T3 Code's own, so it holds up nobody else's. */
+const putComponent = (id: string, put: (original: never) => unknown, Original: Component): Component | undefined => {
+  try { return put(Original as never) as Component; } catch (error) { failed(id, error); return undefined; }
+};
 
 const said = new Map<string, string>();
 function failed(id: string, error: unknown) {
@@ -149,15 +154,23 @@ async function follow() {
     return tell();
   }
   isBusy = true;
-  localStorage.setItem(STARTING, "1");
-  for (const id of over) { tried.delete(id); said.delete(id); end(id); }
-  for (const mod of due) tried.set(mod.id, now.get(mod.id)!);
-  await Promise.all(due.map((mod) => load(mod).then((one) => { running.set(mod.id, one); if (mod.error) void fetch(address(mod, "@runs"), { method: "POST" }).catch(() => {}); }, (error) => failed(mod.id, error))));
-  arrange();
-  isBusy = false; isReady = true; generation++;
-  tell();
-  setTimeout(() => localStorage.removeItem(STARTING), SETTLED_MS);
-  void follow();
+  try {
+    localStorage.setItem(STARTING, "1");
+    for (const id of over) { tried.delete(id); said.delete(id); end(id); }
+    for (const mod of due) tried.set(mod.id, now.get(mod.id)!);
+    await Promise.all(due.map((mod) => load(mod).then((one) => { running.set(mod.id, one); if (mod.error) void fetch(address(mod, "@runs"), { method: "POST" }).catch(() => {}); }, (error) => failed(mod.id, error))));
+    arrange();
+    isReady = true; generation++;
+    setTimeout(() => localStorage.removeItem(STARTING), SETTLED_MS);
+  } catch (error) {
+    localStorage.removeItem(STARTING);
+    console.error("[mods] full access:", error);
+    if (!isReady) { isReady = true; generation++; }
+  } finally {
+    isBusy = false;
+    tell();
+    void follow();
+  }
 }
 // Reloaded or closed while it starts: that window didn't stand still. One that does never gets here.
 window.addEventListener("pagehide", () => localStorage.removeItem(STARTING));

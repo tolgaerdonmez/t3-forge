@@ -31,7 +31,7 @@ export default (t3: T3) => {
 | `t3.place(place, Component)` | draws a place that says `"main"` in `mod.json`: `page`, `panel`, `modal`, `card`, `top`, `start`. It gets `input`, for a card, and `opened`. Other places take a file, as always |
 | `t3.wrap(Part, (Original) => (props) => …)` | puts something around a component of T3 Code, or instead of it |
 | `t3.mount(Component)` | a component that is always there, for what listens or lies over the page |
-| `t3.open(place)`, `t3.close()`, `t3.useIsOpen()` | the mod's own page, tab or window |
+| `t3.open(place)`, `t3.close()`, `t3.useIsOpen()` | the mod's own page, tab or window; `useIsOpen()` is true while its page or window is shown, or its tab is in front |
 
 ## First: ask the server
 
@@ -44,7 +44,7 @@ const { threadId } = await t3.call("orchestration.launchThread", {
 }, environmentId);
 ```
 
-The names and what each one wants are in T3 Code's source, `packages/contracts/src/rpc.ts`. `check` prints where that source lies on this computer. It knows the shape of every input, so it names a wrong field before you see an error.
+The names and what each one wants are in T3 Code's source, `packages/contracts/src/rpc.ts`. `check` prints where that source lies on this computer. It knows the shape of every input from T3 Code's own types, so it names a wrong field before you see an error in the window. Those are warnings, not problems: `check` still says `ok`, so fix them too.
 
 An agent that is started works with the user's rights and costs their money. Do it after a press, take their own model and permissions from a thread or a project, and show what will be sent.
 
@@ -70,4 +70,4 @@ t3.wrap(SidebarThreadHeader, (Original) => (props) => <><Original {...props} /><
 
 A mod leans on what it imports, and on nothing else. That is looked at three times: by `check`, with T3 Code's own type check; when the page starts; and every day on GitHub for the [public mods](publishing.md). If a name is gone, only that mod stays off, and it says "It uses `x` from ~/y, which this T3 Code doesn't have". Expect a small repair every few weeks for a mod with a hundred names. A name that stays and means something else is found by nobody but you.
 
-**A mistake of yours** doesn't take T3 Code along. Where a part of yours throws, T3 Code's own is back. If the script never ends, that window stands still; the next one starts without such mods and says why, and tries again after an edit. To switch one off from outside: `node cli/main.ts off my-mod`.
+**A mistake of yours** doesn't take T3 Code along. Where a part of yours throws, T3 Code's own is back. If the script never finishes starting, that window stands still; the next one starts without such mods and says why, and tries again after an edit. A script that hangs after it has started takes its window with it: close that window, then switch the mod off from outside with `node cli/main.ts off my-mod`.

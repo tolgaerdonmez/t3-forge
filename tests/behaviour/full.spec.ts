@@ -92,11 +92,13 @@ test("one that throws, at its start or while it draws, leaves T3 Code's part as 
   full(desk, "a-throws", `export default () => { throw new Error("at its start"); };`);
   full(desk, "b-draws", `${HEAD}export default (t3) => { t3.wrap(SidebarThreadHeader, () => () => { throw new Error("while it draws"); }); };`);
   full(desk, "c-good", `${HEAD}export default (t3) => { t3.wrap(SidebarThreadHeader, (T3) => (props) => <><em>Still good</em><T3 {...props} /></>); t3.mount(() => <i>Mounted</i>); };`);
+  full(desk, "d-wrap", `${HEAD}export default (t3) => { t3.wrap(SidebarThreadHeader, () => { throw new Error("while wrapping"); }); };`);
   await expect(page.getByText("Still good")).toBeVisible();
   await expect(page.getByText("Mounted")).toBeAttached();
   await expect(page.getByRole("combobox", { name: "Search threads" })).toBeVisible();
   await expect.poll(() => problem(desk, "a-throws")).toBe("at its start");
   await expect.poll(() => problem(desk, "b-draws")).toBe("while it draws");
+  await expect.poll(() => problem(desk, "d-wrap")).toBe("while wrapping");
   expect([await problem(desk, "c-good"), await t3.stillHere()]).toEqual(["", true]);
 });
 test("an edit is on screen without a reload, half-written text stays, and what is switched off tidies up", async ({ t3, desk, page }) => {

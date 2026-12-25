@@ -34,10 +34,18 @@ function atStart(checkout: string): string[] {
 }
 
 function usual(checkout: string): Extras {
-  const src = path.join(checkout, "apps/web/src"), files = (folder: string) => (fs.existsSync(path.join(src, folder)) ? fs.readdirSync(path.join(src, folder)) : []);
+  const src = path.join(checkout, "apps/web/src"),
+    walk = (folder: string, inside = ""): string[] => {
+      const dir = path.join(src, folder, inside);
+      if (!fs.existsSync(dir)) return [];
+      return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const file = inside === "" ? entry.name : `${inside}/${entry.name}`;
+        return entry.isDirectory() ? walk(folder, file) : entry.isFile() ? [file] : [];
+      });
+    };
   const wraps = USUAL_WRAPS.filter((key) => canWrap(checkout, key));
   // Tests and stories are not modules a mod can use; a name such as toast.logic.ts is.
-  const modules = USUAL.flatMap((folder) => files(folder).filter((file) => /\.tsx?$/.test(file) && !/\.d\.ts$/.test(file) && !IS_TEST.test(file)).map((file) => `~/${folder}/${file.replace(/\.tsx?$/, "")}`));
+  const modules = USUAL.flatMap((folder) => walk(folder).filter((file) => /\.tsx?$/.test(file) && !/\.d\.ts$/.test(file) && !IS_TEST.test(file)).map((file) => `~/${folder}/${file.replace(/\.tsx?$/, "")}`));
   return { modules: [...new Set([...modules, ...wraps.map((key) => key.split("#")[0]!)])], wraps };
 }
 const canWrap = (checkout: string, key: string) => { const [from, name] = key.split("#") as [string, string], file = fileOf(checkout, from); return file !== undefined && around(fs.readFileSync(file, "utf8"), name, from, "") !== null; };

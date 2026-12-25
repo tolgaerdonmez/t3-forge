@@ -31,13 +31,13 @@ export async function extrasOf(home: Home, upstream: Upstream): Promise<Extras> 
 }
 
 export const isSame = (one: Extras, other: Extras | undefined) => other !== undefined && JSON.stringify([one.modules, one.wraps]) === JSON.stringify([other.modules, other.wraps]);
-/** T3 Code's page and everybody else's mods don't wait for what one mod asks for: where no page can be built with it, it is built without, and `refused` says what stayed out. */
-export async function pageWith(extras: Extras, build: (extras: Extras) => Promise<string>): Promise<{ readonly folder: string; readonly extras: Extras; readonly refused?: Extras }> {
+/** T3 Code's page and everybody else's mods don't wait for what one mod asks for: where no page can be built with it, it is built with `fallback`, and `refused` says what stayed out. */
+export async function pageWith(extras: Extras, build: (extras: Extras) => Promise<string>, fallback: Extras = NOTHING): Promise<{ readonly folder: string; readonly extras: Extras; readonly refused?: Extras }> {
   try { return { folder: await build(extras), extras }; }
   catch (error) {
-    if (isSame(extras, NOTHING) || !(error instanceof Drift)) throw error;
+    if (isSame(extras, fallback) || !(error instanceof Drift)) throw error;
     tell(`note  no page can be built with what mods want from T3 Code: ${[...extras.modules, ...extras.wraps].join(", ")}\n${error.message.slice(0, 600)}`);
-    return { folder: await build(NOTHING), extras: NOTHING, refused: extras };
+    return { folder: await build(fallback), extras: fallback, refused: extras };
   }
 }
 

@@ -65,7 +65,7 @@ export default async function update(args: string[]) {
       fs.writeFileSync(home.updateFailed, await report(error, upstream, now?.commit ?? pinned().commit, now?.tag ?? pinned().tag, wanted));
       throw new Failed(`T3 Code ${upstream.tag} doesn't fit yet. ${now ? `The page for ${now.tag} stays` : "There is no page yet"}.\nWhat broke: ${home.updateFailed}`, REPAIR);
     }
-    const page = await pageWith(extras, (more) => step(`page for T3 Code ${upstream.tag}`, () => pageFor(upstream.commit, { extras: more }))), refused = page.refused ?? (isRefused ? now?.refused : undefined);
+    const page = await pageWith(extras, (more) => step(`page for T3 Code ${upstream.tag}`, () => pageFor(upstream.commit, { extras: more })), now?.extras ?? NOTHING), refused = page.refused ?? (isRefused ? now?.refused : undefined);
     installPage(home, page.folder, upstream, { fingerprint: fingerprint(upstream.commit, page.extras), extras: page.extras, ...(refused ? { refused } : {}) });
     fs.rmSync(home.updateFailed, { force: true });
   });

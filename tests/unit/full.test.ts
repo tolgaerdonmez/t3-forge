@@ -4,13 +4,16 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
+import { compile } from "../../hub/full.ts";
 import { Drift } from "../../cli/build.ts";
 import { pageWith } from "../../cli/full.ts";
 import { type State, nextFor } from "../../cli/state.ts";
+import { checkoutOf, pinned } from "../../cli/upstream.ts";
 import { ask } from "../../hub/asks.ts";
 import { Home } from "../../hub/home.ts";
 import { startHub } from "../../hub/hub.ts";
 import { NOTHING, sortExtras, t3Modules } from "../../seams/t3-modules.ts";
+import { fileOf } from "../../seams/vite.ts";
 import { parseManifest, wantsPage } from "../../shared/manifest.ts";
 import type { ModInfo } from "../../shared/protocol.ts";
 
@@ -32,6 +35,8 @@ test("full access is said in one word, and only such a mod may draw with its scr
   assert.match(problems({ ...full, access: "some" }), /can only be "full"/);
   assert.match(problems({ ...full, main: "../main.tsx" }), /inside the mod's folder/);
   for (const wrap of ["~/hooks/useTheme", "~/a#b\nimport", "react#useState", "~/a#b c"]) assert.match(problems({ ...full, wraps: [wrap] }), /"wraps" must be/, wrap);
+  for (const wrap of ["~/../../../other#fn", "~/hooks/../other#fn", "~/hooks//useTheme#useTheme", "~/./useTheme#useTheme", "~/#useTheme"]) assert.match(problems({ ...full, wraps: [wrap] }), /"wraps" must be/, wrap);
+  assert.equal(problems({ ...full, wraps: ["~/components/chat/useComposerMenuItems#useComposerMenuItems", "~/state/group/usage.logic#logic"] }), "");
 });
 test("the question names it first, and it is never the highlighted answer", () => {
   const home = new Home(temp()).make(), from = temp();
@@ -48,6 +53,7 @@ const t3 = () => {
   put(path.join(root, "apps/web/src"), {
     "main.tsx": 'import { App } from "./AppRoot";\nimport type { Never } from "./never";\nimport "./index.css";\n', "AppRoot.tsx": 'import { useTheme } from "~/hooks/useTheme";\nimport { useState } from "react";\nconst Later = import("./Later");\nexport const App = 1;\n',
     "hooks/useTheme.ts": "export function useTheme() {}\n", "Later.tsx": "export const Later = () => null;\nconst inner = 1;\n", "never.ts": "export type Never = 1;\n", "state/usage.ts": "export const usage = 1;\n", "state/usage.logic.ts": "export const logic = 1;\n", "state/usage.test.ts": "",
+    "hooks/group/useGroup.ts": "export function useGroup() {}\n", "state/group/usage.logic.ts": "export const logic = 1;\n", "state/group/usage.browser.test.ts": "", "state/group/usage.d.ts": "export type Usage = 1;\n", "state/group/usage.stories.tsx": "",
   });
   fs.mkdirSync(path.join(root, "apps/web/node_modules/@t3tools/contracts"), { recursive: true });
   return root;
@@ -64,6 +70,26 @@ test("the page gets what a mod wants besides, once, and names what this T3 Code 
   assert.doesNotMatch(file, /from "~\/(Later|Gone|never|state\/usage)"|usage\.test/);
   assert.match(file, /GONE = \["left-pad","~\/Gone"/);
 });
+test("what is in every page is found in folders within the usual four, without tests or stories", () => {
+  const root = t3(), page = t3Modules(root, NOTHING);
+  for (const from of ["~/hooks/group/useGroup", "~/state/group/usage.logic"]) assert.ok(page.includes(`${JSON.stringify(from)}: () => import(`), from);
+  assert.doesNotMatch(page, /usage\.browser\.test|usage\.d\.ts|usage\.stories|usage\.test/);
+  assert.deepEqual(sortExtras(root, { modules: ["~/hooks/group/useGroup"], wraps: [] }).extras.modules, []);
+});
+test("a module of T3 Code is found by its extension or index, and never outside its sources", () => {
+  const root = temp();
+  put(path.join(root, "apps/web/src"), { "hooks/useTheme.ts": "", "components/ui/button.tsx": "", "state/dual.ts": "", "state/dual.tsx": "", "state/group/index.ts": "" });
+  const at = (from: string) => { const file = fileOf(root, from); return file === undefined ? undefined : path.relative(root, file); };
+  assert.equal(at("~/hooks/useTheme"), "apps/web/src/hooks/useTheme.ts");
+  assert.equal(at("~/hooks/useTheme.ts"), "apps/web/src/hooks/useTheme.ts");
+  assert.equal(at("~/components/ui/button.tsx"), "apps/web/src/components/ui/button.tsx");
+  assert.equal(at("~/state/group"), "apps/web/src/state/group/index.ts");
+  assert.equal(at("~/state/group/index"), "apps/web/src/state/group/index.ts");
+  // `.ts` comes before `.tsx`, as before, and an explicit extension names that file.
+  assert.equal(at("~/state/dual"), "apps/web/src/state/dual.ts");
+  assert.equal(at("~/state/dual.tsx"), "apps/web/src/state/dual.tsx");
+  for (const bad of ["~/../../outside", "~/hooks/../outside", "~/hooks//useTheme", "~/./useTheme", "other/useTheme"]) assert.equal(fileOf(root, bad), undefined, bad);
+});
 test("one mod's wish that no page can be built with holds up nobody", async () => {
   const wish = { modules: ["~/Later"], wraps: [] }, tried: number[] = [];
   const build = (isPossible: boolean) => async ({ modules }: { modules: readonly string[] }) => { tried.push(modules.length); if (modules.length > 0 && !isPossible) throw new Drift("no", []); return "folder"; };
@@ -73,6 +99,44 @@ test("one mod's wish that no page can be built with holds up nobody", async () =
   // T3 Code itself no longer fits: that is no mod's fault.
   await assert.rejects(pageWith(NOTHING, async () => { throw new Drift("gone", ["root"]); }), /gone/);
   await assert.rejects(pageWith(wish, async () => { throw new Error("the disk is full"); }), /disk/);
+});
+test("a page that can't be built with new wishes keeps what worked before, and says what stayed out", async () => {
+  const known = { modules: ["~/state/usage"], wraps: [] }, wish = { modules: ["~/Later"], wraps: [] }, tried: string[][] = [];
+  const build = async ({ modules }: { modules: readonly string[] }) => { tried.push([...modules]); if (modules.includes("~/Later")) throw new Drift("no", []); return "folder"; };
+  assert.deepEqual(await pageWith(wish, build, known), { folder: "folder", extras: known, refused: wish });
+  assert.deepEqual(tried, [["~/Later"], ["~/state/usage"]]);
+  // With nothing else to go back to, it fails as before.
+  await assert.rejects(pageWith(known, async () => { throw new Drift("gone", ["root"]); }, known), /gone/);
+});
+test("the script says which server calls it makes, and nothing else that says .call", async () => {
+  const folder = temp(), web = path.join(checkoutOf(pinned().commit), "apps/web"), made = async (source: string) => { fs.writeFileSync(path.join(folder, "main.tsx"), source); return compile(folder, "main.tsx", web); };
+  const one = await made(`const o = { call(_: string) {} };
+// t3.call("commented.out", {});
+const words = 't3.call("quoted.out", {})';
+export default (t3: any) => {
+  o.call("not-an-rpc");
+  t3.call('server.getConfig', {});
+  t3.call(\`threads.list\`, {});
+  return words;
+};`);
+  assert.deepEqual(one.calls, ["server.getConfig", "threads.list"]);
+  const named = await made(`export default function (api: any) { api.call("orchestration.getThreads", {}); const o = { call() {} }; o.call("not-an-rpc"); }`);
+  assert.deepEqual(named.calls, ["orchestration.getThreads"]);
+  const shadowed = await made(`export default (t3: any) => { const helper = (t3: any) => t3.call("shadowed.call", {}); return helper; };`);
+  assert.deepEqual(shadowed.calls, []);
+});
+test("the script records default, namespace and handed-on imports, so check and the page know what it wants", async () => {
+  const folder = temp(), web = path.join(checkoutOf(pinned().commit), "apps/web"), made = async (source: string) => { fs.writeFileSync(path.join(folder, "main.tsx"), source); return compile(folder, "main.tsx", web); };
+  const imported = await made(`import Button from "~/components/ui/button";
+import * as state from "~/state/entities";
+import { default as Card } from "~/components/ui/card";
+export default () => [Button, Card, state];`);
+  assert.deepEqual(imported.needs, { "~/components/ui/button": ["default"], "~/state/entities": [], "~/components/ui/card": ["default"] });
+  const handedOn = await made(`export { default as Menu } from "~/components/chat/useComposerMenuItems";
+export { useTheme } from "~/hooks/useTheme";
+export * from "~/state/entities";
+export default (t3: any) => t3;`);
+  assert.deepEqual(handedOn.needs, { "~/components/chat/useComposerMenuItems": ["default"], "~/hooks/useTheme": ["useTheme"], "~/state/entities": [] });
 });
 test("status leads from a mod that wants more of T3 Code to a new page, and where there can't be one to its repair", () => {
   const home = new Home(temp()), next = (refused: readonly string[], installed = false) => nextFor({
