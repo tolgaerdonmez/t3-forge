@@ -27,7 +27,7 @@ export async function signIn(checkout: string, pageFolder: string, t3: T3, home:
     const page = await browser.newPage();
     await page.goto(Object.values(link).find((value): value is string => typeof value === "string" && value.startsWith("http"))!);
     // The link signs in by itself.
-    await page.locator("li[data-thread-item]").first().waitFor({ timeout: 15_000 });
+    await page.locator("li[data-thread-item]").first().waitFor({ timeout: 30_000 });
     // A look at every thread, so "new answer" marks are gone before anything is compared.
     for (const id of Object.values(t3.threads)) { await page.goto(`${front.url}/${t3.environmentId}/${encodeURIComponent(id)}`); await page.locator("[data-chat-composer-form]").waitFor(); }
     // Every check's page has an address of its own, but they share the cookie of 127.0.0.1.

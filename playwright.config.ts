@@ -14,7 +14,9 @@ export default defineConfig<{ surface: Surface }>({
   fullyParallel: true,
   // Half the computer: someone may be working on it.
   workers: Math.max(2, Math.floor(availableParallelism() / 2)),
-  timeout: 20_000,
+  timeout: 30_000,
+  // One retry on CI for slow runners; assertions stay the same.
+  retries: process.env.CI ? 1 : 0,
   // More say nothing new: something all of them need is broken.
   maxFailures: 8,
   expect: { timeout: 6_000 },

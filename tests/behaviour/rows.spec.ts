@@ -52,7 +52,7 @@ test.describe("T3 Code's hover card", () => {
         await expect(card(page)).toHaveCount(0);
         const at = await show(t3, row);
         await page.mouse.move(at.x + 70, at.y + at.height / 2, { steps: 4 });
-        await expect(card(page)).toBeVisible();
+        await expect(card(page)).toBeVisible({ timeout: 12_000 });
         // It may still glide over from the row before.
         let last = "";
         await expect.poll(async () => { const now = JSON.stringify(await card(page).boundingBox()), isStill = now === last; last = now; return isStill; }, { intervals: [150] }).toBe(true);

@@ -72,7 +72,7 @@ type SignIn = (t3: T3, home: string) => Promise<void>;
 /** Making the threads and signing in takes a while, so a filled home is kept and copied for every run. */
 async function seeded(checkout: string, signIn: SignIn, wanted: Sample): Promise<string> {
   const hash = createHash("sha256").update(checkout).update(fs.readFileSync(import.meta.filename)).update(fs.readFileSync(path.join(import.meta.dirname, "setup.ts"))).update(fs.readFileSync(TRANSCRIPT)).digest("hex").slice(0, 12);
-  const seed = path.join(CACHE, "test", `seed-${hash}${wanted === THREADS ? "" : "-few"}`), home = `${seed}.new`;
+  const seed = path.join(CACHE, "test", `seed-${hash}${wanted === THREADS ? "" : "-few"}`), home = `${seed}.new-${process.pid}`;
   if (fs.existsSync(seed)) return seed;
   fs.rmSync(home, { recursive: true, force: true });
   for (const dir of ["home", "t3/userdata"]) fs.mkdirSync(path.join(home, dir), { recursive: true });
@@ -99,7 +99,12 @@ async function seeded(checkout: string, signIn: SignIn, wanted: Sample): Promise
     await signIn({ port, environmentId, threads: threads as T3["threads"] }, home);
     fs.writeFileSync(path.join(home, "threads.json"), JSON.stringify(threads));
   } finally { await stop(child); }
-  fs.renameSync(home, seed);
+  try { fs.renameSync(home, seed); }
+  catch (error) {
+    // Another check may have made the same seed at once; either is good.
+    if (!fs.existsSync(seed)) throw error;
+    fs.rmSync(home, { recursive: true, force: true });
+  }
   return seed;
 }
 
