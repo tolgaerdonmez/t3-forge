@@ -2,11 +2,13 @@
 
 <img src="docs/pictures/banner.png" width="100%" alt="t3-forge, mods for T3 Code: tongs bring a red-hot question card to its empty place in the T3 Code window">
 
+Paste this to your agent in T3 Code, on the computer with T3 Code's desktop app:
+
+> Set up https://github.com/tolgaerdonmez/t3-forge for me: clone it to ~/.t3-forge/t3-forge and follow docs/for-agents.md in there.
+
 **Unofficial.** A mod loader for [T3 Code](https://github.com/pingdotgg/t3code), made by its users. It is not affiliated with, endorsed by or supported by T3 Tools. Please report problems with it here, not there.
 
-The name is a nod to Forge, which brings mods to Minecraft. There is no connection to it, to Mojang or to Microsoft.
-
-The released T3 Code has no plugins for its interface. This project builds T3 Code's own page with a few places added where mods can appear. T3 Code's app, its server and your threads stay as they are, and one menu item takes you back.
+T3 Code has no plugins for its interface, so this project builds T3 Code's own page with a few places added where mods can appear and loads it with T3 Code's **custom frontend** (**View → Use Custom Frontend…**). T3 Code's app, its server and your threads stay as they are, and one menu item takes you back.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/overview-dark.png">
@@ -30,10 +32,6 @@ A mod with [full access](docs/full-access.md) isn't held to these places. It run
 Agents write and change mods while T3 Code is open: a save is on screen in a fraction of a second, and what you were typing stays.
 
 ## Let your agent do it
-
-Paste this to your agent in T3 Code, on the computer with T3 Code's desktop app:
-
-> Set up https://github.com/tolgaerdonmez/t3-forge for me: clone it to ~/.t3-forge/t3-forge and follow docs/for-agents.md in there.
 
 It fetches the project, shows you what will run in the background, builds the page, and tells you the one menu item to choose. You are asked before anything starts. Afterwards you get a mod the same way, or a new one:
 
