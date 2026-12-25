@@ -32,7 +32,7 @@ All but `server`, `uses`, `conflicts`, `languages` and `forge` is needed, with a
 
 | Place | Where | Size |
 |---|---|---|
-| `card` | in a message, where an agent writes a `mod` code block | the width of the chat, as high as its content |
+| `card` | in a message, where an agent writes a `mod` code block | the width of the chat, as high as its content, up to 2000 |
 | `panel` | a tab in T3 Code's right panel, beside browser, terminal and files. A click on the mod's button opens it, another closes it | as wide as the reader makes the panel, from about 320 |
 | `modal` | a large window in the middle, from the menu of the mod's button, or by `t3.open("modal")` | up to 1400 × 940; on a phone the whole width |
 | `line` | unfolds over the chat from the line above the writing box: [see below](#the-line-above-the-writing-box) | the width of the box, as high as its content up to half the window |
@@ -80,9 +80,9 @@ t3.on("questions", (questions) => { title.textContent = `${questions.length} ope
 | `t3.onContext(watch)` | runs now and when colors, input, language or the open thread change |
 | `t3.threads.list()` | the threads of every project, in T3 Code's order; of the settled ones those it has loaded. Uses `threads` |
 | `t3.threads.open(thread)` | opens one. Uses `open-thread` |
-| `t3.threads.send(thread, text)` | writes to its agent as the reader would; an agent that works reads it afterwards. Only right after the reader pressed something in your page, one message for each thread and press, so show the text first. Uses `send-messages` |
+| `t3.threads.send(thread, text)` | writes to its agent as the reader would; text only, to a thread that exists, and an agent that works reads it afterwards. Only right after the reader pressed something in your page, one message for each thread and press, so show the text first. Uses `send-messages` |
 | `t3.usage()` | what agents cost `today` and in the last seven days (`week`), and the `limits` of each service, as far as T3 Code knows, with every service it counts, also those left out of its Usage page by the filter there. `today` and `week` are null when it can't say. Ask again every minute at most: costs are read anew every three, and only while the window is seen. Names no account, computer or project. Uses `usage` |
-| `t3.openLink(url)` | opens a web address in T3 Code's browser, or in the system's where it has none. Only right after a press in your page. Uses `open-link` |
+| `t3.openLink(url)` | opens an `http://` or `https://` web address in T3 Code's browser, or in the system's where it has none. Only right after a press in your page. Uses `open-link` |
 | `t3.open("panel")`, `"modal"`, `"page"` | opens this mod there |
 | `t3.open("page", { mod: "inbox", thread, entry })` | opens another mod, which hears `thread` in `t3.onOpen` as if its line there had been pressed, and `entry`, if you give one: a short text that says what was pressed, like the id of a question. Only right after a press in your page. Uses `open-mods` |
 | `t3.close()` | closes the window, tab, page or line this runs in |
@@ -94,7 +94,7 @@ t3.on("questions", (questions) => { title.textContent = `${questions.length} ope
 - `t3.input` and `t3.thread` are null until T3 Code has answered. Read them inside `onContext`, which runs as soon as they are there.
 - Colors, sizes and fonts are CSS variables: `--foreground`, `--muted-foreground`, `--border`, `--primary` and [the others](design.md#variables). Use them, and every theme, light and dark work.
 - Give fields an `id` or `name`. Then typed text outlives your edits, and the reader goes on typing.
-- The page is shut in: no storage, no links or forms to other addresses, no access to T3 Code's window. It loads its own files, and reaches the hosts in `uses` by `https://` and `wss://`: each one named as `network:api.example.org`, no `*` and no other port. Keep state in `server.js`.
+- The page is shut in: no storage, no `<a download>`, no microphone, no links or forms to other addresses, no access to T3 Code's window, and no adding to `@` mentions or T3 Code's menus, or wrapping its components. It loads its own files, and reaches only the hosts in `uses` by `https://` and `wss://`: each one named as `network:api.example.org`, no `*`, no other port and no frames from elsewhere. WebAssembly works in the frame (Shiki Markdown, for example); keep state in `server.js`. T3 Code's back and forward buttons leave its pages, not screens inside them.
 - `t3.onOpen` tells about the reader, not about your own `t3.open`. A page that opens another one, like a `top` its `panel`, says what was pressed through `server.js`.
 - Another mod with `open-mods` can open yours, and `t3.onOpen` sounds the same then. So only show something there. What changes, sends or deletes waits for a press in your own page.
 
