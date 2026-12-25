@@ -8,7 +8,7 @@ import { type Hub, startHub } from "../hub/hub.ts";
 import { checksum } from "../hub/lock.ts";
 import { VERSION } from "../hub/version.ts";
 import { describeRights, isModId, type Manifest, parseManifest, type Place, type Script, SCRIPTS } from "../shared/manifest.ts";
-import type { FromMod, ThreadInfo } from "../shared/protocol.ts";
+import type { FromMod, ThreadInfo, Usage } from "../shared/protocol.ts";
 import { lookAt, lookAtStyles } from "./design-check.ts";
 import { allowedLooks, walk } from "./design-walk.ts";
 import { prepareBrowser } from "./checks.ts";
@@ -22,6 +22,13 @@ const THREADS: ThreadInfo[] = [
   thread("Plan the release", { status: "working", pinned: true, section: "pinned", branch: "release" }), thread("Research", { unseen: true }), thread("Tidy the docs", { status: "waiting-for-you" }),
   thread("Fix the <login> page", { status: "failed", project: "other", askedAt: "2030-01-02T00:00:00Z" }), thread("An old one", { section: "settled" }),
 ];
+
+const SPEND = { costUsd: 12.4, tokens: 48_200_000, inputTokens: 47_000_000, cachedTokens: 44_100_000, cacheSavedUsd: 71.5, isPartial: false, services: [{ service: "claudeAgent", name: "Claude Code", costUsd: 9.1, tokens: 31_000_000 }, { service: "codex", name: "Codex", costUsd: 3.3, tokens: 17_000_000 }, { service: "opencode", name: "OpenCode", costUsd: 0, tokens: 200_000 }] };
+const inMinutes = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+const USAGE: Usage = { today: SPEND, week: { ...SPEND, costUsd: 80.2, tokens: 310_000_000 }, limits: [
+  { service: "claudeAgent", name: "Claude Code", windows: [{ id: "five_hour", kind: "session", label: "Session", usedPercent: 91, minutes: 300, resetsAt: inMinutes(48) }, { id: "seven_day", kind: "weekly", label: "Weekly", usedPercent: 73, minutes: 10_080, resetsAt: inMinutes(5520) }] },
+  { service: "codex", name: "Codex", windows: [{ id: "session", kind: "session", label: "Session", usedPercent: 0, minutes: 300, resetsAt: null }] },
+] };
 
 export interface Checked { readonly problems: string[]; /** Where it leaves T3 Code's look. */ readonly warnings: string[]; readonly notes: string[]; readonly pictures: string[] }
 /** `before`: hears what the mod may do before any of it runs. `withoutServer`: only its pages, for a stranger's. */
@@ -127,6 +134,7 @@ const answersFor = ({ uses }: Manifest) => ({
   "threads.list": uses.includes("threads") ? { value: THREADS } : { error: '"threads.list" needs "threads" in the "uses" of mod.json' },
   "threads.open": uses.includes("open-thread") ? { value: null } : { error: '"threads.open" needs "open-thread" in the "uses" of mod.json' },
   "threads.send": uses.includes("send-messages") ? { value: null } : { error: '"threads.send" needs "send-messages" in the "uses" of mod.json' },
+  usage: uses.includes("usage") ? { value: USAGE } : { error: '"usage" needs "usage" in the "uses" of mod.json' },
   openLink: uses.includes("open-link") ? { value: null } : { error: '"openLink" needs "open-link" in the "uses" of mod.json' },
   open: { value: null }, status: { value: null },
 });

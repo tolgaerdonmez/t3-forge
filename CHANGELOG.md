@@ -1,5 +1,9 @@
 # Changes
 
+## 0.2.0, not released yet
+
+- `t3.usage()`, with the right `usage`: what agents cost today and in the last seven days, and how much of each service's limits is used.
+
 ## 0.1.0
 
 For T3 Code 0.1.17.

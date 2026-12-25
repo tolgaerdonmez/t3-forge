@@ -226,6 +226,34 @@ export interface ThreadInfo extends ThreadRef {
   readonly activeAt: string | null;
 }
 
+/** What agents cost in a span of time, over all computers T3 Code is connected to. */
+export interface Spend {
+  readonly costUsd: number;
+  readonly tokens: number;
+  /** Everything sent to the models. */
+  readonly inputTokens: number;
+  /** How much of what was sent came from the models' cache. */
+  readonly cachedTokens: number;
+  readonly cacheSavedUsd: number;
+  /** Some computers haven't answered, or can't. */
+  readonly isPartial: boolean;
+  readonly services: readonly { readonly service: string; readonly name: string; readonly costUsd: number; readonly tokens: number }[];
+}
+/** The limits of one service, like Claude. `service` is the same word as in Spend. */
+export interface Limit {
+  readonly service: string;
+  readonly name: string;
+  readonly windows: readonly { readonly id: string; readonly kind: "session" | "weekly" | "monthly" | "other"; readonly label: string; /** 0 to 100, over all accounts of that service. */ readonly usedPercent: number; /** How long it is. */ readonly minutes: number | null; /** The next time some of it comes back. */ readonly resetsAt: string | null }[];
+}
+export interface Usage {
+  /** Since midnight where the reader is. Null: T3 Code can't say. */
+  readonly today: Spend | null;
+  /** The last seven days, today included. */
+  readonly week: Spend | null;
+  /** One for each service that tells its limits. */
+  readonly limits: readonly Limit[];
+}
+
 export interface Context {
   readonly theme: { readonly appearance: string; readonly variables: Readonly<Record<string, string>> };
   readonly input: unknown;

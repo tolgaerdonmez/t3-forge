@@ -79,6 +79,7 @@ t3.on("questions", (questions) => { title.textContent = `${questions.length} ope
 | `t3.threads.list()` | the threads of every project, in T3 Code's order; of the settled ones those it has loaded. Uses `threads` |
 | `t3.threads.open(thread)` | opens one. Uses `open-thread` |
 | `t3.threads.send(thread, text)` | writes to its agent as the reader would; an agent that works reads it afterwards. Only right after the reader pressed something in your page, one message for each thread and press, so show the text first. Uses `send-messages` |
+| `t3.usage()` | what agents cost `today` and in the last seven days (`week`), and the `limits` of each service, as far as T3 Code knows, with every service it counts, also those left out of its Usage page by the filter there. `today` and `week` are null when it can't say. Ask again every minute at most: costs are read anew every three, and only while the window is seen. Names no account, computer or project. Uses `usage` |
 | `t3.openLink(url)` | opens a web address in T3 Code's browser, or in the system's where it has none. Only right after a press in your page. Uses `open-link` |
 | `t3.open("panel")`, `"modal"`, `"page"` | opens this mod there |
 | `t3.open("page", { mod: "inbox", thread, entry })` | opens another mod, which hears `thread` in `t3.onOpen` as if its line there had been pressed, and `entry`, if you give one: a short text that says what was pressed, like the id of a question. Only right after a press in your page. Uses `open-mods` |
