@@ -256,15 +256,21 @@ export class Mods {
 
   /** A mod may write into its own folder as often as it likes: only a file somebody uses starts anything again. */
   #apply(mod: Mod, files: readonly string[]) {
-    if (mod.installed || mod.refused || files.includes("mod.json")) {
+    const current = stampOf(mod.folder);
+    // One save can bring the watcher more than one event; a file whose stamp did not change is the same change.
+    const changed = new Set<string>(files.filter((file) => current.get(file) !== mod.stamp.get(file)));
+    for (const [file, stamp] of current) if (mod.stamp.get(file) !== stamp) changed.add(file);
+    for (const file of mod.stamp.keys()) if (!current.has(file)) changed.add(file);
+    if (changed.size === 0) return;
+    if (mod.installed || mod.refused || changed.has("mod.json")) {
       return this.#scan({ again: mod.id });
     }
-    mod.stamp = stampOf(mod.folder);
+    mod.stamp = current;
     const root = fs.realpathSync(mod.folder), { server } = mod, stopped = server?.stoppedAt ?? null;
     // One that stopped may have missed any file; what it wrote itself before that doesn't count.
     const isNew = (file: string) => stopped !== null && (fs.statSync(path.join(root, file), { throwIfNoEntry: false })?.mtimeMs ?? 0) > stopped;
-    const forServer = server !== null && files.some((file) => server.files.has(path.join(root, file)) || isNew(file));
-    if (!forServer && !files.some((file) => mod.asked.has(file.split(path.sep).join("/")))) return;
+    const forServer = server !== null && [...changed].some((file) => server.files.has(path.join(root, file)) || isNew(file));
+    if (!forServer && ![...changed].some((file) => mod.asked.has(file.split(path.sep).join("/")))) return;
     mod.pageError = null;
     mod.changedAt = Date.now();
     if (forServer) this.#startServer(mod);

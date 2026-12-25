@@ -176,6 +176,32 @@ test("a server part that writes into its own folder isn't started again, only fo
   assert.equal(starts(), before + 1);
   events.destroy();
 });
+test("one save that the watcher reports twice tells the page once", async () => {
+  const folder = path.join(home.own, "once"), file = path.join(folder, "index.html"), heard: string[] = [];
+  let events: http.ClientRequest | undefined;
+  const opened = new Promise<void>((resolve) => { events = http.get({ host: "127.0.0.1", port: hub.port, path: "/events", headers: mine() }, (response) => response.on("data", (chunk) => { heard.push(...String(chunk).split("\n\n").filter((one) => one.includes("event: changed") && one.includes('"id":"once"'))); resolve(); })); });
+  await opened;
+  put(folder, { "mod.json": manifest({ title: "Once" }), "index.html": "<p>one</p>" });
+  await until(async () => (await mod("once"))?.title === "Once");
+  assert.match((await ask(`${(await mod("once")).base}/index.html`)).text, /one/);
+  await until(async () => heard.length >= 1);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  const before = heard.length, date = new Date(1_700_000_010_000);
+  // A real change is told once.
+  fs.writeFileSync(file, "<p>two</p>"); fs.utimesSync(file, date, date);
+  await until(async () => heard.length > before);
+  const told = heard.length;
+  // The same save reported again, with the same size and time: nothing changed, so nobody is told again.
+  fs.writeFileSync(file, "<p>two</p>"); fs.utimesSync(file, date, date);
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  assert.equal(heard.length, told, "one save is not told twice");
+  // A later change still reaches the page.
+  const later = new Date(1_700_000_020_000);
+  fs.writeFileSync(file, "<p>three</p>"); fs.utimesSync(file, later, later);
+  await until(async () => heard.length > told);
+  assert.match((await ask(`${(await mod("once")).base}/index.html`)).text, /three/);
+  events?.destroy();
+});
 test("one that writes and then stops gets its three tries, no more, until somebody changes something", async () => {
   const folder = path.join(home.own, "crash"), starts = () => fs.readFileSync(path.join(home.data, "crash/starts"), "utf8").length;
   put(folder, { "index.html": "<p>crash", "server.js": `import fs from "node:fs"; import path from "node:path";

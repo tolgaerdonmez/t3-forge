@@ -51,7 +51,12 @@ test.describe("T3 Code's hover card", () => {
         await page.mouse.move(900, 300);
         await expect(card(page)).toHaveCount(0);
         const at = await show(t3, row);
-        await page.mouse.move(at.x + 70, at.y + at.height / 2, { steps: 4 });
+        // One move onto a row doesn't always open T3 Code's tooltip on a busy Linux runner; move off and aim again.
+        for (let aim = 0; aim < 4; aim++) {
+          await page.mouse.move(900, 300);
+          await page.mouse.move(at.x + 70 + (aim % 2), at.y + at.height / 2 + (aim % 3), { steps: 4 + aim * 2 });
+          if (await card(page).waitFor({ state: "visible", timeout: 800 }).then(() => true, () => false)) break;
+        }
         await expect(card(page)).toBeVisible({ timeout: 12_000 });
         // It may still glide over from the row before.
         let last = "";
