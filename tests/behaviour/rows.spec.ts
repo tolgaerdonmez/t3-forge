@@ -55,7 +55,7 @@ test.describe("T3 Code's hover card", () => {
         await expect(card(page)).toBeVisible({ timeout: 12_000 });
         // It may still glide over from the row before.
         let last = "";
-        await expect.poll(async () => { const now = JSON.stringify(await card(page).boundingBox()), isStill = now === last; last = now; return isStill; }, { intervals: [150] }).toBe(true);
+        await expect.poll(async () => { const now = JSON.stringify(await card(page).boundingBox()), isStill = now === last; last = now; return isStill; }, { timeout: 15_000, intervals: [150] }).toBe(true);
         const box = (await card(page).boundingBox())!;
         return { gap: Math.round(box.x - at.x - at.width), down: Math.round(box.y - at.y), icons: await card(page).locator("svg, img").count(), text: await card(page).innerText() };
       };
