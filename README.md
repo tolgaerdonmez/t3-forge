@@ -114,7 +114,7 @@ More in [SECURITY.md](SECURITY.md).
 
 **What a normal mod's page can't do** — its pages run in a frame shut in, without T3 Code's origin, cookies or storage:
 
-- It has no storage of its own and runs no WebAssembly: it keeps state in its `server.js`, and WebAssembly things like Shiki Markdown don't run in it.
+- It has no storage of its own — it keeps state in its `server.js` — but it may run WebAssembly in its frame since 0.2.0, so Shiki Markdown works.
 - It can't save files with `<a download>` or use the microphone.
 - Its page reaches only the hosts it names in `uses` as `network:<host>`, over `https://` and `wss://` on standard ports: no `http://`, other ports, local addresses or frames from elsewhere. (`server.js` is a program with your rights and has no such fence.)
 - Sending to an agent is text only, to a thread that exists, right after you pressed something in the mod, once per press. It opens only `http://` and `https://` links, also only after a press.
@@ -124,7 +124,7 @@ More in [SECURITY.md](SECURITY.md).
 - Only the [ten places](docs/mods.md#modjson) exist, in bounded sizes: `top` is 240 pixels high at most, `card` 2000, `line` half the window, `beside` a 43 × 34 drawing that can't be clicked. A mod can't add to `@` mentions or menus, or wrap T3 Code's own components.
 - `t3.threads.list()` gets only the threads T3 Code's window has loaded, never archived ones. A normal mod can't start threads, search older settled threads or ask T3 Code's server directly, and T3 Code's back and forward buttons don't move inside its screens.
 
-**What `"access": "full"` changes** (new in 0.2.0, [full access](docs/full-access.md)): such a mod runs inside T3 Code's own page instead of a frame. It lifts almost everything in the last two groups — server calls, threads, WebAssembly, downloads, microphone, network, sizes and wrapping T3 Code's components — and it adds to T3 Code itself only by changing parts of the page. What it doesn't lift is the first group, and it gives up the fence: it runs with all your rights in T3 Code, and an update of T3 Code can break what it imports. There `t3.call` also asks T3 Code's server, not the mod's own `server.js`.
+**What `"access": "full"` changes** (new in 0.2.0, [full access](docs/full-access.md)): such a mod runs inside T3 Code's own page instead of a frame. It lifts almost everything in the last two groups — server calls, threads, downloads, microphone, network, sizes and wrapping T3 Code's components — and it adds to T3 Code itself only by changing parts of the page. What it doesn't lift is the first group, and it gives up the fence: it runs with all your rights in T3 Code, and an update of T3 Code can break what it imports. There `t3.call` also asks T3 Code's server, not the mod's own `server.js`.
 
 ## Alternatives
 

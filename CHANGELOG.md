@@ -6,6 +6,7 @@ For T3 Code 0.1.17.
 
 - Mods with full access: `"access": "full"`. Their script runs in T3 Code's own page, with T3 Code's own parts and its calls to the server by name. They can start threads, go around any part of T3 Code, and be edited live. The question before Install says what that means. `new --full` starts one, `check` names what T3 Code doesn't have, and [full-access.md](docs/full-access.md) is the guide.
 - `t3.usage()`, with the right `usage`: what agents cost today and in the last seven days, and how much of each service's limits is used.
+- A mod's page may run WebAssembly: `'wasm-unsafe-eval'` is in its CSP, so Shiki Markdown and code highlighting work in sandboxed mods.
 
 ## 0.1.0
 
