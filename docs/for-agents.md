@@ -119,7 +119,7 @@ There is no command for this yes. **Don't make one**: no copying into `installed
 
 "Make me a mod that …" needs no yes from the sidebar, since it is the user's own. Set the project up first if `status` says so; you can write and check without it, but the user sees nothing.
 
-1. Read [mods.md](mods.md). It is the whole guide. Does the mod have to start or change threads, or put something into T3 Code's own parts? Then read [full-access.md](full-access.md) instead, and add `--full` in the next step. Tell the user that such a mod can do everything they can do in T3 Code.
+1. Read [mods.md](mods.md). It is the whole guide. Does the mod have to start or change threads, or put something into T3 Code's own parts? Then read [full-access.md](full-access.md) instead, and add `--full` in the next step. Tell the user that such a mod can do everything they can do in T3 Code. A complete real mod to copy from is in [super-home](https://github.com/tolgaerdonmez/super-home/tree/main/orchestrators/t3/mods/superagents).
 2. `node cli/main.ts new <name> --json` makes a working one and answers with `folder`, `data` and `guide`.
 3. Change it there. With the page open, each save is on the user's screen at once.
 4. `node cli/main.ts check <name> --json` opens it in every place and size, light and dark. Repair every entry of `problems`, and **look at every file in `pictures`**. The first time it fetches a headless browser, about 100 MB.

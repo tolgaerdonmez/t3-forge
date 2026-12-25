@@ -10,10 +10,9 @@ Paste this to your agent in T3 Code, on the computer with T3 Code's desktop app:
 
 T3 Code has no plugins for its interface, so this project builds T3 Code's own page with a few places added where mods can appear and loads it with T3 Code's **custom frontend** (**View → Use Custom Frontend…**). T3 Code's app, its server and your threads stay as they are, and one menu item takes you back.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/overview-dark.png">
-  <img src="docs/pictures/overview-light.png" alt="T3 Code with mods: threads grouped in the sidebar, a question with buttons in the chat, a line above the writing box, and a plan in the side panel">
-</picture>
+<img src="docs/pictures/superagents.png" width="100%" alt="The Superagents and optional Decisions mods from super-home in T3 Code: grouped superagent and worker threads, status figures, a decision card in the chat, and a line above the writing box">
+
+The picture shows the [Superagents](https://github.com/tolgaerdonmez/super-home/tree/main/orchestrators/t3/mods/superagents) and optional [Decisions](https://github.com/tolgaerdonmez/super-home/tree/main/orchestrators/t3/mods/decisions) mods from [super-home](https://github.com/tolgaerdonmez/super-home). super-home is a complete open example: a plain-file workspace template that ships both t3-forge mods — source, places, settings, sample data, screenshots and tests — to install or copy from.
 
 <!-- A short film belongs here: an agent changes a mod while T3 Code is open. docs/pictures/film.gif, under 5 MB. -->
 
@@ -62,7 +61,7 @@ The first time, the page takes some minutes. Then, in T3 Code:
 1. Send any half-written message: the window reloads once.
 2. **View → Use Custom Frontend…**, paste the folder that `service install` named at the end, **Trust and Use**.
 
-"Hello" now stands in the sidebar; click it. Change a file in `~/.t3-forge/own/hello` and save: it is on screen. [The guide](docs/mods.md) has the rest, [mods/](mods) more to look at, and [publishing.md](docs/publishing.md) the way to others.
+"Hello" now stands in the sidebar; click it. Change a file in `~/.t3-forge/own/hello` and save: it is on screen. [The guide](docs/mods.md) has the rest, [mods/](mods) more to look at, [super-home](https://github.com/tolgaerdonmez/super-home) is a complete example mod repository, and [publishing.md](docs/publishing.md) the way to others.
 
 `node cli/main.ts status` says at any time what works and what to do next.
 

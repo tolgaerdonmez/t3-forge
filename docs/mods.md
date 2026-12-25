@@ -4,6 +4,8 @@ A mod is a folder with a `mod.json` and a few web files. No build, no dependenci
 
 This page is about mods whose pages are shut in. One that has to work inside T3 Code itself, to start threads or change its parts, is written as in [full-access.md](full-access.md).
 
+For a complete real-world example, see [super-home](https://github.com/tolgaerdonmez/super-home): its [`superagents`](https://github.com/tolgaerdonmez/super-home/tree/main/orchestrators/t3/mods/superagents) and optional [`decisions`](https://github.com/tolgaerdonmez/super-home/tree/main/orchestrators/t3/mods/decisions) mods show a server part, settings, sample data, several places and tests.
+
 You need Node 26. Mods and their data live in `~/.t3-forge`, or in the folder that `T3_FORGE_HOME` names; then every command and the hub need to see it.
 
 ```sh
