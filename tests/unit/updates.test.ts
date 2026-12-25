@@ -462,6 +462,17 @@ test("a mod that needs a newer version of this project says so, and nothing else
   assert.match(refused.problem, /it needs t3-forge 99\.0 or newer/);
   assert.match(refused.next, /upgrade/);
 });
+test("check of a mod that needs a newer t3-forge leads to upgrade, not to repairing the mod", async () => {
+  const folder = path.join(temp(), `newer-${process.pid}`);
+  put(folder, { "mod.json": JSON.stringify({ api: 1, title: "Counter", icon: "list", version: "1", places: { panel: "index.html" }, forge: ">=99.0" }), "index.html": "<p>one</p>" });
+  const checked = await json(ROOT, homeOf(), ["check", folder]);
+  assert.equal(checked.status, 1);
+  assert.equal(checked.ok, false);
+  assert.match(checked.problems.join("\n"), /it needs t3-forge 99\.0 or newer/);
+  assert.deepEqual([checked.next.who, checked.next.command], ["user", "node cli/main.ts upgrade"]);
+  assert.match(checked.next.what, /needs a newer t3-forge/);
+  assert.doesNotMatch(JSON.stringify(checked.next), /Repair/);
+});
 test("a mod that waits for a newer version leads to upgrade, a broken one of somebody else's to its own update", () => {
   const home = homeOf(), one = (more: object) => ({ id: "counter", key: "own/counter", title: "Counter", version: "1", on: true, places: [], folder: "/x", installed: false, source: null, problem: null, asks: false, note: null, command: null, ...more });
   const state = (mod: object, updates: object[] = []) => ({ project: { news: null }, computer: { supported: true, git: true, freeGB: 50 }, t3: { version: "v0.1.17", isDesktopApp: true }, page: { fits: true, madeFor: "v0.1.17", failed: null, renewal: null }, hub: { runs: true, isSetUp: true, byItself: true, canLast: true, problems: [], freePort: null }, window: true, mods: [one(mod)], waiting: [], updates }) as unknown as Parameters<typeof nextFor>[0];

@@ -4,9 +4,28 @@ import os from "node:os";
 import path from "node:path";
 import { ROOT } from "../../cli/run.ts";
 import { compile } from "../../hub/full.ts";
+import type { Page } from "@playwright/test";
 import { type Desk, expect, test, world } from "../support/desk.ts";
+import { t3Command } from "../support/t3.ts";
 
 test.use({ mods: [] });
+/** All checks share T3 Code's server, so a thread a check starts is removed again. `item`: its `data-thread-item`, or its id. */
+async function removeThread(page: Page, item: string) {
+  const row = page.locator(`li[data-thread-item$="${item}"]`).first();
+  if ((await row.count()) === 0) return;
+  // The menu does not open every time a row is pressed under a busy page.
+  await expect(async () => {
+    await row.locator("[data-sidebar-row]").click({ button: "right", position: { x: 70, y: 10 } });
+    await expect(page.getByRole("menuitem", { name: /^delete/i }).first()).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 8000 });
+  await page.getByRole("menuitem", { name: /^delete/i }).first().click();
+  await page.getByRole("button", { name: /^confirm$/i }).click();
+  await expect(row).toHaveCount(0);
+  // Gone from the server too, before the page closes with the command on its way.
+  const id = item.split(":").at(-1)!;
+  await expect.poll(async () => (JSON.parse(await t3Command(world().checkout, path.dirname(world().state), ["thread", "list", "--json"])) as { threadId: string }[]).some((one) => one.threadId === id), { timeout: 10_000 }).toBe(false);
+}
+const threadIn = (page: Page) => { const url = new URL(page.url()); return decodeURIComponent((url.hash || url.pathname).split("/").filter(Boolean).at(-1)!); };
 export const full = (desk: Desk, id: string, script: string, more: object = {}) => {
   desk.write(id, "main.tsx", script);
   desk.write(id, "mod.json", JSON.stringify({ api: 1, title: id, icon: "x", version: "1", access: "full", main: "main.tsx", ...more }));
@@ -39,11 +58,16 @@ for (const surface of ["desktop", "browser"] as const)
     test.use({ surface });
     test(`starts a thread with T3 Code's own call, ${surface}`, async ({ t3, desk, page }) => {
       full(desk, "starter", STARTER);
-      await page.getByRole("button", { name: "Start a thread" }).click();
-      await expect(page.locator("li[data-thread-item]", { hasText: "Started by a mod" }).first()).toBeVisible();
-      await expect(page.locator("main").getByText("Hello from a mod").first()).toBeVisible();
-      expect(await problem(desk, "starter")).toBe("");
-      expect(await t3.stillHere()).toBe(true);
+      let started = "";
+      try {
+        await page.getByRole("button", { name: "Start a thread" }).click();
+        const row = page.locator("li[data-thread-item]", { hasText: "Started by a mod" }).first();
+        await expect(row).toBeVisible();
+        await expect(page.locator("main").getByText("Hello from a mod").first()).toBeVisible();
+        started = threadIn(page);
+        expect(await problem(desk, "starter")).toBe("");
+        expect(await t3.stillHere()).toBe(true);
+      } finally { if (started) await removeThread(page, started); }
     });
   });
 
@@ -138,13 +162,17 @@ test.describe("a browser", () => {
 
 test("the template works as it comes: its page opens, lists the threads and starts one", async ({ t3, desk, page }) => {
   for (const file of ["mod.json", "main.tsx"]) desk.write("template", file, fs.readFileSync(path.join(ROOT, "templates/full", file), "utf8").replaceAll("{title}", "Template").replaceAll("{id}", "template"));
-  await page.getByRole("button", { name: "Template", exact: true }).click();
-  await expect(page.locator("main").getByRole("heading", { name: /^\d+ threads$/ })).toBeVisible();
-  await page.getByRole("button", { name: /^Start one in/ }).click();
-  await expect(page.locator("li[data-thread-item]", { hasText: "Template" }).first()).toBeVisible();
-  // It went to the new thread, so the page is closed.
-  await expect(page.getByRole("heading", { name: /^\d+ threads$/ })).toHaveCount(0);
-  expect([await problem(desk, "template"), await t3.stillHere()]).toEqual(["", true]);
+  let started = "";
+  try {
+    await page.getByRole("button", { name: "Template", exact: true }).click();
+    await expect(page.locator("main").getByRole("heading", { name: /^\d+ threads$/ })).toBeVisible();
+    await page.getByRole("button", { name: /^Start one in/ }).click();
+    await expect(page.locator("li[data-thread-item]", { hasText: "Template" }).first()).toBeVisible();
+    // It went to the new thread, so the page is closed.
+    await expect(page.getByRole("heading", { name: /^\d+ threads$/ })).toHaveCount(0);
+    started = threadIn(page);
+    expect([await problem(desk, "template"), await t3.stillHere()]).toEqual(["", true]);
+  } finally { if (started) await removeThread(page, started); }
 });
 test("the script is made of the mod's own files, and says what it wants from T3 Code", async () => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "script-")), web = path.join(world().checkout, "apps/web");

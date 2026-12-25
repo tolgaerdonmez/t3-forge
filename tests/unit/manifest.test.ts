@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { NAME } from "../../shared/brand.ts";
-import { describeRights, isInnerPath, isModId, parseManifest, warning } from "../../shared/manifest.ts";
+import { describeRights, isInnerPath, isModId, NEEDS_NEWER, parseManifest, warning } from "../../shared/manifest.ts";
 import { cleanStatus, spoken } from "../../shared/protocol.ts";
 
 const good = { api: 1, title: "Notes", icon: "✎", version: "1.0.0", places: { panel: "index.html" } };
@@ -51,6 +51,15 @@ test("the project's name is written in one place", () => {
   for (const folder of ["api", "cli", "host", "hub", "seams", "shared", "mods", "template"])
     for (const file of fs.existsSync(path.join(root, folder)) ? fs.readdirSync(path.join(root, folder), { recursive: true, encoding: "utf8" }) : [])
       if (fs.statSync(path.join(root, folder, file)).isFile() && file !== "brand.ts") assert.doesNotMatch(fs.readFileSync(path.join(root, folder, file), "utf8"), new RegExp(NAME), `${folder}/${file}`);
+});
+test("only the exact word of a version that is too old calls for an upgrade", () => {
+  const refused = (raw: object) => { const read = parseManifest(raw, "0.2.0"); return "problems" in read ? read.problems : []; };
+  assert.equal(NEEDS_NEWER.test(refused({ ...good, forge: ">=99.0" }).join()), true);
+  for (const raw of [{ ...good, uses: ["it needs foo or newer"] }, { ...good, "it needs foo or newer": 1 }]) assert.equal(NEEDS_NEWER.test(refused(raw).join("\n")), false);
+});
+test("package.json and the first entry of CHANGELOG.md name the same version", () => {
+  const root = path.join(import.meta.dirname, "../.."), { version } = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")) as { version: string };
+  assert.match(fs.readFileSync(path.join(root, "CHANGELOG.md"), "utf8"), new RegExp(`^## ${version.replaceAll(".", "\\.")}(?:, not released yet)?$`, "m"));
 });
 test("a line for one thread is cleaned like the one for all, and an empty one stays", () => {
   assert.deepEqual(cleanStatus({ line: "All", threads: { a: { line: "Two", action: "Show", html: "<b>", languages: { tr: { line: "İki" } } }, b: {}, c: "x" } }), { line: "All", threads: { a: { line: "Two", action: "Show", languages: { tr: { line: "İki" } } }, b: {}, c: {} } });

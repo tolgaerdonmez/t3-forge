@@ -83,7 +83,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 export const isInnerPath = (value: unknown): value is string =>
   typeof value === "string" && /^[\w@][\w@./-]*$/.test(value) && !value.split("/").some((part) => part === ".." || part === "." || part === "");
 
-export const NEEDS_NEWER = /it needs .+ or newer/;
+export const NEEDS_NEWER = /^(?:mod\.json: )?it needs .+ or newer, and this is \S+$/;
 /** A mod with full access wants something from T3 Code that this page was built without. The next `update` puts it in. */
 export const wantsPage = (what: readonly string[]) => `It uses ${what.join(", ")}, which T3 Code's page gets when it is built anew`;
 export const WANTS_PAGE = /which T3 Code's page gets when it is built anew/;
@@ -147,6 +147,16 @@ export function parseManifest(raw: unknown, ours?: string): { manifest: Manifest
 
   if (problems.length > 0) return { problems };
   return { manifest: { api: API, title, icon, version, places, uses: uses as string[], ...(raw.server === undefined ? {} : { server: raw.server as string }), ...(isFull ? { access: "full" as const, main: main as string, wraps: (wraps ?? []) as string[] } : {}), ...(raw.forge === undefined ? {} : { forge: raw.forge as string }), ...(conflicts === undefined ? {} : { conflicts: conflicts as string[] }), ...(raw.languages === undefined ? {} : { languages }) } };
+}
+
+/** What a mod with 0.2-only parts lacks when it doesn't name this version as its oldest. Null when it does. */
+export function missingForge(manifest: Pick<Manifest, "access" | "main" | "wraps" | "forge">): string | null {
+  if (manifest.access !== "full" && manifest.main === undefined && manifest.wraps === undefined) return null;
+  const oldest = /^>=(\d+\.\d+(?:\.\d+)?)$/.exec(manifest.forge ?? "")?.[1];
+  if (oldest !== undefined && compareVersions(oldest, "0.2") >= 0) return null;
+  return manifest.forge === undefined
+    ? `"forge": ">=0.2" is missing: older ${NAME} versions won't know what to do with a full-access mod`
+    : `"forge" must be ">=0.2" or higher: older ${NAME} versions won't know what to do with a full-access mod`;
 }
 
 /** What a user agrees to, in words. The strongest rights come first. */

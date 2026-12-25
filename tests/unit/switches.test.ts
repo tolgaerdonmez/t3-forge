@@ -100,6 +100,23 @@ test("one with a page for the start doesn't take a phone's first page from the o
   assert.deepEqual([wrong.status, await wrong.text()], [409, `"own/yard" isn't on, or has no "beside"`]);
 });
 
+test("one that needs a newer version of this project takes no place from one that works", async () => {
+  bring("a"); await become({ a: "on" });
+  bring("b", LIST, { forge: ">=99.0" });
+  // B can't claim the list, so it asks nothing of A; it comes on with its own reason.
+  await until("b is seen and refused", () => real().find(({ id }) => id === "b")?.error !== undefined);
+  const b = () => real().find(({ id }) => id === "b")!;
+  assert.deepEqual(now(), { a: "on", b: "on" });
+  assert.equal(b().off, undefined);
+  assert.match(b().error!, /it needs t3-forge 99\.0 or newer/);
+  const listed = await command("list");
+  assert.deepEqual(listed.mods.filter(({ asks }: { asks: boolean }) => asks), [], "no prompt offering to replace A");
+  // A yes to replace A leaves A on, since B can't run.
+  assert.deepEqual(hub.mods.turn("own/b", true, true), []);
+  assert.deepEqual(now(), { a: "on", b: "on" });
+  assert.match(b().error!, /it needs t3-forge 99\.0 or newer/);
+});
+
 test("one that is damaged for a moment keeps everything", async () => {
   bring("mine", { ...LIST, ...BESIDE });
   await become({ mine: "on" });

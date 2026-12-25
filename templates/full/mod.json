@@ -3,6 +3,7 @@
   "title": "{title}",
   "icon": "sparkles",
   "version": "0.1.0",
+  "forge": ">=0.2",
   "access": "full",
   "main": "main.tsx",
   "places": { "page": "main" }

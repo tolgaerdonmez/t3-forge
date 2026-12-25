@@ -133,7 +133,9 @@ export class Mods {
     if (!this.#found.has(key)) throw new Error(`There is no "${key}"`);
     const claims = this.#claims(key), clashes = on && !instead ? this.#clashes(key, claims) : [];
     if (clashes.length > 0) return clashes;
-    this.#switch(turn(this.#switches, this.#present(), key, claims, on, instead));
+    // One that can't run doesn't take anyone's place: the others stay on, and it comes on with its error.
+    const { id, folder, installed } = this.#found.get(key)!, cannotRun = on && instead && this.#read(id, folder, installed).refused !== null;
+    this.#switch(turn(this.#switches, this.#present(), key, cannotRun ? claimsOf(id, { places: {} }) : claims, on, instead && !cannotRun));
     this.#scan();
     return [];
   }
@@ -281,10 +283,13 @@ export class Mods {
     ];
     const asks = Object.values(readAsks(this.#home)).map((ask): ModInfo => ({ ...none, id: `${ASKS}/${ask.id}`, title: ask.title, icon: "", version: ask.version, asks: ask, clashes: this.#clashes(`installed/${ask.id}`, claimsOf(ask.id, { places: ask.places ?? {}, conflicts: ask.conflicts ?? [] })) }));
     const lock = readLock(this.#home.lockFile), from = ({ id, installed }: Pick<Found, "id" | "installed">) => (installed ? { source: lock[id]?.source ?? "", ...(Object.hasOwn(blocked, id) ? { blocked: blocked[id]! } : {}) } : {});
-    const off = [...this.#found.values()].filter(({ key }) => !this.#isOn(key)).map((one): ModInfo => ({
-      ...none, id: `${OFF}${one.key}`, key: one.key, title: one.manifest?.title ?? one.id, icon: one.manifest?.icon ?? "⚠", version: one.manifest?.version ?? "", rights: one.manifest ? describeRights(one.manifest) : [],
-      ...from(one), ...(one.manifest?.languages ? { languages: one.manifest.languages } : {}), off: { id: one.id, asks: this.#switches.mods[one.key]?.asks === true }, clashes: this.#clashes(one.key, this.#claims(one.key)),
-    }));
+    const off = [...this.#found.values()].filter(({ key }) => !this.#isOn(key)).map((one): ModInfo => {
+      const shown = one.manifest ?? labelsIn(one.folder);
+      return {
+        ...none, id: `${OFF}${one.key}`, key: one.key, title: shown?.title ?? one.id, icon: shown?.icon ?? "⚠", version: shown?.version ?? "", rights: one.manifest ? describeRights(one.manifest) : [],
+        ...from(one), ...(one.manifest?.languages ? { languages: one.manifest.languages } : {}), off: { id: one.id, asks: this.#switches.mods[one.key]?.asks === true }, clashes: this.#clashes(one.key, this.#claims(one.key)),
+      };
+    });
     const behind = ({ key, manifest }: Mod) => Object.fromEntries(SHARED.flatMap((place) => { const other = this.#switches[place], one = other === undefined || other === key ? undefined : this.#found.get(other); return manifest?.places[place] !== undefined && one ? [[place, one.manifest?.title ?? one.id]] : []; }));
     return [...note, ...asks, ...[...this.#mods.values()].sort((a, b) => (a.id < b.id ? -1 : 1)).map((mod): ModInfo => {
       const error = mod.refused ?? mod.serverError ?? mod.pageError?.message, { manifest } = mod, others = behind(mod);
@@ -361,6 +366,10 @@ export class Mods {
 
 /** What it wants, whether or not it may run. */
 function manifestIn(folder: string): Manifest | null {
+  try { const parsed = parseManifest(JSON.parse(fs.readFileSync(path.join(folder, "mod.json"), "utf8")), VERSION); return "manifest" in parsed ? parsed.manifest : null; } catch { return null; }
+}
+/** What an off row shows: a manifest that needs a newer version still has a title, icon and version to show. */
+function labelsIn(folder: string): Manifest | null {
   try { const parsed = parseManifest(JSON.parse(fs.readFileSync(path.join(folder, "mod.json"), "utf8"))); return "manifest" in parsed ? parsed.manifest : null; } catch { return null; }
 }
 /** What a script may be made of. */

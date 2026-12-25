@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { Home } from "../../hub/home.ts";
+import { NAME } from "../../shared/brand.ts";
+import { NEEDS_NEWER } from "../../shared/manifest.ts";
 import { pageInfo } from "../install-page.ts";
 import { checkMod } from "../mod-check.ts";
 import { pinned } from "../upstream.ts";
@@ -30,8 +32,8 @@ export default async function check([name]: string[]) {
   for (const warning of checked.warnings) say(`warn  ${warning}`);
   if (checked.warnings.length > 0) say(`      ${path.join(ROOT, "docs/design.md")} says how T3 Code does it`);
   for (const problem of checked.problems) say(`FAIL  ${problem}`);
-  const isGood = checked.problems.length === 0;
-  answer({ ok: isGood, problems: checked.problems, notes: checked.notes, pictures: checked.pictures, next: { who: "agent", what: isGood ? "Look at every picture yourself. Then show the user the mod in T3 Code's sidebar" : "Repair these and run it again" } });
-  if (checked.problems.length > 0) throw new Failed(`${path.basename(folder)}: ${checked.problems.length === 1 ? "1 problem" : `${checked.problems.length} problems`}`);
+  const isGood = checked.problems.length === 0, needsNewer = checked.problems.some((problem) => NEEDS_NEWER.test(problem));
+  answer({ ok: isGood, problems: checked.problems, notes: checked.notes, pictures: checked.pictures, next: needsNewer ? { who: "user", what: `This mod needs a newer ${NAME} than this computer runs. Tell the user; ask, then run node cli/main.ts upgrade`, command: "node cli/main.ts upgrade" } : { who: "agent", what: isGood ? "Look at every picture yourself. Then show the user the mod in T3 Code's sidebar" : "Repair these and run it again" } });
+  if (checked.problems.length > 0) throw new Failed(`${path.basename(folder)}: ${checked.problems.length === 1 ? "1 problem" : `${checked.problems.length} problems`}`, needsNewer ? "Ask the user whether to bring the newest version of this project: node cli/main.ts upgrade" : undefined);
   say(`ok    ${path.basename(folder)}`);
 }

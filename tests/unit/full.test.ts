@@ -14,7 +14,8 @@ import { Home } from "../../hub/home.ts";
 import { startHub } from "../../hub/hub.ts";
 import { NOTHING, sortExtras, t3Modules } from "../../seams/t3-modules.ts";
 import { fileOf } from "../../seams/vite.ts";
-import { parseManifest, wantsPage } from "../../shared/manifest.ts";
+import { checkMod } from "../../cli/mod-check.ts";
+import { missingForge, parseManifest, wantsPage } from "../../shared/manifest.ts";
 import type { ModInfo } from "../../shared/protocol.ts";
 
 const made: string[] = [];
@@ -37,6 +38,25 @@ test("full access is said in one word, and only such a mod may draw with its scr
   for (const wrap of ["~/hooks/useTheme", "~/a#b\nimport", "react#useState", "~/a#b c"]) assert.match(problems({ ...full, wraps: [wrap] }), /"wraps" must be/, wrap);
   for (const wrap of ["~/../../../other#fn", "~/hooks/../other#fn", "~/hooks//useTheme#useTheme", "~/./useTheme#useTheme", "~/#useTheme"]) assert.match(problems({ ...full, wraps: [wrap] }), /"wraps" must be/, wrap);
   assert.equal(problems({ ...full, wraps: ["~/components/chat/useComposerMenuItems#useComposerMenuItems", "~/state/group/usage.logic#logic"] }), "");
+});
+test("a mod with full access says which version it needs, and check catches the missing word", async () => {
+  const missing = missingForge(full);
+  assert.match(missing!, /^"forge": ">=0\.2" is missing: older t3-forge versions won't know/);
+  assert.equal(missingForge({ ...full, forge: ">=0.2" }), null);
+  assert.equal(missingForge({ ...full, forge: ">=0.2.0" }), null);
+  assert.match(missingForge({ ...full, forge: ">=0.1.9" })!, /"forge" must be ">=0\.2" or higher/);
+  assert.equal(missingForge({ api: 1, title: "Plain", icon: "1", version: "1", places: { panel: "index.html" } }), null);
+  // parseManifest still accepts it; check names what to add.
+  assert.ok("manifest" in parseManifest(full, "0.2.0"));
+  const folder = path.join(temp(), "board");
+  put(folder, { "mod.json": JSON.stringify(full), "main.tsx": "" });
+  const checked = await checkMod(folder, path.join(temp(), "pictures"));
+  assert.equal(checked.problems.length, 1);
+  assert.match(checked.problems[0]!, /mod\.json: "forge": ">=0\.2" is missing/);
+  // With the word in place nothing more is said about the manifest; here main.tsx is missing.
+  const named = path.join(temp(), "board");
+  put(named, { "mod.json": JSON.stringify({ ...full, forge: ">=0.2" }) });
+  assert.deepEqual((await checkMod(named, path.join(temp(), "pictures"))).problems, ["mod.json names main.tsx, which isn't there"]);
 });
 test("the question names it first, and it is never the highlighted answer", () => {
   const home = new Home(temp()).make(), from = temp();

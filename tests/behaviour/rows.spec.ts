@@ -3,6 +3,8 @@ import type { Page } from "@playwright/test";
 import { expect, test, type T3Page, world } from "../support/desk.ts";
 
 test.use({ mods: ["families"], thread: "login" });
+// All checks share T3 Code's server; one that settles a thread would hide it from the next one's order.
+test.describe.configure({ mode: "serial" });
 /** The families can be moved, and say what they heard. */
 const MOVABLE = (code: string) => code
   .replace("html: lead(name, head, members, COLORS[index % COLORS.length], closed) });", 'html: lead(name, head, members, COLORS[index % COLORS.length], closed), movable: true, menu: [{ id: "look", label: "Look…", opens: "settings" }, { id: "shout", label: "Shout" }] });')

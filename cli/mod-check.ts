@@ -7,7 +7,7 @@ import { Home } from "../hub/home.ts";
 import { type Hub, startHub } from "../hub/hub.ts";
 import { checksum } from "../hub/lock.ts";
 import { VERSION } from "../hub/version.ts";
-import { describeRights, drawnBy, isModId, type Manifest, parseManifest, type Place, type Script, SCRIPTS } from "../shared/manifest.ts";
+import { describeRights, drawnBy, isModId, type Manifest, missingForge, parseManifest, type Place, type Script, SCRIPTS } from "../shared/manifest.ts";
 import type { FromMod, ThreadInfo, Usage } from "../shared/protocol.ts";
 import { lookAt, lookAtStyles } from "./design-check.ts";
 import { allowedLooks, walk } from "./design-walk.ts";
@@ -43,7 +43,8 @@ export async function checkMod(folder: string, pictures: string, { before = () =
   catch (error) { problems.push(`mod.json: ${error instanceof Error ? error.message : error}`); return done; }
   const parsed = parseManifest(raw, VERSION);
   if ("problems" in parsed) { problems.push(...parsed.problems.map((problem) => `mod.json: ${problem}`)); return done; }
-  const { manifest } = parsed;
+  const { manifest } = parsed, forge = missingForge(manifest);
+  if (forge !== null) problems.push(`mod.json: ${forge}`);
   for (const file of [...Object.values(manifest.places).filter((one) => drawnBy(one) === undefined), ...[manifest.server, manifest.main].filter((one) => one !== undefined)]) if (!fs.existsSync(path.join(folder, file))) problems.push(`mod.json names ${file}, which isn't there`);
   // A link could lead to any file of the user's, and the page would show it to whoever wrote the mod.
   try { checksum(folder); } catch (error) { problems.push(error instanceof Error ? error.message : String(error)); }

@@ -146,7 +146,10 @@ function start(base) {
     failed(event.message ? `${event.error?.message ?? event.message} (${(event.filename ?? "").replace(base, "")}:${event.lineno})` : `Could not load ${/** @type {any} */ (event.target)?.src ?? /** @type {any} */ (event.target)?.href ?? "a file"}`.replace(base, ""));
   }, true);
   addEventListener("unhandledrejection", (event) => rejected(event.reason));
-  addEventListener("securitypolicyviolation", (event) => failed(`Not allowed: ${event.effectiveDirective.replace("-src", "")} from ${event.blockedURI || "this page"}. Hosts belong in "uses" as network:<host>`));
+  addEventListener("securitypolicyviolation", (event) => {
+    const blocked = event.blockedURI, hosts = /^(?:https?|wss?):/i.test(blocked) ? ' Hosts belong in "uses" as network:<host>' : "";
+    failed(`Not allowed: ${event.effectiveDirective.replace("-src", "")} from ${blocked || "this page"}.${hosts}`);
+  });
 
   new ResizeObserver(() => post({ t3: "height", value: document.body?.scrollHeight ?? 0 })).observe(document.documentElement);
   post({ t3: "ready" });

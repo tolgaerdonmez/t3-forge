@@ -31,7 +31,7 @@ Do you use something that came later? Then say so, and somebody with an older co
 { "api": 1, "forge": ">=0.2" }
 ```
 
-[CHANGELOG.md](../CHANGELOG.md) says what came when. T3 Code's own version is not your concern: this project follows it, and a mod never sees it. That is not so for a mod with [full access](full-access.md). It leans on T3 Code itself, and no promise of ours covers that part. In [public-mods.json](../public-mods.json) it is checked every day against T3 Code's newest nightly, so you hear of a change before most of your users do.
+[CHANGELOG.md](../CHANGELOG.md) says what came when. T3 Code's own version is not your concern: this project follows it, and a mod never sees it. That is not so for a mod with [full access](full-access.md). It leans on T3 Code itself, and no promise of ours covers that part: one that imports T3 Code's own modules has to handle T3 Code's own updates ([when T3 Code changes](full-access.md#when-t3-code-changes) says how). In [public-mods.json](../public-mods.json) it is checked every day against T3 Code's newest nightly, so you hear of a change before most of your users do.
 
 ## The check on GitHub
 
