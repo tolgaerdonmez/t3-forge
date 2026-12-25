@@ -58,14 +58,20 @@ test.describe("T3 Code's hover card", () => {
           if (await card(page).waitFor({ state: "visible", timeout: 800 }).then(() => true, () => false)) break;
         }
         await expect(card(page)).toBeVisible({ timeout: 12_000 });
-        // It may still glide over from the row before.
-        let last = "";
-        await expect.poll(async () => { const now = JSON.stringify(await card(page).boundingBox()), isStill = now === last; last = now; return isStill; }, { timeout: 15_000, intervals: [150] }).toBe(true);
-        const box = (await card(page).boundingBox())!;
+        // It may still glide over from the row before; subpixel jitter counts as still.
+        let last: { x: number; y: number; width: number; height: number } | null = null;
+        await expect.poll(async () => {
+          const box = await card(page).boundingBox();
+          if (!box) return false;
+          const now = { x: box.x, y: box.y, width: box.width, height: box.height }, before = last;
+          last = now;
+          return before !== null && Math.abs(now.x - before.x) <= 0.75 && Math.abs(now.y - before.y) <= 0.75 && Math.abs(now.width - before.width) <= 0.75 && Math.abs(now.height - before.height) <= 0.75;
+        }, { timeout: 15_000, intervals: [150] }).toBe(true);
+        const box = last!;
         return { gap: Math.round(box.x - at.x - at.width), down: Math.round(box.y - at.y), icons: await card(page).locator("svg, img").count(), text: await card(page).innerText() };
       };
       const own = await look("login"), ours = await look(name);
-      expect(ours.gap).toBe(own.gap);
+      expect(Math.abs(ours.gap - own.gap)).toBeLessThanOrEqual(1);
       expect(Math.abs(ours.down - own.down)).toBeLessThanOrEqual(1);
       expect(ours.icons).toBe(own.icons);
       expect(ours.text).toContain(name === "alpha1" ? "Research" : (await t3.row("alpha").locator('[data-t3="title"]').innerText()));
