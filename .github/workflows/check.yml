@@ -22,6 +22,21 @@ jobs:
       - run: xvfb-run -a node cli/main.ts self-check ${{ matrix.groups }}
       # New or changed pictures wait here. Look at them, then put the good ones into tests/looks/approved/.
       - if: failure()
+        run: |
+          for db in .cache/test/run-*/t3/userdata/statev2.sqlite; do
+            [ -f "$db" ] || continue
+            echo "== $db"
+            DB="$db" node --input-type=module <<'JS' || true
+          import { DatabaseSync } from "node:sqlite";
+          const d = new DatabaseSync(process.env.DB);
+          console.log("settled", JSON.stringify(d.prepare("select json_extract(payload_json, '$.title') title, json_extract(payload_json, '$.settledOverride') settled, json_extract(payload_json, '$.settledAt') at from orchestration_v2_projection_threads where coalesce(json_extract(payload_json, '$.settledOverride'), '') != ''").all()));
+          console.log("commands", JSON.stringify(d.prepare("select command_id, thread_id, command_type, accepted_at, status, error from orchestration_v2_command_receipts where command_type like '%settle%' order by accepted_at").all()));
+          console.log("events", JSON.stringify(d.prepare("select e.sequence, e.event_type, e.stream_id, e.command_id, e.actor_kind, e.occurred_at, json_extract(t.payload_json, '$.title') title from orchestration_events e left join orchestration_v2_projection_threads t on t.thread_id = e.stream_id where e.event_type like '%settle%' order by e.sequence").all()));
+          JS
+          done
+          for log in .cache/test/run-*/server.log; do [ -f "$log" ] && { echo "== $log"; tail -80 "$log"; }; done
+        shell: bash
+      - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: results-${{ strategy.job-index }}

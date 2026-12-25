@@ -99,8 +99,9 @@ test("after a press in it the panel it opens may take the keys, and T3 Code's ow
   await expect(async () => {
     await t3.frame("top", "tiles").getByRole("button").click({ timeout: 1500 });
     await expect(page.locator("[data-mod-panel=tiles]")).toBeVisible();
+    // The panel hears of the press through its server part, which may arrive a moment after it is shown.
+    await expect(field).toBeFocused({ timeout: 2000 });
   }).toPass({ timeout: 15_000 });
-  await expect(field).toBeFocused();
   await page.keyboard.type("for the panel");
   await expect(field).toHaveValue("for the panel");
   await own.click();

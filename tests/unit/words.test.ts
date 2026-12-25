@@ -7,7 +7,7 @@ import { test } from "node:test";
 const ROOT = path.join(import.meta.dirname, "../.."), OLD = new RegExp(["plug", "-?in|t3[-_]?plug"].join(""), "i");
 /** What others call their own things. */
 const THEIRS: Readonly<Record<string, RegExp>> = {
-  "README.md": new RegExp(`${["plug", "ins"].join("")} (for its interface\\.|of its own, \\[#40222\\])`, "g"),
+  "README.md": new RegExp(`${["plug", "ins"].join("")} (for its interface[.,]|of its own, \\[#40222\\])`, "g"),
   "cli/build.ts": new RegExp(`${["plug", "ins"].join("")}: \\[seams\\(|base\\.${["plug", "ins"].join("")}\\]`, "g"),
   "hub/full.ts": new RegExp(`${["plug", "ins"].join("")}: \\[\\{ name: "mod"`, "g"),
   "tests/support/desktop/app.ts": new RegExp(`${["plug", "ins"].join("")}: \\[resolver\\]`, "g"),
