@@ -42,7 +42,7 @@ export async function startApart(): Promise<Apart> {
   await until("the agents' answers", async () => (JSON.parse(await ask("thread", "list", "--project", folder, "--json")) as { status: string }[]).every(({ status }) => status === "completed"));
   const front = await startFront(ours, t3.port);
   await desk.startHub(front.origins);
-  front.connect({ hub: desk.hubUrl, key: desk.key });
+  front.connect({ hub: desk.hubUrl, key: desk.key, proof: desk.proof });
   const { auth } = (await (await fetch(`http://127.0.0.1:${t3.port}/api/auth/session`)).json()) as { auth: { sessionCookieName: string } };
   const kept = JSON.parse(fs.readFileSync(path.join(t3.home, SIGNED_IN), "utf8")) as { cookies: { name: string }[] }, state = { ...kept, cookies: kept.cookies.map((cookie) => ({ ...cookie, name: auth.sessionCookieName })) };
   let browser: Browser | null = null;

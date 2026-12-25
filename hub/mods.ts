@@ -4,9 +4,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { NAME } from "../shared/brand.ts";
 import { describeRights, isInnerPath, isModId, type Manifest, parseManifest, type Place, SHARED, type SharedPlace } from "../shared/manifest.ts";
-import { type Blocked, type Clash, cleanStatus, type ForgeNews, type ModInfo, type Status } from "../shared/protocol.ts";
+import { type Blocked, type Clash, cleanStatus, type ForgeNews, type FullScript, type ModInfo, type Status } from "../shared/protocol.ts";
 import { blockedNow, compareVersions } from "../shared/versions.ts";
 import { readAsks } from "./asks.ts";
+import { compile } from "./full.ts";
 import type { Home } from "./home.ts";
 import { checksum, readLock } from "./lock.ts";
 import { ServerPart } from "./server-part.ts";
@@ -61,8 +62,11 @@ export class Mods {
   readonly #key: string;
   readonly #roots: readonly string[];
 
-  constructor(home: Home, tell: (event: HubEvent) => void) {
-    this.#home = home; this.#switches = readSwitches(home); this.#tell = tell; this.#key = home.key(); this.#roots = [home.own, ...home.config().folders, home.installed];
+  /** Where T3 Code's sources lie, for the tool that makes such a script. */
+  readonly #t3: (() => string) | undefined;
+
+  constructor(home: Home, tell: (event: HubEvent) => void, t3?: () => string) {
+    this.#t3 = t3; this.#home = home; this.#switches = readSwitches(home); this.#tell = tell; this.#key = home.key(); this.#roots = [home.own, ...home.config().folders, home.installed];
     for (const root of this.#roots) {
       if (!fs.existsSync(root)) continue;
       this.#watchers.push(fs.watch(root, () => this.#soon("", () => this.#scan())));
@@ -286,7 +290,7 @@ export class Mods {
       const error = mod.refused ?? mod.serverError ?? mod.pageError?.message, { manifest } = mod, others = behind(mod);
       return {
         id: mod.id, key: mod.key, base: `/p/${this.token(mod.id)}/${mod.id}`, title: manifest?.title ?? mod.id, icon: manifest?.icon ?? "⚠", version: manifest?.version ?? "",
-        places: manifest?.places ?? {}, uses: manifest?.uses ?? [], rights: manifest ? describeRights(manifest) : [], ...from(mod), ...(manifest?.languages ? { languages: manifest.languages } : {}),
+        places: manifest?.places ?? {}, uses: manifest?.uses ?? [], ...(manifest?.access ? { access: manifest.access } : {}), rights: manifest ? describeRights(manifest) : [], ...from(mod), ...(manifest?.languages ? { languages: manifest.languages } : {}),
         ...(follows(manifest) ? { follows: true } : {}), ...(Object.keys(others).length > 0 ? { behind: others } : {}), ...(mod.status ? { status: mod.status } : {}), ...(error ? { error } : {}),
       };
     }), ...off, ...(this.#found.size > 0 ? [{ ...none, id: NEWS, title: NAME, icon: "", version: VERSION, forge: { version: VERSION, news } }] : [])];
@@ -300,6 +304,15 @@ export class Mods {
   /** For the command line: where it is, too. */
   folders() { return new Map([...this.#found.values()].map(({ key, id, folder, installed }) => [this.#isOn(key) ? id : `${OFF}${key}`, { folder, installed }])); }
 
+  /** The script of a mod with full access, null for every other one. */
+  async full(id: string): Promise<(FullScript & { readonly wraps: readonly string[] }) | null> {
+    const mod = this.#mods.get(id), main = mod?.manifest?.main;
+    if (!mod || main === undefined) return null;
+    if (!this.#t3) throw new Error("T3 Code's sources aren't here, and its tool makes the script. Run: node cli/main.ts update");
+    for (const file of mod.stamp.keys()) if (SOURCES.test(file)) mod.asked.add(file.split(path.sep).join("/"));
+    try { return { ...(await compile(mod.folder, main, this.#t3())), wraps: mod.manifest!.wraps ?? [] }; }
+    catch (error) { this.pageFailed(id, error instanceof Error ? error.message : String(error), Date.now(), null); throw error; }
+  }
   manifest(id: string) { return this.#mods.get(id)?.manifest ?? null; }
   server(id: string) { return this.#mods.get(id)?.server ?? null; }
   /** What server parts told last. */
@@ -325,6 +338,14 @@ export class Mods {
     this.#tell({ kind: "status", id });
   }
 
+  /** The script of one with full access started. What an earlier page said of it may be over: that one was built without what it wants. */
+  pageRuns(id: string) {
+    const mod = this.#mods.get(id);
+    if (!mod?.manifest?.access || !mod.pageError) return;
+    mod.pageError = null;
+    this.#tell({ kind: "status", id });
+  }
+
   log(id: string, text: string) {
     const file = path.join(this.#home.logs, `${id}.log`);
     if ((fs.statSync(file, { throwIfNoEntry: false })?.size ?? 0) > LOG_LIMIT) fs.renameSync(file, `${file}.old`);
@@ -342,6 +363,8 @@ export class Mods {
 function manifestIn(folder: string): Manifest | null {
   try { const parsed = parseManifest(JSON.parse(fs.readFileSync(path.join(folder, "mod.json"), "utf8"))); return "manifest" in parsed ? parsed.manifest : null; } catch { return null; }
 }
+/** What a script may be made of. */
+const SOURCES = /\.(tsx?|jsx?|mjs|css|svg|png|jpg|webp|gif|woff2)$/;
 const follows = (manifest: Manifest | null) => manifest?.server !== undefined && manifest.uses.includes("threads");
 
 /** Sizes and times of a mod's files. Hidden ones and packages don't count, as for the watcher. */

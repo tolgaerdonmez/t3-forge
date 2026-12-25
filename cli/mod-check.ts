@@ -7,11 +7,14 @@ import { Home } from "../hub/home.ts";
 import { type Hub, startHub } from "../hub/hub.ts";
 import { checksum } from "../hub/lock.ts";
 import { VERSION } from "../hub/version.ts";
-import { describeRights, isModId, type Manifest, parseManifest, type Place, type Script, SCRIPTS } from "../shared/manifest.ts";
+import { describeRights, drawnBy, isModId, type Manifest, parseManifest, type Place, type Script, SCRIPTS } from "../shared/manifest.ts";
 import type { FromMod, ThreadInfo, Usage } from "../shared/protocol.ts";
 import { lookAt, lookAtStyles } from "./design-check.ts";
 import { allowedLooks, walk } from "./design-walk.ts";
 import { prepareBrowser } from "./checks.ts";
+import { fitOf, fullManifest } from "./full.ts";
+import { step } from "./run.ts";
+import { fetchUpstream, pinned, type Upstream } from "./upstream.ts";
 import { modAddress, startStand, THEMES, thread } from "./stand/stand.ts";
 
 /** Sizes a place has in T3 Code: on a desktop, and the narrowest one. */
@@ -32,7 +35,7 @@ const USAGE: Usage = { today: SPEND, week: { ...SPEND, costUsd: 80.2, tokens: 31
 
 export interface Checked { readonly problems: string[]; /** Where it leaves T3 Code's look. */ readonly warnings: string[]; readonly notes: string[]; readonly pictures: string[] }
 /** `before`: hears what the mod may do before any of it runs. `withoutServer`: only its pages, for a stranger's. */
-export async function checkMod(folder: string, pictures: string, { before = () => {}, withoutServer = false }: { readonly before?: (right: string) => void; readonly withoutServer?: boolean } = {}): Promise<Checked> {
+export async function checkMod(folder: string, pictures: string, { before = () => {}, withoutServer = false, t3 = pinned() }: { readonly before?: (right: string) => void; readonly withoutServer?: boolean; /** For a mod with full access: does it fit this T3 Code? */ readonly t3?: Upstream } = {}): Promise<Checked> {
   const id = path.basename(path.resolve(folder)), problems: string[] = [], looks = new Map<string, string[]>(), notes: string[] = [], taken: string[] = [], done = { problems, warnings: [] as string[], notes, pictures: taken };
   if (!isModId(id)) problems.push(`the folder's name "${id}" may hold only small letters, digits and dashes`);
   let raw: unknown;
@@ -41,11 +44,22 @@ export async function checkMod(folder: string, pictures: string, { before = () =
   const parsed = parseManifest(raw, VERSION);
   if ("problems" in parsed) { problems.push(...parsed.problems.map((problem) => `mod.json: ${problem}`)); return done; }
   const { manifest } = parsed;
-  for (const file of [...Object.values(manifest.places), ...(manifest.server ? [manifest.server] : [])]) if (!fs.existsSync(path.join(folder, file))) problems.push(`mod.json names ${file}, which isn't there`);
+  for (const file of [...Object.values(manifest.places).filter((one) => drawnBy(one) === undefined), ...[manifest.server, manifest.main].filter((one) => one !== undefined)]) if (!fs.existsSync(path.join(folder, file))) problems.push(`mod.json names ${file}, which isn't there`);
   // A link could lead to any file of the user's, and the page would show it to whoever wrote the mod.
   try { checksum(folder); } catch (error) { problems.push(error instanceof Error ? error.message : String(error)); }
   if (problems.length > 0) return done;
   for (const right of describeRights(manifest)) before(right);
+  const full = fullManifest(folder);
+  if (full) {
+    const source = await step(`T3 Code ${t3.tag}`, () => fetchUpstream(t3));
+    try {
+      const { gone, wrong } = await step("its names in T3 Code", () => fitOf(folder, full, t3));
+      problems.push(...gone.map((one) => `it uses ${one}, which T3 Code ${t3.tag} doesn't have`));
+      done.warnings.push(...wrong.map((one) => `T3 Code's types: ${one}`));
+    } catch (error) { problems.push(error instanceof Error ? error.message : String(error)); }
+    notes.push("its script runs only in T3 Code itself. Look at it there", `T3 Code's source for this version, with every name a mod can use: ${path.join(source, "apps/web/src")} and ${path.join(source, "packages/contracts/src/rpc.ts")}`);
+    if (problems.length > 0 || (manifest.server === undefined && Object.values(manifest.places).every((file) => drawnBy(file) !== undefined))) return done;
+  }
 
   process.env.PLAYWRIGHT_BROWSERS_PATH = await prepareBrowser();
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "check-")), home = new Home(root), stand = await startStand();
@@ -64,7 +78,7 @@ export async function checkMod(folder: string, pictures: string, { before = () =
     const said = new Set<string>();
     try {
       fs.mkdirSync(pictures, { recursive: true });
-      const pages = Object.entries(manifest.places).filter(([place]) => !(SCRIPTS as readonly string[]).includes(place)) as [Exclude<Place, Script>, string][];
+      const pages = Object.entries(manifest.places).filter(([place, file]) => !(SCRIPTS as readonly string[]).includes(place) && drawnBy(file) === undefined) as [Exclude<Place, Script>, string][];
       const allowed = pages.length === 0 ? null : Object.fromEntries(await Promise.all((["light", "dark"] as const).map(async (theme) => [theme, await allowedLooks(browser, THEMES[theme].variables, theme)])));
       await Promise.all([
         ...pages.flatMap(([place, file]) => SIZES[place].flatMap(([size, width, height]) => (["light", "dark"] as const).map(async (theme) => {

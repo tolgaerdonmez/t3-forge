@@ -21,6 +21,7 @@ import type { RightPanelSurfaceContent } from "~/components/chat/RightPanelSurfa
 import type { PanelTabCloseButton } from "~/components/ui/panel-tab-close-button";
 import { Asks } from "./Asks.tsx";
 import { Answer, BesideMod, Chat, Working } from "./beside.tsx";
+import { Gate, Mounts } from "./full.tsx";
 import { FilterButton, FilterList } from "./list/Filter.tsx";
 import { ListControls, ListMod, ModRow, Surface } from "./list/List.tsx";
 import { Lines } from "./lines.tsx";
@@ -34,7 +35,7 @@ const safe = (node: ReactNode) => <Boundary>{node}</Boundary>;
 
 export const root = (T3: typeof AppRoot, props: ComponentProps<typeof AppRoot>) => <><T3 {...props} />{safe(<Services router={props.router} />)}{safe(<ListMod />)}{safe(<BesideMod />)}</>;
 
-export const layout = (T3: typeof AppSidebarLayout, props: ComponentProps<typeof AppSidebarLayout>) => <T3 {...props}><Page>{props.children}</Page>{safe(<TabFrames />)}{safe(<Modal />)}{safe(<PicturesAlone />)}</T3>;
+export const layout = (T3: typeof AppSidebarLayout, props: ComponentProps<typeof AppSidebarLayout>) => <Gate><T3 {...props}><Page>{props.children}</Page>{safe(<Mounts />)}{safe(<TabFrames />)}{safe(<Modal />)}{safe(<PicturesAlone />)}</T3></Gate>;
 
 export const entries = (T3: typeof SidebarChromeFooter, props: ComponentProps<typeof SidebarChromeFooter>) => <>{safe(<Asks />)}<InFooter value><T3 {...props} /></InFooter></>;
 

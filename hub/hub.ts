@@ -11,6 +11,7 @@ import { iconStyles } from "../shared/icons.ts";
 import { agree, decline } from "./asks.ts";
 import { DESKTOP, type Home } from "./home.ts";
 import { type HubEvent, Mods } from "./mods.ts";
+import { signature } from "./full.ts";
 import { startWeb, type Way } from "./web.ts";
 
 const TYPES: Record<string, string> = {
@@ -44,14 +45,14 @@ const answers = (response: http.ServerResponse) => ({
 
 export interface Hub { /** Where T3 Code's page with mods is for browsers, or why it isn't. */ readonly web: { readonly port: number } | { readonly error: string } | null; readonly port: number; readonly mods: Mods; readonly close: () => Promise<void> }
 
-export async function startHub(home: Home, options: { port?: number } = {}): Promise<Hub> {
+export async function startHub(home: Home, options: { port?: number; /** apps/web of T3 Code's sources, for the tool in there. */ t3?: () => string } = {}): Promise<Hub> {
   home.make();
   const { origins, port: wanted, web } = home.config(), key = home.key();
   /** One for every window with our page. That page hands each mod what is its own. */
   const windows = new Set<http.ServerResponse>();
   const written = (event: HubEvent) => `event: ${event.kind}\ndata: ${event.kind === "topic" ? `${JSON.stringify([event.id, event.topic])}\ndata: ${JSON.stringify(event.value) ?? ""}` : JSON.stringify({ id: event.id })}\n\n`;
   const tell = (event: HubEvent) => { if (windows.size > 0) { const text = written(event); for (const window of windows) window.write(text); } };
-  const mods = new Mods(home, tell);
+  const mods = new Mods(home, tell, options.t3);
 
   const open = (response: http.ServerResponse) => {
     response.writeHead(200, { "content-type": "text/event-stream" });
@@ -90,6 +91,12 @@ export async function startHub(home: Home, options: { port?: number } = {}): Pro
   const forPage = async (request: http.IncomingMessage, response: http.ServerResponse, url: URL) => {
     const { end, json } = answers(response);
     if (url.pathname === "/mods") return json(mods.list());
+    // Everything that runs in T3 Code's own page comes through here.
+    if (url.pathname === "/full") {
+      const id = url.searchParams.get("id") ?? "";
+      try { const script = await mods.full(id); return script ? json({ ...script, proof: signature(home.proof(), id, script.code) }) : end(404, "No such mod"); }
+      catch (error) { return end(409, error instanceof Error ? error.message : String(error)); }
+    }
     if (url.pathname === "/folders") return json(Object.fromEntries(mods.folders()));
     // Off, on, on instead of those it can't be on with, or on and the one that shows in a shared place.
     if (url.pathname === "/switch" && request.method === "POST") {
@@ -131,6 +138,7 @@ export async function startHub(home: Home, options: { port?: number } = {}): Pro
     if (request.method === "POST") {
       const body = await bodyOf(request);
       const input: unknown = body === "" ? undefined : JSON.parse(body);
+      if (rest === "@runs") { mods.pageRuns(id); return end(204); }
       if (rest === "@error") { const { message, since, topic } = input as { message?: unknown; since?: unknown; topic?: unknown }; mods.pageFailed(id, String(message).slice(0, 500), Number(since), typeof topic === "string" ? topic : null); return end(204); }
       const call = /^@call\/([\w-]+)$/.exec(rest)?.[1];
       if (!call) return end(404);

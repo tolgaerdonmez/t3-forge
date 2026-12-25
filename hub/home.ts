@@ -83,8 +83,11 @@ export class Home {
   }
 
   /** Stays the same over restarts, because the built page carries it. */
-  key(): string {
-    const file = path.join(this.root, "key");
+  key(): string { return this.#secret("key"); }
+  /** The page asks the hub's address with the key, whoever answers there. This one it keeps to itself: a script that runs in T3 Code's page has to be signed with it. */
+  proof(): string { return this.#secret("proof"); }
+  #secret(name: string): string {
+    const file = path.join(this.root, name);
     try { fs.writeFileSync(file, randomBytes(32).toString("base64url"), { mode: 0o600, flag: "wx" }); }
     catch (error) { if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error; }
     return fs.readFileSync(file, "utf8").trim();
@@ -92,4 +95,4 @@ export class Home {
 }
 
 /** Written next to index.html. T3 Code serves that folder to its own window only. */
-export const connection = (home: Home) => ({ hub: `http://127.0.0.1:${home.config().port}`, key: home.key() });
+export const connection = (home: Home) => ({ hub: `http://127.0.0.1:${home.config().port}`, key: home.key(), proof: home.proof() });

@@ -9,6 +9,7 @@ const ROOT = path.join(import.meta.dirname, "../.."), OLD = new RegExp(["plug", 
 const THEIRS: Readonly<Record<string, RegExp>> = {
   "README.md": new RegExp(`${["plug", "ins"].join("")} (for its interface\\.|of its own, \\[#40222\\])`, "g"),
   "cli/build.ts": new RegExp(`${["plug", "ins"].join("")}: \\[seams\\(|base\\.${["plug", "ins"].join("")}\\]`, "g"),
+  "hub/full.ts": new RegExp(`${["plug", "ins"].join("")}: \\[\\{ name: "mod"`, "g"),
   "tests/support/desktop/app.ts": new RegExp(`${["plug", "ins"].join("")}: \\[resolver\\]`, "g"),
   "tests/looks/kit/theirs.ts": new RegExp(`${["plug", "ins"].join("")}: \\[\\{ name: "vite's own"`, "g"),
 };

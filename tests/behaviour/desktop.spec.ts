@@ -15,7 +15,7 @@ test("a new page reloads the window by itself, and what was half written is stil
   const root = path.dirname(front.folder);
   fs.writeFileSync(path.join(root, "config.json"), JSON.stringify({ port: Number(new URL(desk.hubUrl).port) }));
   fs.writeFileSync(path.join(root, "key"), desk.key);
-  installPage(new Home(root), world().ours, { repository: "", tag: "v0.0.0", commit: "x" }, "x");
+  installPage(new Home(root), world().ours, { repository: "", tag: "v0.0.0", commit: "x" }, { fingerprint: "x" });
   await expect.poll(() => t3.stillHere().catch(() => true)).toBe(false);
   await expect(t3.entry("inbox")).toBeVisible();
   await expect(t3.frame("card", "inbox").getByRole("button", { name: "First" })).toBeVisible();

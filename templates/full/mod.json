@@ -1,0 +1,9 @@
+{
+  "api": 1,
+  "title": "{title}",
+  "icon": "sparkles",
+  "version": "0.1.0",
+  "access": "full",
+  "main": "main.tsx",
+  "places": { "page": "main" }
+}

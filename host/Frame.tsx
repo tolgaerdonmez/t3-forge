@@ -18,6 +18,8 @@ import { usePalette } from "./palette.ts";
 import { useApartThread } from "./windows.tsx";
 import { wordsIn } from "./words.ts";
 import { type Writer, writerFor } from "./writing.tsx";
+import { drawnBy } from "../shared/manifest.ts";
+import { Drawn } from "./full.tsx";
 import { isThread, listedThreads, sendTo } from "./threads.ts";
 import { hearTopics } from "./topics.ts";
 import { usage } from "./usage.ts";
@@ -119,7 +121,13 @@ function colorBehind(element: Element | null): string | null {
 /** For a place as high as its content: the height it starts with, and the borders. Never 0: a browser stops drawing a frame without a height, and it would never grow again. */
 export interface Fit { readonly first: number; readonly least: number; readonly most: number }
 
-export function Frame({ mod, file, input = null, fit, blend = false, from, opened, times = 1, isAction = false, isQuiet = false, onHeight, onPress, onMove, onEscape, writes }: { mod: ModInfo; file: string; input?: unknown; fit?: Fit; blend?: boolean; from?: ThreadRef | null; opened?: Context["opened"]; /** How often it was opened, and whether by the button at the line. */ times?: number; isAction?: boolean; /** The pointer alone opened it, so it gets no keys. */ isQuiet?: boolean; onHeight?: (height: number) => void; onPress?: () => void; /** The pointer or the wheel is used in one that showed itself. */ onMove?: () => void; onEscape?: () => void; /** The thread whose writing box this stands above. */ writes?: ThreadRef }) {
+type FrameProps = Parameters<typeof PageFrame>[0];
+/** One of the mod's places: a page of its own, or drawn in here by its script. */
+export function Frame(props: FrameProps) {
+  const place = drawnBy(props.file);
+  return place === undefined ? <PageFrame {...props} /> : <div data-mod-drawn={props.mod.id} style={props.fit ? { maxHeight: props.fit.most, overflow: "auto" } : { height: "100%", minHeight: 0, overflow: "auto" }}><Drawn mod={props.mod} place={place} input={props.input ?? null} /></div>;
+}
+function PageFrame({ mod, file, input = null, fit, blend = false, from, opened, times = 1, isAction = false, isQuiet = false, onHeight, onPress, onMove, onEscape, writes }: { mod: ModInfo; file: string; input?: unknown; fit?: Fit; blend?: boolean; from?: ThreadRef | null; opened?: Context["opened"]; /** How often it was opened, and whether by the button at the line. */ times?: number; isAction?: boolean; /** The pointer alone opened it, so it gets no keys. */ isQuiet?: boolean; onHeight?: (height: number) => void; onPress?: () => void; /** The pointer or the wheel is used in one that showed itself. */ onMove?: () => void; onEscape?: () => void; /** The thread whose writing box this stands above. */ writes?: ThreadRef }) {
   const { revision, openedFrom } = useHub(), paletteAt = usePalette(), phone = useMediaQuery("max-sm"), pathname = useLocation({ select: (location) => location.pathname });
   const frame = useRef<HTMLIFrameElement>(null), view = useOwnerWindow();
   const [height, setHeight] = useState(fit?.first ?? 0);

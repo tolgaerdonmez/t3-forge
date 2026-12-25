@@ -348,3 +348,15 @@ test.describe("a mod with a page for the start", () => {
     await expect(phone.t3.entry("home")).toHaveCount(0);
   });
 });
+
+test("a mod with full access runs there, too, and its script comes only to who is signed in", async ({ phone, desk, page, drawer }) => {
+  desk.write("deep", "main.tsx", `import { SidebarThreadHeader } from "~/components/sidebar/SidebarThreadHeader";\nexport default (t3) => { t3.wrap(SidebarThreadHeader, (T3) => (props) => <><em>From a full mod</em><T3 {...props} /></>); };`);
+  desk.write("deep", "mod.json", JSON.stringify({ api: 1, title: "Deep", icon: "x", version: "1", access: "full", main: "main.tsx" }));
+  const seen = watch(page);
+  await phone.t3.open("card").catch(() => {});
+  await drawer();
+  await expect(page.getByText("From a full mod")).toBeVisible();
+  const script = seen.find((one) => one.path.endsWith("/full"))!;
+  expect(script.status).toBe(200);
+  expect((await fetch(`${phone.between.url}${script.path}?id=deep`)).status).toBe(401);
+});

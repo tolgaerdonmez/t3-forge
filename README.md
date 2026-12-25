@@ -25,6 +25,8 @@ The released T3 Code has no plugins for its interface. This project builds T3 Co
 | Beside the answer | a small drawing next to a thread's latest answer, like a figure that shows how it stands |
 | The thread list | threads grouped under the one that leads them, with your own filters and order |
 
+A mod with [full access](docs/full-access.md) isn't held to these places. It runs in T3 Code's own page and uses T3 Code's own parts and calls: it can start threads, add to its menus and lists, or draw a part anew. In return nothing is kept from it.
+
 Agents write and change mods while T3 Code is open: a save is on screen in a fraction of a second, and what you were typing stays.
 
 ## Let your agent do it
@@ -72,7 +74,8 @@ The first time, the page takes some minutes. Then, in T3 Code:
 
 ## Before you trust a mod
 
-- A mod's pages are shut in: they get their own files, the hosts they name, and the parts of T3 Code they ask for. That stops mistakes and simple tricks, not everything a hostile page could try.
+- Most mods' pages are shut in: they get their own files, the hosts they name, and the parts of T3 Code they ask for. That stops mistakes and simple tricks, not everything a hostile page could try.
+- **A mod with full access can do everything you can do in T3 Code, and with it on this computer.** The question says so in its first line. Install one only if you trust who wrote it.
 - **A mod's server part is a program with all your rights.** The question in T3 Code says so and waits for your press. Read the code first, or have it read.
 - Your agent runs with your rights, too. It is told that the press is yours, and no command does it for you; nothing can force an agent to keep to that.
 - An installed mod is locked: if one of its files changes, it no longer loads.
@@ -98,7 +101,7 @@ More in [SECURITY.md](SECURITY.md).
 | T3 Code | Within an hour a page for it is built, checked and put in place. Doesn't it fit? The last good page stays, and a newer t3-forge is looked for. GitHub looks for releases of T3 Code every half hour and checks each one |
 | t3-forge | It says so in **Settings → Mods**, and your agent brings it with one command. If it doesn't work on your computer, the old one is back. It comes by itself only if you said yes to that |
 | A mod of somebody else's | Its new version waits in **Settings → Mods**, with what differs and what more it may do, until you press Update |
-| Your own mods | go on working: what a mod uses [stays](docs/publishing.md#what-stays-and-what-to-write-down) |
+| Your own mods | go on working: what a mod uses [stays](docs/publishing.md#what-stays-and-what-to-write-down). One with full access uses T3 Code itself, so it may need a small repair now and then; it then says what is gone, and only that one is off |
 
 ## What it can't do
 
@@ -109,8 +112,8 @@ More in [SECURITY.md](SECURITY.md).
 
 ## Alternatives
 
-- **[T3 Code Extensions](https://github.com/ZiHao256/t3code-extensions)** has a lot that is missing here: a store inside T3 Code, Windows, tray icons and notifications, and extensions that work with T3 Code's own parts and data. It changes a copy of the app, each version of it for one release of T3 Code, and its extensions run with full permissions. Here the official app stays as it is, signed and with its own updates, a mod's page is shut in, and T3 Code's nightlies are followed.
-- **[SwapUI](https://github.com/AlexDemzz/swapui)** and **[t3-extensions](https://github.com/decocereus/t3-extensions)** bring whole frontends, themes and layouts. They can change far more of T3 Code's look than the places here allow.
+- **[T3 Code Extensions](https://github.com/ZiHao256/t3code-extensions)** has a lot that is missing here: a store inside T3 Code, Windows, tray icons and notifications, and extensions that work with T3 Code's own parts and data. It changes a copy of the app, each version of it for one release of T3 Code, and its extensions run with full permissions. Here the official app stays as it is, signed and with its own updates, most mods are shut in, one that wants all of T3 Code has to say so, mods change while T3 Code is open, and T3 Code's nightlies are followed.
+- **[SwapUI](https://github.com/AlexDemzz/swapui)** and **[t3-extensions](https://github.com/decocereus/t3-extensions)** bring whole frontends, themes and layouts. They can change T3 Code's look as a whole.
 - **[T3 Code Enhancer](https://github.com/Barometer-2002/t3code-enhancer)** repacks the installed app with a theme, a tray icon, diffs in the chat and more.
 
 T3 Code itself has an open pull request for plugins of its own, [#40222](https://github.com/pingdotgg/t3code/pull/40222).
