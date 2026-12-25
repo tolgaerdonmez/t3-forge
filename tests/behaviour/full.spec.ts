@@ -12,7 +12,8 @@ test.use({ mods: [] });
 /** All checks share T3 Code's server, so a thread a check starts is removed again. `item`: its `data-thread-item`, or its id. */
 async function removeThread(page: Page, item: string) {
   const row = page.locator(`li[data-thread-item$="${item}"]`).first();
-  if ((await row.count()) === 0) return;
+  // A new thread's row can come a moment after its page opens; wait for it before deleting.
+  await expect(row).toBeVisible({ timeout: 10_000 });
   // The menu does not open every time a row is pressed under a busy page.
   await expect(async () => {
     await row.locator("[data-sidebar-row]").click({ button: "right", position: { x: 70, y: 10 } });
@@ -166,7 +167,9 @@ test("the template works as it comes: its page opens, lists the threads and star
   try {
     await page.getByRole("button", { name: "Template", exact: true }).click();
     await expect(page.locator("main").getByRole("heading", { name: /^\d+ threads$/ })).toBeVisible();
+    const before = threadIn(page);
     await page.getByRole("button", { name: /^Start one in/ }).click();
+    await expect.poll(() => threadIn(page)).not.toBe(before);
     await expect(page.locator("li[data-thread-item]", { hasText: "Template" }).first()).toBeVisible();
     // It went to the new thread, so the page is closed.
     await expect(page.getByRole("heading", { name: /^\d+ threads$/ })).toHaveCount(0);
