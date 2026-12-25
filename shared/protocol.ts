@@ -230,8 +230,9 @@ export interface ThreadInfo extends ThreadRef {
 export interface Spend {
   readonly costUsd: number;
   readonly tokens: number;
-  /** Everything sent to the models, and how much of it came from their cache. */
+  /** Everything sent to the models. */
   readonly inputTokens: number;
+  /** How much of what was sent came from the models' cache. */
   readonly cachedTokens: number;
   readonly cacheSavedUsd: number;
   /** Some computers haven't answered, or can't. */

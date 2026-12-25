@@ -11,6 +11,7 @@ const problems = (raw: unknown) => { const read = parseManifest(raw); return "pr
 
 test("a good manifest reads the same", () => {
   assert.deepEqual(parseManifest({ ...good, uses: ["threads", "network:api.example.org"], server: "server.js" }), { manifest: { ...good, uses: ["threads", "network:api.example.org"], server: "server.js" } });
+  assert.deepEqual(parseManifest({ ...good, uses: ["usage"] }), { manifest: { ...good, uses: ["usage"] } });
 });
 test("each mistake is named", () => {
   assert.match(problems([]), /object/);
@@ -42,6 +43,7 @@ test("a title can come in other languages", () => {
 test("the strongest right comes first", () => {
   assert.deepEqual(describeRights({ ...good, uses: ["threads", "network:a.example.org"], server: "s.js" }).map((right) => right.split(" ")[0]), ["runs", "talks", "reads"]);
   assert.match(describeRights({ ...good, uses: [], places: { beside: "a.js" } }).join(), /threads you open/);
+  assert.match(describeRights({ ...good, uses: ["usage"] }).join(), /reads what your agents cost and how much of your limits is left/);
   assert.match(warning({ uses: ["usage"], places: { panel: "a.html" } }), /what your agents cost .* can get that out/);
 });
 test("the project's name is written in one place", () => {

@@ -1,6 +1,6 @@
 /** The mod API, version 1. What is declared here keeps working while mod.json says "api": 1. */
-import type { Context, Line, ListControl, ListItem, Move, Opened, Picture, Question, RowEntry, Status, ThreadInfo, ThreadRef, Usage } from "../shared/protocol.ts";
-export type { Context, Line, ListControl, ListItem, Move, Opened, Picture, Question, RowEntry, Status, ThreadInfo, ThreadRef, Usage };
+import type { Context, Limit, Line, ListControl, ListItem, Move, Opened, Picture, Question, RowEntry, Spend, Status, ThreadInfo, ThreadRef, Usage } from "../shared/protocol.ts";
+export type { Context, Limit, Line, ListControl, ListItem, Move, Opened, Picture, Question, RowEntry, Spend, Status, ThreadInfo, ThreadRef, Usage };
 
 /** Talks to the mod's own server part. */
 export interface ServerLink {
@@ -49,7 +49,7 @@ export interface PageApi extends ServerLink {
     /** For Enter in your page: sends if nothing is written and the question is ready, else puts the keys into the box. Only right after a press in your page. */
     send(): Promise<void>;
   };
-  /** What agents cost today and in the last seven days, and how much of the limits is used, as far as T3 Code knows. Ask again every minute at most; costs are read anew every three, and only while somebody looks. Needs "usage" in "uses". */
+  /** What agents cost today and in the last seven days, and how much of the limits is used, as far as T3 Code knows. Ask again every minute at most; costs are read anew every three, and only while T3 Code's window is seen. Needs "usage" in "uses". */
   usage(): Promise<Usage>;
   /** Opens a web address in T3 Code's browser, or in the system's where it has none. Only right after the reader pressed something in your page. Needs "open-link" in "uses". */
   openLink(url: string): Promise<void>;

@@ -26,7 +26,7 @@ const THREADS: ThreadInfo[] = [
 const SPEND = { costUsd: 12.4, tokens: 48_200_000, inputTokens: 47_000_000, cachedTokens: 44_100_000, cacheSavedUsd: 71.5, isPartial: false, services: [{ service: "claudeAgent", name: "Claude Code", costUsd: 9.1, tokens: 31_000_000 }, { service: "codex", name: "Codex", costUsd: 3.3, tokens: 17_000_000 }, { service: "opencode", name: "OpenCode", costUsd: 0, tokens: 200_000 }] };
 const inMinutes = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
 const USAGE: Usage = { today: SPEND, week: { ...SPEND, costUsd: 80.2, tokens: 310_000_000 }, limits: [
-  { service: "claudeAgent", name: "Claude", windows: [{ id: "five_hour", kind: "session", label: "Session", usedPercent: 91, minutes: 300, resetsAt: inMinutes(48) }, { id: "seven_day", kind: "weekly", label: "Weekly", usedPercent: 73, minutes: 10_080, resetsAt: inMinutes(5520) }] },
+  { service: "claudeAgent", name: "Claude Code", windows: [{ id: "five_hour", kind: "session", label: "Session", usedPercent: 91, minutes: 300, resetsAt: inMinutes(48) }, { id: "seven_day", kind: "weekly", label: "Weekly", usedPercent: 73, minutes: 10_080, resetsAt: inMinutes(5520) }] },
   { service: "codex", name: "Codex", windows: [{ id: "session", kind: "session", label: "Session", usedPercent: 0, minutes: 300, resetsAt: null }] },
 ] };
 
