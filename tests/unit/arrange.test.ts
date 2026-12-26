@@ -43,6 +43,15 @@ test("nonsense in an answer is dropped", () => {
   assert.deepEqual(odd.items.get("e:a"), { id: "e:a", hidden: false, under: undefined, html: undefined, after: undefined, color: undefined, section: undefined });
   assert.deepEqual(odd.controls, [{ id: "ok", label: "ok", options: { a: "1" } }]);
 });
+test("a list answer names where number jumps lead, up to nine known threads", () => {
+  const known = new Set(["e:a", "e:b", "e:c", "e:d"]);
+  assert.deepEqual(readAnswer({ items: [] }, known).jumps, []);
+  assert.deepEqual(readAnswer({ items: [], jumps: ["e:c", "gone", "e:a", "e:c", 7, null] }, known).jumps, ["e:c", "e:a"]);
+  const many = Array.from({ length: 12 }, (_, index) => `e:t${index + 1}`), all = new Set([...known, ...many]);
+  assert.deepEqual(readAnswer({ items: [], jumps: many }, all).jumps, many.slice(0, 9));
+  assert.deepEqual(readAnswer({ items: [], jumps: "e:a" }, known).jumps, []);
+  assert.deepEqual(readAnswer({ items: [], jumps: [""] }, known).jumps, []);
+});
 test("a thousand threads take less than a few milliseconds", () => {
   const threads = Array.from({ length: 1000 }, (_, index) => thread(`t${index}`)), own = list({ activeThreads: threads });
   const given = readAnswer({ items: threads.map(({ id }, index) => ({ id: `e:${id}`, under: index % 5 ? `e:t${index - (index % 5)}` : undefined })) }, new Set(threads.map(({ id }) => `e:${id}`)));

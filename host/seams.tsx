@@ -14,16 +14,18 @@ import type { SettingsSidebarNav } from "~/components/settings/SettingsSidebarNa
 import type { SidebarMenu } from "~/components/ui/sidebar";
 import type { SidebarThreadHeader } from "~/components/sidebar/SidebarThreadHeader";
 import type { SidebarThreadRow } from "~/components/sidebar/SidebarThreadRow";
+import type { SidebarDraftBlock } from "~/components/sidebar/SidebarDraftBlock";
 import type { SidebarProjectScopeMenu } from "~/components/sidebar/SidebarProjectScopeMenu";
 import type { ThreadHoverCardTrigger } from "~/components/ThreadHoverCard";
 import type { VirtualizedComboboxList } from "~/components/VirtualizedComboboxList";
 import type { RightPanelSurfaceContent } from "~/components/chat/RightPanelSurfaceContent";
 import type { PanelTabCloseButton } from "~/components/ui/panel-tab-close-button";
 import { Asks } from "./Asks.tsx";
+import { JumpHints } from "./jumps.tsx";
 import { Answer, BesideMod, Chat, Working } from "./beside.tsx";
 import { Gate, Mounts } from "./full.tsx";
 import { FilterButton, FilterList } from "./list/Filter.tsx";
-import { ListControls, ListMod, ModRow, Surface } from "./list/List.tsx";
+import { DraftBlock, ListControls, ListMod, ModRow, Surface } from "./list/List.tsx";
 import { Lines } from "./lines.tsx";
 import { Boundary, Card, FooterMenu, InFooter, Page, Services, Top } from "./places.tsx";
 import { SettingsNav } from "./Mods.tsx";
@@ -33,7 +35,7 @@ import { Modal, PicturesAlone, SideThread, TabContent, TabFrames, TabIcon } from
 
 const safe = (node: ReactNode) => <Boundary>{node}</Boundary>;
 
-export const root = (T3: typeof AppRoot, props: ComponentProps<typeof AppRoot>) => <><T3 {...props} />{safe(<Services router={props.router} />)}{safe(<ListMod />)}{safe(<BesideMod />)}</>;
+export const root = (T3: typeof AppRoot, props: ComponentProps<typeof AppRoot>) => <><T3 {...props} />{safe(<Services router={props.router} />)}{safe(<JumpHints router={props.router} />)}{safe(<ListMod />)}{safe(<BesideMod />)}</>;
 
 export const layout = (T3: typeof AppSidebarLayout, props: ComponentProps<typeof AppSidebarLayout>) => <Gate><T3 {...props}><Page>{props.children}</Page>{safe(<Mounts />)}{safe(<TabFrames />)}{safe(<Modal />)}{safe(<PicturesAlone />)}</T3></Gate>;
 
@@ -73,6 +75,8 @@ export const line = (T3: typeof ComposerBannerStack, props: ComponentProps<typeo
 export const controls = (T3: typeof SidebarThreadHeader, props: ComponentProps<typeof SidebarThreadHeader>) => <><T3 {...props} />{safe(<Top header={props} />)}{safe(<ListControls />)}</>;
 
 export const row = (T3: typeof SidebarThreadRow, props: ComponentProps<typeof SidebarThreadRow>) => <Boundary fallback={<T3 {...props} />}><ModRow T3={T3} props={props} /></Boundary>;
+
+export const drafts = (T3: typeof SidebarDraftBlock, props: ComponentProps<typeof SidebarDraftBlock>) => <Boundary fallback={<T3 {...props} />}><DraftBlock T3={T3} props={props} /></Boundary>;
 
 export const chat = (T3: typeof ThreadTimeline, props: ComponentProps<typeof ThreadTimeline>) => <Boundary fallback={<T3 {...props} />}><Chat T3={T3} props={props} /></Boundary>;
 

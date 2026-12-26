@@ -70,6 +70,15 @@ export function listedThreads(): ThreadInfo[] {
   const known = names();
   return partitioned(readVisibleThreadShells()).flatMap(([section, threads]) => threads.slice(0, PER_SECTION).map((thread) => threadInfo(thread, section, known)));
 }
+/** A thread by the id a list answer uses: environmentId:threadId. */
+export function threadRefOf(id: string): ThreadRef | null {
+  for (const [, threads] of seenThreads() ?? []) {
+    const thread = threads.find((one) => threadKey(one) === id);
+    if (thread) return { environmentId: thread.environmentId, threadId: thread.id };
+  }
+  const thread = readVisibleThreadShells().find((one) => threadKey(one) === id);
+  return thread ? { environmentId: thread.environmentId, threadId: thread.id } : null;
+}
 export const isThread = (environmentId: unknown, threadId: unknown) =>
   [...readVisibleThreadShells(), ...(seenThreads() ?? []).flatMap(([, threads]) => threads)].some((thread) => thread.environmentId === environmentId && thread.id === threadId);
 

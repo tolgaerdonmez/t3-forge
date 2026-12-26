@@ -1,4 +1,4 @@
-// What a mod's list file gets as `t3`. The file exports { controls, list(threads, view), onMove(move, view), onMenu(entry, id, view) }. The one for beside an answer exports { beside(thread) }.
+// What a mod's list file gets as `t3`. The file exports { controls, list(threads, view), jumps?(threads, view), onMove(move, view), onMenu(entry, id, view) }. The one for beside an answer exports { beside(thread) }.
 async function start([base, file, place]) {
   let mod = null, given = null, moves = 0;
   const server = t3Link(base, (message) => postMessage(message));
@@ -13,7 +13,12 @@ async function start([base, file, place]) {
   };
   const run = (view) => {
     if (!mod || !given) return;
-    try { postMessage({ t3: "list", value: place === "beside" ? { items: given.threads.map((thread) => ({ id: thread.id, html: mod.beside(thread) })) } : { controls: mod.controls ?? [], items: mod.list(given.threads, given.view), ...(moves > 0 ? { moves } : {}) }, ...(view ? { view } : {}) }); }
+    try {
+      const items = place === "beside" ? given.threads.map((thread) => ({ id: thread.id, html: mod.beside(thread) })) : mod.list(given.threads, given.view);
+      // Optional: where thread.jump.1..9 should lead instead of the rows T3 Code has. An older host ignores it.
+      const jumps = place === "beside" || typeof mod.jumps !== "function" ? undefined : mod.jumps(given.threads, given.view);
+      postMessage({ t3: "list", value: place === "beside" ? { items } : { controls: mod.controls ?? [], items, ...(jumps === undefined ? {} : { jumps }), ...(moves > 0 ? { moves } : {}) }, ...(view ? { view } : {}) });
+    }
     catch (error) { postMessage({ t3: "list", error: String(error) }); }
   };
   addEventListener("message", ({ data }) => { if (data?.t3 === "threads") { given = data.value; run(); }

@@ -84,6 +84,12 @@ export interface ListMod {
    */
   list(threads: ThreadInfo[], view: Record<string, unknown>): ListItem[];
   /**
+   * Optional: where T3 Code's thread jump shortcuts (thread.jump.1..9) lead while this mod arranges the list. Up to nine
+   * thread ids from threads, in displayed order. A number with no entry here (or on an older host) keeps T3 Code's own jump.
+   * Rows that are not named show no jump hint; named rows show T3 Code's bound shortcut.
+   */
+  jumps?(threads: ThreadInfo[], view: Record<string, unknown>): string[];
+  /**
    * The reader moved a row that is `movable`. Keep the order yourself; list() runs right after, and has to answer in it.
    * What it returns chooses in your own menus: { sort: "mine" }.
    */

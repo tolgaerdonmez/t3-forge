@@ -81,6 +81,8 @@ async function seeded(checkout: string, signIn: SignIn, wanted: Sample): Promise
     // Otherwise T3 Code shows this computer's name, also in pictures that are published.
     environmentName: "Demo",
     providerInstances: { replay: { driver: "acpRegistry", displayName: "Replay", enabled: true, config: { source: "local", commandPath: process.execPath, commandArgs: [agent] } } } }));
+  // T3 Code's default thread jumps are desktop-only; the checks run in a browser, so bind them there too.
+  fs.writeFileSync(path.join(home, "t3/userdata/keybindings.json"), JSON.stringify(Array.from({ length: 9 }, (_, index) => ({ key: `mod+${index + 1}`, command: `thread.jump.${index + 1}`, when: "!modelPickerOpen" }))));
   const { child, port, environmentId } = await serve(checkout, home);
   try {
     await t3Command(checkout, home, ["project", "add", PROJECT]);

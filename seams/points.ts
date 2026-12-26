@@ -30,6 +30,7 @@ export const POINTS: readonly Point[] = [
   place("working", "components/chat/TimelineWorkGroupRows.tsx", "WorkingTimelineRow", "drawings beside an answer that has no word yet"),
   place("controls", "components/sidebar/SidebarThreadHeader.tsx", "SidebarThreadHeader", "the top of the sidebar, and what is wrong with the thread list"),
   place("row", "components/sidebar/SidebarThreadRow.tsx", "SidebarThreadRow", "redrawn threads"),
+  place("drafts", "components/sidebar/SidebarDraftBlock.tsx", "SidebarDraftBlock", "jump hints on drafts match the list mod's jumps"),
   place("surface", "components/ThreadHoverCard.tsx", "ThreadHoverCardTrigger", "a mod's drawing inside T3 Code's own row, with its hover card and buttons"),
   place("filter", "components/sidebar/SidebarProjectScopeMenu.tsx", "SidebarProjectScopeMenu", "the mark on the filter button, and whose menu is open"),
   place("filterlist", "components/VirtualizedComboboxList.tsx", "VirtualizedComboboxList", "the thread list's menus in the filter button"),

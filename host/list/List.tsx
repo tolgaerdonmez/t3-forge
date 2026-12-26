@@ -10,8 +10,9 @@ import { ProjectFavicon } from "~/components/ProjectFavicon";
 import { useLanguage } from "../language.ts";
 import { EnvironmentMachineIcon } from "~/components/EnvironmentMachineIcon";
 import { sidebarProviderEntriesAtom } from "~/components/Sidebar";
-import { RelativeTimeLabel, resolveSidebarThreadStatus, SidebarProviderStack, type SidebarThreadRow, ThreadTopStatusLabel } from "~/components/sidebar/SidebarThreadRow";
+import { JumpHintBadge, RelativeTimeLabel, resolveSidebarThreadStatus, SidebarProviderStack, type SidebarThreadRow, ThreadTopStatusLabel } from "~/components/sidebar/SidebarThreadRow";
 import type { ThreadHoverCardTrigger } from "~/components/ThreadHoverCard";
+import type { SidebarDraftBlock } from "~/components/sidebar/SidebarDraftBlock";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { cn } from "~/lib/utils";
 import { useProjects } from "~/state/entities";
@@ -22,6 +23,7 @@ import type { ModInfo } from "../../shared/protocol.ts";
 import { getState, subscribe, update, useHub, useListMod } from "../hub.ts";
 import { drawnThreads } from "../threads.ts";
 import { ModWorker, useModStyles } from "../Worker.tsx";
+import { jumpLabelFor, useJumpOverride } from "../jumps.tsx";
 import { wordsIn } from "../words.ts";
 import { readAnswer, threadKey } from "./arrange.ts";
 import { step, stepOf, useDrag, useGoesAlong, useStep } from "./drag.ts";
@@ -90,7 +92,7 @@ const Drawn = createContext<Drawing | null>(null);
 const NO_LINES: RowProps["layout"] = { top: [], middle: [], bottom: [], hidden: [], keepLines: [] };
 
 export function ModRow({ T3, props }: { T3: ComponentType<RowProps>; props: RowProps }) {
-  const id = threadKey(props.thread), item = useItem(id), depth = useDepth(id), { css } = useList(), by = useStep(id), goesAlong = useGoesAlong(id), words = wordsIn(useLanguage());
+  const id = threadKey(props.thread), item = useItem(id), depth = useDepth(id), { css } = useList(), by = useStep(id), goesAlong = useGoesAlong(id), words = wordsIn(useLanguage()), jump = useJumpOverride();
   // A mod's page covers T3 Code's chat, so no thread row is the one on screen while it stands there.
   const isPageOpen = useSyncExternalStore(subscribe, () => getState().page !== null);
   const { sortable, onContextMenu } = props, isMovable = item.movable === true && depth === 0, stays = item.stays === true;
@@ -123,7 +125,7 @@ export function ModRow({ T3, props }: { T3: ComponentType<RowProps>; props: RowP
     if (props.isRouteThread && getState().page !== null) update({ page: null });
     props.onThreadActivate(ref);
   };
-  const own = { ...props, isActive: isPageOpen ? false : props.isActive, onThreadClick, onThreadActivate, sortable: moved, onContextMenu: openMenu, dropVerb,
+  const own = { ...props, jumpLabel: jumpLabelFor(jump, id, props.jumpLabel), isActive: isPageOpen ? false : props.isActive, onThreadClick, onThreadActivate, sortable: moved, onContextMenu: openMenu, dropVerb,
     // T3 Code's own row then has no buttons for it, and keeps its pin and the pen of a draft.
     ...(stays ? { settlementSupported: false, snoozeSupported: false } : {}) };
   if (item.html !== undefined)
@@ -226,10 +228,18 @@ function OwnSurface({ T3, props: { render, children, ...rest }, drawing: { props
     >
       <span ref={inside} hidden />
       <Markup html={html} css={css} parts={partsOf(props, html, children)} />
+      {/* A mod that draws its own actions gets T3 Code's hint badge there; one without draws it here. */}
+      {props.jumpLabel && !asksFor(html, "actions") ? <span data-mod-jump-hint="" style={{ position: "absolute", insetInlineEnd: 8, top: 6, zIndex: 5, pointerEvents: "none" }}><JumpHintBadge label={props.jumpLabel} /></span> : null}
       {/* A mod that names no place for the title gets the field over its row, in the middle. */}
       {props.isRenaming && !asksFor(html, "title") ? <TitleField props={props} style={{ position: "absolute", insetInline: 8, top: "50%", width: "auto", transform: "translateY(-50%)", height: 24, fontSize: 13 }} /> : null}
     </T3>
   );
+}
+
+/** Drafts don't show T3 Code's number hints while a mod names where those numbers lead: the mod skips drafts. */
+export function DraftBlock({ T3, props }: { T3: ComponentType<ComponentProps<typeof SidebarDraftBlock>>; props: ComponentProps<typeof SidebarDraftBlock> }) {
+  const jump = useJumpOverride();
+  return jump === null ? <T3 {...props} /> : <T3 {...props} jumpLabelByDraftId={null} />;
 }
 
 /** Below the head of the sidebar. The menus themselves are in T3 Code's filter button; here stands what went wrong, and the settings when they are open. */

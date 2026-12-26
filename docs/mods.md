@@ -243,6 +243,7 @@ export default {
 | `html` | markup instead of the lines in T3 Code's row. The row stays T3 Code's: hover card, click, menu, renaming, choosing several, dropping files, dragging, keyboard |
 | `movable`, `stays`, `menu` | [see below](#menu-and-order-of-the-rows) |
 
+- `jumps(threads, view)` (optional) returns up to nine thread ids from `threads`, in displayed order: T3 Code's `thread.jump.1..9` shortcuts open them instead of the rows T3 Code would count. Drafts, other rows and numbers with no entry keep T3 Code's own jump. While a mod names jumps, its rows show the shortcut bound for their entry and other rows show no jump hint. It runs right after `list()`, on hosts that know it; an older host ignores it.
 - Markup is cleaned: no scripts, links or addresses. **Escape titles**, they can hold `<`. Its styles come from a `.css` file with the name of the list file, and reach only your markup.
 - `data-t3` marks where T3 Code draws its own things in your row. What you write inside stands there when it has nothing to draw:
   - `<b data-t3="title">…</b>`: the field for renaming, in your title's place, letters and height. Let the element take the free width. Without it the field lies over the row.

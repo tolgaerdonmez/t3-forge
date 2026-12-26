@@ -27,6 +27,14 @@ import { usage } from "./usage.ts";
 let router: AppRouter | null = null;
 export const setRouter = (next: AppRouter) => { router = next; };
 
+/** Opens a thread. Another thread closes a mod's page by itself; the same one clears it here, and it would be one more step back. */
+export async function openThreadRef({ environmentId, threadId }: ThreadRef) {
+  const [, environment, thread] = /^\/([^/]+)\/([^/]+)$/.exec(router?.history.location.pathname ?? "") ?? [];
+  if (environment === environmentId && thread !== undefined && decodeURIComponent(thread) === threadId) return update({ page: null, modal: null });
+  update({ modal: null });
+  await router?.navigate({ to: "/$environmentId/$threadId", params: { environmentId: environmentId as never, threadId: threadId as never } });
+}
+
 /** One entry per call in api/types.d.ts. `use`: what the mod must have named in "uses". */
 const CALLS: Record<string, { readonly use?: string; readonly run: (mod: ModInfo, input: never, place: { /** Did the reader press something in the mod a moment ago? */ readonly isPressed: boolean; /** The same, but it may have been a key that the page took: for what does no harm then. */ readonly isActive: boolean; readonly close?: (() => void) | undefined; readonly focus: () => void; readonly from?: ThreadRef | null | undefined; readonly writer: Writer | null; readonly openLink: (url: unknown, isPressed: boolean) => Promise<void> }) => unknown }> = {
   "threads.list": { use: "threads", run: () => listedThreads() },
@@ -34,11 +42,7 @@ const CALLS: Record<string, { readonly use?: string; readonly run: (mod: ModInfo
     use: "open-thread",
     run: async (_mod, { environmentId, threadId }: ThreadRef) => {
       if (!isThread(environmentId, threadId)) throw new Error("There is no such thread");
-      // Another thread closes the page by itself. Closed before, it would be one more step back.
-      const [, environment, thread] = /^\/([^/]+)\/([^/]+)$/.exec(router?.history.location.pathname ?? "") ?? [];
-      if (environment === environmentId && thread !== undefined && decodeURIComponent(thread) === threadId) return update({ page: null, modal: null });
-      update({ modal: null });
-      await router?.navigate({ to: "/$environmentId/$threadId", params: { environmentId: environmentId as never, threadId: threadId as never } });
+      await openThreadRef({ environmentId, threadId });
     },
   },
   "threads.send": { use: "send-messages", run: (mod, { thread, text }: { thread: ThreadRef; text: unknown }, { isPressed }) => sendTo(mod.id, thread, text, isPressed) },

@@ -6,15 +6,17 @@ export interface Answer {
   readonly order: ReadonlyMap<string, number>;
   readonly depth: ReadonlyMap<string, number>;
   readonly controls: readonly ListControl[];
+  /** Where the mod's first nine number shortcuts lead: thread ids, in the order it means. */
+  readonly jumps: readonly string[];
 }
-export const NO_ANSWER: Answer = { items: new Map(), order: new Map(), depth: new Map(), controls: [] };
+export const NO_ANSWER: Answer = { items: new Map(), order: new Map(), depth: new Map(), controls: [], jumps: [] };
 
 const ITEM_LIMIT = 5000, HTML_LIMIT = 20_000, DEPTH_LIMIT = 4;
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 
 /** Takes an answer apart, so nothing a mod can say breaks the list. `known`: the threads it was asked about. */
 export function readAnswer(value: unknown, known: ReadonlySet<string>): Answer {
-  const { items: rawItems, controls: rawControls } = isRecord(value) ? value : { items: undefined, controls: undefined };
+  const { items: rawItems, controls: rawControls, jumps: rawJumps } = isRecord(value) ? value : { items: undefined, controls: undefined, jumps: undefined };
   const text = (raw: unknown, limit = HTML_LIMIT) => (typeof raw === "string" && raw.length <= limit ? raw : undefined);
   const given = new Map<string, ListItem>();
   for (const raw of Array.isArray(rawItems) ? rawItems.slice(0, ITEM_LIMIT) : []) {
@@ -44,7 +46,8 @@ export function readAnswer(value: unknown, known: ReadonlySet<string>): Answer {
       ? [{ id: raw.id, label: text(raw.label, 60) ?? raw.id, options: Object.fromEntries(Object.entries(raw.options).slice(0, 50).map(([key, label]) => [key, String(label)])), ...(raw.marks === false ? { marks: false } : {}) }]
       : [],
   );
-  return { items, order: new Map([...given.keys()].map((id, index) => [id, index])), depth, controls };
+  const jumps = [...new Set((Array.isArray(rawJumps) ? rawJumps.slice(0, 9) : []).flatMap((id: unknown): string[] => (typeof id === "string" && id.length > 0 && id.length <= 200 && known.has(id) ? [id] : [])))].slice(0, 9);
+  return { items, order: new Map([...given.keys()].map((id, index) => [id, index])), depth, controls, jumps };
 }
 
 /** The same order with one row elsewhere. */
