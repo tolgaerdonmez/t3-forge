@@ -19,7 +19,7 @@ import { useThreadSelectionStore } from "~/threadSelectionStore";
 import { useUiStateStore } from "~/uiStateStore";
 import { useEnvironmentIdentities } from "~/state/environments";
 import type { ModInfo } from "../../shared/protocol.ts";
-import { useHub, useListMod } from "../hub.ts";
+import { getState, update, useHub, useListMod } from "../hub.ts";
 import { drawnThreads } from "../threads.ts";
 import { ModWorker, useModStyles } from "../Worker.tsx";
 import { wordsIn } from "../words.ts";
@@ -111,7 +111,17 @@ export function ModRow({ T3, props }: { T3: ComponentType<RowProps>; props: RowP
   }, [id, menu, isMovable, stays, onContextMenu, words]);
   if (props.preview) return <T3 {...props} />;
   const indent = depth * INDENT, bar = isColor(item.color) ? `inset 2px 0 0 ${item.color}` : undefined;
-  const own = { ...props, sortable: moved, onContextMenu: openMenu, dropVerb,
+  // T3 Code's row for the open thread doesn't change the route, so a mod's page over it would stay. A press there gives the chat back.
+  const onThreadClick: RowProps["onThreadClick"] = (event, ref) => {
+    const nested = event.target instanceof Element && event.target.closest("a, button") !== null;
+    if (props.isRouteThread && getState().page !== null && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && !nested) update({ page: null });
+    props.onThreadClick(event, ref);
+  };
+  const onThreadActivate: RowProps["onThreadActivate"] = (ref) => {
+    if (props.isRouteThread && getState().page !== null) update({ page: null });
+    props.onThreadActivate(ref);
+  };
+  const own = { ...props, onThreadClick, onThreadActivate, sortable: moved, onContextMenu: openMenu, dropVerb,
     // T3 Code's own row then has no buttons for it, and keeps its pin and the pen of a draft.
     ...(stays ? { settlementSupported: false, snoozeSupported: false } : {}) };
   if (item.html !== undefined)

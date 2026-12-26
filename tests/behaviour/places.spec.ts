@@ -49,6 +49,27 @@ test("a page covers the chat and gives it back, with what was typed there", asyn
   expect(await t3.stillHere()).toBe(true);
 });
 
+test("the thread already on screen comes back from a mod's page, and a panel stays in its thread", async ({ t3, page }) => {
+  await t3.writingBox().click();
+  await page.keyboard.type("still here");
+  await t3.entry("inbox").click({ modifiers: ["ControlOrMeta"] });
+  await expect(t3.frame("page", "inbox").getByText("Release today or on Monday?")).toBeVisible();
+  await expect(t3.writingBox()).toBeHidden();
+  // The row that is already open doesn't change the route, so the page has to give way by itself.
+  await t3.rowsRest();
+  await t3.row("card").locator("[data-sidebar-row]").click();
+  await expect(page.locator("[data-mod-page=inbox]")).toHaveCount(0);
+  await expect(t3.writingBox()).toBeVisible();
+  await expect(t3.writingBox()).toContainText("still here");
+  expect(await t3.stillHere()).toBe(true);
+  // A panel is part of the thread and stays there, as T3 Code's own tabs do.
+  await t3.entry("inbox").click();
+  await expect(t3.frame("panel", "inbox").getByText("Release today or on Monday?")).toBeVisible();
+  await t3.rowsRest();
+  await t3.row("card").locator("[data-sidebar-row]").click();
+  await expect(t3.frame("panel", "inbox").getByText("Release today or on Monday?")).toBeVisible();
+});
+
 test("when the hub stops, the entries stay, say so, and are back with it", async ({ t3, desk, front, page }) => {
   const note = t3.entry("@off"), said = page.getByRole("dialog").locator("[data-mod-trouble]");
   await expect(t3.entry("inbox")).toBeEnabled();
