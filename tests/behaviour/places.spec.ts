@@ -50,24 +50,32 @@ test("a page covers the chat and gives it back, with what was typed there", asyn
 });
 
 test("the thread already on screen comes back from a mod's page, and a panel stays in its thread", async ({ t3, page }) => {
+  const activeRows = page.locator('li[data-thread-item] [data-sidebar-row][aria-current="page"]');
+  await expect(activeRows).toHaveCount(1);
   await t3.writingBox().click();
   await page.keyboard.type("still here");
   await t3.entry("inbox").click({ modifiers: ["ControlOrMeta"] });
   await expect(t3.frame("page", "inbox").getByText("Release today or on Monday?")).toBeVisible();
   await expect(t3.writingBox()).toBeHidden();
+  // A page covers the chat: no thread row is the open thread while it stands there.
+  await expect(activeRows).toHaveCount(0);
+  await expect(page.locator('li[data-thread-item] [data-sidebar-row][class~="bg-sidebar-row-active"]')).toHaveCount(0);
   // The row that is already open doesn't change the route, so the page has to give way by itself.
   await t3.rowsRest();
   await t3.row("card").locator("[data-sidebar-row]").click();
   await expect(page.locator("[data-mod-page=inbox]")).toHaveCount(0);
+  await expect(activeRows).toHaveCount(1);
   await expect(t3.writingBox()).toBeVisible();
   await expect(t3.writingBox()).toContainText("still here");
   expect(await t3.stillHere()).toBe(true);
-  // A panel is part of the thread and stays there, as T3 Code's own tabs do.
+  // A panel is part of the thread: the chat stays and so does its row's active state, as T3 Code's own tabs do.
   await t3.entry("inbox").click();
   await expect(t3.frame("panel", "inbox").getByText("Release today or on Monday?")).toBeVisible();
+  await expect(activeRows).toHaveCount(1);
   await t3.rowsRest();
   await t3.row("card").locator("[data-sidebar-row]").click();
   await expect(t3.frame("panel", "inbox").getByText("Release today or on Monday?")).toBeVisible();
+  await expect(activeRows).toHaveCount(1);
 });
 
 test("when the hub stops, the entries stay, say so, and are back with it", async ({ t3, desk, front, page }) => {

@@ -1,5 +1,5 @@
 /** Runs the list mod and draws its rows. */
-import { cloneElement, type ComponentProps, type ComponentType, createContext, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode, use, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { cloneElement, type ComponentProps, type ComponentType, createContext, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode, use, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { TriangleAlert } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
 import { useGT } from "gt-react";
@@ -19,7 +19,7 @@ import { useThreadSelectionStore } from "~/threadSelectionStore";
 import { useUiStateStore } from "~/uiStateStore";
 import { useEnvironmentIdentities } from "~/state/environments";
 import type { ModInfo } from "../../shared/protocol.ts";
-import { getState, update, useHub, useListMod } from "../hub.ts";
+import { getState, subscribe, update, useHub, useListMod } from "../hub.ts";
 import { drawnThreads } from "../threads.ts";
 import { ModWorker, useModStyles } from "../Worker.tsx";
 import { wordsIn } from "../words.ts";
@@ -91,6 +91,8 @@ const NO_LINES: RowProps["layout"] = { top: [], middle: [], bottom: [], hidden: 
 
 export function ModRow({ T3, props }: { T3: ComponentType<RowProps>; props: RowProps }) {
   const id = threadKey(props.thread), item = useItem(id), depth = useDepth(id), { css } = useList(), by = useStep(id), goesAlong = useGoesAlong(id), words = wordsIn(useLanguage());
+  // A mod's page covers T3 Code's chat, so no thread row is the one on screen while it stands there.
+  const isPageOpen = useSyncExternalStore(subscribe, () => getState().page !== null);
   const { sortable, onContextMenu } = props, isMovable = item.movable === true && depth === 0, stays = item.stays === true;
   const dropVerb = stays && props.dropVerb === "settle" ? null : props.dropVerb;
   // Where T3 Code itself has a use for the row, like settling it, that is what a release does.
@@ -121,7 +123,7 @@ export function ModRow({ T3, props }: { T3: ComponentType<RowProps>; props: RowP
     if (props.isRouteThread && getState().page !== null) update({ page: null });
     props.onThreadActivate(ref);
   };
-  const own = { ...props, onThreadClick, onThreadActivate, sortable: moved, onContextMenu: openMenu, dropVerb,
+  const own = { ...props, isActive: isPageOpen ? false : props.isActive, onThreadClick, onThreadActivate, sortable: moved, onContextMenu: openMenu, dropVerb,
     // T3 Code's own row then has no buttons for it, and keeps its pin and the pen of a draft.
     ...(stays ? { settlementSupported: false, snoozeSupported: false } : {}) };
   if (item.html !== undefined)
