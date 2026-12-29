@@ -4,7 +4,7 @@ import { expect, test, world } from "../support/desk.ts";
 import { startFront } from "../support/front.ts";
 
 const thread = () => `/${world().environmentId}/${encodeURIComponent(world().threads.card)}`;
-// T3 Code colors code a moment after the rest is there, so a thread is ready when the last block's text is.
+// T3 Code colors code after the rest is there, so a thread is ready when the last block's text is; the highlighter can take seconds on a busy runner.
 const SCREENS: Record<string, { at: () => string; ready: string; dark?: boolean; phone?: boolean }> = {
   thread: { at: thread, ready: "text=echo" },
   "thread, dark": { at: thread, ready: "text=echo", dark: true },
@@ -16,13 +16,14 @@ const picture = (page: Page) => page.screenshot({ animations: "disabled", caret:
 
 for (const [name, { at, ready, dark, phone }] of Object.entries(SCREENS))
   test(`${name} is the same with and without the host`, async ({ browser }) => {
+    test.setTimeout(45_000);
     const open = async (folder: string) => {
       const front = await startFront(folder, world().port);
       const context = await browser.newContext({ storageState: world().state, colorScheme: dark ? "dark" : "light", reducedMotion: "reduce", viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 860 } });
       const page = await context.newPage();
       await page.clock.setFixedTime(new Date("2030-01-01T12:00:00Z"));
       await page.goto(front.url + at());
-      await page.locator(ready).first().waitFor();
+      await page.locator(ready).first().waitFor({ timeout: 20_000 });
       await page.waitForLoadState("networkidle").catch(() => {});
       await page.evaluate(() => document.fonts.ready);
       return { page, close: async () => { await context.close(); await front.close(); } };

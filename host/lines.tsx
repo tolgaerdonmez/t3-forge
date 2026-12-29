@@ -91,7 +91,7 @@ function Line({ id, threadId, children, onPress }: { id: string; threadId: strin
     };
     // Whatever a press does, the pointer that came for it does nothing more.
     const press = () => clearTimeout(timer);
-    const leave = (event: PointerEvent) => { track(event); schedule(); };
+    const leave = () => schedule();
     line.addEventListener("pointerenter", enter);
     line.addEventListener("pointermove", move);
     line.addEventListener("pointerleave", leave);
