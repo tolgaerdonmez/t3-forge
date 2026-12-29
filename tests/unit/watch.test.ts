@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 import { releaseOf } from "../../.github/scripts/release.ts";
-import { entryFor, markOf } from "../../.github/scripts/watch.ts";
+import { entryFor, markOf, todoFor } from "../../.github/scripts/watch.ts";
 import { compareVersions } from "../../shared/versions.ts";
 
 const ROOT = path.join(import.meta.dirname, "../.."), made: string[] = [], COMMIT = "a".repeat(40);
@@ -67,10 +67,18 @@ test("an issue or a pull request of a stranger, by our name for it, stops nothin
   assert.match(told, /issue create/);
   assert.doesNotMatch(told, /issue (edit|close)/);
 });
-test("what is coming is checked once a day", () => {
-  const todoOf = (tags: string[]) => github(tags).run("watch.ts", ["look", "early"]).todo;
-  assert.deepEqual(todoOf(["v0.1.17", "v0.1.18-nightly.20261223.1", "v0.1.18-nightly.20261224.2"]).map(({ t3 }) => t3), ["main", "v0.1.18-nightly.20261224.2", "v0.1.18-nightly.20261224.2"]);
-  assert.deepEqual(todoOf(["v0.1.18", "v0.1.18-nightly.20261224.2"]), [{ t3: "main", commit: "", groups: "contract" }], "that nightly is older than the release");
+test("a release gets both halves of its check, and nothing on main", () => {
+  assert.deepEqual(todoFor(null), []);
+  assert.deepEqual(todoFor({ tag: "v0.1.18", commit: COMMIT }).map(({ t3, commit, groups }) => [t3, commit, groups]), [["v0.1.18", COMMIT, "unit api contract"], ["v0.1.18", COMMIT, "behaviour same looks"]]);
+});
+test("only normal releases are followed, every half hour and by hand", () => {
+  const read = (name: string) => fs.readFileSync(path.join(ROOT, name), "utf8"), workflow = read(".github/workflows/t3-code.yml");
+  assert.match(workflow, /schedule: \[\{ cron: "7,37 \* \* \* \*" \}\]/);
+  assert.match(workflow, /\n  workflow_dispatch:\n/);
+  assert.doesNotMatch(workflow, /early|nightly|17 4 \* \* \*/);
+  assert.doesNotMatch(workflow, /inputs:|KIND/);
+  assert.match(workflow, /needs: \[look, fit\]\n    if: needs\.fit\.result == 'success'/);
+  for (const name of [".github/scripts/watch.ts", ".github/scripts/public-mods.ts"]) assert.doesNotMatch(read(name), /nightly|early|t3: "main"/, name);
 });
 test("what failed stands in one issue, which ends when it fits again", () => {
   const { root, run } = github([]), closed = github([], { issues: RED });

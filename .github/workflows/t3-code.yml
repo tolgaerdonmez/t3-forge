@@ -1,15 +1,13 @@
 name: T3 Code
-# Does the host still fit T3 Code? Every half hour: is a new release out? Once a day: what is coming, so most breaks are known before.
+# Does the host still fit T3 Code? Every half hour: is a new release out?
 on:
-  schedule: [{ cron: "7,37 * * * *" }, { cron: "17 4 * * *" }]
+  schedule: [{ cron: "7,37 * * * *" }]
   workflow_dispatch:
-    inputs: { kind: { type: choice, options: [release, early], default: release } }
 permissions: { contents: read }
 env:
-  KIND: ${{ inputs.kind || (github.event.schedule == '17 4 * * *' && 'early') || 'release' }}
   RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 # A second look waits for the check that the first one started.
-concurrency: { group: "t3-code-${{ inputs.kind || github.event.schedule }}" }
+concurrency: { group: "t3-code-${{ github.event.schedule || github.event_name }}" }
 
 jobs:
   look:
@@ -18,14 +16,14 @@ jobs:
     timeout-minutes: 5
     permissions: { contents: read, issues: read, pull-requests: read }
     env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
-    outputs: { kind: "${{ env.KIND }}", todo: "${{ steps.look.outputs.todo }}", tag: "${{ steps.look.outputs.tag }}", commit: "${{ steps.look.outputs.commit }}" }
+    outputs: { todo: "${{ steps.look.outputs.todo }}", tag: "${{ steps.look.outputs.tag }}", commit: "${{ steps.look.outputs.commit }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .node-version }
       - id: look
-        run: node .github/scripts/watch.ts look "$KIND"
+        run: node .github/scripts/watch.ts look release
 
   fit:
     needs: look
@@ -34,7 +32,7 @@ jobs:
       fail-fast: false
       matrix: { include: "${{ fromJSON(needs.look.outputs.todo) }}" }
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     # It runs T3 Code's code, so it gets no token and may write nothing.
     env: { T3: "${{ matrix.t3 }}", COMMIT: "${{ matrix.commit }}" }
     steps:
@@ -54,7 +52,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: { contents: read, issues: write, actions: read }
-    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", KIND: "${{ needs.look.outputs.kind }}", TAG: "${{ needs.look.outputs.tag }}", RESULT: "${{ needs.fit.result }}" }
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", TAG: "${{ needs.look.outputs.tag }}", RESULT: "${{ needs.fit.result }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -62,12 +60,12 @@ jobs:
         with: { node-version-file: .node-version }
       - if: needs.fit.result == 'failure'
         run: gh run download "${{ github.run_id }}" --dir said
-      - run: node .github/scripts/watch.ts tell "$KIND"
+      - run: node .github/scripts/watch.ts tell release
 
   # Nothing merges itself.
   pin:
     needs: [look, fit]
-    if: needs.look.outputs.kind == 'release' && needs.fit.result == 'success'
+    if: needs.fit.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: { contents: write, pull-requests: write }

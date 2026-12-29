@@ -125,7 +125,7 @@ More in [SECURITY.md](SECURITY.md).
 
 ## Alternatives
 
-- **[T3 Code Extensions](https://github.com/ZiHao256/t3code-extensions)** has a lot that is missing here: a store inside T3 Code, Windows, tray icons and notifications, and extensions that work with T3 Code's own parts and data. It changes a copy of the app, each version of it for one release of T3 Code, and its extensions run with full permissions. Here the official app stays as it is, signed and with its own updates, most mods are shut in, one that wants all of T3 Code has to say so, mods change while T3 Code is open, and T3 Code's nightlies are followed.
+- **[T3 Code Extensions](https://github.com/ZiHao256/t3code-extensions)** has a lot that is missing here: a store inside T3 Code, Windows, tray icons and notifications, and extensions that work with T3 Code's own parts and data. It changes a copy of the app, each version of it for one release of T3 Code, and its extensions run with full permissions. Here the official app stays as it is, signed and with its own updates, most mods are shut in, one that wants all of T3 Code has to say so, mods change while T3 Code is open, and T3 Code's releases are followed.
 - **[SwapUI](https://github.com/AlexDemzz/swapui)** and **[t3-extensions](https://github.com/decocereus/t3-extensions)** bring whole frontends, themes and layouts. They can change T3 Code's look as a whole.
 - **[T3 Code Enhancer](https://github.com/Barometer-2002/t3code-enhancer)** repacks the installed app with a theme, a tray icon, diffs in the chat and more.
 

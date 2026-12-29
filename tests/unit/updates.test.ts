@@ -30,13 +30,29 @@ const json = (root: string, home: Home, words: string[], env: NodeJS.ProcessEnv 
 /** Says who made the page instead of making it for minutes. */
 const PAGE = `import fs from "node:fs"; import { Home } from "../../hub/home.ts"; import { ownVersion } from "../news.ts";
 export default async (args: string[]) => { const home = new Home().make(), tag = args[args.indexOf("--t3") + 1]; BROKEN fs.mkdirSync(home.page, { recursive: true }); fs.writeFileSync(home.page + "/index.html", ownVersion() + " for " + tag); fs.writeFileSync(home.pageInfo, JSON.stringify({ tag, commit: "c", fingerprint: "f", builtAt: new Date().toISOString() })); };`;
+/** A local T3 Code repository with the tags the fixtures ask for, so no test goes to the network. */
+const t3Repository = (() => {
+  let fixture: { root: string; commits: Record<string, string> } | undefined;
+  return () => {
+    if (fixture) return fixture;
+    const root = temp();
+    put(root, { "README.md": "T3 Code\n" });
+    git(root, "init", "-q", "-b", "main");
+    git(root, "add", "-A"); git(root, "commit", "-qm", "v0.1.17"); git(root, "tag", "v0.1.17");
+    const v17 = git(root, "rev-parse", "HEAD");
+    put(root, { "README.md": "T3 Code v0.1.18\n" });
+    git(root, "commit", "-qam", "v0.1.18"); git(root, "tag", "v0.1.18");
+    const v18 = git(root, "rev-parse", "HEAD");
+    return (fixture = { root, commits: { "v0.1.17": v17, "v0.1.18": v18 } });
+  };
+})();
 function project(files: Record<string, string> = {}) {
-  const origin = temp(), root = path.join(temp(), "copy");
-  for (const part of ["cli", "hub", "host", "api", "shared", "seams", "patches", "mods", "tests/support", "package.json", "upstream.json", "CHANGELOG.md"]) fs.cpSync(path.join(ROOT, part), path.join(origin, part), { recursive: true });
-  put(origin, { ...files, ".gitignore": ".cache/\n" });
+  const origin = temp(), root = path.join(temp(), "copy"), t3 = t3Repository();
+  for (const part of ["cli", "hub", "host", "api", "shared", "seams", "patches", "mods", "tests/support", "package.json", "CHANGELOG.md"]) fs.cpSync(path.join(ROOT, part), path.join(origin, part), { recursive: true });
+  put(origin, { ...files, ".gitignore": ".cache/\n", "upstream.json": JSON.stringify({ repository: t3.root, tag: "v0.1.17", commit: t3.commits["v0.1.17"] }) });
   const own = JSON.parse(fs.readFileSync(path.join(origin, "package.json"), "utf8")) as object, commit = () => { git(origin, "add", "-A"); git(origin, "commit", "-qm", "one"); };
-  const release = (version: string, t3 = "v0.1.18", more: Record<string, string> = {}) => {
-    put(origin, { "package.json": JSON.stringify({ ...own, version }), "upstream.json": JSON.stringify({ repository: "https://example.org/t3", tag: t3, commit: "d".repeat(40) }), "CHANGELOG.md": `# Changes\n\n## ${version}\n\n- What ${version} brings.\n\n${fs.readFileSync(path.join(origin, "CHANGELOG.md"), "utf8").replace(/^# Changes\n+/, "")}`, ...more });
+  const release = (version: string, tag = "v0.1.18", more: Record<string, string> = {}) => {
+    put(origin, { "package.json": JSON.stringify({ ...own, version }), "upstream.json": JSON.stringify({ repository: t3.root, tag, commit: t3.commits[tag]! }), "CHANGELOG.md": `# Changes\n\n## ${version}\n\n- What ${version} brings.\n\n${fs.readFileSync(path.join(origin, "CHANGELOG.md"), "utf8").replace(/^# Changes\n+/, "")}`, ...more });
     commit(); git(origin, "tag", `v${version}`);
   };
   git(origin, "init", "-q", "-b", "main");
