@@ -6,7 +6,7 @@
  * ours, so its own page, another version of it, or a page without the mod finds nothing it doesn't know.
  */
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useClosedViewStore } from "~/closedViewStore";
 import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "~/rightPanelLayout";
 import { type RightPanelSurface, type ThreadRightPanelState, useRightPanelStore } from "~/rightPanelStore";
@@ -103,7 +103,9 @@ function start() {
   if (started) return;
   started = true;
   const { partialize } = useRightPanelStore.persist.getOptions();
-  useRightPanelStore.persist.setOptions({ partialize: (state) => { const kept = { ...state, byThreadKey: withoutAll(state.byThreadKey) }; return partialize ? partialize(kept) : kept; } });
+  // T3 Code's storage saves keyed records only now; without its own partialize, save the same state as before.
+  type Saved = ReturnType<NonNullable<typeof partialize>>;
+  useRightPanelStore.persist.setOptions({ partialize: (state) => { const kept = { ...state, byThreadKey: withoutAll(state.byThreadKey) }; return partialize ? partialize(kept) : (kept as unknown as Saved); } });
   useRightPanelStore.subscribe(follow);
   // T3 Code remembers closed tabs to open them again. It would look for ours among its workflows.
   useClosedViewStore.subscribe(({ entries, remove }) => { for (const entry of entries) if (entry.kind === "panel-tab" && isOurs(entry.surface.id)) remove(entry.id); });

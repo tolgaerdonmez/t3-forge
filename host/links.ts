@@ -1,6 +1,6 @@
 /** Opens a web address for a mod: in T3 Code's own browser beside the open thread, or in the system's where T3 Code has none. */
 import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { canOpenLinksInApp, isWebUrl } from "~/browser/browserLinkTarget";
 import { openUrlInPreview } from "~/browser/openFileInPreview";
 import { useOpenInSystemBrowser } from "~/browser/useOpenInSystemBrowser";

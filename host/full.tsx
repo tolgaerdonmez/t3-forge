@@ -1,7 +1,8 @@
 /** Mods with full access: their script runs here, in T3 Code's own page, with T3 Code's own modules. */
 import { createEnvironmentRpcCommand, runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentRpcInput, EnvironmentRpcSuccess, EnvironmentUnaryRpcTag } from "@t3tools/client-runtime/rpc";
-import { type EnvironmentId, WsRpcGroup } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { WsRpcGroup } from "@t3tools/contracts/rpc";
 import { type ComponentType, Fragment, type ReactNode, useSyncExternalStore } from "react";
 import * as raw from "react/jsx-runtime";
 import { connectionAtomRuntime } from "~/connection/runtime";

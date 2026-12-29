@@ -8,7 +8,7 @@ import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { useThreadPopout, useThreadPopoutStore } from "~/threadPopoutStore";
 import { resolveThreadRouteTarget } from "~/threadRoutes";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ModInfo } from "../shared/protocol.ts";
 import { focusPage, Frame } from "./Frame.tsx";
 import { ModIcon } from "./Icon.tsx";

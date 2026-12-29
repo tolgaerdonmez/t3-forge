@@ -64,8 +64,7 @@ test("a thread tells the group T3 Code has it in, with its id and its picture", 
   const told = () => { const { group, groupId, groupIcon } = apart.heard.find(({ title }) => title === "Checkout") ?? {}; return { group, groupId, groupIcon }; };
   const turnGroups = async (isOn: boolean) => {
     await page.goto(new URL("/settings/labs", page.url()).href);
-    // T3 Code warns once that these settings aren't finished.
-    if (isOn) await page.getByRole("button", { name: "I understand" }).click();
+    // T3 Code warns in the page that these settings aren't finished; since 0.1.18 an inline notice, no press first.
     const choice = page.getByRole("switch", { name: "Thread groups", exact: true });
     await expect(choice).toHaveAttribute("aria-checked", String(!isOn));
     await choice.click();

@@ -1,5 +1,5 @@
 /** What T3 Code can do with a thread, except with one that a mod's list says stays. */
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { useMemo } from "react";

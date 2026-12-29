@@ -1,5 +1,5 @@
 /** Our entries in the menu T3 Code opens on a row. Imported by T3 Code's own API for menus, so it stays free of components. */
-import type { ContextMenuItem, ContextMenuSource, LocalApi } from "@t3tools/contracts";
+import type { ContextMenuItem, ContextMenuSource, LocalApi } from "@t3tools/contracts/ipc";
 
 export interface Entry { readonly label: string; readonly disabled?: boolean; readonly run: () => void }
 /** For the one menu that opens during a press on a row, and never for another. */

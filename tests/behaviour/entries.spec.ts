@@ -4,7 +4,7 @@ import { expect, test } from "../support/desk.ts";
 const EMPTY = `<!doctype html><script src="@page.js"></script><p>here</p>`;
 
 test("it stands in T3 Code's row and is made like its neighbours", async ({ t3, page }) => {
-  const ours = t3.entry("inbox"), settings = page.locator("[data-sidebar=footer]").getByRole("button", { name: "Settings" }), usage = page.locator("[data-sidebar=footer]").getByRole("button", { name: "Usage" });
+  const ours = t3.entry("inbox"), settings = page.locator("[data-sidebar=footer]").getByRole("button", { name: "Settings" });
   await expect(ours).toHaveAccessibleName("Inbox (2)");
   const look = (button: typeof ours) => button.evaluate((element) => {
     const box = element.getBoundingClientRect(), icon = element.querySelector("svg")!, drawn = icon.getBoundingClientRect(), style = getComputedStyle(element);
@@ -14,8 +14,10 @@ test("it stands in T3 Code's row and is made like its neighbours", async ({ t3, 
   await page.waitForTimeout(300);
   expect(await look(ours)).toEqual(await look(settings));
   const gap = async (left: typeof ours, right: typeof ours) => { const [a, b] = [(await left.boundingBox())!, (await right.boundingBox())!]; return b.x - a.x - a.width; };
-  const [first, second] = await page.locator("[data-sidebar=footer] [data-size=icon]").all();
-  expect(await gap(usage, ours)).toBe(await gap(first!, second!));
+  // T3 Code's own buttons, without ours; since 0.1.18 its last one follows Usage.
+  const ownButtons = page.locator("[data-sidebar=footer] [data-size=icon]:not([data-mod-entry])");
+  const [first, second] = await ownButtons.all(), last = ownButtons.last();
+  expect(await gap(last, ours)).toBe(await gap(first!, second!));
   // Under the pointer, too.
   await settings.hover();
   await page.waitForTimeout(300);

@@ -1,6 +1,6 @@
 /** Runs in T3 Code's own page. What it imports is T3 Code's, by the names T3 Code's source uses. */
 import type { T3 } from "t3-forge";
-import { CommandId } from "@t3tools/contracts";
+import { CommandId } from "@t3tools/contracts/baseSchemas";
 import { useNavigate } from "@tanstack/react-router";
 import { Button } from "~/components/ui/button";
 import { useVisibleThreadShells } from "~/state/entities";

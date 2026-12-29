@@ -1,7 +1,8 @@
 // What the host needs from T3 Code beyond what its own types already say. It compiles only while T3 Code has it in the same shape.
 // "@point" lines name the attach points of seams/points.ts, so a failed update can say where to look.
 import type { ComponentProps, MouseEvent, ReactNode } from "react";
-import type { ContextMenuSource, ScopedThreadRef } from "@t3tools/contracts";
+import type { ContextMenuSource } from "@t3tools/contracts/ipc";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { partitionThreadList } from "@t3tools/client-runtime/state/thread-list";
 import type { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";

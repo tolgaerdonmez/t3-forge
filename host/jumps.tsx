@@ -1,6 +1,6 @@
 /** Number jumps and their hints: where the list mod's jumps lead, and what the rows show while the modifier is held. */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { AppRouter } from "~/router";
 import { threadShortcutContext, useThreadJumpHintsVisible } from "~/components/Sidebar.logic";
 import { resolveShortcutCommand, shortcutLabelForCommand, threadJumpCommandForIndex, threadJumpIndexFromCommand } from "~/keybindings";
