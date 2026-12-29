@@ -163,11 +163,13 @@ test.describe("a row that stays", () => {
     await page.getByRole("menuitem", { name: /^settle/i }).click();
     try {
       await expect(t3.row("beta1")).toHaveCount(0);
+      // T3 Code fades the settled row and slides the list up for 150 ms; let that and any scroll clamp end.
+      await t3.rowsRest();
       await expect(t3.row("beta")).toHaveAttribute("data-sidebar-section", "active");
       // Now there is a place to drag it to.
       await settled.scrollIntoViewIfNeeded();
-      const goal = (await settled.boundingBox())!, from = (await surface(t3, "beta").boundingBox())!;
-      await page.mouse.move(from.x + 90, from.y + 12);
+      await surface(t3, "beta").hover({ position: { x: 90, y: 12 } });
+      const from = (await surface(t3, "beta").boundingBox())!, goal = (await settled.boundingBox())!;
       await page.mouse.down();
       await page.mouse.move(from.x + 90, from.y + 24, { steps: 3 });
       await page.mouse.move(from.x + 90, goal.y + goal.height / 2, { steps: 15 });
@@ -175,13 +177,22 @@ test.describe("a row that stays", () => {
       await page.mouse.up();
       await page.waitForTimeout(1500);
       await expect(t3.row("beta")).toHaveAttribute("data-sidebar-section", "active");
+      await expect(drawn(t3)).toHaveCount(6);
       await expect(failed).toHaveCount(0);
     } finally {
       // All checks share T3 Code's server.
-      if (await t3.row("beta1").count() === 0) await settled.click();
-      await t3.row("beta1").locator("[data-sidebar-row]").click({ button: "right" });
-      await page.getByRole("menuitem", { name: /un-?settle/i }).first().click();
-      await expect(t3.row("beta1")).toHaveAttribute("data-mod-row", "");
+      const shelf = page.getByRole("button", { name: /^Settled/ });
+      if (await shelf.count()) {
+        if ((await shelf.getAttribute("aria-expanded")) !== "true") await shelf.click();
+        for (const name of ["alpha", "alpha1", "alpha2", "alpha3", "beta", "beta1", "beta2"] as const) {
+          const row = t3.row(name);
+          if ((await row.getAttribute("data-sidebar-section")) !== "settled") continue;
+          await row.locator("[data-sidebar-row]").click({ button: "right" });
+          await page.getByRole("menuitem", { name: /un-?settle/i }).first().click();
+          await expect(row).toHaveAttribute("data-sidebar-section", "active");
+        }
+      }
+      await expect(drawn(t3)).toHaveCount(7);
     }
   });
 });
