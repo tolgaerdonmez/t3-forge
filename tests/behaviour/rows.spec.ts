@@ -60,16 +60,19 @@ test.describe("T3 Code's hover card", () => {
         await expect(card(page)).toBeVisible({ timeout: 12_000 });
         // It may still glide over from the row before, and jitter under load; let it settle and read the box once.
         await page.waitForTimeout(600);
-        let box = await card(page).boundingBox();
+        const boxOf = () => card(page).boundingBox({ timeout: 1500 }).catch(() => null);
+        let box = await boxOf(), beside = at;
         for (let retry = 0; box === null && retry < 2; retry++) {
+          // The list may have moved the row while the card opened; put it back first.
+          beside = await show(t3, row);
           await page.mouse.move(900, 300);
-          await page.mouse.move(at.x + 70 + (retry % 2), at.y + at.height / 2 + (retry % 3), { steps: 6 });
+          await page.mouse.move(beside.x + 70 + (retry % 2), beside.y + beside.height / 2 + (retry % 3), { steps: 6 });
           await expect(card(page)).toBeVisible({ timeout: 12_000 });
           await page.waitForTimeout(600);
-          box = await card(page).boundingBox();
+          box = await boxOf();
         }
         if (!box) throw new Error("the hover card has no box");
-        return { gap: Math.round(box.x - at.x - at.width), down: Math.round(box.y - at.y), icons: await card(page).locator("svg, img").count(), text: await card(page).innerText() };
+        return { gap: Math.round(box.x - beside.x - beside.width), down: Math.round(box.y - beside.y), icons: await card(page).locator("svg, img").count(), text: await card(page).innerText() };
       };
       const own = await look("login"), ours = await look(name);
       expect(Math.abs(ours.gap - own.gap)).toBeLessThanOrEqual(2);

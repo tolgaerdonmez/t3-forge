@@ -164,7 +164,8 @@ test("a page that draws itself anew puts its cursor back only while the reader i
   await page.evaluate(() => { const own = window.focus.bind(window); (window as any).takenBack = 0; window.focus = () => { (window as any).takenBack++; own(); }; });
   await again.click();
   await page.waitForTimeout(1500);
-  await expect(again, "drawn anew, it still has the keys").toBeFocused();
+  // Not toBeFocused: other windows of the run may take the window's focus, while the cursor stays in the page.
+  await expect.poll(() => again.evaluate((button) => button.ownerDocument.activeElement === button), { message: "drawn anew, it still has the keys" }).toBe(true);
   await t3.writingBox().click();
   // Longer than a press counts.
   await page.waitForTimeout(3500);
