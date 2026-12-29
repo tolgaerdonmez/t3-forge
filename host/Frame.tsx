@@ -2,7 +2,6 @@
 import { useLocation } from "@tanstack/react-router";
 import { useLanguage } from "./language.ts";
 import { useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import { Button } from "~/components/ui/button";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { useOwnerWindow } from "~/lib/ownerWindow";
@@ -154,7 +153,9 @@ function PageFrame({ mod, file, input = null, fit, blend = false, from, opened, 
   useEffect(() => {
     guardKeys(view);
     return frame.current ? watchPage(frame.current, () => pageIn(frame.current)?.postMessage({ t3: "keys" } satisfies ToMod, "*"), () => {
-      flushSync(() => setShutAt(now));
+      // Hide it from the keys now and take the frame out a moment later: removing a frame with a key event still on its way stalls the reader's typing.
+      if (frame.current) frame.current.style.display = "none";
+      setTimeout(() => { if (frame.current) setShutAt(now); }, 500);
       void fetch(address(mod, "@error"), { method: "POST", body: JSON.stringify({ message: "A page took the keys while the reader wrote in T3 Code, and was closed. Take them only after a press in it", since: Date.now() }) }).catch(() => {});
     }) : undefined;
   }, [view, now, isShut]);

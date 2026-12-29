@@ -49,10 +49,11 @@ export function guardKeys(view: Window) {
     if (isNew) { page.tookAt = tookAt; looked = 0; page.hasAnswered = false; page.ask(); }
     // On a busy computer the keys go long before the page hears of the press that took them there. So it is asked; one that is silent has less than a second.
     if (!isTimer || ++looked < (page.hasAnswered ? LOOKS : LOOKS_UNANSWERED)) return;
-    if (++page.times >= TIMES || tookAt - page.backAt < AGAIN_MS) page.shut();
+    const shut = ++page.times >= TIMES || tookAt - page.backAt < AGAIN_MS;
     page.backAt = now; tookAt = null;
     view.focus();
     if (field.isConnected) field.focus({ preventScroll: true });
+    if (shut) page.shut();
   };
   looks.set(view, () => look());
   view.addEventListener("keydown", (event) => { if (event.key === "Tab") handKeys(); if (isField(document.activeElement)) typedAt = performance.now(); }, true);

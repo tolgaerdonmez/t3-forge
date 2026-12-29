@@ -58,29 +58,45 @@ function Line({ id, threadId, children, onPress }: { id: string; threadId: strin
   useEffect(() => {
     const line = button.current?.closest<HTMLElement>("[data-slot=composer-banner]");
     if (!line || threadId === null) return;
-    let timer: ReturnType<typeof setTimeout> | undefined, typedAt = -Infinity;
+    let timer: ReturnType<typeof setTimeout> | undefined, typedAt = -Infinity, point: { readonly x: number; readonly y: number } | null = null;
     const typed = () => { typedAt = performance.now(); };
     const rest = () => { if (shown === 0 && !wasFolded.current && performance.now() - typedAt > TYPING_MS) unfold(id, threadId, "hover"); };
+    /** The line and the page it unfolds are one area; a pointer in a child frame leaves this document's events, not the area. */
+    const within = () => {
+      if (point === null) return false;
+      const { x, y } = point, open = line.querySelector<HTMLElement>("[data-mod-above]");
+      return [line.getBoundingClientRect(), open?.getBoundingClientRect()].some((box) => box !== undefined && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom);
+    };
     const away = () => {
       const open = isMine(id, threadId);
-      if (open?.by !== "hover") return;
+      if (open?.by !== "hover" || within()) return;
       // Whoever went into it with the keys is at work there. A page can take them by itself, too, so it stays and is no press.
       update({ unfolded: line.querySelector("[data-mod-unfolded]")?.contains(line.ownerDocument.activeElement) ? { ...open, by: "show" } : null });
     };
+    const schedule = () => { clearTimeout(timer); timer = setTimeout(away, AWAY_MS); };
+    const track = (event: PointerEvent) => { if (event.pointerType === "mouse") point = { x: event.clientX, y: event.clientY }; };
     const enter = (event: PointerEvent) => { clearTimeout(timer); if (event.pointerType === "mouse") wasFolded.current = false; };
     // A line that appears under a pointer at rest, or moves under it, isn't meant.
     const move = (event: PointerEvent) => {
+      track(event);
       if (event.pointerType !== "mouse" || event.buttons !== 0 || wasFolded.current || (event.movementX === 0 && event.movementY === 0)) return;
       clearTimeout(timer);
       if (shown === 0) timer = setTimeout(rest, REST_MS);
     };
+    const follow = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
+      track(event);
+      const open = isMine(id, threadId);
+      if (open?.by === "hover" && !within()) schedule();
+    };
     // Whatever a press does, the pointer that came for it does nothing more.
     const press = () => clearTimeout(timer);
-    const leave = () => { clearTimeout(timer); timer = setTimeout(away, AWAY_MS); };
+    const leave = (event: PointerEvent) => { track(event); schedule(); };
     line.addEventListener("pointerenter", enter);
     line.addEventListener("pointermove", move);
     line.addEventListener("pointerleave", leave);
     line.addEventListener("pointerdown", press);
+    view.addEventListener("pointermove", follow, true);
     view.addEventListener("keydown", typed, true);
     return () => {
       clearTimeout(timer);
@@ -88,6 +104,7 @@ function Line({ id, threadId, children, onPress }: { id: string; threadId: strin
       line.removeEventListener("pointermove", move);
       line.removeEventListener("pointerleave", leave);
       line.removeEventListener("pointerdown", press);
+      view.removeEventListener("pointermove", follow, true);
       view.removeEventListener("keydown", typed, true);
       const open = isMine(id, threadId);
       if (open && isQuiet(open)) update({ unfolded: null });

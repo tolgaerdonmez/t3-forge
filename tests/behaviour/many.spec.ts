@@ -95,8 +95,14 @@ test.describe("five that have the same places", () => {
     }
     // The sample's message has one card. On its way to the page it gets five; the server all checks share keeps the one.
     const one = String.raw`{\"mod\":\"inbox\",\"input\":{\"id\":\"name\"}}\n` + "```", five = FIVE.map((id) => String.raw`{\"mod\":\"${id}\"}\n` + "```").join(String.raw`\n\n` + "```mod" + String.raw`\n`);
+    const origin = await page.evaluate(() => location.origin), address = page.url();
     await page.routeWebSocket(/\/ws/, (socket) => { const server = socket.connectToServer(); server.onMessage((said) => socket.send(typeof said === "string" ? said.replaceAll(one, five) : said)); });
-    await page.reload();
+    // T3 Code keeps a thread snapshot in IndexedDB; one from before the route would carry the unrewritten card past the reload.
+    await page.goto("about:blank");
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Storage.clearDataForOrigin", { origin, storageTypes: "indexeddb" });
+    await cdp.detach();
+    await page.goto(address);
     const says = (place: "top" | "card" | "panel" | "unfolded", id: string) => expect(t3.frame(place, id).locator("p")).toHaveText(`This is ${id}`);
     for (const id of FIVE) { await says("top", id); await says("card", id); }
     /** One under the other, none over another. */
